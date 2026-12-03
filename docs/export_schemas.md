@@ -170,8 +170,10 @@ in every section with such a key, from the EnergyReferenceData PropertyReference
 `rdfs/ENTSOE_ERD/`. A name already defined gets no stub, so no stub shadows a real entry.
 
 ```json
-"GridStateAlteration.PropertyReference": {"type": "Association", "attrib": {"value_prefix": ""}, ...}
-"ACDCConverter.p": {"namespace": "https://cim.ucaiug.io/ns#", "type": "ExternalValue"}
+{
+  "GridStateAlteration.PropertyReference": {"type": "Association", "attrib": {"value_prefix": ""}},
+  "ACDCConverter.p": {"namespace": "https://cim.ucaiug.io/ns#", "type": "ExternalValue"}
+}
 ```
 
 One property is listed once per CIM namespace (`cim16`, `cim17`, `cim`); the stub takes the
