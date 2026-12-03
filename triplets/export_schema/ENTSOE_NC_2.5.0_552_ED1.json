@@ -19451,7 +19451,7 @@
             "xsd:maxOccours": "1",
             "attrib": {
                 "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource",
-                "value_prefix": "#_"
+                "value_prefix": ""
             },
             "type": "Association",
             "xsd:type": "xsd:anyURI",
@@ -27417,6 +27417,262 @@
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "VsConverter.droop": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "SynchronousMachine.referencePriority": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergySource.activePower": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ExternalNetworkInjection.referencePriority": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ControlArea.netInterchange": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.targetDeadband": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ShuntCompensator.sections": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.targetAlpha": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EquivalentInjection.regulationStatus": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "SynchronousMachine.operatingMode": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RotatingMachine.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergyConsumer.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "PowerElectronicsConnection.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "Switch.open": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "BatteryUnit.batteryState": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergySource.voltageAngle": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RotatingMachine.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "PowerElectronicsConnection.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.udc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCTerminal.connected": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ActivePowerLimit.value": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.targetPpcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.pPccControl": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetPWMfactor": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.idc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VoltageLimit.value": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ExternalNetworkInjection.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.droopCompensation": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergySource.reactivePower": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.targetGamma": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CurrentLimit.value": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.qPccControl": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "GeneratingUnit.normalPF": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ApparentPowerLimit.value": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergyConsumer.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.maxAllowedTargetValue": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.operatingMode": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "Switch.locked": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.targetValueUnitMultiplier": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetPowerFactorPcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.targetValue": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EquivalentInjection.regulationTarget": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EquivalentInjection.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetPhasePcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.discrete": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ControlArea.pTolerance": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "StaticVarCompensator.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "BatteryUnit.storedE": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ExternalNetworkInjection.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetUpcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "TapChanger.step": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.minAllowedTargetValue": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.enabled": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "AsynchronousMachine.asynchronousMachineType": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.uc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.targetUdc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "TapChanger.controlEnabled": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EquivalentInjection.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetQpcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergySource.voltageMagnitude": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.pPccControl": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.targetIdc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
         }
     },
     "GD": {
@@ -41265,7 +41521,7 @@
             "xsd:maxOccours": "1",
             "attrib": {
                 "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource",
-                "value_prefix": "#_"
+                "value_prefix": ""
             },
             "type": "Association",
             "xsd:type": "xsd:anyURI",
@@ -43599,7 +43855,7 @@
             "xsd:maxOccours": "1",
             "attrib": {
                 "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource",
-                "value_prefix": "#_"
+                "value_prefix": ""
             },
             "type": "Association",
             "xsd:type": "xsd:anyURI",
@@ -45118,7 +45374,7 @@
             "xsd:maxOccours": "1",
             "attrib": {
                 "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource",
-                "value_prefix": "#_"
+                "value_prefix": ""
             },
             "type": "Association",
             "xsd:type": "xsd:anyURI",
@@ -46297,6 +46553,262 @@
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "VsConverter.droop": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "SynchronousMachine.referencePriority": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergySource.activePower": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ExternalNetworkInjection.referencePriority": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ControlArea.netInterchange": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.targetDeadband": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ShuntCompensator.sections": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.targetAlpha": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EquivalentInjection.regulationStatus": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "SynchronousMachine.operatingMode": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RotatingMachine.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergyConsumer.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "PowerElectronicsConnection.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "Switch.open": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "BatteryUnit.batteryState": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergySource.voltageAngle": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RotatingMachine.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "PowerElectronicsConnection.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.udc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCTerminal.connected": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ActivePowerLimit.value": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.targetPpcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.pPccControl": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetPWMfactor": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.idc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VoltageLimit.value": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ExternalNetworkInjection.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.droopCompensation": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergySource.reactivePower": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.targetGamma": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CurrentLimit.value": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.qPccControl": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "GeneratingUnit.normalPF": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ApparentPowerLimit.value": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergyConsumer.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.maxAllowedTargetValue": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.operatingMode": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "Switch.locked": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.targetValueUnitMultiplier": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetPowerFactorPcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.targetValue": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EquivalentInjection.regulationTarget": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EquivalentInjection.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetPhasePcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.discrete": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ControlArea.pTolerance": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "StaticVarCompensator.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "BatteryUnit.storedE": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ExternalNetworkInjection.p": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetUpcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "TapChanger.step": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.minAllowedTargetValue": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "RegulatingControl.enabled": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "AsynchronousMachine.asynchronousMachineType": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.uc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "ACDCConverter.targetUdc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "TapChanger.controlEnabled": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EquivalentInjection.q": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.targetQpcc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "EnergySource.voltageMagnitude": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "VsConverter.pPccControl": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
+        },
+        "CsConverter.targetIdc": {
+            "namespace": "https://cim.ucaiug.io/ns#",
+            "type": "ExternalValue"
         }
     },
     "RAS": {
