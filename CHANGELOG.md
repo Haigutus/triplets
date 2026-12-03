@@ -14,7 +14,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   The same IRIs reach the pyshacl, rdflib, oxigraph and qlever graphs, and the pandas, polars and
   duckdb SHACL engines match `sh:in` / `sh:hasValue` members by them (a member of a `""` KEY
   by its local name, whatever its namespace). `read_nquads` reads without a schema. New flat map
-  `triplets.iri.value_prefixes`. The bundled schemas use neither form, so their output is unchanged.
+  `triplets.iri.value_prefixes`. Of the bundled schemas, only the NC PropertyReference keys use
+  `""` (see Fixed).
 - **Docs: persistent instance IDs** (`docs/parsers.md`): why a parse gives each file a random `INSTANCE_ID`, and a tested recipe that gives persistent IDs after parsing by header ID, header hash, content hash or file label, per use case, with a check that no two instances share an ID.
 - **`sparql.query(terms=True)`**: SELECT values as N-Triples terms (`<iri>`, `"text"^^<datatype>`, `_:label`), the same on rdflib, oxigraph and qlever (read from their SPARQL JSON results) — the term kind a lexical string loses.
 - **`VALUE_KIND` and `ID_KIND` columns on violations frames** where no schema entry gives the term kind: `VALUE_KIND` on `sh:sparql` findings (the `?value` binding's kind), `ID_KIND` when a focus node is a literal. Values are `triplets.iri.TERM_KINDS` — `class`, `enum`, `reference`, `literal` (`VALUE_KINDS` plus the `value_types` literal kind); the scalar `triplets.iri.absolute_value(key, value, …, kind=)` takes one in place of the KEY's schema entry.
@@ -606,6 +607,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **NC `PropertyReference` values export as CIM property IRIs.** The four
+  `*.PropertyReference` keys (ER, RA) reference schema terms, but the NC 2.4.1 / 2.5.0 bundles
+  gave them an object ID form: `rdf:resource="urn:uuid:ACDCConverter.p"` (`#ACDCConverter.p`
+  in ED1). They now have `value_prefix: ""` and write `https://cim.ucaiug.io/ns#ACDCConverter.p`
+  in CIM XML and N-Quads. A name the file's profiles do not define takes the namespace of any
+  profile's entry (`Equipment.inService` from SSI in an RA file). Names that no profile
+  defines get an `ExternalValue` entry in ER and RA, from the EnergyReferenceData
+  PropertyReference list (5.0.0 for 2.4.1, 5.1.0 for 2.5.0, vendored in `rdfs/ENTSOE_ERD/`).
 - **Schema findings name the instance they were found in.** `validate_schema`,
   `validate_schema_references` and `validate_by_header` add an `INSTANCE_ID` column, and
   `enrich` keeps it: `INSTANCE_LABEL` and the duplicate values of a maximum-count finding

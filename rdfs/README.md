@@ -9,6 +9,7 @@ generation is reproducible offline and upstream changes arrive as reviewable dif
 | `ENTSOE_NC_2.4.1/` | [entsoe/application-profiles-library](https://github.com/entsoe/application-profiles-library) release branch `ncp-v2-4-1` | branch name + `SOURCE.json` commit pin |
 | `ENTSOE_NC_2.5.0/` | same repo, release branch `ncp-v2-5-0` (tag `ncp-2.5.0`) | branch name + `SOURCE.json` commit pin |
 | `ENTSOE_CGMES_3.0.0/PROF/` | [entsoe/application-profiles-library](https://github.com/entsoe/application-profiles-library) commit `f256fdb` (`main` before CGMES moved out; `cgmes-v3-0` has no PROF) | `PROF/SOURCE.json` commit pin |
+| `ENTSOE_ERD/` | [entsoe/EnergyReferenceData](https://github.com/entsoe/EnergyReferenceData) PropertyReference reference data (CC BY 4.0): 5.0.0 from `docs/PropertyReference.rdf` at `3d8a1ffa31`, 5.1.0 from [entsoe/ReliCapGrid](https://github.com/entsoe/ReliCapGrid) `Instance/referenceData/NetworkCode/cimxml/PropertyReference-ReferenceData.xml` at `fe9cd6c` | version in filenames (`dcat:version` inside) |
 | `ENTSOE_CGMES_2.4.15/`, `ENTSOE_CGMES_3.0.0/`, `ENTSOE_FH/` | legacy hand-collected RDFS sets (predate the fetch workflow) | version in filenames |
 
 NCP 2.4.2 is **not** onboarded (already published; ENTSO-E will not patch it). NCP 2.5.0

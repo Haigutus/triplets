@@ -10,6 +10,8 @@ into pugixml nodes.
 """
 from itertools import chain, count
 
+from triplets.iri import namespaces
+
 from libcpp.string cimport string
 from libcpp.vector cimport vector
 from libcpp.memory cimport shared_ptr
@@ -284,6 +286,7 @@ def generate_xml_from_arrow(arrow_table_or_batch,
     cdef ClassDef cd
     cdef TagDef td
     cdef list unbound = []             # namespaces of the definitions that wait for a generated prefix
+    cdef dict schema_namespaces = namespaces(rdf_map)
 
     def _tag(ns, local_name):
         """(tag, index in *unbound* or -1): a tag of an unbound namespace is the local name
@@ -449,6 +452,8 @@ def generate_xml_from_arrow(arrow_table_or_batch,
                 py_val = s_value.decode('utf-8')
                 enum_def = instance_rdf_map.get(py_val)
                 enum_ns = enum_def.get("namespace") if isinstance(enum_def, dict) else None
+                if not enum_ns and instance_rdf_map[py_key].get("type") == "Association":   # a schema term: any profile's entry
+                    enum_ns = schema_namespaces.get(py_val)
                 if not enum_ns:                           # undefined enum value: same switch as undefined classes / keys
                     if not export_undefined:
                         continue
