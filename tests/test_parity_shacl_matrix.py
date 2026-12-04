@@ -525,6 +525,10 @@ CASES = {
     "sparql_value_is_focus_text": (f"{B} sh:sparql [ sh:prefixes cim: ; sh:select "
                                    "'SELECT $this ?value WHERE { $this cim:IdentifiedObject.name ?value }' ] .",
                                    breaker("b1", (NAME, "b1")) + breaker("b2", (NAME, "B2"))),
+    # a class IRI of the focus ID's text (object "Breaker" of class Breaker) is another term
+    "sparql_value_class_is_focus_id": (f"{B} sh:sparql [ sh:prefixes cim: ; sh:select "
+                                       "'SELECT $this ?value WHERE { $this a ?value }' ] .",
+                                       breaker("Breaker") + breaker("b2")),
     # ── value components, node level: the value node is the focus node ───
     # subject focus (an ID)
     "node_level_in": (f"{B} sh:in ( <urn:uuid:b1> ) .", TRIO),

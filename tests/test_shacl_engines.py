@@ -1803,6 +1803,15 @@ def test_node_level_value_constraint_below_a_path_is_reported_not_run(engine):
     assert "http://iec.ch/TC57/CIM100#T: node-level sh:in not evaluated" in v.attrs["validation"]["skipped_shapes"]
 
 
+def test_value_constraint_of_a_property_shape_without_path_is_reported_not_run(engine):
+    """A sh:property value without sh:path is ill-formed (pyshacl refuses the shapes
+    graph): its value constraints are not run on the focus node, the run names them."""
+    shape = "cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:Q . cim:Q sh:maxLength 1 ."
+    v = run(TRIO, shape, engine)
+    assert v.empty
+    assert "http://iec.ch/TC57/CIM100#Q: node-level sh:maxLength not evaluated" in v.attrs["validation"]["skipped_shapes"]
+
+
 @pytest.mark.parametrize("engine_name", ENGINES)
 def test_node_level_operators_over_deactivated_shapes(engine_name):
     """At node level too: a deactivated negated shape conforms for every focus,
