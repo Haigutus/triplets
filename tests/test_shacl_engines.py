@@ -1792,13 +1792,15 @@ def test_operator_over_unknown_component_reports_nothing(engine):
                for entry in v.attrs["validation"]["skipped_shapes"])
 
 
-def test_node_level_value_constraint_is_reported_not_run(engine):
-    """sh:in on a node shape judges the focus node itself: the vectorized
-    engines do not evaluate it (pyshacl does) and the run says so."""
-    shape = "cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:in ( <urn:uuid:b1> ) ."
-    v = run(breaker("b1") + breaker("b2"), shape, engine)
+def test_node_level_value_constraint_below_a_path_is_reported_not_run(engine):
+    """A shape below a property shape's sh:node judges that path's value nodes: its
+    node-level sh:in is not evaluated (pyshacl does) and the run says so."""
+    shape = ("cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; "
+             "sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:node cim:T ] . "
+             "cim:T a sh:NodeShape ; sh:in ( <urn:uuid:bay1> ) .")
+    v = run(breaker("b1", ("Equipment.EquipmentContainer", "bay2")), shape, engine)
     assert v.empty
-    assert "http://iec.ch/TC57/CIM100#N: node-level sh:in not evaluated" in v.attrs["validation"]["skipped_shapes"]
+    assert "http://iec.ch/TC57/CIM100#T: node-level sh:in not evaluated" in v.attrs["validation"]["skipped_shapes"]
 
 
 @pytest.mark.parametrize("engine_name", ENGINES)

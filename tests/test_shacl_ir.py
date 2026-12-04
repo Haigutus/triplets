@@ -581,21 +581,24 @@ cim:C a sh:NodeShape ; sh:closed true ;
     assert next(row["params"] for row in nested if row["component"] == "sh:closed") == ["IdentifiedObject.name"]
 
 
-def test_node_level_value_constraints_are_skipped():
-    """sh:in / sh:class on a node shape judge the focus node itself: no row, an
-    entry in skipped_shapes, and an operator over such a member is dropped, as
-    is a sh:node row whose target has nothing else."""
+def test_node_level_value_constraints():
+    """sh:in / sh:class on a node shape judge the focus node itself: rows without a path,
+    on the shape and in its logical members. Below a property shape's sh:node they judge
+    that path's value nodes: no row, an entry in skipped_shapes, and the sh:node row whose
+    target has nothing else is dropped. The counts and property pairs need a path."""
     compiled = compile_shapes(_graph("""
-cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:in ( cim:x ) ;
+cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:in ( cim:x ) ; sh:equals cim:IdentifiedObject.name ;
     sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:node cim:T ] ;
     sh:or ( [ sh:class cim:Breaker ] [ sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] ] ) .
 cim:T a sh:NodeShape ; sh:class cim:VoltageLevel ."""))
-    assert compiled.ir.empty
+    assert sorted(compiled.ir["component"]) == ["sh:in", "sh:or"]
+    assert compiled.ir["path"].isna().all()
+    assert compiled.ir.set_index("component").loc["sh:or", "params"][0][0]["component"] == "sh:class"
     skipped = compiled.stats["skipped_shapes"]
-    assert CIM + "N: node-level sh:in not evaluated" in skipped
+    assert CIM + "N: node-level sh:equals not evaluated" in skipped
     assert CIM + "T: node-level sh:class not evaluated" in skipped
     assert any(entry.endswith(f": sh:node target {CIM}T not evaluated") for entry in skipped)
-    assert any(entry.startswith(CIM + "N: sh:or member ") and "holds a part that was not evaluated" in entry for entry in skipped)
+    assert not any("node-level sh:in" in entry or "sh:or member" in entry for entry in skipped)
 
 
 def test_skipped_shapes_follow_the_switch_off():

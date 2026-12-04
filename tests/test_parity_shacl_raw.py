@@ -156,7 +156,7 @@ def path_form(graph, path):
 
 def report_rows(report):
     """The results of a report graph as terms: (focus, path form, value term, component,
-    severity, shape) — a literal by its lexical form (datatypes differ, accepted)."""
+    severity, shape) — a literal focus or value by its lexical form (datatypes differ, accepted)."""
     details = set(report.objects(None, SH.detail))
     rows = set()
     for result in set(report.subjects(rdflib.RDF.type, SH.ValidationResult)) - details:
@@ -164,7 +164,7 @@ def report_rows(report):
             "focusNode", "resultPath", "value", "sourceConstraintComponent", "resultSeverity", "sourceShape"))
         if path is None and value == focus:   # a node-level result echoes the focus node
             value = None
-        value = rdflib.Literal(str(value)) if isinstance(value, rdflib.Literal) else value
+        focus, value = (rdflib.Literal(str(term)) if isinstance(term, rdflib.Literal) else term for term in (focus, value))
         rows.add((focus, path_form(report, path), value, stem(component), local(severity), str(shape)))
     return rows
 
@@ -252,9 +252,9 @@ def test_matrix_report_raw(case):
 
 
 def test_skip_excuses_only_its_component():
-    """A skipped node-level sh:in leaves the shape's sh:closed rows to compare: with
+    """A skipped node-level sh:equals leaves the shape's sh:closed rows to compare: with
     them missing on our side, they are pyshacl-only rows nothing declares."""
-    shape = (f"{B} sh:in ( <urn:uuid:b1> ) ; sh:closed true ;"
+    shape = (f"{B} sh:equals cim:IdentifiedObject.name ; sh:closed true ;"
              " sh:ignoredProperties ( rdf:type cim:IdentifiedObject.name ) .")
     reference, ours, meta = synthetic(shape, TRIO, dict(DEFAULTS))
     closed = {row for row in reference if row[3] == "closed"}
