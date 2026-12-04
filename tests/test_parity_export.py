@@ -410,6 +410,37 @@ def test_cimxml_rdf_prefix_on_another_namespace_and_class_namespace_unbound(cimx
         ("{http://www.w3.org/2004/02/skos/core#}broader", [(f"{{{RDF_NS}}}resource", "urn:uuid:c2")], "")]
 
 
+# ── a sectioned schema: a reference to schema terms (value_prefix "") resolved across profiles ──
+_EX = "http://example.org/a#"
+_TERM_REF = {"attribute": f"{{{RDF_NS}}}resource", "value_prefix": ""}
+TERM_SCHEMA = {
+    "A": {"ProfileMetadata": {"keyword": "A", "versionIRI": "http://example.org/A"},
+          "Thing": {"type": "Class", "namespace": _EX, "attrib": _ABOUT},
+          "Thing.property": {"type": "Association", "namespace": _EX, "attrib": _TERM_REF},
+          "Thing.kind": {"type": "Enumeration", "namespace": _EX, "attrib": _TERM_REF, "values": []},
+          "Stubbed.p": {"type": "ExternalValue", "namespace": "http://example.org/x#"}},
+    "B": {"ProfileMetadata": {"keyword": "B", "versionIRI": "http://example.org/B"},
+          "Other.p": {"type": "Attribute", "namespace": "http://example.org/y#"},
+          "Kind.b": {"type": "EnumerationValue", "namespace": "http://example.org/z#"}},
+}
+
+
+def test_cimxml_reference_to_a_schema_term_of_any_profile(cimxml_engine):
+    """A file of profile A: a "" reference names a schema term — an ExternalValue of A, or an
+    entry of profile B, which the file does not declare; an enumeration value stays scoped to A."""
+    rows = [("h", "Model.profile", "http://example.org/A"), ("t1", "Type", "Thing"),
+            ("t1", "Thing.property", "Stubbed.p"), ("t1", "Thing.property", "Other.p"),
+            ("t1", "Thing.property", "Nowhere.p"), ("t1", "Thing.kind", "Kind.b")]
+    data = pandas.DataFrame([(*row, "i1") for row in rows], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    file, = export.export_to_cimxml(data, rdf_map=TERM_SCHEMA, namespace_map={"rdf": RDF_NS}, engine=cimxml_engine,
+                                    export_type="xml_per_instance", export_to_memory=True)
+    resource = f"{{{RDF_NS}}}resource"
+    assert _expanded(file)[1:] == [
+        (f"{{{_EX}}}Thing", [(f"{{{RDF_NS}}}about", "urn:uuid:t1")], ""),
+        (f"{{{_EX}}}Thing.property", [(resource, "http://example.org/x#Stubbed.p")], ""),
+        (f"{{{_EX}}}Thing.property", [(resource, "http://example.org/y#Other.p")], "")]
+
+
 PLAIN_IDS = f"""<rdf:RDF xmlns:rdf="{RDF_NS}" xmlns:cim="{CIM100}" xmlns:md="http://iec.ch/TC57/61970-552/ModelDescription/1#">
   <md:FullModel rdf:about="urn:uuid:m1">
     <md:Model.profile>http://iec.ch/TC57/ns/CIM/CoreEquipment-EU/3.0</md:Model.profile>

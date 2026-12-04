@@ -182,6 +182,7 @@ def generate_xml(instance_data,
         key_languages = iri.languages(rdf_map)
 
     namespace_map = declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undefined_namespace)
+    schema_namespaces = iri.namespaces(rdf_map)
 
     # Create element builder; the prefix "" is the default namespace (None for lxml)
     E = ElementMaker(nsmap={prefix or None: uri for prefix, uri in namespace_map.items()})
@@ -285,6 +286,8 @@ def generate_xml(instance_data,
                     elif not value_prefix:                   # enumeration: namespace from the resolved profile (same as the cython exporter)
                         enum_def = instance_rdf_map.get(VALUE)
                         value_prefix = enum_def.get("namespace") if isinstance(enum_def, dict) else None
+                        if not value_prefix and tag_def.get("type") == "Association":   # a schema term: any profile's entry
+                            value_prefix = schema_namespaces.get(VALUE)
                         if not value_prefix:                 # undefined enum value: same switch as undefined classes / keys
                             if not export_undefined:
                                 logger.debug("Definition missing for enum value: " + str(VALUE))

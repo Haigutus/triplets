@@ -64,7 +64,9 @@ plain). Both engines write the same attributes.
 is an absolute IRI (`http://`, `https://`, `urn:`) is written as it is, without the prefix —
 the ID always as `rdf:about` — as `export_to_nquads` writes it. A reference key with an
 empty `value_prefix` is an enumeration: a VALUE that is not an absolute IRI is a schema name
-and takes that entry's namespace. A `Type` VALUE naming a schema entry that is not a `Class`
+and takes that entry's namespace. On an Association (a reference to a schema term, such as
+the NC `PropertyReference` keys) a name the file's profiles do not define takes the
+namespace of any profile's entry; an enumeration value stays scoped to the file's profiles. A `Type` VALUE naming a schema entry that is not a `Class`
 but has a namespace (an enumeration value as `rdf:type`) is written in that namespace, and
 an undefined class (`export_undefined=True`) under `undefined_namespace`, both with
 `rdf:about="urn:uuid:<ID>"`.

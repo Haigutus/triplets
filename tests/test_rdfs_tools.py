@@ -248,8 +248,25 @@ def test_langstring_attribute_tagged_en():
     assert profile["description"]["xsd:type"] == ""          # a tagged literal carries no datatype
 
 
-ENTRY_TYPES = {"Class", "Attribute", "Association", "Enumeration", "EnumerationValue",
+ENTRY_TYPES = {"Class", "Attribute", "Association", "Enumeration", "EnumerationValue", "ExternalValue",
                "Primitive", "CIMDatatype", "Compound", "ConstrainedPrimitive"}
+
+
+def test_add_external_values_only_where_the_bundle_defines_nothing():
+    """A stub in each section with a vocabulary-range association, for names no section defines,
+    in the first listed namespace the bundle binds."""
+    from triplets.rdfs_tools import cim_rdfs_to_json
+    cim, cim17, nc = "https://cim.ucaiug.io/ns#", "http://iec.ch/TC57/CIM100#", "https://cim4.eu/ns/nc#"
+    reference = {"type": "Association", "range": "http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#PropertyReference"}
+    profiles = {"RA": {"ProfileNamespaceMap": {"cim": cim}, "GridStateAlteration.PropertyReference": reference},
+                "SSI": {"ProfileNamespaceMap": {"nc": nc}, "Equipment.inService": {"type": "Attribute", "namespace": cim}}}
+    cim_rdfs_to_json.add_external_values(profiles, {"Equipment.inService": [cim],
+                                                   "ACDCConverter.p": [cim17, cim],
+                                                   "PowerCapacity.p": [nc]})
+    assert profiles["RA"]["ACDCConverter.p"] == {"namespace": cim, "type": "ExternalValue"}
+    assert profiles["RA"]["PowerCapacity.p"] == {"namespace": nc, "type": "ExternalValue"}
+    assert "Equipment.inService" not in profiles["RA"]                 # SSI defines it: no shadowing stub
+    assert set(profiles["SSI"]) == {"ProfileNamespaceMap", "Equipment.inService"}
 
 
 @pytest.mark.parametrize("path", sorted((Path(__file__).parents[1] / "triplets" / "export_schema").glob("*.json")),

@@ -80,6 +80,9 @@ A bundle is a dict of profile sections keyed by profile keyword
     "<Class.Association>": {"type": "Association", "range": ..., "attrib": {...}}
     "<Class.enumAttr>":    {"type": "Enumeration", "range": ..., "values": [...]}
     "<EnumValue>":         {"type": "EnumerationValue", "namespace": ...}
+    "<ExternalValue>":     {"type": "ExternalValue", "namespace": ...}
+                            # a schema term no section defines, listed by reference data
+                            # (NC PropertyReference values); see below
     "<Datatype>":          {"type": "Primitive" | "CIMDatatype" | "Compound" | "ConstrainedPrimitive",
                             "xsd:type": ..., "namespace": ...}
                             # supporting definitions referenced by the entries above
@@ -156,6 +159,25 @@ for section in rdf_map.values():                             # every profile tag
         section["description"]["language"] = "fr"
 files = data.export_to_cimxml(rdf_map=rdf_map)   # <dcterms:description xml:lang="fr">…
 ```
+
+### References to schema terms (`ExternalValue`)
+
+The NC `*.PropertyReference` keys (ER, RA) reference a CIM property, not an object: their
+range is `PropertyReference` and the generator gives them `"value_prefix": ""`. The exporters
+look the VALUE name up as a schema name — in the file's profiles, then in any profile
+(`Equipment.inService` from SSI). Names that no profile defines get an `ExternalValue` entry
+in every section with such a key, from the EnergyReferenceData PropertyReference list in
+`rdfs/ENTSOE_ERD/`. A name already defined gets no stub, so no stub shadows a real entry.
+
+```json
+{
+  "GridStateAlteration.PropertyReference": {"type": "Association", "attrib": {"value_prefix": ""}},
+  "ACDCConverter.p": {"namespace": "https://cim.ucaiug.io/ns#", "type": "ExternalValue"}
+}
+```
+
+One property is listed once per CIM namespace (`cim16`, `cim17`, `cim`); the stub takes the
+first listed namespace the bundle binds.
 
 ## How Exporters Pick a Section
 

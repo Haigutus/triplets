@@ -807,10 +807,12 @@ def test_value_prefixes_namespace_or_named_association_only():
 
 @pytest.mark.parametrize("path", sorted((Path(triplets.__file__).parent / "export_schema").glob("*.json")),
                          ids=lambda path: path.stem)
-def test_bundled_schemas_need_no_value_prefix(path):
-    """The bundles list every enumeration value and give references an ID form: the N-Quads
-    terms do not change."""
-    assert iri.value_prefixes(iri.load_rdf_map(str(path))) == {}
+def test_bundled_schemas_value_prefix_only_on_property_references(path):
+    """The bundles list every enumeration value and give references an ID form, except the NC
+    PropertyReference keys: their values are CIM property names."""
+    expected = {f"{name}.PropertyReference": "" for name in
+                ("FunctionOutputVariable", "GridStateAlteration", "PinEquipment", "StaticPropertyRange")}
+    assert iri.value_prefixes(iri.load_rdf_map(str(path))) == (expected if "_NC_" in path.name else {})
 
 
 @pytest.mark.parametrize("key,value,kind,payload", PREFIX_VALUE_CASES)

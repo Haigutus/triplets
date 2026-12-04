@@ -114,6 +114,11 @@ cim_serializations = {
     }
 }
 
+# Association ranges whose values are schema terms (CIM property IRIs), not object IDs: value_prefix ""
+# makes the exporters look the name's namespace up, as for an enumeration value
+VOCABULARY_RANGES = {"PropertyReference"}
+
+
 def convert_profile(profile_data, serialization_version="552_ED2"):
 
     types = {**cgmes_data_types_map, **xsd_types_from_rdfs(profile_data)}
@@ -184,7 +189,7 @@ def convert_profile(profile_data, serialization_version="552_ED2"):
         if association_used == 'Yes':
             parameter_def["attrib"] = {
                 "attribute": resource_attribute,
-                "value_prefix": resource_prefix
+                "value_prefix": "" if split_iri(parameter_dict["range"])[1] in VOCABULARY_RANGES else resource_prefix
             }
 
             parameter_def["type"] = "Association"
@@ -470,13 +475,45 @@ BUNDLES = {
     "ENTSOE_NC_2.4.1":     dict(rdfs_dir="ENTSOE_NC_2.4.1",
                                 header="ENTSOE_NC_2.4.1/DatasetMetadata-AP-Voc-RDFS2020.rdf",
                                 exclude={"DatasetMetadata-AP-Voc-RDFS2020.rdf"},
+                                external_values="ENTSOE_ERD/PropertyReference_NCP_5.0.0.rdf",
                                 index=index_by_keyword),
     # DatasetMetadata class linkage via schema:domainIncludes (application-profiles-library#99, fixes #92)
     "ENTSOE_NC_2.5.0":     dict(rdfs_dir="ENTSOE_NC_2.5.0",
                                 header="ENTSOE_NC_2.5.0/DatasetMetadata-AP-Voc-RDFS2020.rdf",
                                 exclude={"DatasetMetadata-AP-Voc-RDFS2020.rdf"},
+                                external_values="ENTSOE_ERD/PropertyReference_NCP_5.1.0.rdf",
                                 index=index_by_keyword),
 }
+
+
+def external_values(path):
+    """name → namespaces, in file order: the schema term IRIs a reference-data collection lists
+    (``prov:hadMember``); one property is listed once per CIM namespace."""
+    found = {}
+    for value in load_all_to_dataframe(str(path)).query("KEY == 'hadMember'").VALUE:
+        namespace, name = split_iri(value)
+        found.setdefault(name, []).append(namespace)
+    return found
+
+
+def add_external_values(profiles, values):
+    """An ``ExternalValue`` entry, in every section with a vocabulary-range association, for each
+    value name the bundle defines nowhere — a name defined in any section is resolved from that
+    entry, and a stub would shadow it. Namespace: the first listed one the bundle binds."""
+    defined = {name for profile in profiles.values() for name in profile}
+    bound = {namespace for profile in profiles.values() for namespace in profile["ProfileNamespaceMap"].values()}
+    sections = [profile for profile in profiles.values()
+                if any(isinstance(entry, dict) and entry.get("type") == "Association"
+                       and split_iri(entry["range"])[1] in VOCABULARY_RANGES for entry in profile.values())]
+    for name, namespaces in values.items():
+        if name in defined:
+            continue
+        namespace = next((namespace for namespace in namespaces if namespace in bound), None)
+        if namespace is None:
+            namespace = namespaces[0]
+            logger.warning("External value %s: no listed namespace is bound in the bundle, using %s", name, namespace)
+        for profile in sections:
+            profile[name] = {"namespace": namespace, "type": "ExternalValue"}
 
 
 def build_bundle(name, spec, serialization_versions=("552_ED1", "552_ED2")):
@@ -496,6 +533,7 @@ def build_bundle(name, spec, serialization_versions=("552_ED1", "552_ED2")):
                   if Path(file).name not in spec.get("exclude", set())]
     data = load_all_to_dataframe(files_list)
     profile_iris = profile_version_iris(RDFS_ROOT / spec["rdfs_dir"] / "PROF")
+    values = external_values(RDFS_ROOT / spec["external_values"]) if "external_values" in spec else {}
 
     for serialization_version in serialization_versions:
 
@@ -517,6 +555,8 @@ def build_bundle(name, spec, serialization_versions=("552_ED1", "552_ED2")):
                  key not in profile["ProfileNamespaceMap"]})
 
             profile["ProfileMetadata"]["header"] = header_metadata
+
+        add_external_values(indexed_profiles, values)
 
         export_file_name = EXPORT_DIR / f"{name}_{serialization_version}.json"
 
