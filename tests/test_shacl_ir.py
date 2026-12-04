@@ -822,17 +822,20 @@ def test_dynamics_shapes_compile_xone():
 
 
 CGMES24_SHACL_DIR = Path("test_data/application-profiles-library-cgmes-v2-4/CGMES/Enhanced/SHACL")
-# DifferenceModel.forwardDifferences / reverseDifferences → Statements.* sequence paths
+# DifferenceModel.forwardDifferences / reverseDifferences → Statements.* sequence paths; the
+# DifferenceModel statements are blank nodes (sh:nodeKind sh:BlankNode)
 FILE_HEADER_SEQUENCE_PATHS = {f"http://iec.ch/TC57/61970-552/ModelDescription/Constraints#Statements.{name}: "
                               "unsupported sh:path form"
                               for name in ("subject-cardinality", "subject-datatype", "predicate-cardinality",
-                                           "predicate-datatype", "object-cardinality", "object-datatype")}
+                                           "predicate-datatype", "object-cardinality", "object-datatype")} | {
+    f"http://iec.ch/TC57/61970-552/ModelDescription/Constraints#DifferenceModel.{name}-datatype: "
+    "sh:nodeKind sh:BlankNode not evaluated" for name in ("preconditions", "forwardDifferences", "reverseDifferences")}
 
 
 @pytest.mark.skipif(not CGMES24_SHACL_DIR.exists(), reason="application-profiles-library-cgmes-v2-4 submodule not checked out")
 def test_cgmes24_enhanced_shapes_compile():
     """CGMES 2.4 Enhanced SHACL: every file compiles without unknown components and
-    loads in pyshacl; only the FileHeader sequence paths are skipped."""
+    loads in pyshacl; only the FileHeader sequence paths and blank-node kinds are skipped."""
     pyshacl = pytest.importorskip("pyshacl")
     import rdflib
     files = sorted(CGMES24_SHACL_DIR.glob("*.ttl"))

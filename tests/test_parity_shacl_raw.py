@@ -12,7 +12,7 @@ Key: (ID, KEY, VALUE, component, SEVERITY, SOURCE_SHAPE); MESSAGE is the matrix'
 An ours-only row fails. A pyshacl-only row fails unless the run metadata declares it:
 its sh:sourceShape is a skipped_shapes id (for a skipped component of the shape, only
 that component's rows), or its component is a skipped_components entry.
-Known divergences are strict xfails: the matrix XFAIL for polars, and UNLISTED.
+Known divergences are strict xfails: the matrix XFAIL for polars.
 Runtime deactivated_shapes are dropped: both sides run the graph's declared set.
 
 Real data: each CGMES 3.0 Equipment-AP shape file on small relicapgrid EQ instances.
@@ -48,11 +48,8 @@ UUID = "urn:uuid:"
 
 # the matrix's polars divergences
 EXPECTED = {case: reason for (case, engine), reason in XFAIL.items() if engine == "polars"}
-# a skip no run metadata names: sh:BlankNodeOrIRI is only debug-logged
-UNLISTED = {"nodeKind_blank_or_iri": "#180 sh:nodeKind sh:BlankNodeOrIRI not evaluated and no skipped_shapes entry"}
-EXPECTED |= UNLISTED
 # skipped_shapes reasons that name one component of a shape otherwise evaluated
-PART = re.compile(r"(?:node-level (sh:\w+)|(sh:node) target|(sh:(?:and|or|xone|not)) member|(sh:(?:min|max)(?:In|Ex)clusive) )")
+PART = re.compile(r"(?:node-level (sh:\w+)|(sh:node) target|(sh:(?:and|or|xone|not)) member|(sh:(?:(?:min|max)(?:In|Ex)clusive|nodeKind)) )")
 
 CGMES_3 = Path("test_data/CGMES-AP/CGMES")
 RELICAPGRID = Path("test_data/relicapgrid/Instance")
