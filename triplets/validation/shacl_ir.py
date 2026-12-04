@@ -461,8 +461,9 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     shapes report their own findings on the value nodes (§4.7.2).
     A component of NODE_LEVEL without a path judges the focus node itself, in the
     term kind ``focus_kind`` gives it. *unknown_focus*: the rows cannot tell that
-    kind — a literal sh:targetNode, a SPARQL target, or the value nodes of an
-    enclosing shape's path (below its sh:node or sh:property) — so it is skipped.
+    kind — a literal sh:targetNode, a SPARQL target, the value nodes of an
+    enclosing shape's path (below its sh:node or sh:property), or a sh:property
+    value without sh:path — so it is skipped.
     """
     if str(shape_uri) in visited:
         logger.warning("shape reference cycle at %s — constraint dropped", shape_uri)
@@ -546,7 +547,9 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     # shape with a path runs them on its value nodes (see *judged*)
     own = _closed_rows(graph, SH, shape_uri, meta)
     for property_shape in graph.objects(shape_uri, SH.property):
-        own.extend(_shape_rows(graph, SH, property_shape, parent=meta, **walk))
+        # a property shape without sh:path is ill-formed (pyshacl refuses it): its own
+        # value constraints have no value nodes to judge
+        own.extend(_shape_rows(graph, SH, property_shape, parent=meta, **{**walk, "unknown_focus": True}))
     if path is None:
         rows.extend(own)
     elif own:
