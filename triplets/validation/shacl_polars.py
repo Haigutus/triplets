@@ -23,21 +23,18 @@ new data.
 Note: sh:pattern runs on Rust regex (no lookarounds). The ENTSO-E profiles
 use plain character-class patterns; exotic patterns belong to pyshacl.
 """
-import logging
-
 import pandas
 import polars
 
 from .._header import without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
-from .shacl_ir import holds_names, member_values, path_kind, path_prefix, split_rules, FALLBACK_COMPONENTS  # noqa: F401 — re-exported
-from ..iri import (CIM_NS, REFERENCE_LIKE, TYPE_KEY, iri_polars, namespaces, node_kind, prefixes, rdf_map_entries,
-                   value_prefixes, value_types)
+from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values,  # noqa: F401 — re-exported
+                       path_kind, path_prefix, split_rules, value_node_kind, FALLBACK_COMPONENTS)
+from ..iri import (CIM_NS, REFERENCE_LIKE, TYPE_KEY, iri_polars, namespaces, prefixes, rdf_map_entries, value_prefixes,
+                   value_types)
 from . import shacl_pandas, value_space
 from .value_space import datatype_patterns
-
-logger = logging.getLogger(__name__)
 
 _COLUMNS = ("ID", "KEY", "VALUE", "INSTANCE_ID")
 
@@ -138,7 +135,10 @@ class _Context:
         return self._focus(rule)[1]
 
     def path_rows(self, rule):
-        """The rule's path as a lazy (FOCUS, PATH_VALUE) plan, restricted to the rule's focus."""
+        """The rule's path as a lazy (FOCUS, PATH_VALUE) plan, restricted to the rule's focus;
+        without a path the value node is the focus node."""
+        if rule.path is None:
+            return self.focus_frame(rule).with_columns(polars.col("FOCUS").alias("PATH_VALUE"))
         rows = self.base.filter(polars.col("KEY") == rule.path)
         ids = self.focus_ids_in(rule)
         if rule.inverse:
@@ -204,7 +204,7 @@ def _max_count(context, rule):
 def _datatype(context, rule):
     """Two-level lexical check in one plan; VIOLATION_TYPE/SEVERITY/MESSAGE are
     conditional columns (invalid form → sh:datatype, narrower form → Warning)."""
-    spec = datatype_patterns(rule.params, context.lexical)
+    spec = datatype_spec(rule, context.value_types, context.lexical)
     if spec is None:
         return None
     valid_pattern, warn_pattern = spec
@@ -217,7 +217,7 @@ def _datatype(context, rule):
             .filter(polars.col("_invalid") | polars.col("_warned"))
             .select(
                 polars.col("FOCUS").alias("ID"),
-                polars.lit(rule.path).alias("KEY"),
+                polars.lit(rule.path, dtype=polars.Utf8).alias("KEY"),
                 polars.col("PATH_VALUE").alias("VALUE"),
                 polars.when(polars.col("_invalid")).then(polars.lit("sh:datatype"))
                       .otherwise(polars.lit("triplets:lexicalForm")).alias("VIOLATION_TYPE"),
@@ -302,7 +302,7 @@ def _has_value(context, rule):
               .filter(polars.col("PATH_VALUE") == _members(context, rule, [rule.params])[1][0])
               .select("FOCUS"))
     plan = context.focus_frame(rule).join(having, on="FOCUS", how="anti")
-    return _emit(plan, rule, f"{rule.path} does not have required value '{rule.params}'", value=False)
+    return _emit(plan, rule, has_value_message(rule), value=False)
 
 
 def _class(context, rule):
@@ -327,18 +327,8 @@ def _schema_missing(context, rule):
     return _emit(plan, rule, "referenced object not found in the data")
 
 
-def _value_kind(context, rule):
-    """The node kind ("iri" / "literal") of all the rule's value nodes when the
-    schema decides it, else None; via_type value nodes are the referenced
-    objects' types — always IRIs."""
-    return "iri" if getattr(rule, "via_type", False) else node_kind(rule.path, context.value_types)
-
-
 def _node_kind(context, rule):
-    if rule.params not in ("IRI", "Literal"):
-        logger.debug("sh:nodeKind %s not checkable on triplets — skipped (%s)", rule.params, rule.shape_id)
-        return None
-    kind = _value_kind(context, rule)
+    kind = value_node_kind(rule, context.value_types)
     if kind is not None:                     # schema decides for the whole path
         if (kind == "iri") == (rule.params == "IRI"):
             return None                      # every value conforms — no plan at all
@@ -563,11 +553,7 @@ def _batch_node_kind(context, rules):
     message = lambda r: f"value is not of node kind sh:{r.params}"   # noqa: E731
     always, heuristic = [], []
     for rule in rules:
-        if rule.params not in ("IRI", "Literal"):
-            logger.debug("sh:nodeKind %s not checkable on triplets — skipped (%s)",
-                         rule.params, rule.shape_id)
-            continue
-        kind = _value_kind(context, rule)
+        kind = value_node_kind(rule, context.value_types)
         if kind is not None:                 # schema decides for the whole path
             if (kind == "iri") == (rule.params == "IRI"):
                 continue                     # every value conforms — no plan at all
@@ -649,9 +635,10 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                        compiled.count_elements)
     batched, plans = {}, []
     for rule in vectorized:
-        # batching joins on class membership — the other targets take the per-rule path
-        # (nor an inverse path over names: its focus is the IRI a VALUE stands for)
-        if (rule.component in BATCH_BUILDERS and getattr(rule, "target_by", "Type") == "Type"
+        # batching joins on class membership and KEY — the other targets take the per-rule
+        # path, as do a rule without a path (its value node is the focus) and an inverse
+        # path over names (its focus is the IRI a VALUE stands for)
+        if (rule.component in BATCH_BUILDERS and getattr(rule, "target_by", "Type") == "Type" and rule.path is not None
                 and not (rule.inverse and holds_names(rule.path, context.value_types))):
             batched.setdefault(rule.component, []).append(rule)
         elif (plan := PLAN_BUILDERS[rule.component](context, rule)) is not None:

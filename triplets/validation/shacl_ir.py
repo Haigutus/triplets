@@ -34,8 +34,8 @@ import pandas
 
 from .._caches import register_cache
 from ..iri import (CLASS, ENUM, LITERAL, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value, is_iri, local_id,
-                   local_key, local_value, split_iri, value_kind)
-from .value_space import bound_space, pair_params
+                   local_key, local_value, node_kind, split_iri, value_kind)
+from .value_space import bound_space, datatype_patterns, pair_params
 
 logger = logging.getLogger(__name__)
 
@@ -392,7 +392,9 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
     for shape in graph.subjects(rdflib.RDF.type, SH.NodeShape):
         for term, target_by, name in targets:
             for target in graph.objects(shape, term):
-                rows.extend(_shape_rows(graph, SH, shape, name(target), target_by=target_by, skipped=skipped))
+                # a literal sh:targetNode reads like an ID: the rows cannot tell its term kind
+                rows.extend(_shape_rows(graph, SH, shape, name(target), target_by=target_by, skipped=skipped,
+                                        unknown_focus=_literal(target)))
         # sh:select makes a SPARQL target whatever the declared type (pyshacl's rule)
         for target in graph.objects(shape, SH.target):
             select = graph.value(target, SH.select)
@@ -401,8 +403,9 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
                                "use engine=\"pyshacl\"", shape)
                 skipped.add(((str(shape),), f"{shape}: sh:target not walked (no sh:select)", None))
                 continue
+            # a SPARQL target projects nodes and literals alike
             rows.extend(_shape_rows(graph, SH, shape, _prefixes(graph, SH, target) + str(select),
-                                    target_by="SPARQL", skipped=skipped))
+                                    target_by="SPARQL", skipped=skipped, unknown_focus=True))
     # pyshacl (advanced=True) applies SPARQLRule inference; the IR does not
     skipped |= {((str(subject),), f"{subject}: sh:rule not applied", None) for subject, _ in graph.subject_objects(SH.rule)}
     # a malformed shape the walk never reaches still makes pyshacl refuse the whole graph
@@ -436,7 +439,7 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
 
 
 def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=None,
-                target_by="Type", value_path=None, skipped=None, shapes=(), judged=False):
+                target_by="Type", value_path=None, skipped=None, shapes=(), judged=False, unknown_focus=False):
     """One shape → IR rows (one per constraint component present): the targeted
     NodeShape, each of its property shapes, a shape referenced through sh:node,
     a member of sh:or / sh:and / sh:xone / sh:not — one walker for all of them.
@@ -456,6 +459,11 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     one sh:node row per value node (SHACL §4.7.1); reached from the targeted
     NodeShape through sh:property only, it is a sh:property row whose property
     shapes report their own findings on the value nodes (§4.7.2).
+    A component of NODE_LEVEL without a path judges the focus node itself, in the
+    term kind ``focus_kind`` gives it. *unknown_focus*: the rows cannot tell that
+    kind — a literal sh:targetNode, a SPARQL target, the value nodes of an
+    enclosing shape's path (below its sh:node or sh:property), or a sh:property
+    value without sh:path — so it is skipped.
     """
     if str(shape_uri) in visited:
         logger.warning("shape reference cycle at %s — constraint dropped", shape_uri)
@@ -488,14 +496,13 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
         meta["name"] = meta["name"] or parent["name"]
         meta["description"] = meta["description"] or parent["description"]
     walk = {"target_on": target_on, "visited": visited, "target_by": target_by, "skipped": skipped,
-            "shapes": meta["shapes"], "judged": judged}
+            "shapes": meta["shapes"], "judged": judged, "unknown_focus": unknown_focus or path is not None}
     rows = []
 
     # each value of a parameter is a constraint of its own (SHACL §4.1)
     for term, component, transform in _components(SH, shape_uri):
         for value in sorted(graph.objects(shape_uri, term), key=str):
-            if path is None:
-                # on a node shape it judges the focus node itself, which no engine reads
+            if path is None and (component not in NODE_LEVEL or unknown_focus):
                 skipped.add((meta["shapes"], f"{shape_uri}: node-level {component} not evaluated", None))
             elif (params := transform(graph, value)) is None:
                 # valid SHACL the engines cannot compare with (a string or xsd:time bound); pyshacl evaluates it
@@ -540,7 +547,9 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     # shape with a path runs them on its value nodes (see *judged*)
     own = _closed_rows(graph, SH, shape_uri, meta)
     for property_shape in graph.objects(shape_uri, SH.property):
-        own.extend(_shape_rows(graph, SH, property_shape, parent=meta, **walk))
+        # a property shape without sh:path is ill-formed (pyshacl refuses it): its own
+        # value constraints have no value nodes to judge
+        own.extend(_shape_rows(graph, SH, property_shape, parent=meta, **{**walk, "unknown_focus": True}))
     if path is None:
         rows.extend(own)
     elif own:
@@ -752,7 +761,8 @@ def _components(SH, shape):
         (SH.pattern, "sh:pattern", lambda g, v: _regex(v, g.value(shape, SH.flags))),
         (SH.minLength, "sh:minLength", lambda g, v: int(v)),
         (SH.maxLength, "sh:maxLength", lambda g, v: int(v)),
-        (SH.nodeKind, "sh:nodeKind", lambda g, v: split_iri(v)[1]),
+        # triplets hold no blank nodes: sh:BlankNode and the *Or* kinds are not evaluated
+        (SH.nodeKind, "sh:nodeKind", lambda g, v: split_iri(v)[1] if split_iri(v)[1] in ("IRI", "Literal") else None),
         (SH.hasValue, "sh:hasValue", lambda g, v: _value(v)),
         (SH["in"], "sh:in", lambda g, v: _rdf_list(g, v, _value)),
         (SH.equals, "sh:equals", lambda g, v: local_key(v)),
@@ -761,6 +771,12 @@ def _components(SH, shape):
         (SH.lessThan, "sh:lessThan", lambda g, v: pair_params(local_key(v), g.value(shape, SH.datatype))),
         (SH.lessThanOrEquals, "sh:lessThanOrEquals", lambda g, v: pair_params(local_key(v), g.value(shape, SH.datatype))),
     ]
+
+
+# components that judge each value node on its own: on a shape without a path the value
+# node is the focus node (SHACL §2.3.2); the counts and the property pairs need a path
+NODE_LEVEL = {"sh:datatype", "sh:class", "sh:minInclusive", "sh:maxInclusive", "sh:minExclusive", "sh:maxExclusive",
+              "sh:pattern", "sh:minLength", "sh:maxLength", "sh:nodeKind", "sh:hasValue", "sh:in"}
 
 
 def _bound(value):
@@ -866,10 +882,30 @@ def is_literal(member):
     return type(member).__name__ == "Literal"
 
 
+def focus_kind(rule, value_types):
+    """The :data:`~triplets.iri.TERM_KINDS` kind of *rule*'s focus nodes in the form the
+    engines' ``focus`` gives them: a ``sh:targetObjectsOf`` VALUE that is not a name
+    (``holds_names``) of its KEY's kind, any other focus a ``reference`` — an ID, or the
+    IRI a name stands for. A literal sh:targetNode and a SPARQL target give no rule
+    without a path (``_shape_rows`` *unknown_focus*)."""
+    if rule.target_by == "VALUE" and not holds_names(rule.target_on, value_types):
+        return value_types.get(rule.target_on)
+    return REFERENCE
+
+
+def has_value_message(rule):
+    """The engines' default sh:hasValue message: the path lacks the value, the focus node
+    of a rule without a path is not it."""
+    return f"{rule.path} does not have required value '{rule.params}'" if rule.path else f"node is not '{rule.params}'"
+
+
 def path_kind(rule, value_types):
     """The :data:`~triplets.iri.TERM_KINDS` kind of *rule*'s value nodes: ``class`` on a
     ``( association rdf:type )`` path and under ``rdf:type``, ``reference`` on an inverse
-    path (the subjects), else the KEY's schema entry type; None for a KEY the schema lacks."""
+    path (the subjects), else the KEY's schema entry type; None for a KEY the schema lacks.
+    Without a path the value node is the focus node (``focus_kind``)."""
+    if rule.path is None:
+        return focus_kind(rule, value_types)
     if getattr(rule, "via_type", False) or (rule.path == TYPE_KEY and not rule.inverse):
         return CLASS
     if rule.inverse:
@@ -879,10 +915,38 @@ def path_kind(rule, value_types):
 
 def path_prefix(rule, value_prefixes):
     """The ``iri.value_prefixes`` entry of *rule*'s KEY when its value nodes are that KEY's
-    values (not on an inverse or ``rdf:type`` path); None otherwise."""
+    values (not on an inverse or ``rdf:type`` path); without a path, that of a
+    ``sh:targetObjectsOf`` KEY (the IRI of a name passes it unchanged); None otherwise."""
+    if rule.path is None:
+        return value_prefixes.get(rule.target_on) if rule.target_by == "VALUE" else None
     if getattr(rule, "via_type", False) or rule.inverse or rule.path == TYPE_KEY:
         return None
     return value_prefixes.get(rule.path)
+
+
+def value_node_kind(rule, value_types):
+    """sh:nodeKind: ``"iri"`` or ``"literal"`` for every value node of *rule* when the schema
+    decides it, else None (the value form decides): the types on a ``( association
+    rdf:type )`` path are IRIs, the focus node of a rule without a path takes ``path_kind``,
+    any other path the KEY's :func:`~triplets.iri.node_kind`."""
+    if getattr(rule, "via_type", False):
+        return "iri"
+    if rule.path is None:
+        kind = path_kind(rule, value_types)
+        return None if kind is None else LITERAL if kind == LITERAL else "iri"
+    return node_kind(rule.path, value_types)
+
+
+NO_TEXT = "a^"   # a pattern no text matches, in Python re, Rust regex and RE2 alike
+
+
+def datatype_spec(rule, value_types, lexical=True):
+    """sh:datatype's :func:`~triplets.validation.value_space.datatype_patterns` for *rule*;
+    on IRI focus nodes of a rule without a path (``value_node_kind``) a valid pattern no
+    text matches — an IRI is no literal, no datatype holds for it."""
+    if rule.path is None and value_node_kind(rule, value_types) == "iri":
+        return NO_TEXT, None
+    return datatype_patterns(rule.params, lexical)
 
 
 def member_values(members, kind, namespaces, undefined_namespace, value_prefix=None):
