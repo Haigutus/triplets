@@ -23,22 +23,18 @@ new data.
 Note: sh:pattern runs on Rust regex (no lookarounds). The ENTSO-E profiles
 use plain character-class patterns; exotic patterns belong to pyshacl.
 """
-import logging
-
 import pandas
 import polars
 
 from .._header import without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
-from .shacl_ir import (datatype_spec, holds_names, member_values, path_kind, path_prefix, split_rules,  # noqa: F401 — re-exported
-                       value_node_kind, FALLBACK_COMPONENTS)
+from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values,  # noqa: F401 — re-exported
+                       path_kind, path_prefix, split_rules, value_node_kind, FALLBACK_COMPONENTS)
 from ..iri import (CIM_NS, REFERENCE_LIKE, TYPE_KEY, iri_polars, namespaces, prefixes, rdf_map_entries, value_prefixes,
                    value_types)
 from . import shacl_pandas, value_space
 from .value_space import datatype_patterns
-
-logger = logging.getLogger(__name__)
 
 _COLUMNS = ("ID", "KEY", "VALUE", "INSTANCE_ID")
 
@@ -306,7 +302,7 @@ def _has_value(context, rule):
               .filter(polars.col("PATH_VALUE") == _members(context, rule, [rule.params])[1][0])
               .select("FOCUS"))
     plan = context.focus_frame(rule).join(having, on="FOCUS", how="anti")
-    return _emit(plan, rule, f"{rule.path} does not have required value '{rule.params}'", value=False)
+    return _emit(plan, rule, has_value_message(rule), value=False)
 
 
 def _class(context, rule):
@@ -332,9 +328,6 @@ def _schema_missing(context, rule):
 
 
 def _node_kind(context, rule):
-    if rule.params not in ("IRI", "Literal"):
-        logger.debug("sh:nodeKind %s not checkable on triplets — skipped (%s)", rule.params, rule.shape_id)
-        return None
     kind = value_node_kind(rule, context.value_types)
     if kind is not None:                     # schema decides for the whole path
         if (kind == "iri") == (rule.params == "IRI"):
@@ -560,10 +553,6 @@ def _batch_node_kind(context, rules):
     message = lambda r: f"value is not of node kind sh:{r.params}"   # noqa: E731
     always, heuristic = [], []
     for rule in rules:
-        if rule.params not in ("IRI", "Literal"):
-            logger.debug("sh:nodeKind %s not checkable on triplets — skipped (%s)",
-                         rule.params, rule.shape_id)
-            continue
         kind = value_node_kind(rule, context.value_types)
         if kind is not None:                 # schema decides for the whole path
             if (kind == "iri") == (rule.params == "IRI"):

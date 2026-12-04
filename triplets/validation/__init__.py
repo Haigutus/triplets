@@ -226,8 +226,13 @@ def _run(data, compiled, engine_name, engine_mod, rdf_map, data_scope, lexical=T
                                            ancestors=ancestors)
         violations = pandas.concat([violations, supplement], ignore_index=True)
     # a value node without a path that is the focus node is held in ID alone, as the
-    # report reader takes pyshacl's echo of it (shacl_report)
-    violations.loc[violations["KEY"].isna() & (violations["VALUE"] == violations["ID"]), "VALUE"] = None
+    # report reader takes pyshacl's echo of it (shacl_report); a sh:sparql literal of the
+    # focus ID's text is another term
+    echo = violations["KEY"].isna() & (violations["VALUE"] == violations["ID"])
+    if "VALUE_KIND" in violations.columns:
+        echo &= violations["VALUE_KIND"] != LITERAL
+    if echo.any():
+        violations["VALUE"] = violations["VALUE"].astype(object).where(~echo, None)
     # identical findings once: a property shape on a parent and a child node shape
     # both reach a subclass instance, the same triple sits in two instance files,
     # the lexical supplement repeats pyshacl (in its own words). The solutions of a

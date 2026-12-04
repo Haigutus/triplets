@@ -54,7 +54,7 @@ from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, iri_pandas, name_kind, namespaces, prefixes,
                    rdf_map_entries, split_iri, value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
-from .shacl_ir import MESSAGE_VARIABLE, datatype_spec, holds_names, member_values, path_kind, path_prefix, value_node_kind
+from .shacl_ir import MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, member_values, path_kind, path_prefix, value_node_kind
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from . import value_space
 
@@ -368,7 +368,7 @@ def _has_value(context, rule):
     value = _members(context, rule, [rule.params])[1][0]
     having = rows.loc[rows["PATH_VALUE"].astype(str) == value, "FOCUS"]
     missing = pandas.Index(context.focus(rule)).difference(having)
-    return _frame(rule, missing, None, f"{rule.path} does not have required value '{rule.params}'")
+    return _frame(rule, missing, None, has_value_message(rule))
 
 
 def _class(context, rule):
@@ -402,11 +402,8 @@ def _node_kind(context, rule):
     """sh:nodeKind — triplets store term kinds nowhere, so kind is decided like the
     N-Quads exporter decides it: by the schema when rdf_map names the path (a
     datatype key is Literal even when its values look like UUIDs — e.g.
-    IdentifiedObject.mRID; an enum key is IRI), by value form otherwise."""
-    if rule.params not in ("IRI", "Literal"):  # BlankNode & *Or* combinations — not expressible
-        logger.debug("sh:nodeKind %s not checkable on triplets — skipped (%s)", rule.params, rule.shape_id)
-        return _empty()
-
+    IdentifiedObject.mRID; an enum key is IRI), by value form otherwise. sh:IRI and
+    sh:Literal only: the compile skips the blank-node kinds."""
     rows = context.path_rows(rule)
     kind = value_node_kind(rule, context.value_types)
     if kind is not None:

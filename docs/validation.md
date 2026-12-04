@@ -234,7 +234,8 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   closed shape; pyshacl reports it unless the shape lists `rdf:type` in
   `sh:ignoredProperties`. A deliberate divergence.
 - `sh:nodeKind` BlankNode(+combo) cases are intentionally not implemented in
-  the vectorized engines (triplets data has no blank nodes).
+  the vectorized engines (triplets data has no blank nodes); each is named in
+  `skipped_shapes` (`<shape>: sh:nodeKind sh:BlankNode not evaluated`).
 - `sh:nodeKind` follows the export schema: an Association / Enumeration path is
   IRI and an Attribute path Literal, whatever the text. For a KEY the schema does
   not declare (or without `rdf_map`) the vectorized engines guess from the text
@@ -408,11 +409,11 @@ in the form the target gives it: an ID, the IRI a class or enumeration name
 stands for, or a literal VALUE of a `sh:targetObjectsOf` attribute. Its finding
 has no KEY and no VALUE (the focus is the ID). An IRI focus fails every
 `sh:datatype`; `sh:pattern` and the lengths read its ID's text, as on a
-reference path. Below a
-property shape's `sh:node` the focus nodes are that path's values: a value
-constraint there is not evaluated and is named in `skipped_shapes`, as are the
-counts and property pairs (`sh:equals`, `sh:disjoint`, `sh:lessThan*`) on a node
-shape. A `sh:node` row whose target has nothing left but skipped parts would conform on
+reference path. A value constraint is not evaluated, and is named in
+`skipped_shapes`, where the rows cannot tell the focus node's term kind: on a
+literal `sh:targetNode`, on a SPARQL target, and below a property shape's
+`sh:node` (the focus nodes are that path's values). So are the counts and
+property pairs (`sh:equals`, `sh:disjoint`, `sh:lessThan*`) on a node shape. A `sh:node` row whose target has nothing left but skipped parts would conform on
 every node: it is dropped and named the same way (`<shape>: sh:node target
 <target> not evaluated`).
 
@@ -665,7 +666,7 @@ one — and the result is the same however the runs are grouped:
 | `node_shapes` / `constraints` | count of NodeShapes not switched off / distinct constraints of the run's rule set (IR rows that differ only in lineage count once) |
 | `profiles` | the section keys the run used, a list (None = root entries, or no rdf_map) |
 | `inheritance` | whether class inheritance was applied — `validate_shacl`: an rdf_map scope with classes and `inheritance=True`; `validate_schema_references`: the `inheritance` flag |
-| `skipped_shapes` | what THIS run did not evaluate as written: keys whose datatype differs between the merged profiles (every engine); shapes reached only through a `sh:target` without `sh:select`, `sh:rule` shapes (not applied), inexpressible `sh:path` forms (a listed property shape's sibling constraints on the same NodeShape may still have run), range constraints whose bound is in no value space, logical operators over a member the IR cannot express and `sh:node` rows whose target has nothing left but skipped parts; malformed shapes (the compile's load checks), each with the reason — for `engine="pyshacl"` (spec-complete) only the malformed shapes' entries and the operator / `sh:node` rows dropped over them; a shape switched off takes its entries along; association ranges no given profile defines (`validate_schema_references`) |
+| `skipped_shapes` | what THIS run did not evaluate as written: keys whose datatype differs between the merged profiles (every engine); shapes reached only through a `sh:target` without `sh:select`, `sh:rule` shapes (not applied), inexpressible `sh:path` forms (a listed property shape's sibling constraints on the same NodeShape may still have run), range constraints whose bound is in no value space, the blank-node `sh:nodeKind` kinds, node-level value constraints on a focus of unknown term kind or below a property shape's `sh:node`, logical operators over a member the IR cannot express and `sh:node` rows whose target has nothing left but skipped parts; malformed shapes (the compile's load checks), each with the reason — for `engine="pyshacl"` (spec-complete) only the malformed shapes' entries and the operator / `sh:node` rows dropped over them; a shape switched off takes its entries along; association ranges no given profile defines (`validate_schema_references`) |
 | `aborted` | True when `abort_on_first` met a Violation; the report may then be partial |
 | `relaxed_constraints` | checks the profile merge loosened: cardinality relaxed, enumeration values united (every engine) |
 | `skipped_components` | constraint components the engine neither vectorizes nor delegates, and the terms the IR keeps as unimplemented rows (`sh:qualifiedValueShape`, …) |
