@@ -25,13 +25,13 @@ import logging
 import pandas
 
 from .._engine_detect import flavor
-from .shacl_ir import holds_names, member_values, path_kind, path_prefix, split_rules, FALLBACK_COMPONENTS
+from .shacl_ir import (datatype_spec, holds_names, member_values, path_kind, path_prefix, split_rules, value_node_kind,
+                       FALLBACK_COMPONENTS)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from ..iri import (CIM_NS, DISTRIBUTION_KEYS, METADATA_TYPES, REFERENCE_LIKE, TYPE_KEY, iri_duckdb, iri_pandas, namespaces,
-                   node_kind, prefixes, rdf_map_entries, value_prefixes, value_types)
+                   prefixes, rdf_map_entries, value_prefixes, value_types)
 from . import shacl_pandas, value_space
-from .value_space import datatype_patterns
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,10 @@ def _rows_sql(rule, table, context):
     """The rule's path as (FOCUS, PV) rows — inverse- and via_type-aware, like
     the other engines (via_type: PV = the referenced object's type; a target
     without a Type row yields no value node, hence the inner join; under an inverse
-    path a class or enumeration VALUE is the IRI it stands for, ``_shacl_names``)."""
+    path a class or enumeration VALUE is the IRI it stands for, ``_shacl_names``); without
+    a path the value node is the focus node."""
+    if rule.path is None:
+        return f"SELECT ID AS FOCUS, ID AS PV FROM ({_focus_sql(rule, table, context)})", [rule.target_on]
     if rule.inverse and holds_names(rule.path, context.value_types):
         sql = (f"SELECT n.IRI AS FOCUS, t.ID AS PV FROM {table} t JOIN _shacl_names n ON n.KEY = t.KEY AND n.VALUE = t.VALUE "
                f"WHERE t.KEY = ? AND n.IRI IN ({_focus_sql(rule, table, context)})")
@@ -119,7 +122,7 @@ def _max_count(rule, table, context):
 
 def _datatype(rule, table, context):
     """Two-level lexical check (same deviation as the other vectorized engines)."""
-    spec = datatype_patterns(rule.params, context.lexical)
+    spec = datatype_spec(rule, context.value_types, context.lexical)
     if spec is None:
         return None
     valid_pattern, warn_pattern = spec
@@ -247,8 +250,7 @@ def _node_kind(rule, table, context):
         logger.debug("sh:nodeKind %s not checkable on triplets — skipped (%s)", rule.params, rule.shape_id)
         return None
     rows, rows_params = _rows_sql(rule, table, context)
-    # via_type value nodes are the referenced objects' types — always IRIs
-    kind = "iri" if getattr(rule, "via_type", False) else node_kind(rule.path, context.value_types)
+    kind = value_node_kind(rule, context.value_types)
     if kind is not None:                                 # schema decides for the whole path
         if (kind == "iri") == (rule.params == "IRI"):
             return None                                  # every value conforms — no query

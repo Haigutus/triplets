@@ -34,8 +34,8 @@ import pandas
 
 from .._caches import register_cache
 from ..iri import (CLASS, ENUM, LITERAL, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value, is_iri, local_id,
-                   local_key, local_value, split_iri, value_kind)
-from .value_space import bound_space, pair_params
+                   local_key, local_value, node_kind, split_iri, value_kind)
+from .value_space import bound_space, datatype_patterns, pair_params
 
 logger = logging.getLogger(__name__)
 
@@ -436,7 +436,7 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
 
 
 def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=None,
-                target_by="Type", value_path=None, skipped=None, shapes=(), judged=False):
+                target_by="Type", value_path=None, skipped=None, shapes=(), judged=False, of_values=False):
     """One shape → IR rows (one per constraint component present): the targeted
     NodeShape, each of its property shapes, a shape referenced through sh:node,
     a member of sh:or / sh:and / sh:xone / sh:not — one walker for all of them.
@@ -456,6 +456,10 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     one sh:node row per value node (SHACL §4.7.1); reached from the targeted
     NodeShape through sh:property only, it is a sh:property row whose property
     shapes report their own findings on the value nodes (§4.7.2).
+    *of_values*: the focus nodes are the value nodes of an enclosing shape's path
+    (below its sh:node or sh:property). A component of NODE_LEVEL without a path
+    judges the focus node itself, through the target (the engines' ``focus``); under
+    *of_values* the rows do not carry that path's VALUE form, so it is skipped.
     """
     if str(shape_uri) in visited:
         logger.warning("shape reference cycle at %s — constraint dropped", shape_uri)
@@ -488,14 +492,13 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
         meta["name"] = meta["name"] or parent["name"]
         meta["description"] = meta["description"] or parent["description"]
     walk = {"target_on": target_on, "visited": visited, "target_by": target_by, "skipped": skipped,
-            "shapes": meta["shapes"], "judged": judged}
+            "shapes": meta["shapes"], "judged": judged, "of_values": of_values or path is not None}
     rows = []
 
     # each value of a parameter is a constraint of its own (SHACL §4.1)
     for term, component, transform in _components(SH, shape_uri):
         for value in sorted(graph.objects(shape_uri, term), key=str):
-            if path is None:
-                # on a node shape it judges the focus node itself, which no engine reads
+            if path is None and (component not in NODE_LEVEL or of_values):
                 skipped.add((meta["shapes"], f"{shape_uri}: node-level {component} not evaluated", None))
             elif (params := transform(graph, value)) is None:
                 # valid SHACL the engines cannot compare with (a string or xsd:time bound); pyshacl evaluates it
@@ -763,6 +766,12 @@ def _components(SH, shape):
     ]
 
 
+# components that judge each value node on its own: on a shape without a path the value
+# node is the focus node (SHACL §2.3.2); the counts and the property pairs need a path
+NODE_LEVEL = {"sh:datatype", "sh:class", "sh:minInclusive", "sh:maxInclusive", "sh:minExclusive", "sh:maxExclusive",
+              "sh:pattern", "sh:minLength", "sh:maxLength", "sh:nodeKind", "sh:hasValue", "sh:in"}
+
+
 def _bound(value):
     """A range bound as the engines compare it: the float of a number, the (space,
     lexical form) pair of a date or dateTime, else None — a string, an xsd:time or
@@ -869,7 +878,13 @@ def is_literal(member):
 def path_kind(rule, value_types):
     """The :data:`~triplets.iri.TERM_KINDS` kind of *rule*'s value nodes: ``class`` on a
     ``( association rdf:type )`` path and under ``rdf:type``, ``reference`` on an inverse
-    path (the subjects), else the KEY's schema entry type; None for a KEY the schema lacks."""
+    path (the subjects), else the KEY's schema entry type; None for a KEY the schema lacks.
+    Without a path the value node is the focus node, in the form the engines' ``focus``
+    gives it: a ``sh:targetObjectsOf`` VALUE that is not a name (``holds_names``) of its
+    KEY's kind, any other focus a ``reference`` — an ID, or the IRI a name stands for."""
+    if rule.path is None:
+        values = rule.target_by == "VALUE" and not holds_names(rule.target_on, value_types)
+        return value_types.get(rule.target_on) if values else REFERENCE
     if getattr(rule, "via_type", False) or (rule.path == TYPE_KEY and not rule.inverse):
         return CLASS
     if rule.inverse:
@@ -879,10 +894,38 @@ def path_kind(rule, value_types):
 
 def path_prefix(rule, value_prefixes):
     """The ``iri.value_prefixes`` entry of *rule*'s KEY when its value nodes are that KEY's
-    values (not on an inverse or ``rdf:type`` path); None otherwise."""
+    values (not on an inverse or ``rdf:type`` path); without a path, that of a
+    ``sh:targetObjectsOf`` KEY (the IRI of a name passes it unchanged); None otherwise."""
+    if rule.path is None:
+        return value_prefixes.get(rule.target_on) if rule.target_by == "VALUE" else None
     if getattr(rule, "via_type", False) or rule.inverse or rule.path == TYPE_KEY:
         return None
     return value_prefixes.get(rule.path)
+
+
+def value_node_kind(rule, value_types):
+    """sh:nodeKind: ``"iri"`` or ``"literal"`` for every value node of *rule* when the schema
+    decides it, else None (the value form decides): the types on a ``( association
+    rdf:type )`` path are IRIs, the focus node of a rule without a path takes ``path_kind``,
+    any other path the KEY's :func:`~triplets.iri.node_kind`."""
+    if getattr(rule, "via_type", False):
+        return "iri"
+    if rule.path is None:
+        kind = path_kind(rule, value_types)
+        return None if kind is None else LITERAL if kind == LITERAL else "iri"
+    return node_kind(rule.path, value_types)
+
+
+NO_TEXT = "a^"   # a pattern no text matches, in Python re, Rust regex and RE2 alike
+
+
+def datatype_spec(rule, value_types, lexical=True):
+    """sh:datatype's :func:`~triplets.validation.value_space.datatype_patterns` for *rule*;
+    on IRI focus nodes of a rule without a path (``value_node_kind``) a valid pattern no
+    text matches — an IRI is no literal, no datatype holds for it."""
+    if rule.path is None and value_node_kind(rule, value_types) == "iri":
+        return NO_TEXT, None
+    return datatype_patterns(rule.params, lexical)
 
 
 def member_values(members, kind, namespaces, undefined_namespace, value_prefix=None):

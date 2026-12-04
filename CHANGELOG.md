@@ -607,6 +607,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **Value constraints on a node shape (`sh:in`, `sh:class`, `sh:datatype`, …) judge its focus
+  nodes on the pandas, polars and duckdb engines**, as pyshacl does: they were skipped, so
+  `sh:targetObjectsOf cim:Switch.kind ; sh:in ( … )` reported nothing.
 - **NC `PropertyReference` values export as CIM property IRIs.** The four
   `*.PropertyReference` keys (ER, RA) reference schema terms, but the NC 2.4.1 / 2.5.0 bundles
   gave them an object ID form: `rdf:resource="urn:uuid:ACDCConverter.p"` (`#ACDCConverter.p`
