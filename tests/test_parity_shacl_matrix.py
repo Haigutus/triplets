@@ -224,6 +224,16 @@ CASES = {
                                "sh:property [ sh:path [ sh:inversePath cim:Switch.kind ] ; sh:minCount 2 ] .",
                                TRIO + [("b1", "Switch.kind", "SwitchKind.breaker", "eq"), ("b2", "Switch.kind", "SwitchKind.breaker", "eq"),
                                        ("b3", "Switch.kind", "SwitchKind.fuse", "eq")]),
+    # node-level sh:in / sh:hasValue on focus nodes that are names: the IRIs they stand for
+    "target_objects_of_enum_in": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Switch.kind ; sh:in ( cim:SwitchKind.breaker ) .",
+                                  TRIO + [("b1", "Switch.kind", "SwitchKind.breaker", "eq"), ("b3", "Switch.kind", "SwitchKind.fuse", "eq")]),
+    "target_objects_of_enum_has_value": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Switch.kind ; sh:hasValue cim:SwitchKind.breaker .",
+                                         TRIO + [("b1", "Switch.kind", "SwitchKind.breaker", "eq"), ("b3", "Switch.kind", "SwitchKind.fuse", "eq")]),
+    "target_objects_of_type_in": ("cim:O a sh:NodeShape ; sh:targetObjectsOf rdf:type ; sh:in ( cim:Breaker cim:Bay ) .", TRIO),
+    "target_node_enum_in": ("cim:V a sh:NodeShape ; sh:targetNode cim:SwitchKind.breaker, cim:SwitchKind.fuse ; sh:in ( cim:SwitchKind.breaker ) .",
+                            TRIO),
+    "target_objects_of_literal_in": ('cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:in ( "B1" ) .',
+                                     TRIO + breaker("b4", (NAME, "B4"))),
     # a row without a VALUE names no node
     "target_objects_of_null_value": (f"cim:O a sh:NodeShape ; sh:targetObjectsOf rdf:type, cim:Equipment.EquipmentContainer ; {NAME_MIN}",
                                      TRIO + [("z1", "Type", None, "eq"), ("b3", CONT, None, "eq")]),
@@ -511,6 +521,75 @@ CASES = {
                                   "[ sh:alternativePath ( [ sh:inversePath cim:Equipment.EquipmentContainer ] [ sh:inversePath "
                                   "<http://iec.ch/TC57/2013/CIM-schema-cim16#Equipment.EquipmentContainer> ] ) ] ; "
                                   "sh:minCount 2 ] .", TRIO),
+    # a sh:sparql literal ?value with the text of the focus ID is a value of its own
+    "sparql_value_is_focus_text": (f"{B} sh:sparql [ sh:prefixes cim: ; sh:select "
+                                   "'SELECT $this ?value WHERE { $this cim:IdentifiedObject.name ?value }' ] .",
+                                   breaker("b1", (NAME, "b1")) + breaker("b2", (NAME, "B2"))),
+    # a class IRI of the focus ID's text (object "Breaker" of class Breaker) is another term
+    "sparql_value_class_is_focus_id": (f"{B} sh:sparql [ sh:prefixes cim: ; sh:select "
+                                       "'SELECT $this ?value WHERE { $this a ?value }' ] .",
+                                       breaker("Breaker") + breaker("b2")),
+    # ── value components, node level: the value node is the focus node ───
+    # subject focus (an ID)
+    "node_level_in": (f"{B} sh:in ( <urn:uuid:b1> ) .", TRIO),
+    "node_level_hasValue": (f"{B} sh:hasValue <urn:uuid:b1> .", TRIO),
+    "node_level_class": ("cim:S a sh:NodeShape ; sh:targetSubjectsOf cim:IdentifiedObject.name ; sh:class cim:Switch .", TRIO),
+    "node_level_nodeKind_iri": (f"{B} sh:nodeKind sh:IRI .", TRIO),
+    "node_level_nodeKind_literal": (f"{B} sh:nodeKind sh:Literal .", TRIO),
+    "node_level_datatype_on_iri": (f"{B} sh:datatype xsd:string .", TRIO),
+    "node_level_minLength_on_iri": (f"{B} sh:minLength 10 .", TRIO),
+    "node_level_maxLength_on_iri": (f"{B} sh:maxLength 5 .", TRIO),
+    "node_level_pattern_on_iri": (f'{B} sh:pattern "^urn:uuid:" .', TRIO),
+    "node_level_literal_member_on_iri": (f'{B} sh:in ( "b1" ) .', TRIO),
+    "node_level_class_on_literal_id": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:class cim:Breaker .",
+                                       breaker("b1", (NAME, "b2")) + breaker("b2")),
+    # sh:targetNode
+    "node_level_target_node_class": ("cim:V a sh:NodeShape ; sh:targetNode <urn:uuid:b1>, <urn:uuid:bay1> ; "
+                                     "sh:class cim:Breaker .", TRIO),
+    "node_level_target_node_in": ("cim:V a sh:NodeShape ; sh:targetNode <urn:uuid:b1>, <urn:uuid:b2> ; sh:in ( <urn:uuid:b2> ) .",
+                                  TRIO),
+    "node_level_target_node_has_value": ("cim:V a sh:NodeShape ; sh:targetNode cim:SwitchKind.fuse ; "
+                                         "sh:hasValue cim:SwitchKind.breaker .", TRIO),
+    # sh:targetObjectsOf a reference, an enumeration, rdf:type
+    "node_level_reference_class": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Equipment.EquipmentContainer ; "
+                                   "sh:class cim:Bay .", TRIO + breaker("b4", (CONT, "ghost"))),
+    "node_level_reference_in": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Equipment.EquipmentContainer ; "
+                                "sh:in ( <urn:uuid:bay1> ) .", TRIO),
+    "node_level_reference_nodeKind": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Equipment.EquipmentContainer ; "
+                                      "sh:nodeKind sh:Literal .", TRIO + breaker("b4", (CONT, "ghost"))),
+    "node_level_enum_class": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Switch.kind ; sh:class cim:SwitchKind .",
+                              breaker("b1", ("Switch.kind", "SwitchKind.breaker"))),
+    "node_level_enum_pattern": ('cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Switch.kind ; sh:pattern "breaker$" .',
+                                breaker("b1", ("Switch.kind", "SwitchKind.breaker"))
+                                + breaker("b2", ("Switch.kind", "SwitchKind.fuse"))),
+    "node_level_enum_datatype": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Switch.kind ; sh:datatype xsd:string .",
+                                 breaker("b1", ("Switch.kind", "SwitchKind.breaker"))),
+    "node_level_enum_nodeKind": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Switch.kind ; sh:nodeKind sh:IRI .",
+                                 breaker("b1", ("Switch.kind", "SwitchKind.breaker"))),
+    "node_level_type_has_value": ("cim:O a sh:NodeShape ; sh:targetObjectsOf rdf:type ; sh:hasValue cim:Breaker .", TRIO),
+    # sh:targetObjectsOf an attribute: literal focus nodes
+    "node_level_literal_has_value": ('cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:hasValue "B1" .',
+                                     TRIO + breaker("b4", (NAME, "Feeder 7"))),
+    "node_level_literal_pattern": ('cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:pattern "^B" .',
+                                   TRIO + breaker("b4", (NAME, "Feeder 7"))),
+    "node_level_literal_lengths": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; "
+                                   "sh:minLength 3 ; sh:maxLength 5 .", TRIO + breaker("b4", (NAME, "Feeder 7"))),
+    "node_level_literal_datatype": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Conductor.length ; sh:datatype xsd:float .",
+                                    LENGTHS),
+    "node_level_literal_ranges": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Conductor.length ; sh:minInclusive 0.0 ; "
+                                  "sh:maxInclusive 4.0 ; sh:minExclusive -1.0 ; sh:maxExclusive 5.0 .",
+                                  valued(LEN, "-5.0", "-1.0", "0.0", "3.0", "4.5", "5.0")),
+    "node_level_literal_range_date": (f"cim:O a sh:NodeShape ; sh:targetObjectsOf cim:{DATE} ; sh:minInclusive {ON} .",
+                                      valued(DATE, "2020-05-31", "2020-06-01", "2020-06-02")),
+    "node_level_literal_nodeKind": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:nodeKind sh:IRI .",
+                                    TRIO),
+    "node_level_literal_class": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:class cim:Bay .",
+                                 TRIO),
+    # in logical members and a sh:node target, which judge the same focus node
+    "node_level_in_or": (f"{B} sh:or ( [ sh:in ( <urn:uuid:b1> ) ] cim:Desc ) ." + DESCRIBED, TRIO),
+    "node_level_in_not": (f"{B} sh:not [ sh:in ( <urn:uuid:b1> ) ] .", TRIO),
+    "node_level_class_node": ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Equipment.EquipmentContainer ; sh:node cim:T . "
+                              "cim:T a sh:NodeShape ; sh:class cim:Bay .", TRIO),
     # ── logical operators, node level ────────────────────────────────────
     "node_or_paths": (f"{B} sh:or ( [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] "
                       "[ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ) .", TRIO),
@@ -679,7 +758,6 @@ CASES = {
         + deactivated(f"cim:D a sh:NodeShape ; sh:targetClass cim:Bay ; {DESC_MIN} ."), TRIO, {"deactivated_shapes": []}),
     "maxCount_zero": (prop("sh:path cim:IdentifiedObject.aliasName ; sh:maxCount 0"), TRIO + breaker("b4", (ALIAS, "a"))),
     "class_on_literal": (prop("sh:path cim:IdentifiedObject.name ; sh:class cim:Bay"), TRIO),
-    "nodeKind_blank_node": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:nodeKind sh:BlankNode"), TRIO),
     "in_numeric": (prop("sh:path cim:Conductor.length ; sh:in ( 1.0 2.0 )"), breaker("b1", (LEN, "1.0")) + breaker("b2", (LEN, "3.0"))),
     "lessThan_missing_comparand": (prop("sh:path cim:Conductor.length ; sh:lessThan cim:Switch.ratedCurrent"),
                                    breaker("b1", (LEN, "1.0")) + breaker("b2", (LEN, "3.0"), (CUR, "2.0"))),
@@ -709,17 +787,30 @@ SKIPPED = {
     "range_time_bound": (prop('sh:path cim:Switch.switchOnTime ; sh:minInclusive "12:00:00"^^xsd:time'),
                          valued("Switch.switchOnTime", "11:00:00", "13:00:00"),
                          'sh:minInclusive "12:00:00"^^xsd:time not evaluated'),
-    "node_level_in": (f"{B} sh:in ( <urn:uuid:b1> ) .", TRIO, "node-level sh:in not evaluated"),
-    "node_level_hasValue": (f"{B} sh:hasValue <urn:uuid:b1> .", TRIO, "node-level sh:hasValue not evaluated"),
+    # a shape below a property shape's sh:node judges that path's value nodes, whose form its rows do not carry
+    "node_level_under_path": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:node cim:T")
+                              + " cim:T a sh:NodeShape ; sh:class cim:Bay .", TRIO, "node-level sh:class not evaluated"),
+    # node-level sh:equals: the focus node against a property's values (pyshacl: a finding per value)
+    "node_level_equals": (f"{B} sh:equals cim:IdentifiedObject.name .", TRIO, "node-level sh:equals not evaluated"),
+    # a literal sh:targetNode and a SPARQL target give focus nodes whose term kind the rows lack
+    "node_level_literal_target_node": ('cim:V a sh:NodeShape ; sh:targetNode "B1" ; sh:datatype xsd:string ; sh:nodeKind sh:IRI .',
+                                       TRIO, "node-level sh:datatype not evaluated"),
+    "node_level_sparql_target": (sparql_target("SELECT DISTINCT ?this WHERE { ?s cim:IdentifiedObject.name ?this }",
+                                               "sh:nodeKind sh:IRI ."), TRIO, "node-level sh:nodeKind not evaluated"),
+    # triplets hold no blank nodes: the blank-node kinds are not evaluated (pyshacl: sh:BlankNode fails every IRI)
+    "nodeKind_blank_node": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:nodeKind sh:BlankNode"), TRIO,
+                            "sh:nodeKind sh:BlankNode not evaluated"),
+    "node_level_nodeKind_blank_node": (f"{B} sh:nodeKind sh:BlankNode .", TRIO, "sh:nodeKind sh:BlankNode not evaluated"),
     "qualified": (prop('sh:path cim:IdentifiedObject.name ; sh:qualifiedValueShape [ sh:pattern "^B" ] ; sh:qualifiedMinCount 1'),
                   TRIO, "sh:qualifiedMinCount"),
     # pyshacl rejects a bare-IRI sh:target (ShapeLoadError)
     "target_without_select": (f"cim:B a sh:NodeShape ; sh:target cim:SomeTarget ; {NAME_MIN}", TRIO, "sh:target not walked"),
     "or_over_unknown": (f"{B} sh:or ( [ sh:path cim:IdentifiedObject.name ; sh:uniqueLang true ] cim:Desc ) ." + DESCRIBED,
                         TRIO, "uses sh:uniqueLang"),
-    # sh:BlankNodeOrIRI and sh:IRIOrLiteral are only debug-logged: no metadata entry names them
-    "nodeKind_blank_or_iri": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:BlankNodeOrIRI"), TRIO, None),
-    "nodeKind_iri_or_literal": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:IRIOrLiteral"), TRIO, None),
+    "nodeKind_blank_or_iri": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:BlankNodeOrIRI"), TRIO,
+                              "sh:nodeKind sh:BlankNodeOrIRI not evaluated"),
+    "nodeKind_iri_or_literal": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:IRIOrLiteral"), TRIO,
+                                "sh:nodeKind sh:IRIOrLiteral not evaluated"),
 }
 
 
@@ -730,11 +821,16 @@ def known(reason, *cases):
 
 XFAIL = {
     **known("#179 sh:closed on a property shape reported on the value node", "closed_on_property_shape"),
-    **known("#180 sh:nodeKind sh:BlankNode not evaluated", "nodeKind_blank_node"),
     **known("#181 accepted: sh:in compares lexical forms, not typed literals", "in_numeric"),
     **known("accepted: a class member matches by its local name, also in another namespace than the schema's "
             "(pyshacl compares the IRIs)", "path_via_type_in_other_namespace", "has_value_class_other_namespace"),
-    **known("#182 sh:minLength on an IRI measures the local id", "minLength_on_iri"),
+    **known("#182 sh:minLength on an IRI measures the local id", "minLength_on_iri", "node_level_minLength_on_iri"),
+    **known("#182 sh:maxLength and sh:pattern on an IRI read the local id", "node_level_maxLength_on_iri",
+            "node_level_pattern_on_iri"),
+    **known("open: a literal sh:in member matches an IRI by its local id, as on a reference path (pyshacl: no match)",
+            "node_level_literal_member_on_iri"),
+    **known("open: a literal that is an object's ID passes sh:class, as on a literal path (pyshacl: a literal has no class)",
+            "node_level_class_on_literal_id"),
     **known("#183 sh:sparql $PATH left unbound on a blank-node path", "sparql_inverse_path"),
     **known("#186 pyshacl compares non-numeric values as text (accepted literal divergence)", "range_non_numeric"),
     **known("accepted: rdflib reads a dateTime text as an xsd:date, a date text as an xsd:dateTime midnight",
@@ -832,6 +928,20 @@ def test_pyshacl_names_the_qualified_components():
     violations = triplets.validation.validate_shacl(frame(rows), compiled("qualified"), engine="pyshacl", rdf_map=SCHEMA,
                                                     rdf_map_scope="*", lexical=False)
     assert set(violations["VIOLATION_TYPE"]) == {"sh:qualifiedMinCount"}
+
+
+def test_pyshacl_lexical_supplement_node_level():
+    """The supplement's node-level sh:datatype finding repeats pyshacl's: one row."""
+    _, rows = CASES["node_level_literal_datatype"]
+    violations = triplets.validation.validate_shacl(frame(rows), compiled("node_level_literal_datatype"), engine="pyshacl",
+                                                    rdf_map=SCHEMA, rdf_map_scope="*")
+    assert sorted(zip(violations["ID"], violations["VALUE"], violations["VIOLATION_TYPE"])) == [
+        ("1", None, "triplets:lexicalForm"), ("abc", None, "sh:datatype")]
+    # nor does it judge a focus node of unknown term kind: pyshacl's own finding only
+    _, rows, _ = SKIPPED["node_level_literal_target_node"]
+    violations = triplets.validation.validate_shacl(frame(rows), compiled("node_level_literal_target_node"), engine="pyshacl",
+                                                    rdf_map=SCHEMA, rdf_map_scope="*")
+    assert list(violations["VIOLATION_TYPE"]) == ["sh:nodeKind"]
 
 
 @pytest.mark.parametrize("engine", ENGINES)

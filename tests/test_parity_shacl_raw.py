@@ -12,7 +12,7 @@ Key: (ID, KEY, VALUE, component, SEVERITY, SOURCE_SHAPE); MESSAGE is the matrix'
 An ours-only row fails. A pyshacl-only row fails unless the run metadata declares it:
 its sh:sourceShape is a skipped_shapes id (for a skipped component of the shape, only
 that component's rows), or its component is a skipped_components entry.
-Known divergences are strict xfails: the matrix XFAIL for polars, and UNLISTED.
+Known divergences are strict xfails: the matrix XFAIL for polars.
 Runtime deactivated_shapes are dropped: both sides run the graph's declared set.
 
 Real data: each CGMES 3.0 Equipment-AP shape file on small relicapgrid EQ instances.
@@ -48,11 +48,8 @@ UUID = "urn:uuid:"
 
 # the matrix's polars divergences
 EXPECTED = {case: reason for (case, engine), reason in XFAIL.items() if engine == "polars"}
-# a skip no run metadata names: sh:BlankNodeOrIRI is only debug-logged
-UNLISTED = {"nodeKind_blank_or_iri": "#180 sh:nodeKind sh:BlankNodeOrIRI not evaluated and no skipped_shapes entry"}
-EXPECTED |= UNLISTED
 # skipped_shapes reasons that name one component of a shape otherwise evaluated
-PART = re.compile(r"(?:node-level (sh:\w+)|(sh:node) target|(sh:(?:and|or|xone|not)) member|(sh:(?:min|max)(?:In|Ex)clusive) )")
+PART = re.compile(r"(?:node-level (sh:\w+)|(sh:node) target|(sh:(?:and|or|xone|not)) member|(sh:(?:(?:min|max)(?:In|Ex)clusive|nodeKind)) )")
 
 CGMES_3 = Path("test_data/CGMES-AP/CGMES")
 RELICAPGRID = Path("test_data/relicapgrid/Instance")
@@ -156,7 +153,7 @@ def path_form(graph, path):
 
 def report_rows(report):
     """The results of a report graph as terms: (focus, path form, value term, component,
-    severity, shape) — a literal by its lexical form (datatypes differ, accepted)."""
+    severity, shape) — a literal focus or value by its lexical form (datatypes differ, accepted)."""
     details = set(report.objects(None, SH.detail))
     rows = set()
     for result in set(report.subjects(rdflib.RDF.type, SH.ValidationResult)) - details:
@@ -164,7 +161,7 @@ def report_rows(report):
             "focusNode", "resultPath", "value", "sourceConstraintComponent", "resultSeverity", "sourceShape"))
         if path is None and value == focus:   # a node-level result echoes the focus node
             value = None
-        value = rdflib.Literal(str(value)) if isinstance(value, rdflib.Literal) else value
+        focus, value = (rdflib.Literal(str(term)) if isinstance(term, rdflib.Literal) else term for term in (focus, value))
         rows.add((focus, path_form(report, path), value, stem(component), local(severity), str(shape)))
     return rows
 
@@ -252,9 +249,9 @@ def test_matrix_report_raw(case):
 
 
 def test_skip_excuses_only_its_component():
-    """A skipped node-level sh:in leaves the shape's sh:closed rows to compare: with
+    """A skipped node-level sh:equals leaves the shape's sh:closed rows to compare: with
     them missing on our side, they are pyshacl-only rows nothing declares."""
-    shape = (f"{B} sh:in ( <urn:uuid:b1> ) ; sh:closed true ;"
+    shape = (f"{B} sh:equals cim:IdentifiedObject.name ; sh:closed true ;"
              " sh:ignoredProperties ( rdf:type cim:IdentifiedObject.name ) .")
     reference, ours, meta = synthetic(shape, TRIO, dict(DEFAULTS))
     closed = {row for row in reference if row[3] == "closed"}

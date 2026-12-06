@@ -234,7 +234,8 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   closed shape; pyshacl reports it unless the shape lists `rdf:type` in
   `sh:ignoredProperties`. A deliberate divergence.
 - `sh:nodeKind` BlankNode(+combo) cases are intentionally not implemented in
-  the vectorized engines (triplets data has no blank nodes).
+  the vectorized engines (triplets data has no blank nodes); each is named in
+  `skipped_shapes` (`<shape>: sh:nodeKind sh:BlankNode not evaluated`).
 - `sh:nodeKind` follows the export schema: an Association / Enumeration path is
   IRI and an Attribute path Literal, whatever the text. For a KEY the schema does
   not declare (or without `rdf_map`) the vectorized engines guess from the text
@@ -309,7 +310,7 @@ registries that consume it are internal.
 | `shapes` | tuple[str] | lineage: the shape ids whose switch-off removes the row, outermost first — NodeShape → property shape → `sh:node` target / logical member → the defining shape, then a `sh:sparql` row's constraint node (nested row dicts carry it too) |
 | `target_on` | str | what the shape applies to, read by `target_by`: a Type name, a KEY, an ID or a SPARQL target's query |
 | `target_by` | `"Type"` / `"KEY"` / `"VALUE"` / `"ID"` / `"SPARQL"` | how the rows are picked: `Type` = objects of that Type (`sh:targetClass`; subclasses with `inheritance`); `KEY` = the IDs having that KEY (`sh:targetSubjectsOf`); `VALUE` = the VALUEs under that KEY (`sh:targetObjectsOf` — referenced objects, described in the data or not; literal values too; under `Type` or an enumeration KEY the IRI each VALUE stands for, `…CIM100#Bay`, which is the `ID` of its findings); `ID` = that one ID (`sh:targetNode`; `urn:uuid:` stripped, any other IRI verbatim — it need not occur in the data, the ENTSO-E shapes use a class IRI as the focus of a dataset-wide `sh:sparql`; under `sh:inversePath rdf:type` a class IRI — from any target — has its instances as values, and under the inverse of an enumeration KEY an enumeration value IRI the objects holding it; the IRI is the one the local `VALUE` stands for: the name's schema namespace, else `undefined_namespace`); `SPARQL` = the IDs the target's `sh:select` projects as `?this` (`target_on` = the `PREFIX` header from `sh:prefixes` → `sh:declare` + the select text), resolved per run on `triplets.sparql` |
-| `path` | str \| None | the property as one triplet KEY (local name); None for node-level constraints (`sh:closed`, node-level `sh:sparql`, and `sh:node` / `sh:or` / `sh:and` / `sh:xone` / `sh:not` on the NodeShape, which judge the focus) |
+| `path` | str \| None | the property as one triplet KEY (local name); None for node-level constraints (`sh:closed`, node-level `sh:sparql`, a value constraint — `sh:in`, `sh:class`, `sh:datatype`, … — and `sh:node` / `sh:or` / `sh:and` / `sh:xone` / `sh:not` on the NodeShape, which judge the focus) |
 | `inverse` | bool | `sh:inversePath` — engines swap the FOCUS/VALUE direction |
 | `via_type` | bool | the `( assoc rdf:type )` sequence path: the value nodes are the referenced objects' *types* |
 | `component` | str | the dispatch key (`"sh:minCount"`, …) — see the matrix below |
@@ -383,7 +384,7 @@ in several namespaces, as the ENTSO-E profiles write it (any other path form
 warns and skips the property shape — pyshacl covers it). One walker compiles every shape
 — the targeted NodeShape, its property shapes, a shape referenced through
 `sh:node`, a member of `sh:or` / `sh:and` / `sh:xone` / `sh:not`: `sh:closed`,
-`sh:sparql`, `sh:node` and the logical operators on the NodeShape itself judge
+`sh:sparql`, the value constraints, `sh:node` and the logical operators on the NodeShape itself judge
 its focus nodes; a
 member or referenced shape with its own `sh:property` judges the same focus at
 node level. A property shape with its own `sh:property` runs those property
@@ -402,9 +403,17 @@ already skipped (a dropped operator, an inexpressible `sh:path`) — is not
 evaluated at all (judging the expressible part would fire on every focus
 node): the row is dropped and named in `skipped_shapes`, the shape's other
 constraints still run. A value constraint declared on a node shape itself
-(`sh:class`, `sh:in`, `sh:datatype`, … judging the focus node) is not
-evaluated by the vectorized engines and is named in `skipped_shapes`. A
-`sh:node` row whose target has nothing left but skipped parts would conform on
+(`sh:in`, `sh:hasValue`, `sh:class`, `sh:datatype`, `sh:nodeKind`, `sh:pattern`,
+the lengths and ranges) judges the focus node as its value node (SHACL §2.3.2),
+in the form the target gives it: an ID, the IRI a class or enumeration name
+stands for, or a literal VALUE of a `sh:targetObjectsOf` attribute. Its finding
+has no KEY and no VALUE (the focus is the ID). An IRI focus fails every
+`sh:datatype`; `sh:pattern` and the lengths read its ID's text, as on a
+reference path. A value constraint is not evaluated, and is named in
+`skipped_shapes`, where the rows cannot tell the focus node's term kind: on a
+literal `sh:targetNode`, on a SPARQL target, and below a property shape's
+`sh:node` (the focus nodes are that path's values). So are the counts and
+property pairs (`sh:equals`, `sh:disjoint`, `sh:lessThan*`) on a node shape. A `sh:node` row whose target has nothing left but skipped parts would conform on
 every node: it is dropped and named the same way (`<shape>: sh:node target
 <target> not evaluated`).
 
@@ -657,7 +666,7 @@ one — and the result is the same however the runs are grouped:
 | `node_shapes` / `constraints` | count of NodeShapes not switched off / distinct constraints of the run's rule set (IR rows that differ only in lineage count once) |
 | `profiles` | the section keys the run used, a list (None = root entries, or no rdf_map) |
 | `inheritance` | whether class inheritance was applied — `validate_shacl`: an rdf_map scope with classes and `inheritance=True`; `validate_schema_references`: the `inheritance` flag |
-| `skipped_shapes` | what THIS run did not evaluate as written: keys whose datatype differs between the merged profiles (every engine); shapes reached only through a `sh:target` without `sh:select`, `sh:rule` shapes (not applied), inexpressible `sh:path` forms (a listed property shape's sibling constraints on the same NodeShape may still have run), range constraints whose bound is in no value space, logical operators over a member the IR cannot express and `sh:node` rows whose target has nothing left but skipped parts; malformed shapes (the compile's load checks), each with the reason — for `engine="pyshacl"` (spec-complete) only the malformed shapes' entries and the operator / `sh:node` rows dropped over them; a shape switched off takes its entries along; association ranges no given profile defines (`validate_schema_references`) |
+| `skipped_shapes` | what THIS run did not evaluate as written: keys whose datatype differs between the merged profiles (every engine); shapes reached only through a `sh:target` without `sh:select`, `sh:rule` shapes (not applied), inexpressible `sh:path` forms (a listed property shape's sibling constraints on the same NodeShape may still have run), range constraints whose bound is in no value space, the blank-node `sh:nodeKind` kinds, node-level value constraints on a focus of unknown term kind or below a property shape's `sh:node`, logical operators over a member the IR cannot express and `sh:node` rows whose target has nothing left but skipped parts; malformed shapes (the compile's load checks), each with the reason — for `engine="pyshacl"` (spec-complete) only the malformed shapes' entries and the operator / `sh:node` rows dropped over them; a shape switched off takes its entries along; association ranges no given profile defines (`validate_schema_references`) |
 | `aborted` | True when `abort_on_first` met a Violation; the report may then be partial |
 | `relaxed_constraints` | checks the profile merge loosened: cardinality relaxed, enumeration values united (every engine) |
 | `skipped_components` | constraint components the engine neither vectorizes nor delegates, and the terms the IR keeps as unimplemented rows (`sh:qualifiedValueShape`, …) |
