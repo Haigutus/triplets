@@ -45,8 +45,9 @@ CIM XML export from a DuckDB connection is not streamed.
 
 Both engines expose the same interface:
 `generate_xml(instance_data, rdf_map, namespace_map, class_KEY, export_undefined, comment, debug, datatypes, undefined_namespace)`
-returning `{"filename": str, "file": bytes}` for one instance — the dispatcher loads the
-schema once and passes the `iri.datatypes` / `iri.languages` maps to every instance. They produce
+returning `{"filename": str, "file": bytes}` for one instance. The dispatcher loads the
+schema once and passes its `iri.datatypes` / `iri.languages` maps to every instance through the
+engines' private `_generate_xml`. They produce
 data-identical XML (verified by an engine-equivalence test); only whitespace
 formatting differs. A namespace that the namespace map leaves unbound (and an attribute of
 the default namespace) is written under a generated prefix (`ns0`, `ns1`, …), which

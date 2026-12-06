@@ -109,10 +109,10 @@ def generate_xml(instance_data,
         class_KEY : str, default "Type"
             Column key used to identify object class/type in the triplet data.
         export_undefined : bool, default False
-            If True, also export classes and attributes without a schema definition
-            (internal structures like Distribution/NamespaceMap) under
+            If True, also export classes, attributes and enum values without a schema
+            definition (internal structures like Distribution/NamespaceMap) under
             ``undefined_namespace``. Off by default — normal exports carry
-            only schema-defined content.
+            only schema-defined content; the dropped enum values are one warning per file.
         undefined_namespace : str, default "http://triplets#"
             Namespace for the undefined names ``export_undefined`` writes.
         comment : str, optional
