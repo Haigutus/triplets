@@ -209,8 +209,7 @@ def _set_schema(*schema):
 
 def _generate_in_worker(generate, instance, namespace_map, schema, **kwargs):
     rdf_map, key_datatypes, key_languages = schema or _worker_schema
-    return generate(instance, rdf_map, namespace_map,
-                    key_datatypes=key_datatypes, key_languages=key_languages, **kwargs)
+    return generate(instance, rdf_map, namespace_map, key_datatypes, key_languages, **kwargs)
 
 
 class ExportType(StrEnum):
@@ -322,7 +321,7 @@ def export_to_cimxml(data,
     if _flavor(data) == "pyarrow":
         data = _to_pandas(data)          # arrow-backed dtypes — near zero-copy
     engine_name, engine_module = get_cimxml_engine(engine)
-    generate = engine_module.generate_xml
+    generate = engine_module._generate_xml
 
     if engine_name == "python_lxml" and _flavor(data) == "polars":
         # the lxml engine's per-instance pipeline is pandas; the cython engine
@@ -358,16 +357,14 @@ def export_to_cimxml(data,
             futures = [executor.submit(_generate_in_worker, generate, instance, namespace_map,
                                        None if forked else schema,
                                        class_KEY=class_KEY, export_undefined=export_undefined,
-                                       comment=comment, debug=debug, datatypes=datatypes,
+                                       comment=comment, debug=debug,
                                        undefined_namespace=undefined_namespace)
                        for instance in instances]
             xml_documents = [future.result() for future in futures]
     else:
-        xml_documents = [generate(instance, rdf_map, namespace_map,
+        xml_documents = [generate(instance, rdf_map, namespace_map, key_datatypes, key_languages,
                                   class_KEY=class_KEY, export_undefined=export_undefined,
-                                  comment=comment, debug=debug, datatypes=datatypes,
-                                  undefined_namespace=undefined_namespace,
-                                  key_datatypes=key_datatypes, key_languages=key_languages)
+                                  comment=comment, debug=debug, undefined_namespace=undefined_namespace)
                          for instance in instances]
 
     if debug:

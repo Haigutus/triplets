@@ -87,9 +87,7 @@ def generate_xml(instance_data,
                  comment=None,
                  debug=False,
                  datatypes=False,
-                 undefined_namespace=TRIPLETS_NS,
-                 key_datatypes=None,
-                 key_languages=None):
+                 undefined_namespace=TRIPLETS_NS):
     """Generate an RDF XML file from a triplet dataset instance.
 
     Same parameters and return value as :func:`cimxml_pandas.generate_xml`;
@@ -101,12 +99,15 @@ def generate_xml(instance_data,
         {'filename': str, 'file': bytes (UTF-8 XML)}
     """
     rdf_map = load_rdf_map(rdf_map)
-    file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)
-    if key_datatypes is None:
-        key_datatypes = iri.datatypes(rdf_map) if datatypes else {}
-    if key_languages is None:
-        key_languages = iri.languages(rdf_map)      # written whatever datatypes says
+    return _generate_xml(instance_data, rdf_map, namespace_map, iri.datatypes(rdf_map) if datatypes else {},
+                         iri.languages(rdf_map), class_KEY=class_KEY, export_undefined=export_undefined,
+                         comment=comment, debug=debug, undefined_namespace=undefined_namespace)
 
+
+def _generate_xml(instance_data, rdf_map, namespace_map, key_datatypes, key_languages, class_KEY=TYPE_KEY,
+                  export_undefined=False, comment=None, debug=False, undefined_namespace=TRIPLETS_NS):
+    """:func:`cimxml_pandas._generate_xml`: a loaded *rdf_map* with its KEY maps built."""
+    file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)
     namespace_map = declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undefined_namespace)
 
     batch = _string_batch(instance_data)

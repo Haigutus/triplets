@@ -270,6 +270,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the rest under `-m performance`).
 
 ### Changed
+- **CIM XML export warns about the enum values it drops.** With `export_undefined=False`, a value the
+  schema does not define for an enumeration KEY is not written; both engines now log one warning per
+  file naming those values (it was a debug message on `python_lxml` and silent on `cython_pugixml`).
 - **`cgmes_tools.get_loaded_model_parts` lists one row per header of each instance**, with
   a new `INSTANCE_ID` column on every result flavor (pandas and duckdb input: header IDs
   stay the index, which is not unique when two files share a header ID; arrow input: an

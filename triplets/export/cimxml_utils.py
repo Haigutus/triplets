@@ -134,3 +134,11 @@ def declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undef
         names = chain(("rdf",), map("ns{}".format, count()))
         namespace_map[next(name for name in names if name not in namespace_map)] = RDF_NS
     return namespace_map
+
+
+def warn_undefined_enums(file_name, values):
+    """One warning per file for the enum values the schema does not define, which the
+    export drops (``export_undefined=False``)."""
+    if values:
+        logger.warning("%s: %d enum value(s) without a schema definition not exported: %s",
+                       file_name, len(values), ", ".join(sorted(values)))

@@ -44,7 +44,7 @@ pandas materialization) but hold the whole table in memory during the export;
 CIM XML export from a DuckDB connection is not streamed.
 
 Both engines expose the same interface:
-`generate_xml(instance_data, rdf_map, namespace_map, class_KEY, export_undefined, comment, debug, datatypes, undefined_namespace, key_datatypes, key_languages)`
+`generate_xml(instance_data, rdf_map, namespace_map, class_KEY, export_undefined, comment, debug, datatypes, undefined_namespace)`
 returning `{"filename": str, "file": bytes}` for one instance — the dispatcher loads the
 schema once and passes the `iri.datatypes` / `iri.languages` maps to every instance. They produce
 data-identical XML (verified by an engine-equivalence test); only whitespace
@@ -98,7 +98,7 @@ data.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
     |                                 # in the input's own flavor (polars partition_by / pandas groupby)
     |
     |-> for each instance:
-    |   '-> engine.generate_xml(instance, rdf_map, ...)
+    |   '-> engine._generate_xml(instance, rdf_map, key maps, ...)
     |       |
     |       |-> cimxml_utils.resolve_instance_config()
     |       |   |-> file_name from the Distribution object's 'label' (source filename) or new UUID
