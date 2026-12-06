@@ -62,17 +62,38 @@ def test_nquads_schema_less_every_name_is_undefined():
 
 
 @pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
-def test_cimxml_undefined_switch_and_namespace(engine, caplog):
+def test_cimxml_dropped_enum_values_one_warning_per_file(engine, caplog):
+    """Each file names its own dropped values once, sorted; a kept value warns nothing."""
     try:
         triplets.export.get_cimxml_engine(engine)
     except Exception as error:      # extension not built in this environment
         pytest.skip(f"{engine} not available: {error}")
+    other = "44444444-4444-4444-4444-444444444444"
+    rows = ROWS + [(LINE, "RegulatingControl.mode", "RegulatingControlModeKind.nope", "i"),   # the same value twice
+                   (LINE, "RegulatingControl.mode", "RegulatingControlModeKind.also", "i"),
+                   ("j", "Type", "FullModel", "j"), ("j", "Model.profile", EQ_PROFILE, "j"),
+                   (other, "Type", "ACLineSegment", "j"),
+                   (other, "RegulatingControl.mode", "RegulatingControlModeKind.other", "j")]
+    data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     with caplog.at_level("WARNING", logger="triplets.export"):
-        kept = cimxml(engine, export_undefined=True)
+        data.export_to_cimxml(rdf_map=SCHEMA, engine=engine, export_to_memory=True, export_undefined=True)
         assert not [r for r in caplog.records if "enum value" in r.getMessage()]
-        dropped = cimxml(engine, export_undefined=False)
-    warnings = [r.getMessage() for r in caplog.records if "enum value" in r.getMessage()]
-    assert len(warnings) == 1 and "RegulatingControlModeKind.nope" in warnings[0]      # once per file, naming the value
+        data.export_to_cimxml(rdf_map=SCHEMA, engine=engine, export_to_memory=True)
+    warnings = sorted(r.getMessage().split(": ", 1)[1] for r in caplog.records if "enum value" in r.getMessage())
+    assert warnings == [
+        "1 enum value(s) without a schema definition not exported: RegulatingControlModeKind.other",
+        "2 enum value(s) without a schema definition not exported: "
+        "RegulatingControlModeKind.also, RegulatingControlModeKind.nope"]
+
+
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+def test_cimxml_undefined_switch_and_namespace(engine):
+    try:
+        triplets.export.get_cimxml_engine(engine)
+    except Exception as error:      # extension not built in this environment
+        pytest.skip(f"{engine} not available: {error}")
+    kept = cimxml(engine, export_undefined=True)
+    dropped = cimxml(engine, export_undefined=False)
     assert "<triplets:Custom.foo>bar</triplets:Custom.foo>" in kept
     assert f'<triplets:CustomThing rdf:about="urn:uuid:{CUSTOM}"' in kept
     assert f'xmlns:triplets="{TRIPLETS_NS}"' in kept

@@ -660,3 +660,26 @@ def test_split_instances_skips_phantom_dictionary_groups(tmp_path):
     assert str(filtered["INSTANCE_ID"].dtype).startswith("dictionary")   # the footgun dtype
     frames = list(export._split_instances(filtered))
     assert len(frames) == 1 and all(len(frame) for frame in frames)
+
+
+@pytest.mark.parametrize("datatypes", [False, True])
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+def test_generate_xml_matches_the_dispatcher(engine, datatypes):
+    """The public per-instance generate_xml (schema given as a path, maps built from
+    datatypes=) writes the bytes export_to_cimxml writes through _generate_xml."""
+    try:
+        engine_module = export.get_cimxml_engine(engine)[1]
+    except Exception as error:      # extension not built in this environment
+        pytest.skip(f"{engine} not available: {error}")
+    rows = [("i", "Type", "FullModel", "i"),
+            ("i", "Model.profile", "http://iec.ch/TC57/ns/CIM/CoreEquipment-EU/3.0", "i"),
+            ("i", "Type", "Distribution", "i"), ("i", "label", "eq.xml", "i"),
+            ("b1", "Type", "BaseVoltage", "i"), ("b1", "IdentifiedObject.name", "B1", "i"),
+            ("b1", "BaseVoltage.nominalVoltage", "110", "i")]
+    data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    public = engine_module.generate_xml(data, rdf_map=RDF_MAP, datatypes=datatypes)
+    out = export.export_to_cimxml(data, rdf_map=RDF_MAP, engine=engine, datatypes=datatypes,
+                                  export_type="xml_per_instance", export_to_memory=True)[0]
+    assert public["filename"] == out.name
+    assert public["file"] == out.getvalue()
+    assert (b"rdf:datatype" in public["file"]) is datatypes
