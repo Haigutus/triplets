@@ -25,6 +25,8 @@ from .._registry import EngineRegistry
 from ..export.nquads_utils import escape_literal
 from ..iri import CIM_NS
 
+__all__ = ["query", "json_terms", "register_engine", "get_engine"]
+
 logger = logging.getLogger(__name__)
 
 # Auto preference: first importable — qlever (embedded C++, needs the compiled

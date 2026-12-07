@@ -115,7 +115,7 @@ def _data_dispatch(name):
 
 # ── schema validation by instance header (the CIM orchestration) ────────────
 
-def declared_profiles(data, rdf_map, data_scope=None, **kwargs):
+def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None, table_name=None):
     """``{INSTANCE_ID: [schema section, ...]}`` — the profiles each instance header declares.
 
     The header's profile-identity fields (``Model.messageType``, ``keyword``,
@@ -123,7 +123,7 @@ def declared_profiles(data, rdf_map, data_scope=None, **kwargs):
     own declared identity (section key / keyword / versionIRI / profileVersionIRI /
     conformsTo; an identifier several profiles share identifies none), legacy
     CGMES 2.4.15 profile URLs by substring. An instance without a match maps to
-    an empty list. DuckDB: ``table`` / ``schema`` / ``table_name`` kwargs.
+    an empty list. DuckDB: ``table`` / ``schema`` / ``table_name`` name the triplets relation.
 
     Examples
     --------
@@ -134,13 +134,14 @@ def declared_profiles(data, rdf_map, data_scope=None, **kwargs):
     from ..iri import load_rdf_map
 
     rdf_map = load_rdf_map(rdf_map)
-    hints = _instance_hints(data, _table(data, **kwargs))
+    hints = _instance_hints(data, _table(data, table, schema, table_name))
     instances = hints if data_scope is None else {instance: hints.get(str(instance), []) for instance in data_scope}
     return {instance: profile_sections(found, rdf_map) for instance, found in instances.items()}
 
 
 def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, report_undefined_keys=False,
-                       references=False, report_missing_targets=True, engine="auto", severity="Violation", **kwargs):
+                       references=False, report_missing_targets=True, engine="auto", severity="Violation", *,
+                       max_workers=None, table=None, schema=None, table_name=None, **engine_options):
     """Schema-validate every instance against the profiles its header declares.
 
     Instances declaring the same profiles run together through
@@ -159,12 +160,18 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding of both validations (``triplets:lexicalForm``
         stays Warning).
+    max_workers, table, schema, table_name, **engine_options
+        As for ``validate_shacl``; an unknown keyword raises TypeError.
     """
     from .. import validation
     from ..iri import load_rdf_map
 
     schema_file, rdf_map = validation.schema_name(rdf_map), load_rdf_map(rdf_map)
-    loaded = declared_profiles(data, rdf_map, **kwargs)
+    relation = dict(table=table, schema=schema, table_name=table_name)
+    kwargs = dict(max_workers=max_workers, **relation, **engine_options)
+    # checked before any run: an instance without a declared profile runs no validation
+    validation._engine_kwargs("validate_by_header", *validation.get_engine(engine), engine_options)
+    loaded = declared_profiles(data, rdf_map, **relation)
     if rdf_map_scope is not None:
         override = [rdf_map_scope] if isinstance(rdf_map_scope, str) else list(rdf_map_scope)
         loaded = {instance: override for instance in loaded}
@@ -196,7 +203,7 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     return violations
 
 
-def _table(data, table=None, schema=None, table_name=None, **kwargs):
+def _table(data, table=None, schema=None, table_name=None):
     """The triplets relation of a DuckDB connection; unused for other flavors."""
     if flavor(data) == "duckdb":
         from ..tools.duckdb_engine import _resolve_table

@@ -19,6 +19,7 @@ import os
 import logging
 import zipfile
 import datetime
+import functools
 import multiprocessing
 
 from io import BytesIO
@@ -30,7 +31,7 @@ import pandas
 from .excel_pandas import export_to_excel as _export_to_excel
 from .. import iri
 from ..iri import TRIPLETS_NS, TYPE_KEY, load_rdf_map
-from .cimxml_pandas import generate_xml, _get_qname
+from .cimxml_pandas import generate_xml
 from .networkx_pandas import export_to_networkx as _export_to_networkx
 
 logger = logging.getLogger(__name__)
@@ -67,16 +68,14 @@ _CSV = EngineRegistry(
 )
 
 
+@functools.wraps(_export_to_excel)
 def export_to_excel(data, *args, **kwargs):
     return _export_to_excel(_to_pandas(data), *args, **kwargs)
 
 
+@functools.wraps(_export_to_networkx)
 def export_to_networkx(data, *args, **kwargs):
     return _export_to_networkx(_to_pandas(data), *args, **kwargs)
-
-
-export_to_excel.__doc__ = _export_to_excel.__doc__
-export_to_networkx.__doc__ = _export_to_networkx.__doc__
 
 
 REQUIRED_COLUMNS = ("ID", "KEY", "VALUE", "INSTANCE_ID")
@@ -455,5 +454,4 @@ __all__ = [
     "generate_xml",
     "get_cimxml_engine",
     "ExportType",
-    "_get_qname",
 ]
