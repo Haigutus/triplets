@@ -270,6 +270,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the rest under `-m performance`).
 
 ### Changed
+- **Breaking: the validation entry points reject unknown keywords.** `validate_shacl`,
+  `validate_schema`, `validate_schema_references`, `enrich`, `cgmes_tools.declared_profiles` and
+  `validate_by_header` raise `TypeError` for a keyword they do not take; before, `**kwargs` dropped
+  it, so a 0.2.0 call such as `validate_shacl(data, shapes, scope=[...])` ran unscoped. They take
+  `max_workers`, `table` / `schema` / `table_name` and the chosen engine's own options (pyshacl
+  `store` / `inference` / `advanced`) keyword-only. The new-in-0.3 parameters of `enrich`
+  (`rdf_map_scope`, `data_scope`), `export_to_sarif` (`source_root`, `data_scope`) and
+  `export_to_shacl_report` (`rdf_map`, `undefined_namespace`, `source_root`) are keyword-only.
+- **`export_to_excel` and `export_to_networkx` show their real signature** (`help()`, IDEs);
+  `triplets.validation` and `triplets.sparql` list their public names in `__all__`.
 - **CIM XML export warns about the enum values it drops.** With `export_undefined=False`, a value the
   schema does not define for an enumeration KEY is not written; both engines now log one warning per
   file naming those values (it was a debug message on `python_lxml` and silent on `cython_pugixml`).
