@@ -448,9 +448,10 @@ def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, sing
 
 
 def _get_qname(namespace, tag=None):
-    """Deprecated: use triplets.export._get_qname()"""
-    warnings.warn("rdf_parser._get_qname is deprecated, use triplets.export._get_qname()", DeprecationWarning, stacklevel=2)
-    from .export import _get_qname as _fn
+    """Deprecated, no replacement: lxml's ``etree.QName(namespace, tag)`` gives the same tag."""
+    warnings.warn("rdf_parser._get_qname is deprecated, use lxml.etree.QName(namespace, tag).text", DeprecationWarning,
+                  stacklevel=2)
+    from .export.cimxml_pandas import _get_qname as _fn
     return _fn(namespace, tag=tag)
 
 

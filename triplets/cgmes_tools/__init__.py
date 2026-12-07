@@ -141,7 +141,7 @@ def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None
 
 def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, report_undefined_keys=False,
                        references=False, report_missing_targets=True, engine="auto", severity="Violation", *,
-                       max_workers=None, table=None, schema=None, table_name=None, **engine_options):
+                       lexical=True, max_workers=None, table=None, schema=None, table_name=None, **engine_options):
     """Schema-validate every instance against the profiles its header declares.
 
     Instances declaring the same profiles run together through
@@ -160,7 +160,7 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding of both validations (``triplets:lexicalForm``
         stays Warning).
-    max_workers, table, schema, table_name : optional
+    lexical, max_workers, table, schema, table_name : optional
         As for ``validate_shacl``, and so are the engine options; an unknown
         keyword raises TypeError.
     """
@@ -169,7 +169,7 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
 
     schema_file, rdf_map = validation.schema_name(rdf_map), load_rdf_map(rdf_map)
     relation = dict(table=table, schema=schema, table_name=table_name)
-    kwargs = dict(max_workers=max_workers, **relation, **engine_options)
+    kwargs = dict(lexical=lexical, max_workers=max_workers, **relation, **engine_options)
     # checked before any run: an instance without a declared profile runs no validation
     validation._engine_kwargs("validate_by_header", *validation.get_engine(engine), engine_options)
     loaded = declared_profiles(data, rdf_map, **relation)

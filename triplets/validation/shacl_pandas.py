@@ -933,7 +933,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         Stop after the first rule that finds a Violation (``has_violation``);
         the sh:sparql phase then does not run.
     """
-    data = _to_pandas(data)
+    data = _to_pandas(data, table=kwargs.get("table"), schema=kwargs.get("schema"),
+                      table_name=kwargs.get("table_name"))
     if data_scope is not None:
         data = data[data["INSTANCE_ID"].isin(list(data_scope))]
     data = without_metadata(data)
@@ -971,7 +972,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     return violations
 
 
-def _to_pandas(data):
-    """Any supported flavor → pandas triplet DataFrame."""
+def _to_pandas(data, table=None, schema=None, table_name=None):
+    """Any supported flavor → pandas triplet DataFrame (DuckDB: that relation)."""
     from .._engine_detect import to_pandas
-    return to_pandas(data)
+    return to_pandas(data, table=table, schema=schema, table_name=table_name)

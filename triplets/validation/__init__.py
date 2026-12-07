@@ -181,9 +181,10 @@ def validate_shacl(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=No
     table, schema, table_name : str, optional
         DuckDB: the triplets relation (call → connection config → package default).
     **engine_options
-        The chosen engine's own ``validate`` options (pyshacl: ``store``,
-        ``inference``, ``advanced``). A keyword the engine does not take raises
-        TypeError.
+        The chosen engine's own options — the named keyword parameters of its
+        ``validate`` (pandas / polars / duckdb: ``components``; pyshacl:
+        ``store``, ``inference``, ``advanced``). A keyword the engine does not
+        name raises TypeError.
 
     Notes
     -----
@@ -443,8 +444,8 @@ def _message_sources(violations, ir):
 
 
 def validate_schema(data, rdf_map, data_scope=None, rdf_map_scope=None, report_undefined_keys=False,
-                    engine="auto", severity="Violation", *, max_workers=None, table=None, schema=None,
-                    table_name=None, **engine_options):
+                    engine="auto", severity="Violation", *, lexical=True, max_workers=None, table=None,
+                    schema=None, table_name=None, **engine_options):
     """Validate triplet data against the export schema: cardinality, datatypes and
     enumerations of the scoped profiles, per instance.
 
@@ -463,9 +464,13 @@ def validate_schema(data, rdf_map, data_scope=None, rdf_map_scope=None, report_u
         Also report keys on an object that no scoped profile defines for its class.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding (``triplets:lexicalForm`` stays Warning).
+    lexical : bool, default True
+        Report valid-but-narrower datatype forms as ``triplets:lexicalForm``
+        Warnings; False checks the lexical space only.
     max_workers, table, schema, table_name : optional
-        As for ``validate_shacl``, and so are the engine options; an unknown
-        keyword raises TypeError.
+        As for ``validate_shacl``, and so are the engine options (``components``;
+        schema validation does not run on pyshacl); an unknown keyword raises
+        TypeError.
 
     The PROFILE column lists the scoped section keys (``["EQ", "OP", "SC"]``); the
     INSTANCE_ID column, the instance the finding was found in.
@@ -481,7 +486,7 @@ def validate_schema(data, rdf_map, data_scope=None, rdf_map_scope=None, report_u
 
     instances = list(data_scope) if data_scope is not None else _instances(data, table_name)
     # one raw engine pass per instance — the presentation pass runs ONCE on the concat
-    frames = [_run(data, compiled, engine_name, engine_mod, None, [instance], **kwargs)
+    frames = [_run(data, compiled, engine_name, engine_mod, None, [instance], lexical, **kwargs)
               .assign(INSTANCE_ID=str(instance)) for instance in instances]
     violations = _concat_instances(frames)
     violations["PROFILE"] = _profile_column(violations, sections)
@@ -493,8 +498,8 @@ def validate_schema(data, rdf_map, data_scope=None, rdf_map_scope=None, report_u
 
 def validate_schema_references(data, rdf_map, data_scope=None, rdf_map_scope=None, target_data_scope=None,
                                target_rdf_map_scope=(), report_missing_targets=True, engine="auto",
-                               inheritance=True, severity="Violation", *, max_workers=None, table=None,
-                               schema=None, table_name=None, **engine_options):
+                               inheritance=True, severity="Violation", *, lexical=True, max_workers=None,
+                               table=None, schema=None, table_name=None, **engine_options):
     """Check the reference types of the source instances' associations.
 
     Every instance in *data_scope* is checked on its own against the
@@ -522,9 +527,12 @@ def validate_schema_references(data, rdf_map, data_scope=None, rdf_map_scope=Non
         False accepts the range class itself only.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding.
+    lexical : bool, default True
+        As for ``validate_schema``.
     max_workers, table, schema, table_name : optional
-        As for ``validate_shacl``, and so are the engine options; an unknown
-        keyword raises TypeError.
+        As for ``validate_shacl``, and so are the engine options (``components``;
+        schema validation does not run on pyshacl); an unknown keyword raises
+        TypeError.
 
     The INSTANCE_ID column names the source instance of each finding.
     """
@@ -546,7 +554,7 @@ def validate_schema_references(data, rdf_map, data_scope=None, rdf_map_scope=Non
     frames = []
     for instance in sources:
         found = _run(data, compiled, engine_name, engine_mod, None,
-                     [instance, *(target for target in targets if target != instance)], **kwargs)
+                     [instance, *(target for target in targets if target != instance)], lexical, **kwargs)
         own = own_triples.get(str(instance), set())
         mask = [triple in own for triple in zip(found["ID"], found["KEY"], found["VALUE"])]
         frames.append(found.loc[pandas.Series(mask, index=found.index, dtype=bool)].assign(INSTANCE_ID=str(instance)))

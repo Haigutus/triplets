@@ -95,12 +95,12 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
 
     if data is not None:
         from . import _table_ref
-        table_name = _table_ref(data, table, schema, table_name)
+        relation = _table_ref(data, table, schema, table_name)
         if data_scope is not None:
-            data, table_name = _scoped(data, data_scope, table_name), "triplets"
+            data, relation = _scoped(data, data_scope, relation), "triplets"
         ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
-        _add_target(enriched, own, data, ir, value_types(rdf_map), table_name)
-        _add_instance_context(enriched, own, _to_pandas(data))
+        _add_target(enriched, own, data, ir, value_types(rdf_map), relation)
+        _add_instance_context(enriched, own, _to_pandas(_scoped(data, None, relation)))
     if compiled is not None:
         _add_shape_context(enriched, compiled.ir)
     def keep():                                  # a filled cell is kept: enriching again changes nothing
