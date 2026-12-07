@@ -244,9 +244,59 @@ def test_unknown_keyword_raises(shape_file, call):
         call(data, str(shape_file))
 
 
-def test_engine_options_reach_the_engine(shape_file):
-    """Keywords the chosen engine names pass through: pyshacl's store, max_workers on every engine."""
-    data = pandas.DataFrame({"ID": ["b"], "KEY": ["Type"], "VALUE": ["Breaker"], "INSTANCE_ID": ["i"]})
-    triplets.validation.validate_shacl(data, str(shape_file), engine="pyshacl", store="memory", max_workers=2)
-    triplets.validation.validate_shacl(data, str(shape_file), engine="pandas", max_workers=2,
-                                       components=("sh:minCount",))
+CIM = "http://iec.ch/TC57/CIM100#"
+LINE = pandas.DataFrame({"ID": ["l", "l"], "KEY": ["Type", "Conductor.length"], "VALUE": ["ACLineSegment", "1"],
+                         "INSTANCE_ID": ["i", "i"]})
+
+
+def test_engine_gets_its_named_options_and_only_the_set_keywords(shape_file):
+    """An engine's own option is a named parameter of its validate; unset
+    max_workers / table keywords never reach it."""
+    from types import SimpleNamespace
+    from triplets.validation import shacl_pandas
+    seen = {}
+
+    def validate(data, compiled, marker=None, **kwargs):
+        seen.update(kwargs, marker=marker)
+        return shacl_pandas.validate(data, compiled, **kwargs)
+
+    triplets.validation.register_engine("spy", SimpleNamespace(validate=validate))
+    triplets.validation.validate_shacl(LINE, shape_file, engine="spy", marker="m", max_workers=2)
+    assert seen["marker"] == "m" and seen["max_workers"] == 2
+    assert not {"table", "schema", "table_name"} & set(seen)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_schema_validation_lexical_switch(engine):
+    """lexical=False drops the triplets:lexicalForm Warning of the schema validations too."""
+    pytest.importorskip(engine)
+    schema = {"EQ": {"ProfileMetadata": {"keyword": "EQ"},
+                     "ACLineSegment": {"type": "Class", "namespace": CIM, "inheritance": [CIM + "ACLineSegment"],
+                                       "parameters": ["Conductor.length"]},
+                     "Conductor.length": {"type": "Attribute", "multiplicity": "0..1", "xsd:minOccours": "0",
+                                          "xsd:maxOccours": "1", "xsd:type": "xsd:float"}}}
+    lexical = triplets.validation.validate_schema(LINE, schema, rdf_map_scope="EQ", engine=engine)
+    assert "triplets:lexicalForm" in set(lexical["VIOLATION_TYPE"])
+    plain = triplets.validation.validate_schema(LINE, schema, rdf_map_scope="EQ", engine=engine, lexical=False)
+    assert "triplets:lexicalForm" not in set(plain["VIOLATION_TYPE"])
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_duckdb_relation_reaches_the_engine_and_enrich(shape_file, engine):
+    """table / schema / table_name name the relation every engine and enrich read."""
+    duckdb = pytest.importorskip("duckdb")
+    pytest.importorskip("polars") if engine == "polars" else None
+    connection = duckdb.connect()
+    connection.register("rows", LINE)
+    connection.execute("CREATE SCHEMA s; CREATE TABLE s.t AS SELECT * FROM rows")
+    violations = triplets.validation.validate_shacl(connection, shape_file, engine=engine, schema="s",
+                                                    table_name="t", lexical=False)
+    assert ("l", "sh:minCount") in set(zip(violations["ID"], violations["VIOLATION_TYPE"]))
+    enriched = triplets.validation.enrich(violations, data=connection, schema="s", table_name="t")
+    assert set(enriched["OBJECT_TYPE"]) == {"ACLineSegment"}
+
+
+def test_rdf_parser_get_qname_shim():
+    from triplets import rdf_parser
+    with pytest.warns(DeprecationWarning):
+        assert rdf_parser._get_qname("http://x#", "a") == "{http://x#}a"
