@@ -279,7 +279,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`rdf_map_scope`, `data_scope`), `export_to_sarif` (`source_root`, `data_scope`) and
   `export_to_shacl_report` (`rdf_map`, `undefined_namespace`, `source_root`) are keyword-only.
 - **`export_to_excel` and `export_to_networkx` show their real signature** (`help()`, IDEs);
-  `triplets.validation` and `triplets.sparql` list their public names in `__all__`.
+  `triplets.sparql` lists its public names in `__all__`.
 - **CIM XML export warns about the enum values it drops.** With `export_undefined=False`, a value the
   schema does not define for an enumeration KEY is not written; both engines now log one warning per
   file naming those values (it was a debug message on `python_lxml` and silent on `cython_pugixml`).

@@ -160,8 +160,9 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding of both validations (``triplets:lexicalForm``
         stays Warning).
-    max_workers, table, schema, table_name, **engine_options
-        As for ``validate_shacl``; an unknown keyword raises TypeError.
+    max_workers, table, schema, table_name : optional
+        As for ``validate_shacl``, and so are the engine options; an unknown
+        keyword raises TypeError.
     """
     from .. import validation
     from ..iri import load_rdf_map

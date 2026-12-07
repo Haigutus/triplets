@@ -70,16 +70,6 @@ from .locations import LOCATION_COLUMNS, locate_violations  # noqa: F401 — pub
 from .sarif import export_to_sarif  # noqa: F401 — public API
 from .value_space import pair_operands, range_bound
 
-__all__ = [
-    "validate_shacl", "validate_schema", "validate_schema_references",
-    "compile", "compile_schema", "compile_references", "CompiledShapes",
-    "class_ancestors", "scoped_rdf_map",
-    "enrich", "concat_violations", "locate_violations", "export_to_sarif", "export_to_shacl_report",
-    "violations_to_csv", "violations_to_excel", "has_violation",
-    "VIOLATION_COLUMNS", "ENRICHMENT_COLUMNS", "LOCATION_COLUMNS", "VALIDATION_FAILURE",
-    "register_engine", "get_engine",
-]
-
 logger = logging.getLogger(__name__)
 
 # Auto preference: first importable — polars (lazy, fast) → pandas (same
@@ -473,8 +463,9 @@ def validate_schema(data, rdf_map, data_scope=None, rdf_map_scope=None, report_u
         Also report keys on an object that no scoped profile defines for its class.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding (``triplets:lexicalForm`` stays Warning).
-    max_workers, table, schema, table_name, **engine_options
-        As for ``validate_shacl``; an unknown keyword raises TypeError.
+    max_workers, table, schema, table_name : optional
+        As for ``validate_shacl``, and so are the engine options; an unknown
+        keyword raises TypeError.
 
     The PROFILE column lists the scoped section keys (``["EQ", "OP", "SC"]``); the
     INSTANCE_ID column, the instance the finding was found in.
@@ -531,8 +522,9 @@ def validate_schema_references(data, rdf_map, data_scope=None, rdf_map_scope=Non
         False accepts the range class itself only.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding.
-    max_workers, table, schema, table_name, **engine_options
-        As for ``validate_shacl``; an unknown keyword raises TypeError.
+    max_workers, table, schema, table_name : optional
+        As for ``validate_shacl``, and so are the engine options; an unknown
+        keyword raises TypeError.
 
     The INSTANCE_ID column names the source instance of each finding.
     """
