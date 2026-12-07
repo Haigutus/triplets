@@ -9,6 +9,7 @@ pytest.importorskip("pyshacl")
 
 import pandas
 import triplets
+from triplets import cgmes_tools  # noqa: F401 — triplets.cgmes_tools in the keyword tests
 
 from pathlib import Path
 
@@ -217,3 +218,35 @@ def test_real_cgmes_eq_shapes(svedala_eq):
     from triplets.validation.shacl_report import VIOLATION_COLUMNS
     violations = svedala_eq.shacl.validate_shacl(str(CGMES_EQ_SHACL), rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*")
     assert list(violations.columns) == [*VIOLATION_COLUMNS, "EXPECTED", "MESSAGE_SOURCE"]
+
+
+UNKNOWN_KEYWORD_CALLS = {
+    "validate_shacl": lambda data, shapes: triplets.validation.validate_shacl(data, shapes, scope=["i"]),
+    "validate_shacl engine option": lambda data, shapes: triplets.validation.validate_shacl(
+        data, shapes, engine="pandas", store="oxigraph"),
+    "validate_schema": lambda data, shapes: triplets.validation.validate_schema(data, SCHEMA, closed=True),
+    "validate_schema_references": lambda data, shapes: triplets.validation.validate_schema_references(
+        data, SCHEMA, profiles=["EQ"]),
+    "enrich": lambda data, shapes: triplets.validation.enrich(data, data=data, context=True),
+    "declared_profiles": lambda data, shapes: triplets.cgmes_tools.declared_profiles(data, SCHEMA, bogus=1),
+    "validate_by_header": lambda data, shapes: triplets.cgmes_tools.validate_by_header(data, SCHEMA, scope=["i"]),
+    "accessor": lambda data, shapes: data.shacl.validate_shacl(shapes, scope=["i"]),
+}
+SCHEMA = {"Breaker": {"type": "Class", "namespace": "http://iec.ch/TC57/CIM100#"}}
+
+
+@pytest.mark.parametrize("call", UNKNOWN_KEYWORD_CALLS.values(), ids=UNKNOWN_KEYWORD_CALLS)
+def test_unknown_keyword_raises(shape_file, call):
+    """A keyword no parameter and no engine option takes is an error, never dropped:
+    the 0.2.0 names (scope, closed, profiles, context) included."""
+    data = pandas.DataFrame({"ID": ["b"], "KEY": ["Type"], "VALUE": ["Breaker"], "INSTANCE_ID": ["i"]})
+    with pytest.raises(TypeError, match="unexpected keyword"):
+        call(data, str(shape_file))
+
+
+def test_engine_options_reach_the_engine(shape_file):
+    """Keywords the chosen engine names pass through: pyshacl's store, max_workers on every engine."""
+    data = pandas.DataFrame({"ID": ["b"], "KEY": ["Type"], "VALUE": ["Breaker"], "INSTANCE_ID": ["i"]})
+    triplets.validation.validate_shacl(data, str(shape_file), engine="pyshacl", store="memory", max_workers=2)
+    triplets.validation.validate_shacl(data, str(shape_file), engine="pandas", max_workers=2,
+                                       components=("sh:minCount",))
