@@ -19,10 +19,12 @@ any RDF loaded as triplets, CIM or not. Every input has a scope named after it:
 
 The functions live in three submodules of `triplets.validation`: `shacl`
 (`validate`, `compile`, `CompiledShapes`), `schema` (`validate`,
-`validate_associations`, `compile`, `compile_associations`) and `report` (`enrich`,
-`locate`, `to_sarif`, `to_shacl_report`, `to_csv`, `to_excel`, `concat_violations`,
-`has_violation` and the column lists). The `validation` accessor of pandas and polars
-DataFrames and DuckDB connections mirrors the paths with the data as first argument:
+`validate_associations`, `compile`, `compile_associations`, `schema_name`) and `report`
+(`enrich`, `locate`, `to_sarif`, `to_shacl_report`, `to_csv`, `to_excel`,
+`concat_violations`, `has_violation` and the column lists). The `validation` accessor of
+pandas and polars DataFrames and DuckDB connections mirrors the paths for every function
+whose first argument is the object it is called on — the data for `shacl` and `schema`,
+the violations frame for `report` (so a DuckDB connection has no `report`):
 `data.validation.shacl.validate(shapes)` is
 `triplets.validation.shacl.validate(data, shapes)`, and
 `violations.validation.report.to_sarif(path=...)` is
@@ -681,7 +683,7 @@ one — and the result is the same however the runs are grouped:
 | `engine` | the engine that produced the report |
 | `creator` | tool + version |
 | `source` | data file names (from the data's Distribution `label` meta rows; a file read from a zip is `<zip file name>/<label>`) |
-| `references` | the shape file names given to the run, sorted, each name once (`[]` for a Graph; a compile is cached per content and names); the schema validations: the `rdf_map` file name, `"rdf_map"` for a dict (`triplets.validation.schema_ir.schema_name(rdf_map)`) |
+| `references` | the shape file names given to the run, sorted, each name once (`[]` for a Graph; a compile is cached per content and names); the schema validations: the `rdf_map` file name, `"rdf_map"` for a dict (`triplets.validation.schema.schema_name(rdf_map)`) |
 | `compiled_hash` | the shape files' content hash (`CompiledShapes.hash`, the same with any `deactivated_shapes`); a schema compile: the schema content, profiles and options — the same under any file name |
 | `deactivated_shapes` | the shape ids the run switched off, sorted (`[]` = every shape ran); the run's rule set is `compiled_hash` + `deactivated_shapes` — `concat_violations` counts shapes and constraints once per rule set |
 | `node_shapes` / `constraints` | count of NodeShapes not switched off / distinct constraints of the run's rule set (IR rows that differ only in lineage count once) |

@@ -274,17 +274,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `get_engine`, `class_ancestors`, `scoped_rdf_map` and the submodules `shacl`, `schema` and
   `report`; the DataFrame / DuckDB connection accessor `df.validation` mirrors their paths
   (`df.validation.schema.validate(rdf_map)` is `triplets.validation.schema.validate(df, rdf_map)`)
-  and replaces `df.shacl`. Parameters are unchanged. In the implementation modules,
+  for every function that takes its object first — the violations frame for `report`, which a
+  DuckDB connection does not have — and replaces `df.shacl`. Unknown-keyword errors name the
+  full path (`triplets.validation.schema.validate()`). Parameters are unchanged. In the implementation modules,
   `locations.locate` is the frame pass and the id finder is `locations.find_objects`. The old names
   are removed:
 
-  | Before | Module | Accessor |
+  | Name on main before (never released) | Module | Accessor |
   |--------|--------|----------|
   | `validate_shacl` | `shacl.validate` | `df.validation.shacl.validate` |
   | `compile`, `CompiledShapes` | `shacl.compile`, `shacl.CompiledShapes` | – |
   | `validate_schema` | `schema.validate` | `df.validation.schema.validate` |
   | `validate_schema_references` | `schema.validate_associations` | `df.validation.schema.validate_associations` |
-  | `compile_schema`, `compile_references` | `schema.compile`, `schema.compile_associations` | – |
+  | `compile_schema`, `compile_references`, `schema_name` | `schema.compile`, `schema.compile_associations`, `schema.schema_name` | – |
   | `enrich`, `locate_violations` | `report.enrich`, `report.locate` | `violations.validation.report.enrich` / `.locate` |
   | `export_to_sarif`, `export_to_shacl_report` | `report.to_sarif`, `report.to_shacl_report` | `violations.validation.report.to_sarif` / `.to_shacl_report` |
   | `violations_to_csv`, `violations_to_excel` | `report.to_csv`, `report.to_excel` | `violations.validation.report.to_csv` / `.to_excel` |
@@ -367,7 +369,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   keep their IRIs with `local_resources=False`, as `rdfs_tools` parses them.
 - **`triplets.rdfs_tools.cim_rdfs_to_json_deprecated` is removed** — a script that ran on
   import; use `triplets.rdfs_tools.cim_rdfs_to_json`.
-- **`triplets.validation.schema_name(rdf_map)`** — the name a schema run reports in
+- **`triplets.validation.schema.schema_name(rdf_map)`** — the name a schema run reports in
   `references`: the file name for a path, `"rdf_map"` for a dict.
 - **`export_to_cimxml` raises `ValueError` for an unsupported `export_type`**, before any
   work; it logged "Not supported option" and returned an empty list.
