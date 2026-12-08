@@ -249,9 +249,10 @@ LINE = pandas.DataFrame({"ID": ["l", "l"], "KEY": ["Type", "Conductor.length"], 
                          "INSTANCE_ID": ["i", "i"]})
 
 
-def test_engine_gets_its_named_options_and_only_the_set_keywords(shape_file):
-    """An engine's own option is a named parameter of its validate; unset
-    max_workers / table keywords never reach it."""
+def test_engine_options_follow_the_engine_signature(shape_file):
+    """An engine's own options are the named parameters of its validate — a new one
+    is accepted with no other edit, one it does not name raises before the run —
+    and keywords the caller did not pass never reach it."""
     from types import SimpleNamespace
     from triplets.validation import shacl_pandas
     seen = {}
@@ -261,9 +262,15 @@ def test_engine_gets_its_named_options_and_only_the_set_keywords(shape_file):
         return shacl_pandas.validate(data, compiled, **kwargs)
 
     triplets.validation.register_engine("spy", SimpleNamespace(validate=validate))
-    triplets.validation.validate_shacl(LINE, shape_file, engine="spy", marker="m", max_workers=2)
-    assert seen["marker"] == "m" and seen["max_workers"] == 2
-    assert not {"table", "schema", "table_name"} & set(seen)
+    triplets.validation.validate_shacl(LINE, shape_file, engine="spy", marker="m")
+    assert seen["marker"] == "m"
+    assert not {"table", "schema", "table_name", "max_workers"} & set(seen)
+    with pytest.raises(TypeError, match="'max_workers'"):
+        triplets.validation.validate_shacl(LINE, shape_file, engine="spy", max_workers=2)
+    with pytest.raises(TypeError, match="'marker'"):            # validate_by_header reaches the engine too
+        triplets.cgmes_tools.validate_by_header(LINE, SCHEMA, engine="pandas", marker="m")
+    with pytest.raises(TypeError, match="'store'"):             # checked before any run, none resolved here
+        triplets.cgmes_tools.validate_by_header(LINE, SCHEMA, engine="pandas", store="memory")
 
 
 @pytest.mark.parametrize("engine", ["pandas", "polars"])
