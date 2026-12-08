@@ -58,10 +58,10 @@ def test_datatype_parity_pyshacl_vs_pandas(mixed_data, shape_file):
     """Same sh:datatype violations; lexicalForm Warnings are documented extras."""
     from triplets.export_schema import schemas
 
-    reference = triplets.validation.validate_shacl(mixed_data, shape_file, engine="pyshacl",
+    reference = triplets.validation.shacl.validate(mixed_data, shape_file, engine="pyshacl",
                                              rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*",
                                              lexical=False)
-    ours = triplets.validation.validate_shacl(mixed_data, shape_file, engine="pandas")
+    ours = triplets.validation.shacl.validate(mixed_data, shape_file, engine="pandas")
 
     assert _violation_set(reference) == _violation_set(ours) == {("a3", "Conductor.length", "abc")}
 
@@ -77,10 +77,10 @@ def test_datatype_parity_on_real_data(shape_file):
     from triplets.export_schema import schemas
 
     data = pandas.read_RDF([SVEDALA_EQ])
-    reference = triplets.validation.validate_shacl(data, shape_file, engine="pyshacl",
+    reference = triplets.validation.shacl.validate(data, shape_file, engine="pyshacl",
                                              rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*",
                                              lexical=False)
-    ours = triplets.validation.validate_shacl(data, shape_file, engine="pandas")
+    ours = triplets.validation.shacl.validate(data, shape_file, engine="pandas")
     assert _violation_set(reference) == _violation_set(ours)
 
 
@@ -125,9 +125,9 @@ def timing_shape(tmp_path_factory):
 def test_benchmark_engines(benchmark, svedala_eq, timing_shape, engine):
     """Same shape + data per engine — pyshacl (reference) vs pandas (compiled IR)."""
     from triplets.export_schema import schemas
-    compiled = triplets.validation.compile(timing_shape)
+    compiled = triplets.validation.shacl.compile(timing_shape)
     benchmark.extra_info.update({"engine": engine})
-    benchmark(lambda: triplets.validation.validate_shacl(
+    benchmark(lambda: triplets.validation.shacl.validate(
         svedala_eq, compiled, engine=engine,
         rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*", lexical=False))
 
@@ -142,9 +142,9 @@ def test_benchmark_pyshacl_oxigraph_store(benchmark, svedala_eq, timing_shape):
     pytest.importorskip("pyoxigraph")
     pytest.importorskip("oxrdflib")
     from triplets.export_schema import schemas
-    compiled = triplets.validation.compile(timing_shape)
+    compiled = triplets.validation.shacl.compile(timing_shape)
     benchmark.extra_info.update({"engine": "pyshacl", "store": "oxigraph"})
-    benchmark(lambda: triplets.validation.validate_shacl(
+    benchmark(lambda: triplets.validation.shacl.validate(
         svedala_eq, compiled, engine="pyshacl", store="oxigraph",
         rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*", lexical=False))
 
@@ -157,7 +157,7 @@ def test_benchmark_compile(benchmark):
     """Shapes → IR on the real Equipment profiles (cache cleared — measures the parse)."""
     from triplets.validation.shacl_ir import _COMPILE_CACHE
     paths = [str(f) for f in CGMES_EQ_SHACL_FILES]
-    benchmark.pedantic(lambda: triplets.validation.compile(paths),
+    benchmark.pedantic(lambda: triplets.validation.shacl.compile(paths),
                        setup=_COMPILE_CACHE.clear, rounds=3, iterations=1)
 
 
@@ -173,11 +173,11 @@ def test_benchmark_real_profile_vectorized(benchmark, svedala_eq, engine):
     if engine != "pandas":
         pytest.importorskip(engine)
     from triplets.export_schema import schemas
-    compiled = triplets.validation.compile([str(f) for f in CGMES_EQ_SHACL_FILES])
+    compiled = triplets.validation.shacl.compile([str(f) for f in CGMES_EQ_SHACL_FILES])
     vectorized = [c for c in compiled.ir["component"].unique() if c != "sh:sparql"]
     benchmark.extra_info.update({"ir_rows": len(compiled.ir), "engine": engine})
     benchmark.pedantic(
-        lambda: triplets.validation.validate_shacl(svedala_eq, compiled, engine=engine,
+        lambda: triplets.validation.shacl.validate(svedala_eq, compiled, engine=engine,
                                              components=vectorized,
                                              rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*"),
         rounds=2, iterations=1)
@@ -185,10 +185,10 @@ def test_benchmark_real_profile_vectorized(benchmark, svedala_eq, engine):
 
 def test_input_flavor_parity(mixed_data, shape_file):
     """pandas engine gives identical findings for pandas / polars / duckdb input."""
-    reference = triplets.validation.validate_shacl(mixed_data, shape_file, engine="pandas")
+    reference = triplets.validation.shacl.validate(mixed_data, shape_file, engine="pandas")
 
     polars = pytest.importorskip("polars")
-    from_polars = triplets.validation.validate_shacl(polars.from_pandas(mixed_data), shape_file,
+    from_polars = triplets.validation.shacl.validate(polars.from_pandas(mixed_data), shape_file,
                                                engine="pandas")
     assert _violation_set(from_polars) == _violation_set(reference)
 
@@ -196,10 +196,10 @@ def test_input_flavor_parity(mixed_data, shape_file):
     con = duckdb.connect()
     con.register("src", mixed_data)
     con.execute("CREATE TABLE triplets AS SELECT * FROM src")
-    from_duckdb = con.shacl.validate_shacl(shape_file, engine="pandas")
+    from_duckdb = con.validation.shacl.validate(shape_file, engine="pandas")
     assert _violation_set(from_duckdb) == _violation_set(reference)
 
-    native_duckdb = con.shacl.validate_shacl(shape_file, engine="duckdb")   # SQL directly on the table
+    native_duckdb = con.validation.shacl.validate(shape_file, engine="duckdb")   # SQL directly on the table
     assert _violation_set(native_duckdb) == _violation_set(reference)
 
 
@@ -232,7 +232,7 @@ def test_inheritance_parity_on_real_data(svedala_eq, tmp_path, inheritance):
     path = tmp_path / "regulating_control.ttl"
     path.write_text(REGULATING_CONTROL_SHAPE)
     rdf_map = triplets.iri.load_rdf_map(schemas.ENTSOE_CGMES_3_0_0_552_ED1)
-    found = {engine: set(triplets.validation.validate_shacl(
+    found = {engine: set(triplets.validation.shacl.validate(
                  svedala_eq, str(path), engine=engine, rdf_map=rdf_map, rdf_map_scope=["EQ"],
                  inheritance=inheritance).query("VIOLATION_TYPE == 'sh:minCount'")["ID"])
              for engine in ("pyshacl", "pandas", "polars", "duckdb")}
@@ -287,7 +287,7 @@ def test_sparql_target_on_real_data(svedala_eq, tmp_path):
     path.write_text(TWO_WINDING_NAMES_SHAPE)
     found = {}
     for engine in ("pyshacl", "pandas", "polars", "duckdb"):
-        violations = triplets.validation.validate_shacl(
+        violations = triplets.validation.shacl.validate(
             svedala_eq, str(path), engine=engine, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1,
             rdf_map_scope=["EQ"], lexical=False)
         assert set(violations["VIOLATION_TYPE"]) == {"sh:maxLength"}, engine
@@ -320,7 +320,7 @@ def _cgmes24_findings(realgrid_data, profile, engine):
     from triplets.export_schema import schemas
     header, shapes = CGMES24_PROFILES[profile]
     instance = realgrid_data.query("KEY == 'Model.profile' and VALUE == @header")["INSTANCE_ID"].iloc[0]
-    violations = triplets.validation.validate_shacl(
+    violations = triplets.validation.shacl.validate(
         realgrid_data[realgrid_data["INSTANCE_ID"] == instance], str(CGMES24_SHACL_DIR / shapes), engine=engine,
         rdf_map=schemas.ENTSOE_CGMES_2_4_15_552_ED1, rdf_map_scope=[profile], inheritance=False)
     return violations[FINDING_COLUMNS]
@@ -348,7 +348,7 @@ def test_cgmes24_multi_instance_parity(realgrid_data):
     from triplets.export_schema import schemas
 
     def findings(engine):
-        return triplets.validation.validate_shacl(
+        return triplets.validation.shacl.validate(
             realgrid_data, str(CGMES24_SHACL_DIR / CGMES24_PROFILES["EQ"][1]), engine=engine,
             rdf_map=schemas.ENTSOE_CGMES_2_4_15_552_ED1, rdf_map_scope=["EQ"], inheritance=False)[FINDING_COLUMNS]
     reference = findings("pandas")

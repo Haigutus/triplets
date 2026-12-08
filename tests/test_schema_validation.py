@@ -1,4 +1,4 @@
-"""Schema validation (triplets.validation.compile_schema / validate_schema):
+"""Schema validation (triplets.validation.schema.compile / validate):
 cardinality, datatypes and enumerations straight from the export schema, run by
 the same vectorized engines as SHACL — presented with vocabulary-accurate
 rdfs:/xsd:/schema: types, not fake SHACL.
@@ -11,8 +11,8 @@ import re
 import pandas
 import pytest
 
-from triplets.validation import (compile_schema, concat_violations, enrich, has_violation, validate_schema,
-                                 validate_shacl)
+from triplets import validation
+from triplets.validation.report import concat_violations, enrich, has_violation
 
 ENGINES = ["pandas", "polars", "duckdb"]
 CIM = "http://iec.ch/TC57/CIM100#"
@@ -66,7 +66,7 @@ def breaker(object_id, *properties, instance="eq"):
 
 
 def run(rows, engine, rdf_map_scope="EQ", **kwargs):
-    return validate_schema(frame(rows), SCHEMA, rdf_map_scope=rdf_map_scope, engine=engine, **kwargs)
+    return validation.schema.validate(frame(rows), SCHEMA, rdf_map_scope=rdf_map_scope, engine=engine, **kwargs)
 
 
 def profiles(violations):
@@ -136,7 +136,7 @@ def test_severity(engine, severity):
 
 def test_severity_must_be_a_shacl_severity():
     with pytest.raises(ValueError, match="severity"):
-        compile_schema(SCHEMA, "EQ", severity="Error")
+        validation.schema.compile(SCHEMA, "EQ", severity="Error")
 
 
 def test_enumeration_membership(engine):
@@ -188,8 +188,8 @@ def test_listed_profiles_are_merged(engine):
 def test_datatype_conflict_is_not_checked(engine, other, conflict):
     """Types compare expanded: the full IRI of xsd:boolean is the same type, still checked."""
     schema = {"EQ": EQ, "XX": {"Switch.retained": attribute("0", "1", other)}}
-    v = validate_schema(frame(breaker("b1", *OK, ("Switch.retained", "maybe"))), schema,
-                        rdf_map_scope=["EQ", "XX"], engine=engine)
+    v = validation.schema.validate(frame(breaker("b1", *OK, ("Switch.retained", "maybe"))), schema,
+                                   rdf_map_scope=["EQ", "XX"], engine=engine)
     assert violating(v, "xsd:type") == (set() if conflict else {("b1", "maybe")})
     assert any("Switch.retained: datatype conflict" in entry
                for entry in v.attrs["validation"]["skipped_shapes"]) == conflict
@@ -213,7 +213,7 @@ def typed(entries, *properties):
 ])
 def test_datatype_checked_by_xsd_base_type(engine, retained, support):
     data, schema = typed({"Switch.retained": retained, **support}, *OK, ("Switch.retained", "not-a-number"))
-    v = validate_schema(data, schema, rdf_map_scope="EQ", engine=engine)
+    v = validation.schema.validate(data, schema, rdf_map_scope="EQ", engine=engine)
     assert violating(v, "xsd:type") == {("b1", "not-a-number")}
     assert v.attrs["validation"]["skipped_shapes"] == []
 
@@ -226,15 +226,15 @@ def test_datatype_without_xsd_base_is_not_checked(engine, datatype, skipped):
     """mRID is a parameter of Breaker and Switch: at most one note per key."""
     data, schema = typed({"IdentifiedObject.mRID": attribute("1", "1", datatype)},
                          ("IdentifiedObject.mRID", "not-a-number"), ("IdentifiedObject.name", "B"))
-    v = validate_schema(data, schema, rdf_map_scope="EQ", engine=engine)
+    v = validation.schema.validate(data, schema, rdf_map_scope="EQ", engine=engine)
     assert len(v) == 0 and v.attrs["validation"]["skipped_shapes"] == skipped
-    ir = compile_schema(schema, "EQ").ir
+    ir = validation.schema.compile(schema, "EQ").ir
     assert "IdentifiedObject.mRID" not in set(ir.loc[ir["component"] == "sh:datatype", "path"])
 
 
 def test_datatype_unbound_prefix_raises():
     with pytest.raises(ValueError, match="prefix 'foo' is not bound"):
-        compile_schema(typed({"Switch.retained": attribute("0", "1", "foo:ActivePower")})[1], "EQ")
+        validation.schema.compile(typed({"Switch.retained": attribute("0", "1", "foo:ActivePower")})[1], "EQ")
 
 
 @pytest.mark.parametrize("retained, message", [
@@ -247,9 +247,9 @@ def test_language_tagged_key(retained, message):
     schema = typed({"Switch.retained": retained})[1]
     if message:
         with pytest.raises(ValueError, match=re.escape(f"Switch.retained: {message}")):
-            compile_schema(schema, "EQ")
+            validation.schema.compile(schema, "EQ")
         return
-    compiled = compile_schema(schema, "EQ")
+    compiled = validation.schema.compile(schema, "EQ")
     assert "Switch.retained" not in set(compiled.ir.loc[compiled.ir["component"] == "sh:datatype", "path"])
     assert compiled.stats["skipped_shapes"] == []
 
@@ -268,19 +268,19 @@ def test_scope_errors():
 
 def test_root_entries_schema(engine):
     """An unsectioned schema is its own root scope: PROFILE stays empty."""
-    v = validate_schema(frame(breaker("b1", ("IdentifiedObject.mRID", "b1"))), EQ, engine=engine)
+    v = validation.schema.validate(frame(breaker("b1", ("IdentifiedObject.mRID", "b1"))), EQ, engine=engine)
     assert violating(v, "xsd:minOccurs") == {("b1", None)}
     assert v["PROFILE"].isna().all()
 
 
 # ── compiled shapes, metadata, reports ───────────────────────────────────────
 
-def test_compile_schema_is_one_cached_shapes_object():
-    compiled = compile_schema(SCHEMA, ["EQ", "OP"])
-    assert compiled is compile_schema(SCHEMA, ["EQ", "OP"])
-    assert compiled is not compile_schema(SCHEMA, ["EQ"])
-    assert compiled is not compile_schema(SCHEMA, ["EQ", "OP"], report_undefined_keys=True)
-    warning = compile_schema(SCHEMA, ["EQ", "OP"], severity="Warning")
+def test_schema_compile_is_one_cached_shapes_object():
+    compiled = validation.schema.compile(SCHEMA, ["EQ", "OP"])
+    assert compiled is validation.schema.compile(SCHEMA, ["EQ", "OP"])
+    assert compiled is not validation.schema.compile(SCHEMA, ["EQ"])
+    assert compiled is not validation.schema.compile(SCHEMA, ["EQ", "OP"], report_undefined_keys=True)
+    warning = validation.schema.compile(SCHEMA, ["EQ", "OP"], severity="Warning")
     assert compiled is not warning and set(warning.ir["severity"]) == {"Warning"}
     assert compiled.language == "rdfs" and compiled.graph is None
     assert compiled.stats["node_shapes"] == 2                  # Breaker and Switch carry constraints
@@ -297,7 +297,7 @@ def test_run_metadata(engine):
 
 def test_schema_file_name_is_the_callers(tmp_path):
     """references names the file this call was given, never the one that filled
-    the compile cache — through validate_schema and through a direct compile;
+    the compile cache — through schema.validate and through a direct compile;
     the content has one compiled_hash under any name, so a concat counts its
     shapes once."""
     first, second = tmp_path / "first.json", tmp_path / "second.json"
@@ -305,14 +305,14 @@ def test_schema_file_name_is_the_callers(tmp_path):
         path.write_text(json.dumps(SCHEMA))
     data = frame(breaker("b1", *OK))
     for rdf_map, name in ((first, "first.json"), (SCHEMA, "rdf_map"), (str(second), "second.json")):
-        meta = validate_schema(data, rdf_map, rdf_map_scope="EQ", engine="pandas").attrs["validation"]
+        meta = validation.schema.validate(data, rdf_map, rdf_map_scope="EQ", engine="pandas").attrs["validation"]
         assert meta["references"] == [name]
-        assert meta["compiled_hash"] == compile_schema(SCHEMA, "EQ").hash   # one loaded dict, one compile
-    runs = [validate_shacl(data, compile_schema(rdf_map, "EQ"), engine="pandas")
+        assert meta["compiled_hash"] == validation.schema.compile(SCHEMA, "EQ").hash   # one loaded dict, one compile
+    runs = [validation.shacl.validate(data, validation.schema.compile(rdf_map, "EQ"), engine="pandas")
             for rdf_map in (second, first, SCHEMA)]
     metas = [run.attrs["validation"] for run in runs]
     assert [meta["references"] for meta in metas] == [["second.json"], ["first.json"], ["rdf_map"]]
-    assert {meta["compiled_hash"] for meta in metas} == {compile_schema(SCHEMA, "EQ").hash}
+    assert {meta["compiled_hash"] for meta in metas} == {validation.schema.compile(SCHEMA, "EQ").hash}
     merged = concat_violations(runs).attrs["validation"]
     assert merged["references"] == ["second.json", "first.json", "rdf_map"]
     assert (merged["node_shapes"], merged["constraints"]) == (metas[0]["node_shapes"], metas[0]["constraints"])
@@ -333,12 +333,12 @@ def test_reports_carry_rdfs_tags_and_profile(engine):
     assert "RDFS EQ Breaker IdentifiedObject.name (1×)" in names
 
     graph = rdflib.Graph().parse(
-        data=v.shacl.to_shacl_report(export_to_memory=True).getvalue(), format="turtle")
+        data=v.validation.report.to_shacl_report(export_to_memory=True).getvalue(), format="turtle")
     sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
     assert "[rdfs_profile] EQ" in {str(m) for m in graph.objects(None, sh.resultMessage)}
     assert "http://www.w3.org/2001/XMLSchema#minOccurs" in {
         str(c) for c in graph.objects(None, sh.sourceConstraintComponent)}
-    csv_text = v.shacl.to_csv(export_to_memory=True)[0].getvalue().decode()
+    csv_text = v.validation.report.to_csv(export_to_memory=True)[0].getvalue().decode()
     assert ",EQ" in csv_text and "['EQ']" not in csv_text      # the list is formatted for display
 
 
@@ -367,7 +367,7 @@ def test_sarif_rule_id_keeps_the_scope():
         both.attrs = frames[0].attrs
         ids = {rule["id"] for rule in build_sarif(both)["runs"][0]["tool"]["driver"]["rules"]}
         assert expected <= ids and not any(rule_id.endswith("-2") for rule_id in ids)
-    flat = validate_schema(frame(rows), SCHEMA["EQ"], engine="pandas")
+    flat = validation.schema.validate(frame(rows), SCHEMA["EQ"], engine="pandas")
     assert "Breaker.IdentifiedObject.mRID/xsd:minOccurs" in {
         rule["id"] for rule in build_sarif(flat)["runs"][0]["tool"]["driver"]["rules"]}
 
@@ -461,12 +461,12 @@ def test_duckdb_connection_with_configured_table():
     con.execute("CREATE SCHEMA cim")
     con.register("_src", frame(breaker("b1")))
     con.execute("CREATE TABLE cim.grid AS SELECT * FROM _src")
-    v = validate_schema(con, SCHEMA, rdf_map_scope="EQ", engine="duckdb")
+    v = validation.schema.validate(con, SCHEMA, rdf_map_scope="EQ", engine="duckdb")
     assert ("b1", None) in violating(v, "xsd:minOccurs")
 
 
 def test_accessor():
-    v = frame(breaker("b1")).shacl.validate_schema(SCHEMA, rdf_map_scope="EQ")
+    v = frame(breaker("b1")).validation.schema.validate(SCHEMA, rdf_map_scope="EQ")
     assert ("b1", None) in violating(v, "xsd:minOccurs")
 
 
@@ -486,7 +486,7 @@ def test_real_schema_engines_agree():
     for engine in ENGINES:
         if engine != "pandas":
             pytest.importorskip(engine)
-        v = validate_schema(data, schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"], engine=engine)
+        v = validation.schema.validate(data, schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"], engine=engine)
         assert profiles(v) <= {("EQ",)}
         results[engine] = set(zip(v["ID"], v["KEY"].astype(str), v["VIOLATION_TYPE"]))
     assert results["pandas"] == results["polars"] == results["duckdb"]

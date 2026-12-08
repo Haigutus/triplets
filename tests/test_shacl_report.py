@@ -6,9 +6,9 @@ import pytest
 
 pytest.importorskip("rdflib")
 
-import triplets  # noqa: F401 — registers the shacl accessor namespace
+import triplets  # noqa: F401 — registers the validation accessor namespace
 from triplets.export import export_to_nquads
-from triplets.validation import VIOLATION_COLUMNS, export_to_shacl_report
+from triplets.validation.report import VIOLATION_COLUMNS, to_shacl_report
 from triplets.validation.shacl_report import report_to_violations, violations_to_report_graph
 
 VIOLATIONS = pandas.DataFrame([
@@ -161,10 +161,10 @@ def test_empty_frame_conforms():
 def test_export_paths_memory_and_accessor(tmp_path):
     import rdflib
 
-    path = export_to_shacl_report(VIOLATIONS, path=tmp_path / "report.ttl")
+    path = to_shacl_report(VIOLATIONS, path=tmp_path / "report.ttl")
     assert rdflib.Graph().parse(path, format="turtle")
 
-    buffer = VIOLATIONS.shacl.to_shacl_report(export_to_memory=True)
+    buffer = VIOLATIONS.validation.report.to_shacl_report(export_to_memory=True)
     assert buffer.name == "report.ttl"
     assert rdflib.Graph().parse(data=buffer.getvalue(), format="turtle")
 
@@ -173,10 +173,10 @@ def test_format_from_path_suffix(tmp_path):
     """path suffix selects the rdflib format when format is None."""
     import rdflib
 
-    xml_path = export_to_shacl_report(VIOLATIONS, path=tmp_path / "report.xml")
+    xml_path = to_shacl_report(VIOLATIONS, path=tmp_path / "report.xml")
     assert rdflib.Graph().parse(xml_path, format="xml")
 
-    ttl_path = export_to_shacl_report(VIOLATIONS, path=tmp_path / "report.ttl")
+    ttl_path = to_shacl_report(VIOLATIONS, path=tmp_path / "report.ttl")
     assert rdflib.Graph().parse(ttl_path, format="turtle")
 
 
@@ -184,21 +184,21 @@ def test_explicit_format_wins_over_suffix(tmp_path):
     """format= always overrides path-derived format."""
     import rdflib
 
-    path = export_to_shacl_report(VIOLATIONS, path=tmp_path / "report.ttl", format="pretty-xml")
+    path = to_shacl_report(VIOLATIONS, path=tmp_path / "report.ttl", format="pretty-xml")
     text = Path(path).read_text()
     assert "<rdf:RDF" in text or "rdf:RDF" in text
     assert rdflib.Graph().parse(path, format="xml")
 
 
 def test_export_to_memory_default_turtle():
-    buffer = export_to_shacl_report(VIOLATIONS, export_to_memory=True)
+    buffer = to_shacl_report(VIOLATIONS, export_to_memory=True)
     assert buffer.name.endswith(".ttl")
     import rdflib
     assert rdflib.Graph().parse(data=buffer.getvalue(), format="turtle")
 
 
 def test_default_path_prefers_xml_suffix():
-    buffer = export_to_shacl_report(VIOLATIONS, export_to_memory=True, format="xml")
+    buffer = to_shacl_report(VIOLATIONS, export_to_memory=True, format="xml")
     assert buffer.name == "report.xml"
 
 
@@ -244,7 +244,7 @@ def test_multi_messages_from_context_and_location_columns():
 
 
 def test_sources_add_location_message(tmp_path):
-    """export_to_shacl_report(sources=...) runs the locate pass itself."""
+    """to_shacl_report(sources=...) runs the locate pass itself."""
     import rdflib
     sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
     xml = tmp_path / "grid.xml"
@@ -256,13 +256,13 @@ def test_sources_add_location_message(tmp_path):
                    '  </cim:ACLineSegment>\n'
                    '</rdf:RDF>\n')
 
-    buffer = VIOLATIONS.head(1).shacl.to_shacl_report(sources=[str(xml)], export_to_memory=True)
+    buffer = VIOLATIONS.head(1).validation.report.to_shacl_report(sources=[str(xml)], export_to_memory=True)
     graph = rdflib.Graph().parse(data=buffer.getvalue(), format="turtle")
     messages = {str(message) for message in graph.objects(None, sh.resultMessage)}
     assert any(message.startswith("[context_location] ") and "line 4" in message for message in messages)
 
     stamped = VIOLATIONS.head(1).assign(SOURCE_URI="custom.xml", SOURCE_LINE=99, SOURCE_SNIPPET="by hand")
-    buffer = stamped.shacl.to_shacl_report(sources=[str(xml)], export_to_memory=True)
+    buffer = stamped.validation.report.to_shacl_report(sources=[str(xml)], export_to_memory=True)
     graph = rdflib.Graph().parse(data=buffer.getvalue(), format="turtle")       # SOURCE_* on the frame are kept
     assert "[context_location] custom.xml line 99" in {str(message) for message
                                                        in graph.objects(None, sh.resultMessage)}
@@ -286,7 +286,7 @@ def test_located_frame_is_not_read_for_referenced_objects(tmp_path):
     violations = pandas.DataFrame(
         [["b1", "Equipment.EquipmentContainer", "sub1", "sh:class", "m", "Violation", "urn:shape"]],
         columns=VIOLATION_COLUMNS)
-    located = triplets.validation.enrich(violations.shacl.locate(sources=[str(xml)]), data=data)
+    located = triplets.validation.report.enrich(violations.validation.report.locate(sources=[str(xml)]), data=data)
     assert located["TARGET_ID"].tolist() == ["sub1"] and located["TARGET_URI"].isna().all()
     assert located["SOURCE_LINE"].tolist() == [4]
 
@@ -295,21 +295,21 @@ def test_located_frame_is_not_read_for_referenced_objects(tmp_path):
     absent = [str(tmp_path / "absent.xml")]
     messages = [{str(message) for message
                  in rdflib.Graph().parse(data=buffer.getvalue(), format="turtle").objects(None, sh.resultMessage)}
-                for buffer in (located.shacl.to_shacl_report(sources=absent, export_to_memory=True),
-                               located.shacl.to_shacl_report(export_to_memory=True))]
+                for buffer in (located.validation.report.to_shacl_report(sources=absent, export_to_memory=True),
+                               located.validation.report.to_shacl_report(export_to_memory=True))]
     assert messages[0] == messages[1] and f"[context_location] {xml} line 4" in messages[0]
     with pytest.raises(FileNotFoundError):             # the SARIF export does locate them
-        located.shacl.to_sarif(sources=absent, export_to_memory=True)
+        located.validation.report.to_sarif(sources=absent, export_to_memory=True)
 
     # a frame not located: the pass looks for b1 only and stops after grid.xml — sub1,
     # in the data but not in that file, does not make it open the missing source
     other = tmp_path / "other.xml"
     other.write_text(xml.read_text().replace('  <cim:Substation rdf:ID="_sub1"/>\n', ""))
-    enriched = triplets.validation.enrich(violations, data=data)
-    report = enriched.shacl.to_shacl_report(sources=[str(other), *absent], export_to_memory=True)
+    enriched = triplets.validation.report.enrich(violations, data=data)
+    report = enriched.validation.report.to_shacl_report(sources=[str(other), *absent], export_to_memory=True)
     assert f"[context_location] {other} line 4" in report.getvalue().decode()
     with pytest.raises(FileNotFoundError):
-        enriched.shacl.to_sarif(sources=[str(other), *absent], export_to_memory=True)
+        enriched.validation.report.to_sarif(sources=[str(other), *absent], export_to_memory=True)
 
 
 def report_names(buffer):
@@ -337,7 +337,7 @@ def parsed_run(root, parse_path):
         '</rdf:RDF>\n')
     (root / "shapes" / "shapes.ttl").write_text(SHAPE_TTL)
     data = pandas.read_RDF([parse_path])
-    return data.shacl.validate_shacl(str(root / "shapes" / "shapes.ttl"), engine="pandas")
+    return data.validation.shacl.validate(str(root / "shapes" / "shapes.ttl"), engine="pandas")
 
 
 def test_source_root_end_to_end(tmp_path):
@@ -353,20 +353,22 @@ def test_source_root_end_to_end(tmp_path):
     assert len(violations) == 1 and violations.attrs["validation"]["source"] == [model]
 
     reports = {
-        "sources": violations.shacl.to_shacl_report(sources=[model], source_root=root, export_to_memory=True),
-        "located": violations.shacl.locate(sources=[model]).shacl.to_shacl_report(source_root=root,
-                                                                                  export_to_memory=True),
-        "label": violations.shacl.to_shacl_report(source_root=root, export_to_memory=True),
+        "sources": violations.validation.report.to_shacl_report(sources=[model], source_root=root,
+                                                                export_to_memory=True),
+        "located": violations.validation.report.locate(sources=[model]).validation.report.to_shacl_report(source_root=root,
+                                                                                                          export_to_memory=True),
+        "label": violations.validation.report.to_shacl_report(source_root=root, export_to_memory=True),
     }
     for flow, buffer in reports.items():
         assert str(root) not in buffer.getvalue().decode("utf-8"), flow
         assert report_names(buffer) == (set() if flow == "label" else {"models/grid.xml"},
                                         {"models/grid.xml"}, {"shapes.ttl"}), flow
 
-    explicit = violations.shacl.to_shacl_report(sources=[model], source_root=root, export_to_memory=True,
-                                                report_references=[str(root / "shapes" / "shapes.ttl"), "extra.ttl"])
+    explicit = violations.validation.report.to_shacl_report(
+        sources=[model], source_root=root, export_to_memory=True,
+        report_references=[str(root / "shapes" / "shapes.ttl"), "extra.ttl"])
     assert report_names(explicit)[2] == {"shapes/shapes.ttl", "extra.ttl"}
-    assert report_names(violations.shacl.to_shacl_report(sources=[model], export_to_memory=True))[:2] \
+    assert report_names(violations.validation.report.to_shacl_report(sources=[model], export_to_memory=True))[:2] \
         == ({model}, {model})                                           # default: the names as given
 
 
@@ -379,11 +381,11 @@ def test_source_root_relative_parse_path(tmp_path, monkeypatch):
     violations = parsed_run(root, "../models/grid.xml")
 
     for source_root in (root, ".."):
-        buffer = violations.shacl.to_shacl_report(sources=["../models/grid.xml"], source_root=source_root,
-                                                  export_to_memory=True)
+        buffer = violations.validation.report.to_shacl_report(sources=["../models/grid.xml"], source_root=source_root,
+                                                              export_to_memory=True)
         assert report_names(buffer)[:2] == ({"../models/grid.xml"}, {"../models/grid.xml"})
-    located = violations.shacl.locate(sources=["../models/grid.xml"])
-    assert report_names(located.shacl.to_shacl_report(source_root=root, export_to_memory=True))[:2] \
+    located = violations.validation.report.locate(sources=["../models/grid.xml"])
+    assert report_names(located.validation.report.to_shacl_report(source_root=root, export_to_memory=True))[:2] \
         == ({"../models/grid.xml"}, {"../models/grid.xml"})
 
 
@@ -415,7 +417,7 @@ def _with_meta(frame):
 def test_validate_stamps_metadata(tmp_path):
     shapes = tmp_path / "breaker_shapes.ttl"
     shapes.write_text(SHAPE_TTL)
-    violations = triplets.validation.validate_shacl(DATA, shapes, engine="pandas")
+    violations = triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
     meta = violations.attrs["validation"]
     assert meta["source"] == ["grid.xml"]
     assert meta["references"] == ["breaker_shapes.ttl"]
@@ -440,7 +442,7 @@ ex:DeepPath a sh:NodeShape ; sh:targetClass cim:Breaker ;
 
 
 def test_minimal_run_exports_both_formats(tmp_path):
-    """A bare validate_shacl() — no rdf_map, no context enrichment, no sources= —
+    """A bare shacl.validate() — no rdf_map, no context enrichment, no sources= —
     still exports both formats: the constraint message plus [shacl_expected]
     (known from the compiled IR, no extra input needed), never empty
     [schema_property]/[shacl_description]/[context_object]/[context_location]/[context_snippet] entries."""
@@ -449,10 +451,10 @@ def test_minimal_run_exports_both_formats(tmp_path):
 
     shapes = tmp_path / "minimal_shapes.ttl"
     shapes.write_text(SHAPE_TTL)
-    violations = triplets.validation.validate_shacl(DATA, shapes, engine="pandas")
+    violations = triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
     assert len(violations) == 1
 
-    buffer = violations.shacl.to_shacl_report(export_to_memory=True)
+    buffer = violations.validation.report.to_shacl_report(export_to_memory=True)
     graph = rdflib.Graph().parse(data=buffer.getvalue(), format="turtle")
     sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
     messages = sorted(str(m) for m in graph.objects(None, sh.resultMessage))
@@ -486,7 +488,7 @@ cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
     data = DATA.copy()
     data.loc[len(data)] = ("b1", "Equipment.EquipmentContainer", "s1", "i1")
     data.loc[len(data)] = ("s1", "Type", "Substation", "i1")
-    violations = triplets.validation.validate_shacl(data, shapes, engine="pandas")
+    violations = triplets.validation.shacl.validate(data, shapes, engine="pandas")
     assert len(violations) == 1
 
     sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
@@ -544,12 +546,12 @@ def test_report_paths_and_sparql_values_round_trip(tmp_path, fmt):
     data = pandas.DataFrame([("b1", "Type", "Breaker", "i1"), ("b1", "IdentifiedObject.name", "B1", "i1"),
                              ("b1", "Equipment.EquipmentContainer", "s1", "i1"), ("s1", "Type", "Substation", "i1")],
                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    violations = triplets.validation.validate_shacl(data, shapes, engine="pandas")
+    violations = triplets.validation.shacl.validate(data, shapes, engine="pandas")
     cim, sh = "http://iec.ch/TC57/CIM100#", rdflib.Namespace("http://www.w3.org/ns/shacl#")
     rdf_map = {"Breaker": {"type": "Class", "namespace": cim}, "Bay": {"type": "Class", "namespace": cim},
                "IdentifiedObject.name": {"type": "Attribute", "namespace": cim},
                "Equipment.EquipmentContainer": {"type": "Association", "namespace": cim}}
-    payload = export_to_shacl_report(violations, export_to_memory=True, format=fmt, rdf_map=rdf_map)
+    payload = to_shacl_report(violations, export_to_memory=True, format=fmt, rdf_map=rdf_map)
     graph = rdflib.Graph().parse(data=payload.getvalue(), format=fmt)
 
     def path(result):
@@ -605,7 +607,7 @@ cim:NameShape a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ;
                "IdentifiedObject.name": {"type": "Attribute", "namespace": cim}}
     data = pandas.DataFrame([("b1", "Type", "Breaker", "i1"), ("b1", "IdentifiedObject.name", "B 1", "i1")],
                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    violations = triplets.validation.validate_shacl(data, shapes, rdf_map=rdf_map, engine=engine)
+    violations = triplets.validation.shacl.validate(data, shapes, rdf_map=rdf_map, engine=engine)
     assert list(zip(violations["ID"], violations["ID_KIND"])) == [("B 1", "literal")]
     graph = violations_to_report_graph(violations, rdf_map=rdf_map)
     sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
@@ -649,7 +651,7 @@ def test_literal_focus_node_per_row(engine, case):
                              ("sub1", "Type", "Substation", "i1"), *rows], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     shapes = rdflib.Graph().parse(data="@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> . "
                                        "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> . " + shape, format="turtle")
-    violations = triplets.validation.validate_shacl(data, shapes, rdf_map=rdf_map, rdf_map_scope=None, engine=engine)
+    violations = triplets.validation.shacl.validate(data, shapes, rdf_map=rdf_map, rdf_map_scope=None, engine=engine)
     assert sorted(zip(violations["ID"], violations["ID_KIND"])) == expected
     graph = violations_to_report_graph(violations, rdf_map=rdf_map)
     sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
@@ -685,8 +687,8 @@ def test_enriched_report_values_and_paths(tmp_path, engine):
     data = pandas.DataFrame([(uuid, "Type", "Breaker", "i1"), (uuid, "Equipment.EquipmentContainer", container, "i1"),
                              (container, "Type", "Substation", "i1"), (container, "IdentifiedObject.name", "S1", "i1")],
                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    violations = triplets.validation.validate_shacl(data, shapes, engine=engine)
-    graph = violations_to_report_graph(triplets.validation.enrich(violations, data=data))
+    violations = triplets.validation.shacl.validate(data, shapes, engine=engine)
+    graph = violations_to_report_graph(triplets.validation.report.enrich(violations, data=data))
     sh, cim = rdflib.Namespace("http://www.w3.org/ns/shacl#"), "http://iec.ch/TC57/CIM100#"
     results = {(str(graph.value(result, sh.sourceConstraintComponent)).split("#")[1], graph.value(result, sh.resultPath),
                 graph.value(result, sh.value)) for result in graph.subjects(rdflib.RDF.type, sh.ValidationResult)}
@@ -710,7 +712,7 @@ cim:S a sh:NodeShape ; sh:targetClass cim:Substation ;
     data = pandas.DataFrame([("b1", "Type", "Breaker", "i1"), ("b1", "Equipment.EquipmentContainer", "sub1", "i1"),
                              ("b1", "IdentifiedObject.name", "B1", "i1"), ("sub1", "Type", "Substation", "i1")],
                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    violations = triplets.validation.validate_shacl(data, shapes, engine=engine)
+    violations = triplets.validation.shacl.validate(data, shapes, engine=engine)
     assert violations[["KEY", "VALUE", "VIOLATION_TYPE"]].values.tolist() == [["IdentifiedObject.name", "B1", "sh:closed"]]
     graph = violations_to_report_graph(violations)
     assert list(graph.objects(None, rdflib.URIRef("http://www.w3.org/ns/shacl#value"))) == [rdflib.Literal("B1")]
@@ -718,7 +720,7 @@ cim:S a sh:NodeShape ; sh:targetClass cim:Substation ;
 
 def test_message_source_distinguishes_authored_from_engine(tmp_path):
     """[shacl_message] = the shape's own sh:message verbatim, [engine_message] =
-    engine-worded text — stamped by validate_shacl() (MESSAGE_SOURCE)."""
+    engine-worded text — stamped by shacl.validate() (MESSAGE_SOURCE)."""
     import rdflib
     shapes = tmp_path / "authored_shapes.ttl"
     shapes.write_text("""
@@ -729,7 +731,7 @@ cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
                   sh:message "every breaker needs a name" ] ;
     sh:property [ sh:path cim:Breaker.inTransit ; sh:minCount 1 ] .
 """)
-    violations = triplets.validation.validate_shacl(DATA, shapes, engine="pandas")
+    violations = triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
     sources = dict(zip(violations["KEY"], violations["MESSAGE_SOURCE"]))
     assert sources["IdentifiedObject.name"] == "shacl"    # authored sh:message
     assert sources["Breaker.inTransit"] == "engine"       # engine default text
@@ -749,7 +751,7 @@ def test_metadata_reports_skipped_coverage(tmp_path):
     report says what was NOT validated, not just what failed."""
     shapes = tmp_path / "partial_shapes.ttl"
     shapes.write_text(SKIPPED_TTL)
-    violations = triplets.validation.validate_shacl(DATA, shapes, engine="pandas")
+    violations = triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
     meta = violations.attrs["validation"]
     assert meta["node_shapes"] == 2
     assert any("sh:target not walked" in entry for entry in meta["skipped_shapes"])
@@ -757,15 +759,15 @@ def test_metadata_reports_skipped_coverage(tmp_path):
 
 
 def test_run_stats_reach_sarif_and_csv(tmp_path):
-    """The full validate_shacl() stamp — engine, duration, counts, coverage —
+    """The full shacl.validate() stamp — engine, duration, counts, coverage —
     round-trips into the SARIF run properties and the CSV sidecar; empty
     coverage is stated explicitly, not implied by absence."""
-    from triplets.validation import violations_to_csv
+    from triplets.validation.report import to_csv
     from triplets.validation.sarif import build_sarif
 
     shapes = tmp_path / "coverage_shapes.ttl"
     shapes.write_text(SKIPPED_TTL)
-    violations = triplets.validation.validate_shacl(DATA, shapes, engine="pandas")
+    violations = triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
 
     properties = build_sarif(violations)["runs"][0]["properties"]
     assert properties["engine"] == "pandas"
@@ -773,7 +775,7 @@ def test_run_stats_reach_sarif_and_csv(tmp_path):
     assert any("sh:target not walked" in entry for entry in properties["skipped_shapes"])
     assert properties["skipped_components"] == []       # empty list survives
 
-    violations_to_csv(violations, tmp_path / "report.csv")
+    to_csv(violations, tmp_path / "report.csv")
     meta = pandas.read_csv(tmp_path / "report_meta.csv", keep_default_na=False)
     keys = set(meta["KEY"])
     assert {"engine", "duration_seconds", "node_shapes", "constraints",
@@ -783,11 +785,11 @@ def test_run_stats_reach_sarif_and_csv(tmp_path):
 
 def test_enrich_and_locate_preserve_metadata(tmp_path):
     violations = _with_meta(VIOLATIONS)
-    enriched = triplets.validation.enrich(violations, data=DATA)
+    enriched = triplets.validation.report.enrich(violations, data=DATA)
     assert enriched.attrs["validation"] == META
     xml = tmp_path / "grid.xml"
     xml.write_text("<rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'/>")
-    located = triplets.validation.locate_violations(violations, [str(xml)])
+    located = triplets.validation.report.locate(violations, [str(xml)])
     assert located.attrs["validation"] == META
 
 
@@ -819,8 +821,8 @@ def test_sarif_carries_metadata():
 
 
 def test_csv_export_writes_meta_sidecar(tmp_path):
-    from triplets.validation import violations_to_csv
-    path = violations_to_csv(_with_meta(VIOLATIONS), tmp_path / "report.csv")
+    from triplets.validation.report import to_csv
+    path = to_csv(_with_meta(VIOLATIONS), tmp_path / "report.csv")
     assert Path(path).exists()
     sidecar = tmp_path / "report_meta.csv"
     meta = pandas.read_csv(sidecar)
@@ -829,32 +831,32 @@ def test_csv_export_writes_meta_sidecar(tmp_path):
     assert ("source", "grid.xml") in rows and ("references", "shapes.ttl") in rows
     assert ("creator", "triplets test") in rows
 
-    violations_to_csv(VIOLATIONS, tmp_path / "bare.csv")   # no metadata → no sidecar
+    to_csv(VIOLATIONS, tmp_path / "bare.csv")   # no metadata → no sidecar
     assert not (tmp_path / "bare_meta.csv").exists()
 
 
 def test_tabular_exports_to_memory():
     """csv/excel exports return BytesIO objects with .name — no filesystem
     required, same convention as the cimxml/csv exports."""
-    from triplets.validation import violations_to_csv, violations_to_excel
+    from triplets.validation.report import to_csv, to_excel
 
-    files = violations_to_csv(_with_meta(VIOLATIONS), export_to_memory=True)
+    files = to_csv(_with_meta(VIOLATIONS), export_to_memory=True)
     assert [f.name for f in files] == ["violations.csv", "violations_meta.csv"]
     meta = pandas.read_csv(files[1])
     assert ("creator", "triplets test") in set(zip(meta["KEY"], meta["VALUE"]))
-    assert [f.name for f in violations_to_csv(VIOLATIONS, export_to_memory=True)] \
+    assert [f.name for f in to_csv(VIOLATIONS, export_to_memory=True)] \
         == ["violations.csv"]                      # bare frame → no sidecar
 
     pytest.importorskip("openpyxl")
-    buffer = violations_to_excel(_with_meta(VIOLATIONS), export_to_memory=True)
+    buffer = to_excel(_with_meta(VIOLATIONS), export_to_memory=True)
     assert buffer.name == "violations.xlsx"
     assert set(pandas.read_excel(buffer, sheet_name=None)) == {"violations", "metadata"}
 
 
 def test_excel_export_writes_metadata_sheet(tmp_path):
     pytest.importorskip("openpyxl")
-    from triplets.validation import violations_to_excel
-    path = violations_to_excel(_with_meta(VIOLATIONS), tmp_path / "report.xlsx")
+    from triplets.validation.report import to_excel
+    path = to_excel(_with_meta(VIOLATIONS), tmp_path / "report.xlsx")
     sheets = pandas.read_excel(path, sheet_name=None)
     assert set(sheets) == {"violations", "metadata"}
     meta = sheets["metadata"]
@@ -891,7 +893,7 @@ def test_report_paths_follow_the_schema_namespace():
 @pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
 def test_subjects_of_the_scoped_data(flavor):
     """The ids that are a subject in the data's scoped instances, on every input flavor."""
-    from triplets.validation import _subjects
+    from triplets.validation._core import _subjects
     data = pandas.DataFrame([("b1", "Type", "Breaker", "i1"), ("b2", "Type", "Breaker", "i2"),
                              ("b1", "IdentifiedObject.name", "B 1", "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     if flavor == "polars":

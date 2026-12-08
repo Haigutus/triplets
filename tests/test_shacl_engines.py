@@ -41,7 +41,7 @@ def run(rows, shape_turtle, engine, rdf_map=None, **kwargs):
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape_turtle, format="turtle")
     data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    return triplets.validation.validate_shacl(data, graph, engine=engine, rdf_map=rdf_map,
+    return triplets.validation.shacl.validate(data, graph, engine=engine, rdf_map=rdf_map,
                                               rdf_map_scope="*" if rdf_map else None, **kwargs)
 
 
@@ -195,7 +195,7 @@ def test_ranges_dates_on_a_duckdb_connection_in_another_time_zone():
     con.execute("SET TimeZone = 'America/New_York'")
     con.register("src", pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"]))
     con.execute("CREATE TABLE triplets AS SELECT * FROM src")
-    native = triplets.validation.validate_shacl(con, rdflib.Graph().parse(data=PREFIX + shape, format="turtle"),
+    native = triplets.validation.shacl.validate(con, rdflib.Graph().parse(data=PREFIX + shape, format="turtle"),
                                                 engine="duckdb")
     assert violating(native, "sh:minExclusive") == {("b1", "2020-03-08T02:30:00"), ("b3", "2020-03-08T04:00:00Z")}
 
@@ -241,7 +241,7 @@ def test_class_target_names_referenced_type(engine):
             + breaker("b2", ("Equipment.EquipmentContainer", "ghost"))
             + [("sub1", "Type", "Substation", "eq")])
     v = run(rows, SHAPE.format(body="sh:path cim:Equipment.EquipmentContainer ; sh:class cim:VoltageLevel"), engine)
-    v = triplets.validation.enrich(v, data=pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"]))
+    v = triplets.validation.report.enrich(v, data=pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"]))
     targets = dict(zip(v["ID"], v["TARGET"]))
     assert targets["b1"] == "referenced object sub1 found — Substation"
     assert targets["b2"] == "referenced object ghost not found in the data"
@@ -269,7 +269,7 @@ def test_node_kind_by_schema(engine):
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
     data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    v = triplets.validation.validate_shacl(data, graph, rdf_map=rdf_map, rdf_map_scope="*", engine=engine)
+    v = triplets.validation.shacl.validate(data, graph, rdf_map=rdf_map, rdf_map_scope="*", engine=engine)
     assert violating(v, "sh:nodeKind") == {("b1", "not-a-uuid"), ("b2", "11111111-1111-1111-1111-111111111111")}
 
 
@@ -311,7 +311,7 @@ def test_node_kind_iri_on_association_follows_schema(engine):
     graph.parse(data=PREFIX + SHAPE.format(body="sh:path cim:Equipment.EquipmentContainer ; sh:nodeKind sh:IRI"),
                 format="turtle")
     data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    v = triplets.validation.validate_shacl(data, graph, rdf_map=rdf_map, rdf_map_scope="*", engine=engine)
+    v = triplets.validation.shacl.validate(data, graph, rdf_map=rdf_map, rdf_map_scope="*", engine=engine)
     assert violating(v, "sh:nodeKind") == set()
 
 
@@ -421,7 +421,7 @@ def test_less_than_typed_nested_members(engine):
              f"sh:or ( [ sh:path cim:{UNTYPED} ; sh:datatype xsd:date ; sh:lessThan cim:{DAY2} ] "
              f"[ sh:path cim:{UNTYPED} ; sh:maxCount 0 ] ) ; "
              f"sh:not [ sh:path cim:{planned} ; sh:datatype xsd:dateTime ; sh:lessThanOrEquals cim:{WHEN2} ] .")
-    compiled = triplets.validation.compile(rdflib.Graph().parse(data=PREFIX + shape, format="turtle"))
+    compiled = triplets.validation.shacl.compile(rdflib.Graph().parse(data=PREFIX + shape, format="turtle"))
     params = dict(zip(compiled.ir["component"], compiled.ir["params"]))
     assert [row["params"] for row in params["sh:or"][0] if row["component"] == "sh:lessThan"] == [(DAY2, "date")]
     assert [row["params"] for row in params["sh:not"] if row["component"] == "sh:lessThanOrEquals"] == [(WHEN2, "dateTime")]
@@ -442,7 +442,7 @@ def test_less_than_typed_nested_members(engine):
     # the schema types one operand; the untyped other takes its space
     ("", typed_schema(Switch_plannedDate="xsd:date"), {"b1"}),
     ("", typed_schema(Switch_retiredDate="xsd:date"), {"b1"}),
-    # a non-XSD type compares by its XSD base type, as validate_schema checks it
+    # a non-XSD type compares by its XSD base type, as schema.validate checks it
     ("", typed_schema(("Date", {"type": "CIMDatatype", "xsd:type": "xsd:date"}), Switch_plannedDate="cim:Date"), {"b1"}),
     # the shape's datatype comes first; operands in different spaces never compare
     ("sh:datatype xsd:float ;", typed_schema(Switch_plannedDate="xsd:date", Switch_retiredDate="xsd:date"), {"b0", "b1"}),
@@ -823,7 +823,7 @@ def test_ill_typed_value_fails_sparql_engine_once_with_context():
             ("a2", "IdentifiedObject.name", "reserved", "eq")]
     data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
 
-    violations = triplets.validation.validate_shacl(data, graph, rdf_map=rdf_map, rdf_map_scope="*", engine="pandas")
+    violations = triplets.validation.shacl.validate(data, graph, rdf_map=rdf_map, rdf_map_scope="*", engine="pandas")
 
     notes = violations[violations["VIOLATION_TYPE"] == "triplets:invalidSparql"]
     assert len(notes) == 1, "the cached ingest failure must be reported once, not per rule"
@@ -855,11 +855,11 @@ def test_sequence_path_via_type(engine):
             + [("bay1", "Type", "Bay", "eq"), ("sub1", "Type", "Substation", "eq")])
     import rdflib
     data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    compiled = triplets.validation.compile(rdflib.Graph().parse(data=PREFIX + VALUE_TYPE_SHAPE, format="turtle"))
-    v = triplets.validation.validate_shacl(data, compiled, engine=engine)
+    compiled = triplets.validation.shacl.compile(rdflib.Graph().parse(data=PREFIX + VALUE_TYPE_SHAPE, format="turtle"))
+    v = triplets.validation.shacl.validate(data, compiled, engine=engine)
     assert violating(v, "sh:in") == {("b2", "Substation")}
     assert violating(v, "sh:nodeKind") == set()   # types are IRIs by definition
-    v = triplets.validation.enrich(v, data=data, shapes=compiled)   # shapes: which rows are valueType rows
+    v = triplets.validation.report.enrich(v, data=data, shapes=compiled)   # shapes: which rows are valueType rows
     # authored text verbatim; the found type is its own TARGET entry
     flagged = v.loc[v["VIOLATION_TYPE"] == "sh:in"].iloc[0]
     assert flagged["MESSAGE"] == "container must be a Bay or a VoltageLevel"
@@ -896,7 +896,7 @@ def test_unsupported_property_paths_still_skip_with_warning(caplog):
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
     with caplog.at_level(logging.WARNING, logger="triplets.validation.shacl_ir"):
-        compiled = triplets.validation.compile(graph)
+        compiled = triplets.validation.shacl.compile(graph)
     assert len(compiled.ir) == 0
     assert sum("cannot express" in record.message for record in caplog.records) == 2
 
@@ -983,12 +983,13 @@ def test_abstract_target_walks_type_index(engine):
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
-    bare = triplets.validation.validate_shacl(data, graph, engine=engine)
+    bare = triplets.validation.shacl.validate(data, graph, engine=engine)
     assert violating(bare, "sh:minCount") == set()
-    bound = triplets.validation.validate_shacl(data, graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*", inheritance=True)
+    bound = triplets.validation.shacl.validate(data, graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*",
+                                               inheritance=True)
     assert violating(bound, "sh:minCount") == {("b1", None), ("d1", None)}
     # IR stays one row per constraint — walk is in the Type index, not a fan-out
-    compiled = triplets.validation.compile(graph)
+    compiled = triplets.validation.shacl.compile(graph)
     assert compiled.ir["target_on"].tolist() == ["Equipment"]
 
 
@@ -1003,7 +1004,8 @@ def test_abstract_target_keeps_direct_equipment_type_rows(engine):
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
-    bound = triplets.validation.validate_shacl(data, graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*", inheritance=True)
+    bound = triplets.validation.shacl.validate(data, graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*",
+                                               inheritance=True)
     assert violating(bound, "sh:minCount") == {("b1", None), ("e1", None)}
 
 
@@ -1019,7 +1021,7 @@ def test_sequence_path_via_type_reads_instance_types_with_schema(engine):
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
-    v = triplets.validation.validate_shacl(data, graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*")
+    v = triplets.validation.shacl.validate(data, graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*")
     assert violating(v, "sh:in") == {("b2", "Substation")}
     assert violating(v, "sh:maxCount") == set()
 
@@ -1034,7 +1036,8 @@ def test_sh_class_accepts_subclasses_via_index(engine):
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
-    v = triplets.validation.validate_shacl(data, graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*", inheritance=True)
+    v = triplets.validation.shacl.validate(data, graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*",
+                                           inheritance=True)
     assert violating(v, "sh:class") == {("b2", "sub1")}
 
 
@@ -1089,13 +1092,13 @@ CIM = "http://iec.ch/TC57/CIM100#"
 
 def compiled_shapes(shape_turtle):
     import rdflib
-    return triplets.validation.compile(rdflib.Graph().parse(data=PREFIX + shape_turtle, format="turtle"))
+    return triplets.validation.shacl.compile(rdflib.Graph().parse(data=PREFIX + shape_turtle, format="turtle"))
 
 
 def switched_off(rows, compiled, engine_name, shapes=None):
-    """validate_shacl with the cim: *shapes* as deactivated_shapes (None: the declared set)."""
+    """shacl.validate with the cim: *shapes* as deactivated_shapes (None: the declared set)."""
     data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    return triplets.validation.validate_shacl(
+    return triplets.validation.shacl.validate(
         data, compiled, engine=engine_name, lexical=False,
         deactivated_shapes=None if shapes is None else [CIM + shape for shape in shapes])
 
@@ -1139,7 +1142,7 @@ def test_concat_violations_counts_each_rule_set_once():
     every, without_name = (switched_off(rows, compiled, "pandas", off) for off in ((), ("NameShape",)))
 
     def counts(frames):
-        merged = triplets.validation.concat_violations(frames).attrs["validation"]
+        merged = triplets.validation.report.concat_violations(frames).attrs["validation"]
         return merged["node_shapes"], merged["constraints"]
     assert counts([every, without_name]) == (2, 3)
     assert counts([without_name, without_name]) == (1, 1)
@@ -1148,7 +1151,7 @@ def test_concat_violations_counts_each_rule_set_once():
 def test_concat_violations_joins_joined_frames():
     """A joined frame joins again: the same rows and metadata however the runs are
     grouped — runs of two compiles, one of them with two switched-off sets."""
-    concat = triplets.validation.concat_violations
+    concat = triplets.validation.report.concat_violations
     compiled = compiled_shapes("""
         cim:NameShape a sh:PropertyShape ; sh:path cim:IdentifiedObject.name ; sh:minCount 1 .
         cim:DescriptionShape a sh:PropertyShape ; sh:path cim:IdentifiedObject.description ; sh:minCount 1 .
@@ -1204,7 +1207,7 @@ def test_deactivated_shapes_single_iri(engine_name):
         cim:NameShape a sh:PropertyShape ; sh:path cim:IdentifiedObject.name ; sh:minCount 1 .
         cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:NameShape .""")
     data = pandas.DataFrame(breaker("b1"), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    v = triplets.validation.validate_shacl(data, compiled, engine=engine_name, deactivated_shapes=CIM + "NameShape")
+    v = triplets.validation.shacl.validate(data, compiled, engine=engine_name, deactivated_shapes=CIM + "NameShape")
     assert findings(v) == findings(switched_off(breaker("b1"), compiled, engine_name, ["NameShape"])) == set()
 
 
@@ -1344,7 +1347,7 @@ def test_date_range_bound_is_compared(engine_name):
     rows = (breaker("b1", ("Switch.installationDate", "2019-05-01"))
             + breaker("b2", ("IdentifiedObject.description", "d"), ("Switch.installationDate", "2021-05-01"),
                       ("Switch.installationDate", "2022-01-01")))
-    violations = triplets.validation.validate_shacl(pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"]),
+    violations = triplets.validation.shacl.validate(pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"]),
                                                     compiled, engine=engine_name, rdf_map=DATED, rdf_map_scope="*",
                                                     lexical=False)
     assert findings(violations) == {("b1", "sh:minCount"), ("b2", "sh:maxCount"), ("b1", "sh:minInclusive")}
@@ -1365,7 +1368,7 @@ def test_time_range_bound_skips_only_its_constraint(engine_name):
     rows = (breaker("b1", ("Switch.switchOnTime", "11:00:00"))
             + breaker("b2", ("IdentifiedObject.description", "d"), ("Switch.switchOnTime", "13:00:00"),
                       ("Switch.switchOnTime", "14:00:00")))
-    violations = triplets.validation.validate_shacl(pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"]),
+    violations = triplets.validation.shacl.validate(pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"]),
                                                     compiled, engine=engine_name, rdf_map=DATED, rdf_map_scope="*",
                                                     lexical=False)
     time_finding = {("b1", "sh:minInclusive")} if engine_name == "pyshacl" else set()
@@ -1478,7 +1481,7 @@ def test_report_shapes_carry_the_run_flags(engine_name):
     deactivated = rdflib.URIRef("http://www.w3.org/ns/shacl#deactivated")
     data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     for off, flagged in (([], set()), ([description], {description})):
-        v = triplets.validation.validate_shacl(data, compiled, engine=engine_name, lexical=False,
+        v = triplets.validation.shacl.validate(data, compiled, engine=engine_name, lexical=False,
                                                deactivated_shapes=off)
         assert findings(v) == {("b1", "sh:closed")}
         shapes = v.attrs["validation"]["source_shapes"]
@@ -1502,7 +1505,7 @@ def test_shape_on_parent_and_child_reports_once(engine_name):
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
-    v = triplets.validation.validate_shacl(data, graph, engine=engine_name, rdf_map=TOY_SCHEMA, rdf_map_scope="*")
+    v = triplets.validation.shacl.validate(data, graph, engine=engine_name, rdf_map=TOY_SCHEMA, rdf_map_scope="*")
     assert (v["VIOLATION_TYPE"] == "sh:minCount").sum() == 1
 
 
@@ -1516,15 +1519,17 @@ def test_inheritance_off_matches_exact_type(engine_name):
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
-    on = triplets.validation.validate_shacl(data, graph, engine=engine_name, rdf_map=TOY_SCHEMA, rdf_map_scope="*", inheritance=True)
-    off = triplets.validation.validate_shacl(data, graph, engine=engine_name, rdf_map=TOY_SCHEMA, rdf_map_scope="*", inheritance=False)
+    on = triplets.validation.shacl.validate(data, graph, engine=engine_name, rdf_map=TOY_SCHEMA, rdf_map_scope="*",
+                                            inheritance=True)
+    off = triplets.validation.shacl.validate(data, graph, engine=engine_name, rdf_map=TOY_SCHEMA, rdf_map_scope="*",
+                                             inheritance=False)
     assert violating(on, "sh:minCount") == {("b1", None)}
     assert violating(off, "sh:minCount") == set()
     assert off.attrs["validation"]["inheritance"] is False
-    default = triplets.validation.validate_shacl(data, graph, engine=engine_name, rdf_map=TOY_SCHEMA, rdf_map_scope="*")
+    default = triplets.validation.shacl.validate(data, graph, engine=engine_name, rdf_map=TOY_SCHEMA, rdf_map_scope="*")
     assert violating(default, "sh:minCount") == set() and default.attrs["validation"]["inheritance"] is False
     import inspect
-    assert inspect.signature(triplets.validation.validate_shacl).parameters["inheritance"].default is False
+    assert inspect.signature(triplets.validation.shacl.validate).parameters["inheritance"].default is False
 
 
 # NC-style bundle: SSI's ACLineSegment list stops at Equipment; Breaker's EQ list
@@ -1565,7 +1570,7 @@ def test_inheritance_follows_the_scoped_profiles(engine_name, instance_type, rdf
     profiles' own Class entries — the same on every engine, pyshacl included."""
     pytest.importorskip(engine_name)
     data = pandas.DataFrame([("a1", "Type", instance_type, "eq")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    v = triplets.validation.validate_shacl(data, io_shapes(), engine=engine_name, rdf_map=SCOPED_SCHEMA,
+    v = triplets.validation.shacl.validate(data, io_shapes(), engine=engine_name, rdf_map=SCOPED_SCHEMA,
                                      rdf_map_scope=rdf_map_scope, inheritance=True)
     assert violating(v, "sh:minCount") == ({("a1", None)} if reached else set())
 
@@ -1575,20 +1580,20 @@ def test_empty_data_scope_loads_no_instance(engine_name):
     """data_scope=[] validates nothing, on every engine."""
     pytest.importorskip(engine_name)
     data = pandas.DataFrame(breaker("b1"), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    assert triplets.validation.validate_shacl(data, io_shapes(), engine=engine_name, data_scope=[]).empty
+    assert triplets.validation.shacl.validate(data, io_shapes(), engine=engine_name, data_scope=[]).empty
 
 
 def test_rdf_map_scope_needs_an_rdf_map():
     data = pandas.DataFrame(breaker("b1"), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     with pytest.raises(ValueError, match="pass the rdf_map"):
-        triplets.validation.validate_shacl(data, io_shapes(), rdf_map_scope="EQ")
+        triplets.validation.shacl.validate(data, io_shapes(), rdf_map_scope="EQ")
 
 
 def test_inheritance_metadata_says_whether_it_was_applied():
     data = pandas.DataFrame(breaker("b1"), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    assert triplets.validation.validate_shacl(data, io_shapes(), engine="pandas").attrs["validation"][
+    assert triplets.validation.shacl.validate(data, io_shapes(), engine="pandas").attrs["validation"][
         "inheritance"] is False                                     # no rdf_map: nothing applied
-    applied = triplets.validation.validate_shacl(data, io_shapes(), engine="pandas", rdf_map=SCOPED_SCHEMA,
+    applied = triplets.validation.shacl.validate(data, io_shapes(), engine="pandas", rdf_map=SCOPED_SCHEMA,
                                                  rdf_map_scope="*", inheritance=True)
     assert applied.attrs["validation"]["inheritance"] is True
 
@@ -1597,7 +1602,7 @@ def test_rdf_map_without_scope_entries_raises():
     """A sectioned bundle has no root entries: rdf_map_scope=None is a caller error."""
     data = pandas.DataFrame(breaker("b1"), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     with pytest.raises(ValueError, match="rdf_map_scope"):
-        triplets.validation.validate_shacl(data, io_shapes(), rdf_map=SCOPED_SCHEMA)
+        triplets.validation.shacl.validate(data, io_shapes(), rdf_map=SCOPED_SCHEMA)
 
 
 def test_merge_conflicts_reach_the_run_metadata():
@@ -1607,7 +1612,7 @@ def test_merge_conflicts_reach_the_run_metadata():
               "B": {"Model.version": {"type": "Attribute", "xsd:type": "xsd:integer"}}}
     data = pandas.DataFrame(breaker("b1"), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     for name in ("pandas", "pyshacl"):
-        v = triplets.validation.validate_shacl(data, io_shapes(), engine=name, rdf_map=schema, rdf_map_scope="*")
+        v = triplets.validation.shacl.validate(data, io_shapes(), engine=name, rdf_map=schema, rdf_map_scope="*")
         assert any("Model.version: datatype conflict" in entry
                    for entry in v.attrs["validation"]["skipped_shapes"]), name
 
@@ -1624,9 +1629,10 @@ def test_pyshacl_ont_graph_abstract_target():
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
-    bare = triplets.validation.validate_shacl(data, graph, engine="pyshacl")
+    bare = triplets.validation.shacl.validate(data, graph, engine="pyshacl")
     assert violating(bare, "sh:minCount") == set()
-    bound = triplets.validation.validate_shacl(data, graph, engine="pyshacl", rdf_map=TOY_SCHEMA, rdf_map_scope="*", inheritance=True)
+    bound = triplets.validation.shacl.validate(data, graph, engine="pyshacl", rdf_map=TOY_SCHEMA, rdf_map_scope="*",
+                                               inheritance=True)
     assert violating(bound, "sh:minCount") == {("b1", None), ("d1", None)}
 
 
@@ -1653,7 +1659,7 @@ def test_property_logical_operators_judge_value_nodes(engine_name, shape, proper
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
     data = pandas.DataFrame(breaker("b1", *properties), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    v = triplets.validation.validate_shacl(data, graph, engine=engine_name, lexical=False)
+    v = triplets.validation.shacl.validate(data, graph, engine=engine_name, lexical=False)
     component = "sh:or" if shape is VALUE_OR else "sh:not"
     assert violating(v, component) == expected
 
@@ -1742,7 +1748,7 @@ def test_targets_other_than_type_never_widen(engine):
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
-    v = triplets.validation.validate_shacl(frame(rows), graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*")
+    v = triplets.validation.shacl.validate(frame(rows), graph, engine=engine, rdf_map=TOY_SCHEMA, rdf_map_scope="*")
     assert violating(v, "sh:minCount") == {("bay1", None)}
 
 
@@ -2006,7 +2012,7 @@ def test_sparql_target_rejected_by_strict_engine(engine):
     shape = sparql_target(TWO_WINDING.replace("SELECT DISTINCT ?this", "SELECT ?this ?name").replace(
         "cim:PowerTransformer .", "cim:PowerTransformer ; cim:IdentifiedObject.name ?name .") + " GROUP BY ?this",
         NAME_RULES)
-    violations = triplets.validation.validate_shacl(
+    violations = triplets.validation.shacl.validate(
         frame(TRANSFORMER_ROWS), compiled_shapes(shape), engine=engine, rdf_map=TRANSFORMERS, rdf_map_scope="*")
     assert violating(violations, "sh:maxLength") == violating(violations, "sh:or") \
         == {("pt1", "PT-pt1"), ("pt2", "PT-pt2")}

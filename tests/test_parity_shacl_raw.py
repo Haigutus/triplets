@@ -1,5 +1,5 @@
 """Raw-pyshacl check of the shapes compiler. pyshacl validates the shapes Turtle as
-rdflib parses it — no triplets.validation.compile, no switch-off, no report reader —
+rdflib parses it — no triplets.validation.shacl.compile, no switch-off, no report reader —
 and its rows are compared with the polars engine (the matrix shows the engines agree,
 all of them through the compiler; this leg is the one the compiler cannot touch). The
 compile gets a copy of the same parse, never the graph pyshacl runs on (pyshacl,
@@ -168,7 +168,7 @@ def report_rows(report):
 
 # ── our leg ───────────────────────────────────────────────────────────────────
 def engine_run(data, compiled, **kwargs):
-    violations = triplets.validation.validate_shacl(data, compiled, engine="polars", lexical=False, **kwargs)
+    violations = triplets.validation.shacl.validate(data, compiled, engine="polars", lexical=False, **kwargs)
     found = violations[violations["VIOLATION_TYPE"] != LEXICAL_ALLOWANCE]
     found.attrs = violations.attrs
     return found
@@ -214,7 +214,7 @@ def synthetic(shape, rows, kwargs, report=False):
     data = (sum((dataset.get_context(rdflib.URIRef(UUID + instance)) for instance in kwargs["data_scope"]),
                 rdflib.Graph()) if "data_scope" in kwargs else dataset)
     shapes = rdflib.Graph().parse(data=PREFIX + shape, format="turtle")
-    compiled = triplets.validation.compile(clone(shapes))
+    compiled = triplets.validation.shacl.compile(clone(shapes))
     ontology = subclass_edges(rdf_map) if kwargs.get("inheritance") else None
     found = pyshacl_report(data, shapes, ontology)
     violations = engine_run(frame(rows), compiled, **kwargs)
@@ -302,7 +302,7 @@ def test_real_data_raw(shapes_path, data_path, rdf_map, cim, rdfs):
     if not data_path.exists():
         pytest.skip("relicapgrid test data not available (needs git submodule)")
     data, dataset = eq_data(data_path, rdf_map, cim)
-    compiled = triplets.validation.compile(clone(shape_file(shapes_path)))
+    compiled = triplets.validation.shacl.compile(clone(shape_file(shapes_path)))
     shapes = clone(shape_file(shapes_path))
     report = pyshacl_report(dataset, shapes, vocabulary(rdfs, cim))
     violations = engine_run(data, compiled, rdf_map=rdf_map, rdf_map_scope=["EQ"], inheritance=True)

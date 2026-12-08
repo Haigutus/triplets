@@ -12,7 +12,8 @@ import triplets
 
 from pathlib import Path
 
-from triplets.validation import compile as compile_shapes, validate_shacl
+from triplets import validation
+from triplets.validation.shacl import compile as compile_shapes
 from triplets.validation.shacl_ir import IR_COLUMNS, KNOWN_COMPONENTS
 
 # One shape exercising most IR components: scalars, RDF lists, inverse path,
@@ -153,7 +154,7 @@ def test_same_content_reports_its_own_file_names(tmp_path):
     for path in (first, second):
         path.write_text(RICH_SHAPE)
     data = pandas.DataFrame([("b1", "Type", "Breaker", "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    runs = [validate_shacl(data, shapes, engine="pandas").attrs["validation"]
+    runs = [validation.shacl.validate(data, shapes, engine="pandas").attrs["validation"]
             for shapes in (str(first), str(second), [str(first), str(second)])]
     assert [run["references"] for run in runs] == [["first.ttl"], ["second.ttl"], ["first.ttl", "second.ttl"]]
     assert len({run["compiled_hash"] for run in runs}) == 1
@@ -340,10 +341,9 @@ def test_deactivated_shapes_compile_and_filter(flag, off):
 
 
 def test_schema_compile_has_no_shapes_to_switch_off():
-    from triplets.validation.schema_ir import compile_schema
     rdf_map = {"Breaker": {"type": "Class", "parameters": ["IdentifiedObject.name"]},
                "IdentifiedObject.name": {"type": "Attribute", "xsd:type": "xsd:string", "xsd:minOccours": "1"}}
-    compiled = compile_schema(rdf_map)
+    compiled = validation.schema.compile(rdf_map)
     assert compiled.active() is compiled
     with pytest.raises(ValueError, match="schema compile"):
         compiled.active(["urn:x"])

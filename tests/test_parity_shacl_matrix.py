@@ -5,7 +5,7 @@ triplets:lexicalForm Warnings. Known divergences are strict xfails per (case, en
 in XFAIL; cases the engines deliberately skip are the SKIPPED group.
 
 Adding a case: one CASES entry — (shape Turtle appended to PREFIX, triplet rows) or
-(shape, rows, validate_shacl kwargs over DEFAULTS: the toy schema, inheritance on).
+(shape, rows, shacl.validate kwargs over DEFAULTS: the toy schema, inheritance on).
 """
 import functools
 
@@ -865,7 +865,7 @@ def compiled(name):
     of anonymous shapes) are new on every parse of the Turtle."""
     import rdflib
     shape = {**CASES, **SKIPPED}[name][0]
-    return triplets.validation.compile(rdflib.Graph().parse(data=PREFIX + shape, format="turtle"))
+    return triplets.validation.shacl.compile(rdflib.Graph().parse(data=PREFIX + shape, format="turtle"))
 
 
 # every case runs with the toy schema and its class tree, unless the case says otherwise
@@ -880,7 +880,7 @@ def run(name, engine, **extra):
     """The case's canonical rows on *engine*."""
     _, rows, *rest = CASES[name]
     kwargs = {**DEFAULTS, **(rest[0] if rest else {}), **extra}
-    return canon_violations(triplets.validation.validate_shacl(frame(rows), compiled(name), engine=engine, **kwargs))
+    return canon_violations(triplets.validation.shacl.validate(frame(rows), compiled(name), engine=engine, **kwargs))
 
 
 # the date and dateTime range cases and the pair cases, whose values rdflib's literal
@@ -925,7 +925,8 @@ def test_xfail_entries_name_cases():
 
 def test_pyshacl_names_the_qualified_components():
     _, rows, _ = SKIPPED["qualified"]
-    violations = triplets.validation.validate_shacl(frame(rows), compiled("qualified"), engine="pyshacl", rdf_map=SCHEMA,
+    violations = triplets.validation.shacl.validate(frame(rows), compiled("qualified"), engine="pyshacl",
+                                                    rdf_map=SCHEMA,
                                                     rdf_map_scope="*", lexical=False)
     assert set(violations["VIOLATION_TYPE"]) == {"sh:qualifiedMinCount"}
 
@@ -933,13 +934,15 @@ def test_pyshacl_names_the_qualified_components():
 def test_pyshacl_lexical_supplement_node_level():
     """The supplement's node-level sh:datatype finding repeats pyshacl's: one row."""
     _, rows = CASES["node_level_literal_datatype"]
-    violations = triplets.validation.validate_shacl(frame(rows), compiled("node_level_literal_datatype"), engine="pyshacl",
+    violations = triplets.validation.shacl.validate(frame(rows), compiled("node_level_literal_datatype"),
+                                                    engine="pyshacl",
                                                     rdf_map=SCHEMA, rdf_map_scope="*")
     assert sorted(zip(violations["ID"], violations["VALUE"], violations["VIOLATION_TYPE"])) == [
         ("1", None, "triplets:lexicalForm"), ("abc", None, "sh:datatype")]
     # nor does it judge a focus node of unknown term kind: pyshacl's own finding only
     _, rows, _ = SKIPPED["node_level_literal_target_node"]
-    violations = triplets.validation.validate_shacl(frame(rows), compiled("node_level_literal_target_node"), engine="pyshacl",
+    violations = triplets.validation.shacl.validate(frame(rows), compiled("node_level_literal_target_node"),
+                                                    engine="pyshacl",
                                                     rdf_map=SCHEMA, rdf_map_scope="*")
     assert list(violations["VIOLATION_TYPE"]) == ["sh:nodeKind"]
 
@@ -951,7 +954,8 @@ def test_skipped(case, engine):
     if engine != "pandas":
         pytest.importorskip(engine)
     _, rows, note = SKIPPED[case]
-    violations = triplets.validation.validate_shacl(frame(rows), compiled(case), engine=engine, rdf_map=SCHEMA, rdf_map_scope="*")
+    violations = triplets.validation.shacl.validate(frame(rows), compiled(case), engine=engine, rdf_map=SCHEMA,
+                                                    rdf_map_scope="*")
     assert violations.empty
     meta = violations.attrs["validation"]
     if note:
@@ -967,7 +971,8 @@ def test_run_metadata_is_plain(engine):
     if engine != "pandas":
         pytest.importorskip(engine)
     case = "class"
-    violations = triplets.validation.validate_shacl(frame(CASES[case][1]), compiled(case), engine=engine, rdf_map=SCHEMA,
+    violations = triplets.validation.shacl.validate(frame(CASES[case][1]), compiled(case), engine=engine,
+                                                    rdf_map=SCHEMA,
                                                     rdf_map_scope="*")
     meta = violations.attrs["validation"]
     assert len(violations) and meta["source_shapes"] and is_plain(violations.attrs)
@@ -998,8 +1003,8 @@ def test_parser_metadata_is_not_validated(engine, scope):
     import rdflib
     if engine != "pandas":
         pytest.importorskip(engine)
-    shapes = triplets.validation.compile(rdflib.Graph().parse(data=PREFIX + ONLY_MODEL_CLASSES, format="turtle"))
-    violations = triplets.validation.validate_shacl(frame(TRIO + METADATA), shapes, engine=engine, rdf_map=SCHEMA,
+    shapes = triplets.validation.shacl.compile(rdflib.Graph().parse(data=PREFIX + ONLY_MODEL_CLASSES, format="turtle"))
+    violations = triplets.validation.shacl.validate(frame(TRIO + METADATA), shapes, engine=engine, rdf_map=SCHEMA,
                                                     rdf_map_scope="*", data_scope=scope, lexical=False)
     assert set(zip(violations["ID"], violations["VIOLATION_TYPE"])) == {
         ("sub1", "sh:in"), ("b2", "sh:minCount"), ("b3", "sh:minCount"), ("sub1", "sh:minCount")}
@@ -1021,7 +1026,8 @@ def test_class_members_match_by_name(engine, schema):
     shape = CIM16_CLASS_MEMBERS[:-1] + (f"; sh:property [ sh:path <{CIM16}IdentifiedObject.description> ; sh:minCount 1 ] "
                                         f"; sh:property [ sh:path <{CIM16}Equipment.EquipmentContainer> ; "
                                         f"sh:class <{CIM16}Bay> ] .")
-    violations = triplets.validation.validate_shacl(frame(TRIO), rdflib.Graph().parse(data=PREFIX + shape, format="turtle"),
+    violations = triplets.validation.shacl.validate(frame(TRIO),
+                                                    rdflib.Graph().parse(data=PREFIX + shape, format="turtle"),
                                                     engine=engine, **schema)
     assert sorted(zip(violations["ID"], violations["VIOLATION_TYPE"])) == [
         ("b1", "sh:minCount"), ("b2", "sh:class"), ("b3", "sh:minCount")]
@@ -1045,7 +1051,7 @@ def test_sparql_values_keep_their_term_kind(engine, sparql_engine, monkeypatch):
                                                           ("b2", "Breaker", "class"), ("b2", "sub1", "reference"),
                                                           ("b3", "Breaker", "class")])):
         for workers in (None,) if sparql_engine == "rdflib" else (None, 2):
-            violations = triplets.validation.validate_shacl(frame(CASES[case][1]), compiled(case), engine=engine,
+            violations = triplets.validation.shacl.validate(frame(CASES[case][1]), compiled(case), engine=engine,
                                                             lexical=False, **DEFAULTS,
                                                             **({} if engine == "pyshacl" else {"max_workers": workers}))
             assert sorted(zip(violations["ID"], violations["VALUE"], violations["VALUE_KIND"])) == rows
@@ -1060,7 +1066,7 @@ def test_sparql_targets_stay_lexical(monkeypatch):
     shape = sparql_target(HAS_CONTAINER, "sh:property [ sh:path cim:IdentifiedObject.name ; sh:sparql [ sh:prefixes cim: ; "
                                          "sh:select 'SELECT $this ?value WHERE { $this $PATH ?value }' ] ] .")
     import rdflib
-    triplets.validation.validate_shacl(frame(TRIO), rdflib.Graph().parse(data=PREFIX + shape, format="turtle"),
+    triplets.validation.shacl.validate(frame(TRIO), rdflib.Graph().parse(data=PREFIX + shape, format="turtle"),
                                        engine="pandas", **DEFAULTS)
     assert sorted(set(calls)) == [(False, False), (True, True)]   # (constraint query, terms)
 
@@ -1089,7 +1095,8 @@ def test_sparql_solutions_are_findings_with_their_message(engine):
     if engine != "pandas":
         pytest.importorskip(engine)
     case = "sparql_constraint_message_variables"
-    violations = triplets.validation.validate_shacl(frame(CASES[case][1]), compiled(case), engine=engine, rdf_map=SCHEMA,
+    violations = triplets.validation.shacl.validate(frame(CASES[case][1]), compiled(case), engine=engine,
+                                                    rdf_map=SCHEMA,
                                                     rdf_map_scope="*", lexical=False)
     assert len(violations) == 9 and set(violations["MESSAGE_SOURCE"]) == {"shacl"}
     assert sorted(violations["VALUE"].astype(str)) == ["1"] * 6 + ["2"] * 2 + ["5"]
@@ -1103,14 +1110,15 @@ def test_pyshacl_validation_failure_is_a_note_row():
     import rdflib
     shape = PREFIX + """cim:V a sh:NodeShape ; sh:targetClass cim:Bay ; sh:sparql [ sh:prefixes cim: ; sh:select
         'SELECT $this ?value WHERE { { SELECT ?class (COUNT(?s) AS ?value) WHERE { ?s rdf:type ?class } GROUP BY ?class } }' ] ."""
-    shapes = triplets.validation.compile(rdflib.Graph().parse(data=shape, format="turtle"))
-    violations = triplets.validation.validate_shacl(frame(TRIO), shapes, engine="pyshacl", rdf_map=SCHEMA, rdf_map_scope="*")
+    shapes = triplets.validation.shacl.compile(rdflib.Graph().parse(data=shape, format="turtle"))
+    violations = triplets.validation.shacl.validate(frame(TRIO), shapes, engine="pyshacl", rdf_map=SCHEMA,
+                                                    rdf_map_scope="*")
     assert violations[["ID", "VIOLATION_TYPE", "SEVERITY"]].values.tolist() == [[None, "triplets:validationFailure", "Violation"]]
     assert "pre-bound variables must be selected" in violations["MESSAGE"][0]
-    assert not triplets.validation.has_violation(violations)
+    assert not triplets.validation.report.has_violation(violations)
     assert violations.attrs["validation"]["skipped_shapes"] == [violations["MESSAGE"][0]]       # the run is partial
     import json
-    run = json.loads(violations.shacl.to_sarif(export_to_memory=True).read())["runs"][0]
+    run = json.loads(violations.validation.report.to_sarif(export_to_memory=True).read())["runs"][0]
     assert "pre-bound" in run["invocations"][0]["toolConfigurationNotifications"][0]["message"]["text"]
     back = triplets.validation.shacl_report.report_to_violations(
         triplets.validation.shacl_report.violations_to_report_graph(violations))
@@ -1141,8 +1149,8 @@ def test_distributions_of_the_data_are_validated(engine, scope):
     rows = (obj("ds1", "Dataset", ("title", "ds"), ("distribution", "real1"), ("distribution", "real2"))
             + obj("real1", "Distribution", ("title", "a manifest entry")) + obj("real2", "Distribution", ("label", "x.xml"))
             + METADATA)
-    shapes = triplets.validation.compile(rdflib.Graph().parse(data=PREFIX + REAL_DISTRIBUTIONS, format="turtle"))
-    violations = triplets.validation.validate_shacl(frame(rows), shapes, engine=engine, rdf_map=DCAT_SCHEMA,
+    shapes = triplets.validation.shacl.compile(rdflib.Graph().parse(data=PREFIX + REAL_DISTRIBUTIONS, format="turtle"))
+    violations = triplets.validation.shacl.validate(frame(rows), shapes, engine=engine, rdf_map=DCAT_SCHEMA,
                                                     rdf_map_scope="*", data_scope=scope, lexical=False)
     assert set(zip(violations["ID"], violations["VIOLATION_TYPE"])) == {("real1", "sh:minCount"), ("real2", "sh:minCount")}
 
@@ -1154,7 +1162,7 @@ def test_metadata_row_without_id(engine, monkeypatch):
     if engine != "pandas":
         pytest.importorskip(engine)
     data = frame(TRIO + METADATA + [(None, "Type", "Distribution", "eq")])
-    violations = triplets.validation.validate_shacl(data, compiled("target_class"), engine=engine, rdf_map=SCHEMA,
+    violations = triplets.validation.shacl.validate(data, compiled("target_class"), engine=engine, rdf_map=SCHEMA,
                                                     rdf_map_scope="*")
     assert set(violations["ID"]) == {"b2", "b3"}
     if engine == "duckdb":
@@ -1163,6 +1171,6 @@ def test_metadata_row_without_id(engine, monkeypatch):
         from triplets.validation import shacl_duckdb
         monkeypatch.setattr(shacl_duckdb, "_create_names_table", lambda *args: 1 / 0)
         with pytest.raises(ZeroDivisionError):
-            triplets.validation.validate_shacl(connection, compiled("target_class"), engine="duckdb", data_scope=["eq"])
+            triplets.validation.shacl.validate(connection, compiled("target_class"), engine="duckdb", data_scope=["eq"])
         left = connection.execute("SELECT table_name FROM information_schema.tables WHERE table_name LIKE '_shacl%'").fetchall()
         assert left == []

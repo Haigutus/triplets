@@ -166,12 +166,12 @@ def test_schema_and_reference_runs_count_their_own_rules(engine):
     run and a reference run on the same profiles both count."""
     from triplets import validation
     data = frame([("h1", "keyword", "EQ", "eq")] + breaker("b1", *OK))
-    schema_run = validation.validate_schema(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine)
-    reference_run = validation.validate_schema_references(data, SCHEMA, ["eq"], ["EQ"], engine=engine)
-    both = validation.concat_violations([schema_run, reference_run])
+    schema_run = validation.schema.validate(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine)
+    reference_run = validation.schema.validate_associations(data, SCHEMA, ["eq"], ["EQ"], engine=engine)
+    both = validation.report.concat_violations([schema_run, reference_run])
     assert both.attrs["validation"]["constraints"] == (schema_run.attrs["validation"]["constraints"]
                                                        + reference_run.attrs["validation"]["constraints"])
-    again = validation.concat_violations([schema_run, schema_run])
+    again = validation.report.concat_violations([schema_run, schema_run])
     assert again.attrs["validation"]["constraints"] == schema_run.attrs["validation"]["constraints"]
 
 
@@ -184,17 +184,17 @@ def test_by_header_frames_join_again(engine):
     by_header = cgmes_tools.validate_by_header(frame(rows), SCHEMA, references=True, engine=engine)
     meta = by_header.attrs["validation"]
     assert len(meta["rule_sets"]) == 4 and isinstance(meta["compiled_hash"], list)
-    assert validation.concat_violations([by_header]).attrs["validation"] == meta
-    schema_run = validation.validate_schema(frame(rows), SCHEMA, data_scope=["eq"], rdf_map_scope=["EQ"], engine=engine)
-    both = validation.concat_violations([by_header, schema_run]).attrs["validation"]
+    assert validation.report.concat_violations([by_header]).attrs["validation"] == meta
+    schema_run = validation.schema.validate(frame(rows), SCHEMA, data_scope=["eq"], rdf_map_scope=["EQ"], engine=engine)
+    both = validation.report.concat_violations([by_header, schema_run]).attrs["validation"]
     assert (both["constraints"], both["rule_sets"]) == (meta["constraints"], meta["rule_sets"])
     assert both["profiles"] == meta["profiles"] == ["EQ", "SSH"]
     # no instance resolved: a frame without a run joins too
     unresolved = cgmes_tools.validate_by_header(frame(breaker("b1")), SCHEMA, engine=engine)
-    again = validation.concat_violations([unresolved, by_header]).attrs["validation"]
+    again = validation.report.concat_violations([unresolved, by_header]).attrs["validation"]
     assert again["constraints"] == meta["constraints"] and again["started_at"] == meta["started_at"]
     assert any("no schema profile matched" in entry for entry in again["skipped_shapes"])
-    assert validation.concat_violations([unresolved]).attrs["validation"]["skipped_shapes"] \
+    assert validation.report.concat_violations([unresolved]).attrs["validation"]["skipped_shapes"] \
         == unresolved.attrs["validation"]["skipped_shapes"]
 
 

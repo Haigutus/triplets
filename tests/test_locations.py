@@ -7,9 +7,9 @@ import zipfile
 import pandas
 import pytest
 
-import triplets  # noqa: F401 — registers the shacl accessor namespace
-from triplets.validation import LOCATION_COLUMNS, locate_violations
-from triplets.validation.locations import locate, relative_name, relative_sources
+import triplets  # noqa: F401 — registers the validation accessor namespace
+from triplets.validation.locations import find_objects, relative_name, relative_sources
+from triplets.validation.report import LOCATION_COLUMNS, locate
 
 XML = b"""<?xml version="1.0" encoding="UTF-8"?>
 <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cim="http://iec.ch/TC57/CIM100#">
@@ -32,7 +32,7 @@ def xml_path(tmp_path):
 
 
 def test_definition_and_key_positions(xml_path):
-    located = locate({"aaaa": {"Conductor.length"}, "bbbb": set()}, [xml_path])
+    located = find_objects({"aaaa": {"Conductor.length"}, "bbbb": set()}, [xml_path])
     line = located["aaaa"]
     assert (line["uri"], line["startLine"]) == (xml_path, 3)
     assert line["snippet"] == '<cim:ACLineSegment rdf:ID="_aaaa">'
@@ -42,7 +42,7 @@ def test_definition_and_key_positions(xml_path):
 
 
 def test_missing_key_and_missing_object(xml_path):
-    located = locate({"aaaa": {"NotThere.key"}, "cccc": set()}, [xml_path])
+    located = find_objects({"aaaa": {"NotThere.key"}, "cccc": set()}, [xml_path])
     assert located["aaaa"]["keyLines"] == {}          # key falls back to the definition
     assert "cccc" not in located                      # object absent from the sources
 
@@ -50,7 +50,7 @@ def test_missing_key_and_missing_object(xml_path):
 def test_first_definition_wins(tmp_path, xml_path):
     other = tmp_path / "other.xml"
     other.write_bytes(XML.replace(b"12.5", b"99.9"))
-    located = locate({"aaaa": set()}, [xml_path, str(other)])
+    located = find_objects({"aaaa": set()}, [xml_path, str(other)])
     assert located["aaaa"]["uri"] == xml_path
 
 
@@ -68,7 +68,7 @@ def test_key_in_a_later_file_is_located_there(tmp_path):
 </rdf:RDF>
 """)
     violations = pandas.DataFrame({"ID": ["aaaa"] * 3, "KEY": ["Equipment.inService", "Conductor.length", "Missing.key"]})
-    located = locate_violations(violations, [str(eq), str(ssh)], targets=False)
+    located = locate(violations, [str(eq), str(ssh)], targets=False)
     assert list(zip(located["SOURCE_URI"], located["SOURCE_LINE"])) == [(str(ssh), 4), (str(eq), 5), (str(eq), 3)]
     assert located["SOURCE_SNIPPET"][0] == "<cim:Equipment.inService>true</cim:Equipment.inService>"
 
@@ -92,14 +92,14 @@ def test_finding_is_located_in_its_instance_file(tmp_path):
                                            "IdentifiedObject.name"],
                                    "VIOLATION_TYPE": [None, None, "xsd:minOccurs", None],
                                    "INSTANCE_LABEL": [str(ssh)] * 3 + [None]})
-    located = locate_violations(violations, [str(eq), str(ssh)], targets=False)
+    located = locate(violations, [str(eq), str(ssh)], targets=False)
     assert list(zip(located["SOURCE_URI"], located["SOURCE_LINE"])) \
         == [(str(ssh), 4), (str(eq), 5), (str(ssh), 3), (str(eq), 4)]
     archive = tmp_path / "grid.zip"
     with zipfile.ZipFile(archive, "w") as bundle:
         bundle.writestr("EQ.xml", eq.read_bytes())
         bundle.writestr("SSH.xml", ssh.read_bytes())
-    located = locate_violations(violations.assign(INSTANCE_LABEL="grid.zip/SSH.xml"), [str(archive)], targets=False)
+    located = locate(violations.assign(INSTANCE_LABEL="grid.zip/SSH.xml"), [str(archive)], targets=False)
     assert located["SOURCE_URI"].tolist() == ["grid.zip/SSH.xml", "grid.zip/EQ.xml", "grid.zip/SSH.xml",
                                               "grid.zip/SSH.xml"]
 
@@ -117,7 +117,7 @@ def test_absent_key_finding_is_located_at_its_definition():
                                    "VIOLATION_TYPE": ["xsd:minOccurs", "xsd:type"],
                                    "INSTANCE_LABEL": ["a.xml", "b.xml"]})
     sources = [header("a.xml", b""), header("b.xml", b"    <md:Model.version>x</md:Model.version>\n")]
-    located = locate_violations(violations, sources, targets=False)
+    located = locate(violations, sources, targets=False)
     assert list(zip(located["SOURCE_URI"], located["SOURCE_LINE"])) == [("a.xml", 2), ("b.xml", 3)]
 
 
@@ -141,7 +141,7 @@ def test_absent_key_finding_searches_only_its_id(xml_path):
                                    "KEY": ["Absent.key", "Other.absent", "IdentifiedObject.name"],
                                    "VALUE": [None, None, None],
                                    "VIOLATION_TYPE": ["sh:minCount", "xsd:minOccurs", "sh:maxCount"]})
-    located = locate_violations(violations, sources, targets=False)
+    located = locate(violations, sources, targets=False)
     assert located["SOURCE_LINE"].tolist() == [3, 3, 4] and Counting.reads == 0
 
 
@@ -160,9 +160,9 @@ def test_file_like_without_seekable_and_spent_stream(xml_path, caplog):
 
     reader = Reader()
     with caplog.at_level("WARNING", logger="triplets.validation.locations"):
-        assert locate({"aaaa": set()}, [reader])["aaaa"]["startLine"] == 3
+        assert find_objects({"aaaa": set()}, [reader])["aaaa"]["startLine"] == 3
         assert not caplog.records
-        assert locate({"aaaa": set()}, [reader]) == {}
+        assert find_objects({"aaaa": set()}, [reader]) == {}
     assert [record.getMessage() for record in caplog.records] \
         == ["Nothing to read from source reader.xml: no object is located in it"]
 
@@ -171,7 +171,7 @@ def test_zip_member(tmp_path):
     archive = tmp_path / "grid.zip"
     with zipfile.ZipFile(archive, "w") as bundle:
         bundle.writestr("inner/grid.xml", XML)
-    located = locate({"aaaa": set()}, [str(archive)])
+    located = find_objects({"aaaa": set()}, [str(archive)])
     assert located["aaaa"]["startLine"] == 3
     assert located["aaaa"]["uri"] == "grid.zip/inner/grid.xml"
 
@@ -190,12 +190,12 @@ def test_zip_member_name_is_no_file_under_the_root(tmp_path):
         bundle.writestr("models/grid.xml", XML)
         bundle.writestr("nested.zip", inner.getvalue())
     violations = pandas.DataFrame({"ID": ["aaaa", "cccc", "dddd"], "KEY": None})
-    located = locate_violations(violations, [str(root / "models" / "grid.xml"), str(root / "models" / "grid.zip")])
+    located = locate(violations, [str(root / "models" / "grid.xml"), str(root / "models" / "grid.zip")])
     frame, _ = relative_sources(located, {}, root)
     assert frame["SOURCE_URI"].tolist() == ["grid.zip/models/grid.xml", "models/grid.xml", "nested.zip/deep.xml"]
 
 
-def test_locate_violations_columns(xml_path):
+def test_locate_columns(xml_path):
     violations = pandas.DataFrame([
         ("aaaa", "Conductor.length", "12.5", "sh:maxInclusive", "m", "Warning", "s"),
         ("aaaa", "IdentifiedObject.name", "L1", "sh:minLength", "m", "Violation", "s"),
@@ -204,7 +204,7 @@ def test_locate_violations_columns(xml_path):
         (None, "IdentifiedObject.name", None, "triplets:invalidSparql", "m", "Warning", "s"),
     ], columns=["ID", "KEY", "VALUE", "VIOLATION_TYPE", "MESSAGE", "SEVERITY", "SOURCE_SHAPE"])
 
-    frame = violations.shacl.locate(sources=[xml_path])
+    frame = violations.validation.report.locate(sources=[xml_path])
     assert list(frame.columns[-len(LOCATION_COLUMNS):]) == LOCATION_COLUMNS
     assert frame.loc[0, "SOURCE_LINE"] == 5
     assert frame.loc[1, "SOURCE_LINE"] == 4
@@ -214,19 +214,19 @@ def test_locate_violations_columns(xml_path):
     assert frame[["TARGET_URI", "TARGET_LINE", "TARGET_SNIPPET"]].isna().all().all()   # no TARGET_ID column
 
     # standalone function and accessor agree
-    pandas.testing.assert_frame_equal(frame, locate_violations(violations, [xml_path]))
+    pandas.testing.assert_frame_equal(frame, locate(violations, [xml_path]))
 
 
-def test_locate_violations_empty_frame(xml_path):
+def test_locate_empty_frame(xml_path):
     empty = pandas.DataFrame(columns=["ID", "KEY", "VALUE", "VIOLATION_TYPE",
                                       "MESSAGE", "SEVERITY", "SOURCE_SHAPE"])
-    frame = locate_violations(empty, [xml_path])
+    frame = locate(empty, [xml_path])
     assert set(LOCATION_COLUMNS) <= set(frame.columns)
     assert frame.empty
 
 
 def test_names_are_stamped_as_given(tmp_path, monkeypatch):
-    """locate / locate_violations write the source name they were given: an
+    """find_objects / locate write the source name they were given: an
     absolute path, a relative path, a file-like's name; a zip member after
     the file name of its zip."""
     (tmp_path / "models").mkdir()
@@ -239,15 +239,15 @@ def test_names_are_stamped_as_given(tmp_path, monkeypatch):
     handle.name = str(tmp_path / "memory.xml")
     monkeypatch.chdir(tmp_path / "models")
 
-    located = locate({"aaaa": set(), "cccc": set(), "dddd": set(), "eeee": set()},
-                     [str(absolute), "other.xml", "../grid.zip", handle])
+    located = find_objects({"aaaa": set(), "cccc": set(), "dddd": set(), "eeee": set()},
+                           [str(absolute), "other.xml", "../grid.zip", handle])
     assert {object_id: entry["uri"] for object_id, entry in located.items()} \
         == {"aaaa": str(absolute), "cccc": "other.xml", "dddd": "grid.zip/inner/grid.xml", "eeee": handle.name}
 
     violations = pandas.DataFrame([("cccc", "Conductor.length", "12.5", "sh:maxInclusive", "m", "Warning", "s")],
                                   columns=["ID", "KEY", "VALUE", "VIOLATION_TYPE", "MESSAGE", "SEVERITY",
                                            "SOURCE_SHAPE"])
-    assert violations.shacl.locate(sources=["other.xml"]).loc[0, "SOURCE_URI"] == "other.xml"
+    assert violations.validation.report.locate(sources=["other.xml"]).loc[0, "SOURCE_URI"] == "other.xml"
 
 
 def test_relative_name(tmp_path, monkeypatch):
@@ -323,7 +323,7 @@ def test_relative_sources(tmp_path, monkeypatch, caplog):
     assert len(caplog.records) == 1                                    # relative names never warn
 
 
-def test_locate_violations_targets(xml_path, tmp_path):
+def test_locate_targets(xml_path, tmp_path):
     """The referenced object of a reference finding found in the data (TARGET_ID)
     is located in the same pass, at its definition; a dangling one (no TARGET_ID)
     is not wanted — the pass still stops once every wanted object and KEY is found
@@ -333,7 +333,7 @@ def test_locate_violations_targets(xml_path, tmp_path):
         ("aaaa", "IdentifiedObject.name", "zzzz", "triplets:missing", "m", "Violation", "s", None),
         ("aaaa", "Conductor.length", "12.5", "sh:maxInclusive", "m", "Warning", "s", None),
     ], columns=["ID", "KEY", "VALUE", "VIOLATION_TYPE", "MESSAGE", "SEVERITY", "SOURCE_SHAPE", "TARGET_ID"])
-    frame = locate_violations(violations, [xml_path, str(tmp_path / "absent.xml")])
+    frame = locate(violations, [xml_path, str(tmp_path / "absent.xml")])
     assert frame[["TARGET_URI", "TARGET_LINE", "TARGET_SNIPPET"]].values.tolist() == [
         [xml_path, 7, '<cim:Breaker rdf:about="urn:uuid:bbbb">'], [None, None, None], [None, None, None]]
     assert frame["SOURCE_LINE"].tolist() == [4, 4, 5]
@@ -346,7 +346,7 @@ def test_located_lines_stay_integers(xml_path):
         ("aaaa", "Line.Breaker", "bbbb", "sh:class", "m", "Violation", "s", "bbbb"),
         ("zzzz", "Conductor.length", "12.5", "sh:maxInclusive", "m", "Warning", "s", None),
     ], columns=["ID", "KEY", "VALUE", "VIOLATION_TYPE", "MESSAGE", "SEVERITY", "SOURCE_SHAPE", "TARGET_ID"])
-    frame = locate_violations(violations, [xml_path])
+    frame = locate(violations, [xml_path])
     for column, line in (("SOURCE_LINE", 3), ("TARGET_LINE", 7)):
         assert frame[column].dtype == object
         assert frame[column].tolist() == [line, None] and type(frame[column].iloc[0]) is int
@@ -392,7 +392,7 @@ def test_absent_key_finding_of_part_of_the_data_is_in_a_file_lacking_the_key(tmp
     data = pandas.read_RDF(paths)
     ssh = data.loc[(data["KEY"] == "label") & data["VALUE"].str.endswith("SSH.xml"), "INSTANCE_ID"].iloc[0]
     shapes = rdflib.Graph().parse(data=SPLIT_SHAPE.format(path=path), format="turtle")
-    violations = triplets.validation.validate_shacl(data, shapes, data_scope=[ssh])
-    located = violations.shacl.enrich(data=data).shacl.locate(sources=paths)
+    violations = triplets.validation.shacl.validate(data, shapes, data_scope=[ssh])
+    located = violations.validation.report.enrich(data=data).validation.report.locate(sources=paths)
     assert [(os.path.basename(uri), row) for uri, row in zip(located["SOURCE_URI"], located["SOURCE_LINE"])] \
         == [(file, line)]
