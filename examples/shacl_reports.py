@@ -72,7 +72,7 @@ print(f"parsed {len(data):,} triples from {Path(EQ).name}")
 # >>> pristine data: one Violation of its own (ActivePowerLimit.normalValue -2500)
 # >>> and the lexical-form Warnings of the documented datatype deviation
 # >>> (integer-form floats)
-pristine = data.shacl.validate_shacl(shapes, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
+pristine = data.validation.shacl.validate(shapes, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
 print(f"\npristine: {pristine['SEVERITY'].value_counts().to_dict()}")
 
 # >>> introduce three issues deliberately
@@ -91,7 +91,7 @@ broken.loc[(broken["ID"] == terminal) & (broken["KEY"] == "Terminal.ConductingEq
 
 # >>> validate again — engine="auto" is the polars executor, the Complex
 # >>> sh:sparql rules are delegated to the SPARQL engine (oxigraph)
-violations = broken.shacl.validate_shacl(shapes, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
+violations = broken.validation.shacl.validate(shapes, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
 found = violations[violations["SEVERITY"] == "Violation"]
 print(f"\nafter breaking 3 things: {len(found)} Violations ({len(found) - (pristine['SEVERITY'] == 'Violation').sum()} new)")
 print(found[["ID", "KEY", "VALUE", "VIOLATION_TYPE", "MESSAGE"]].to_string(index=False, max_colwidth=60))
@@ -100,9 +100,9 @@ print(found[["ID", "KEY", "VALUE", "VIOLATION_TYPE", "MESSAGE"]].to_string(index
 # >>> descriptions), then locate: one grep-style pass over the original XML
 # >>> stamps SOURCE_URI / SOURCE_LINE onto every violation —
 # >>> both report exports below reuse the same columns
-enriched = violations.shacl.enrich(data=broken, shapes=shapes,
-                                   rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
-located = enriched.shacl.locate(sources=[EQ])
+enriched = violations.validation.report.enrich(data=broken, shapes=shapes,
+                                               rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
+located = enriched.validation.report.locate(sources=[EQ])
 print("\nenriched + located Violations (what/where):")
 print(located.loc[located["SEVERITY"] == "Violation",
                   ["ID", "OBJECT_TYPE", "OBJECT_NAME", "SOURCE_LINE"]]
@@ -111,18 +111,18 @@ print(located.loc[located["SEVERITY"] == "Violation",
 # >>> export 1: standard sh:ValidationReport — format from path suffix;
 # >>> each result carries engine + Description/Schema/Source messages;
 # >>> report node has prov/dcterms metadata
-report_ttl = located.shacl.to_shacl_report(
+report_ttl = located.validation.report.to_shacl_report(
     path=HERE / "shacl_reports.ttl", report_source=Path(EQ).name,
     report_references=SHACL_FILES)
 print(f"\nwrote {report_ttl}")
-report_xml = located.shacl.to_shacl_report(
+report_xml = located.validation.report.to_shacl_report(
     path=HERE / "shacl_reports.xml", report_source=Path(EQ).name,
     report_references=SHACL_FILES)
 print(f"wrote {report_xml}")
 
 # >>> export 2: SARIF 2.1.0 — grouped (one result per rule + occurrenceCount);
 # >>> results carry file + the whole-line region of the violated element
-report_sarif = located.shacl.to_sarif(path=HERE / "shacl_reports.sarif")
+report_sarif = located.validation.report.to_sarif(path=HERE / "shacl_reports.sarif")
 print(f"wrote {report_sarif}")
 
 # >>> peek at the SARIF locations of the introduced issues

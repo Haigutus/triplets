@@ -4,6 +4,30 @@ triplets.validation package
 Submodules
 ----------
 
+triplets.validation.shacl module
+--------------------------------
+
+.. automodule:: triplets.validation.shacl
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+triplets.validation.schema module
+---------------------------------
+
+.. automodule:: triplets.validation.schema
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+triplets.validation.report module
+---------------------------------
+
+.. automodule:: triplets.validation.report
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 triplets.validation.context module
 ----------------------------------
 
@@ -59,6 +83,7 @@ triplets.validation.shacl\_ir module
    :members:
    :show-inheritance:
    :undoc-members:
+   :exclude-members: CompiledShapes
 
 triplets.validation.shacl\_pandas module
 ----------------------------------------

@@ -191,25 +191,25 @@ import triplets
 from triplets.export_schema import schemas
 
 rdf_map = schemas.ENTSOE_CGMES_3_0_0_552_ED1
-violations = data.shacl.validate_shacl("shapes.ttl", rdf_map=rdf_map, rdf_map_scope=["EQ"])
+violations = data.validation.shacl.validate("shapes.ttl", rdf_map=rdf_map, rdf_map_scope=["EQ"])
 
 # schema validation: cardinality / datatypes per instance, reference types
 # against target instances — or by instance header via cgmes_tools
-violations = data.shacl.validate_schema(rdf_map, rdf_map_scope=["EQ"])
+violations = data.validation.schema.validate(rdf_map, rdf_map_scope=["EQ"])
 violations = triplets.cgmes_tools.validate_by_header(data, rdf_map, references=True)
 
 # context pass, a separate call: what was found, source file, object
 # type/name, shape sh:name/sh:description, schema attribute/class definitions
-violations = violations.shacl.enrich(data=data, rdf_map=rdf_map)
+violations = violations.validation.report.enrich(data=data, rdf_map=rdf_map)
 
 # SARIF 2.1.0 for GitHub / SonarQube / any SARIF viewer — grouped by default
 # (one result per rule with occurrenceCount + sample instances)
-violations.shacl.to_sarif(path="report.sarif")
+violations.validation.report.to_sarif(path="report.sarif")
 
 # standard SHACL sh:ValidationReport — format from path suffix (or format=)
-violations.shacl.to_shacl_report(path="report.ttl")
-violations.shacl.to_shacl_report(path="report.xml", report_source="model.xml",
-                                 report_references=["equipment.ttl"])
+violations.validation.report.to_shacl_report(path="report.ttl")
+violations.validation.report.to_shacl_report(path="report.xml", report_source="model.xml",
+                                             report_references=["equipment.ttl"])
 ```
 
 Engines: `polars` (auto, real profiles in ~2 s) → `pandas` → `pyshacl`
