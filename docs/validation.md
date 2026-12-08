@@ -17,13 +17,14 @@ any RDF loaded as triplets, CIM or not. Every input has a scope named after it:
 | `validate_schema(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False, severity="Violation")` | cardinality, datatypes and enumerations of the scoped profiles (merged); `report_undefined_keys` also reports keys no scoped profile defines for the object's class | per instance in `data_scope` — cardinality never counts another instance's rows |
 | `validate_schema_references(data, rdf_map, data_scope, rdf_map_scope, target_data_scope, target_rdf_map_scope=(), report_missing_targets=True, inheritance=True, severity="Violation")` — `target_data_scope=None` = every instance | the reference type of each association of the source profiles (merged, or a union of several): valid classes from the source and target profiles, referenced objects from the source and target instances | per source instance; findings on source objects only |
 
-Each also takes, keyword-only, `max_workers` (the sh:sparql queries; pyshacl
-does not read it), `table` / `schema` / `table_name` (the relation of DuckDB
-data; other data does not read them) and the chosen engine's own options: the
-named keyword parameters of its `validate` (pandas / polars / duckdb:
-`components`; pyshacl, `validate_shacl` only: `store`, `inference`, `advanced`).
-The schema validations also take `lexical=True`. Any other keyword raises
-`TypeError`, as do `enrich`, `declared_profiles` and `validate_by_header`.
+Keywords a validation does not read itself go to the functions it calls:
+`table` / `schema` / `table_name` (the relation of DuckDB data), the chosen
+engine's own options (the named parameters of its `validate`: e.g.
+`max_workers`, `components`; pyshacl `store`, `inference`, `advanced`) and, for
+the schema validations, `lexical`. Each is checked against those signatures
+before the run, so a keyword no receiver takes raises `TypeError` and one a
+receiver adds is accepted with no other change (`triplets._keywords.forwards`).
+`enrich`, `declared_profiles` and `validate_by_header` raise the same way.
 
 The CIM header logic lives outside the core, in `triplets.cgmes_tools`:
 `declared_profiles(data, rdf_map)` maps each instance to the profiles its
@@ -291,8 +292,7 @@ touching the public API:
 Auto order: `polars → pandas → pyshacl` (first importable).
 `engine="reference"` always gives the pure pyshacl view. Custom
 engines via `triplets.validation.register_engine(name, module)`; an engine's own
-options are the named keyword parameters of its `validate`, the only ones the
-entry points pass on.
+options are the named parameters of its `validate`.
 
 ## Compile Once (`shacl_ir.py`)
 
