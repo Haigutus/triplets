@@ -8,7 +8,8 @@
 ### Documentation:
 https://haigutus.github.io/triplets
 
-Upgrading from 0.0.x? See [docs/migration_0.0_to_0.1.md](https://github.com/Haigutus/triplets/blob/main/docs/migration_0.0_to_0.1.md).
+Upgrading from 0.2? See [docs/migration_0.2_to_0.3.md](https://github.com/Haigutus/triplets/blob/main/docs/migration_0.2_to_0.3.md).
+From 0.0.x: [docs/migration_0.0_to_0.1.md](https://github.com/Haigutus/triplets/blob/main/docs/migration_0.0_to_0.1.md).
 
 ### To get started:
 

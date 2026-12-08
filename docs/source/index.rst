@@ -25,6 +25,7 @@ exports.
    guides/building
    guides/testing
    guides/development
+   guides/migration_0.2_to_0.3
    guides/migration_0.0_to_0.1
 
 .. toctree::

@@ -1,0 +1,122 @@
+# Migration: 0.2 → 0.3
+
+> **Single source of truth:** edit this file only. The published docs include it
+> from `docs/source/guides/migration_0.2_to_0.3.md` via MyST `{include}`.
+
+What a 0.2 caller changes. The full list is in the
+[CHANGELOG](https://github.com/Haigutus/triplets/blob/main/CHANGELOG.md).
+
+## Validation
+
+### Module paths and the accessor
+
+Validation lives in three submodules; the `df.validation` accessor uses the same paths.
+`df.shacl` is gone.
+
+| 0.2 | 0.3 module | 0.3 accessor |
+|-----|------------|--------------|
+| `validation.validate` | `validation.shacl.validate` | `data.validation.shacl.validate` |
+| `validation.compile` | `validation.shacl.compile` | – |
+| `validation.validate_schema` | `cgmes_tools.validate_by_header` (by header) or `validation.schema.validate` (given profiles) | `data.validation.schema.validate` |
+| – | `validation.schema.validate_structure` (cardinality, datatypes, enumerations) | `data.validation.schema.validate_structure` |
+| – | `validation.schema.validate_associations` (reference types) | `data.validation.schema.validate_associations` |
+| `validation.compile_schema`, `CompiledSchema` | `validation.schema.compile`, `CompiledShapes` | – |
+| `validation.enrich` | `validation.report.enrich` | `violations.validation.report.enrich` |
+| `validation.locate_violations` | `validation.report.locate` | `violations.validation.report.locate` |
+| `validation.export_to_sarif` | `validation.report.to_sarif` | `violations.validation.report.to_sarif` |
+| `validation.export_to_shacl_report` | `validation.report.to_shacl_report` | `violations.validation.report.to_shacl_report` |
+| `validation.violations_to_csv` / `_excel` | `validation.report.to_csv` / `to_excel` | `violations.validation.report.to_csv` / `to_excel` |
+
+### SHACL: `scope` is `data_scope`, profiles are `rdf_map_scope`
+
+```python
+# 0.2
+violations = data.shacl.validate("shapes.ttl", rdf_map=rdf_map, scope=[instance_id])
+
+# 0.3
+violations = data.validation.shacl.validate("shapes.ttl", rdf_map=rdf_map, data_scope=[instance_id],
+                                            rdf_map_scope=["EQ"])
+```
+
+A sectioned `rdf_map` (every bundled schema) needs `rdf_map_scope`: the profiles whose
+typed literals, node kinds and inheritance the run uses (`"*"` = all of them).
+
+### Schema validation: by header, or by the profiles you name
+
+0.2 `validate_schema` read each instance's header and checked it against the profiles the
+header declares. That is now `cgmes_tools.validate_by_header`; `schema.validate` takes the
+profiles from the caller and merges them into one schema. Both run the structure checks
+(`schema.validate_structure`) and the association checks (`schema.validate_associations`).
+
+```python
+# 0.2
+violations = data.shacl.validate_schema(rdf_map)
+violations = data.shacl.validate_schema(rdf_map, closed=True, profiles=["EQ"])
+
+# 0.3, a full model loaded (every instance the references point into)
+from triplets import cgmes_tools
+
+violations = cgmes_tools.validate_by_header(data, rdf_map)
+
+# 0.3, one file or one profile on its own: structure only
+violations = cgmes_tools.validate_by_header(data, rdf_map, associations=False)
+violations = data.validation.schema.validate_structure(rdf_map, rdf_map_scope=["EQ"], report_undefined_keys=True)
+```
+
+- `closed=` is `report_undefined_keys=`.
+- `profiles=` is `rdf_map_scope=` (on `validate_by_header` it overrides the headers).
+- Listed profiles are merged into one schema, not run one by one.
+- `structure=False` / `associations=False` switch either check off.
+- 0.2 left a reference to an object not in the data silent. 0.3 reports it as
+  `triplets:missing`; `report_missing_targets=False` keeps 0.2's behaviour. So on one file
+  alone, every reference into another file is a finding: run structure only there.
+
+### Enrichment is its own call
+
+```python
+# 0.2
+violations = data.shacl.validate("shapes.ttl", rdf_map=rdf_map, context=True)
+
+# 0.3
+violations = data.validation.shacl.validate("shapes.ttl", rdf_map=rdf_map, rdf_map_scope=["EQ"])
+violations = violations.validation.report.enrich(data=data, shapes="shapes.ttl", rdf_map=rdf_map,
+                                                 rdf_map_scope=["EQ"])
+```
+
+### Unknown keywords raise `TypeError`
+
+0.2 accepted any keyword and ignored the ones it did not know. 0.3 raises, so a 0.2
+keyword left in a call (`scope=`, `closed=`, `profiles=`, `context=`) fails loudly instead
+of running with defaults. An engine option is accepted only by an engine whose `validate`
+names it (`max_workers` on pandas / polars / duckdb, `store` on pyshacl).
+
+## SPARQL
+
+```python
+# 0.2
+result = data.sparql.query(query_string, scope=[instance_id])
+
+# 0.3
+result = data.sparql.query(query_string, data_scope=[instance_id])
+```
+
+## Parsing
+
+`parse(shorten_resources=)` is `parse(local_resources=)`. `True` (default) is unchanged;
+`False` now gives absolute IRIs, resolved against the document's `xml:base` (else
+`parse(default_base=...)`).
+
+## Tableviews and exports
+
+- `triplets_to_tableviews` on a DuckDB connection takes `string_to_number` by keyword
+  only, after `multivalue` (0.2 had `string_to_number, multivalue` by position).
+- `export_to_excel` and `export_to_csv` write every VALUE as its text by default; pass
+  `string_to_number=True` for number cells.
+
+## Helpers that moved
+
+| 0.2 | 0.3 |
+|-----|-----|
+| `parser.clean_ID` | `parser.local_id` (also `iri.local_id`) |
+| `export.nquads_utils.build_key_metadata` | `iri.namespaces`, `iri.value_types`, `iri.datatypes` |
+| namespace constants in `export` / `parser` modules (`RDF_NS`, `XSD_NS`, `CIM_NS`, `RDF_TYPE`, `TRIPLETS_NS`, `UUID_RE`) | `triplets.iri` |
