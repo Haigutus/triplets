@@ -143,7 +143,7 @@ def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None
 def _header_receivers():
     """The functions ``validate_by_header`` passes its **kwargs to."""
     from .. import validation
-    return declared_profiles, validation.validate_schema, validation.validate_schema_references
+    return declared_profiles, validation.schema.validate, validation.schema.validate_associations
 
 
 @forwards(_header_receivers)
@@ -152,9 +152,9 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     """Schema-validate every instance against the profiles its header declares.
 
     Instances declaring the same profiles run together through
-    ``triplets.validation.validate_schema`` (each instance still counted on its
+    ``triplets.validation.schema.validate`` (each instance still counted on its
     own, its declared profiles merged). With *references*,
-    ``validate_schema_references`` checks each instance's references against
+    ``validation.schema.validate_associations`` checks each instance's references against
     every loaded instance and its declared profiles. An instance whose header
     matches no profile is skipped and named in ``skipped_shapes``. Every finding
     carries the INSTANCE_ID it was found in.
@@ -174,8 +174,9 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     """
     from .. import validation
     from ..iri import load_rdf_map
+    from ..validation.schema_ir import schema_name
 
-    schema_file, rdf_map = validation.schema_name(rdf_map), load_rdf_map(rdf_map)
+    schema_file, rdf_map = schema_name(rdf_map), load_rdf_map(rdf_map)
     loaded = declared_profiles(data, rdf_map, **pick(kwargs, declared_profiles))
     if rdf_map_scope is not None:
         override = [rdf_map_scope] if isinstance(rdf_map_scope, str) else list(rdf_map_scope)
@@ -191,15 +192,15 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     target_profiles = list(dict.fromkeys(section for sections in loaded.values() for section in sections))
     frames = []
     for sections, instances in groups.items():
-        frames.append(validation.validate_schema(data, rdf_map, data_scope=instances, rdf_map_scope=list(sections),
+        frames.append(validation.schema.validate(data, rdf_map, data_scope=instances, rdf_map_scope=list(sections),
                                                  report_undefined_keys=report_undefined_keys, engine=engine,
-                                                 severity=severity, **pick(kwargs, validation.validate_schema, engine)))
+                                                 severity=severity, **pick(kwargs, validation.schema.validate, engine)))
         if references:
-            frames.append(validation.validate_schema_references(
+            frames.append(validation.schema.validate_associations(
                 data, rdf_map, instances, list(sections), list(loaded), target_profiles,
                 report_missing_targets=report_missing_targets, engine=engine, severity=severity,
-                **pick(kwargs, validation.validate_schema_references, engine)))
-    violations = validation.concat_violations(frames)
+                **pick(kwargs, validation.schema.validate_associations, engine)))
+    violations = validation.report.concat_violations(frames)
     for column in ("PROFILE", "INSTANCE_ID"):           # no instance resolved: no run stamped them
         if column not in violations.columns:
             violations[column] = pandas.Series(dtype=object)

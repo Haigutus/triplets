@@ -62,16 +62,26 @@ def _accessor_method(function):
     return method
 
 
-def _namespace(methods, attach_namespace, doc=None):
-    """Build an accessor class delegating each method to function(self._obj, ...) and attach it."""
+def _accessor_class(methods, doc=None):
+    """An accessor class: each function becomes a method delegating function(self._obj, ...),
+    each nested dict a property returning that dict's accessor bound to the same object."""
     class Accessor:
         def __init__(self, obj):
             self._obj = obj
 
     Accessor.__doc__ = doc
-    for name, function in methods.items():
-        setattr(Accessor, name, _accessor_method(function))
-    attach_namespace(Accessor)
+    for name, member in methods.items():
+        if isinstance(member, dict):
+            nested = _accessor_class(member, doc=f"The `{name}` namespace.")
+            setattr(Accessor, name, property(lambda self, nested=nested: nested(self._obj)))
+        else:
+            setattr(Accessor, name, _accessor_method(member))
+    return Accessor
+
+
+def _namespace(methods, attach_namespace, doc=None):
+    """Build the accessor class of *methods* (nested dicts → nested namespaces) and attach it."""
+    attach_namespace(_accessor_class(methods, doc))
 
 
 def _register(target_class, methods, attach_namespace):
@@ -175,26 +185,24 @@ else:
     logger.debug("duckdb not installed, skipping DuckDB tools/export patches")
 
 
-# ── SPARQL / SHACL namespaces ────────────────────────────────────────────────
-# Namespace-only (no root monkey-patches): "query" and "validate_shacl" are too
-# generic to claim on DataFrame/connection classes. The dispatchers auto-detect
-# the input flavor, so the same function backs all three namespaces.
+# ── SPARQL / validation namespaces ───────────────────────────────────────────
+# Namespace-only (no root monkey-patches): "query" and "validate" are too generic
+# to claim on DataFrame/connection classes. The dispatchers auto-detect the input
+# flavor, so the same function backs all three namespaces. `validation` nests
+# its submodules (df.validation.schema.validate mirrors triplets.validation.schema.validate)
+# — a flat df.schema is impossible: polars DataFrame.schema is native.
 from . import sparql, validation
 
 _QUERY_NAMESPACES = {
     "sparql": ({"query": sparql.query}, "SPARQL queries via the `sparql` namespace."),
-    # enrich/locate/to_sarif/to_shacl_report take a *violations* frame (plain pandas) —
-    # the namespace is registered on every DataFrame, so violations.shacl.to_sarif() works
-    "shacl": ({"validate_shacl": validation.validate_shacl,
-               "validate_schema": validation.validate_schema,
-               "validate_schema_references": validation.validate_schema_references,
-               "enrich": validation.enrich,
-               "locate": validation.locate_violations,
-               "to_sarif": validation.export_to_sarif,
-               "to_shacl_report": validation.export_to_shacl_report,
-               "to_csv": validation.violations_to_csv,
-               "to_excel": validation.violations_to_excel},
-              "SHACL validation via the `shacl` namespace."),
+    # report functions take a *violations* frame (plain pandas) — the namespace is
+    # registered on every DataFrame, so violations.validation.report.to_sarif() works
+    "validation": ({"shacl": {"validate": validation.shacl.validate},
+                    "schema": {"validate": validation.schema.validate,
+                               "validate_associations": validation.schema.validate_associations},
+                    "report": {name: getattr(validation.report, name)
+                               for name in ("enrich", "locate", "to_sarif", "to_shacl_report", "to_csv", "to_excel")}},
+                   "Validation via the `validation` namespace, mirroring triplets.validation."),
 }
 
 for _name, (_ns_methods, _doc) in _QUERY_NAMESPACES.items():
@@ -205,4 +213,4 @@ for _name, (_ns_methods, _doc) in _QUERY_NAMESPACES.items():
         _namespace(_ns_methods,
                    lambda accessor, name=_name: setattr(duckdb.DuckDBPyConnection, name, property(accessor)),
                    doc=_doc)
-logger.debug("Registered sparql + shacl namespaces")
+logger.debug("Registered sparql + validation namespaces")

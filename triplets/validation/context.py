@@ -48,7 +48,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
 
     Parameters
     ----------
-    violations : DataFrame from validate_shacl / validate_schema / validate_schema_references.
+    violations : DataFrame from shacl.validate / schema.validate / schema.validate_associations.
     data : triplet DataFrame, arrow or DuckDB connection, optional
         Source data — fills TARGET (the referenced object found, or not; the
         duplicate values of a maximum-count finding), TARGET_ID / TARGET_TYPE (the
@@ -56,7 +56,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         INSTANCE_LABEL (the parsed file name) / OBJECT_TYPE / OBJECT_NAME. A row's
         own INSTANCE_ID (the schema validations name the instance a finding was
         found in) is kept, and its duplicate values are that instance's; a row
-        without one (``validate_shacl`` runs over the merged graph) is attributed
+        without one (``shacl.validate`` runs over the merged graph) is attributed
         to the first instance holding its triple (ID, KEY, VALUE) — a finding of an
         absent property (``sh:minCount``) to the first holding its ID but not its KEY, in
         either direction — else its ID, and its duplicate values are those of every instance. OBJECT_TYPE / OBJECT_NAME
@@ -78,7 +78,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         A row with none of them reads the root entries; a name its profiles lack
         stays empty — another profile's text is never borrowed.
     rdf_map_scope : profile identifier(s), or {INSTANCE_ID: profile identifier(s)}, optional
-        The profiles of rows without a PROFILE (a validate_shacl run): one scope
+        The profiles of rows without a PROFILE (a shacl.validate run): one scope
         for every row, or one per instance.
     data_scope : iterable of INSTANCE_ID, optional
         Read only these instances of *data* — pass the validation's own scope,
@@ -94,7 +94,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
     compiled = None if shapes is None else shapes if isinstance(shapes, CompiledShapes) else compile_shapes(shapes)
 
     if data is not None:
-        from . import _table_ref
+        from ._core import _table_ref   # not at import time: _core imports this module
         relation = _table_ref(data, table, schema, table_name)
         if data_scope is not None:
             data, relation = _scoped(data, data_scope, relation), "triplets"

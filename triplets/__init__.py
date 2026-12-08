@@ -8,7 +8,7 @@ from . import tools
 from . import export
 from . import sparql
 from . import validation
-from . import _accessor  # registers df.triplets / df.sparql / df.shacl namespaces  # noqa: F401
+from . import _accessor  # registers df.triplets / df.sparql / df.validation namespaces  # noqa: F401
 from ._caches import clear_caches, cache_scope  # noqa: F401 — engine-state lifecycle
 from ._registry import engines, set_engine  # noqa: F401 — engine selection report/override
 
