@@ -56,8 +56,8 @@ def forwards(receivers, engine=None):
             given = arguments.get(rest, {})
             unknown = sorted(set(given) - accepted(checked, arguments.get("engine", default_engine)))
             if unknown:
-                raise TypeError(f"{function.__name__}() got unexpected keyword argument(s) "
-                                f"{', '.join(map(repr, unknown))}")
+                raise TypeError(f"{function.__module__}.{function.__qualname__}() got unexpected keyword "
+                                f"argument(s) {', '.join(map(repr, unknown))}")
             return function(*args, **kwargs)
 
         checked._forwards = (receivers, engine)

@@ -17,7 +17,7 @@ import pandas
 from .._engine_detect import flavor
 from ..iri import REFERENCE, TYPE_KEY, load_rdf_map, value_types
 from .schema_scope import _merged_entries
-from .shacl_ir import CompiledShapes, IR_COLUMNS, compile_shapes
+from .shacl_ir import CompiledShapes, IR_COLUMNS, compile as compile_shapes
 from .locations import ABSENT_KEY_TYPES, member_name
 from .shacl_report import VIOLATION_COLUMNS, run_language
 

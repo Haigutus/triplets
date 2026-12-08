@@ -17,10 +17,10 @@ import pandas
 from ..iri import load_rdf_map
 from ._core import (_TO_ENGINE, _concat_instances, _instance_triples, _instances, _present, _profile_column, _run,
                     _schema_metadata, _table_ref, get_engine)
-from .schema_ir import compile, compile_associations
+from .schema_ir import compile, compile_associations, schema_name
 from .schema_scope import scope_sections
 
-__all__ = ["validate", "validate_associations", "compile", "compile_associations"]
+__all__ = ["validate", "validate_associations", "compile", "compile_associations", "schema_name"]
 
 
 @_TO_ENGINE

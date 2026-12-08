@@ -17,6 +17,7 @@ Usage:
 """
 
 import logging
+import inspect
 import functools
 
 import pandas
@@ -62,26 +63,41 @@ def _accessor_method(function):
     return method
 
 
-def _accessor_class(methods, doc=None):
-    """An accessor class: each function becomes a method delegating function(self._obj, ...),
-    each nested dict a property returning that dict's accessor bound to the same object."""
+def _accessor_class(methods, name, doc=None):
+    """An accessor class named ``<Name>Accessor``: each function becomes a method delegating
+    function(self._obj, ...), each nested ``Namespace`` a property returning its accessor bound
+    to the same object."""
     class Accessor:
         def __init__(self, obj):
             self._obj = obj
 
+    Accessor.__name__ = Accessor.__qualname__ = f"{name.title().replace('.', '')}Accessor"
     Accessor.__doc__ = doc
-    for name, member in methods.items():
-        if isinstance(member, dict):
-            nested = _accessor_class(member, doc=f"The `{name}` namespace.")
-            setattr(Accessor, name, property(lambda self, nested=nested: nested(self._obj)))
+    for member_name, member in methods.items():
+        if isinstance(member, Namespace):
+            nested = _accessor_class(member.methods, f"{name}.{member_name}", member.doc)
+            setattr(Accessor, member_name, property(lambda self, nested=nested: nested(self._obj), doc=member.doc))
         else:
-            setattr(Accessor, name, _accessor_method(member))
+            setattr(Accessor, member_name, _accessor_method(member))
     return Accessor
 
 
-def _namespace(methods, attach_namespace, doc=None):
-    """Build the accessor class of *methods* (nested dicts → nested namespaces) and attach it."""
-    attach_namespace(_accessor_class(methods, doc))
+class Namespace:
+    """A nested accessor namespace mirroring *module*: its public functions (``__all__``) whose
+    first parameter is *first* — the accessor's object goes there, so a function added to the
+    module is a method too."""
+
+    def __init__(self, module, first):
+        self.first = first
+        self.doc = f"``{module.__name__}`` functions called on this object."
+        self.methods = {name: getattr(module, name) for name in module.__all__
+                        if inspect.isfunction(getattr(module, name))
+                        and next(iter(inspect.signature(getattr(module, name)).parameters), None) == first}
+
+
+def _namespace(methods, attach_namespace, name, doc=None):
+    """Build the accessor class of *methods* (``Namespace`` members nest) and attach it."""
+    attach_namespace(_accessor_class(methods, name, doc))
 
 
 def _register(target_class, methods, attach_namespace):
@@ -98,7 +114,7 @@ def _register(target_class, methods, attach_namespace):
             continue
         setattr(target_class, name, function)
 
-    _namespace(methods, attach_namespace, doc="Triplet operations via the `triplets` namespace.")
+    _namespace(methods, attach_namespace, "triplets", doc="Triplet operations via the `triplets` namespace.")
     logger.debug("Registered %d triplets methods on %s (root + namespace)",
                  len(methods), target_class.__name__)
 
@@ -197,20 +213,25 @@ _QUERY_NAMESPACES = {
     "sparql": ({"query": sparql.query}, "SPARQL queries via the `sparql` namespace."),
     # report functions take a *violations* frame (plain pandas) — the namespace is
     # registered on every DataFrame, so violations.validation.report.to_sarif() works
-    "validation": ({"shacl": {"validate": validation.shacl.validate},
-                    "schema": {"validate": validation.schema.validate,
-                               "validate_associations": validation.schema.validate_associations},
-                    "report": {name: getattr(validation.report, name)
-                               for name in ("enrich", "locate", "to_sarif", "to_shacl_report", "to_csv", "to_excel")}},
+    "validation": ({"shacl": Namespace(validation.shacl, "data"),
+                    "schema": Namespace(validation.schema, "data"),
+                    "report": Namespace(validation.report, "violations")},
                    "Validation via the `validation` namespace, mirroring triplets.validation."),
 }
 
+
+def _connection_methods(methods):
+    """A DuckDB connection holds triplets, never a violations frame: no violations-first namespaces."""
+    return {name: member for name, member in methods.items()
+            if not (isinstance(member, Namespace) and member.first == "violations")}
+
+
 for _name, (_ns_methods, _doc) in _QUERY_NAMESPACES.items():
-    _namespace(_ns_methods, pandas.api.extensions.register_dataframe_accessor(_name), doc=_doc)
+    _namespace(_ns_methods, pandas.api.extensions.register_dataframe_accessor(_name), _name, doc=_doc)
     if polars:
-        _namespace(_ns_methods, polars.api.register_dataframe_namespace(_name), doc=_doc)
+        _namespace(_ns_methods, polars.api.register_dataframe_namespace(_name), _name, doc=_doc)
     if duckdb:
-        _namespace(_ns_methods,
+        _namespace(_connection_methods(_ns_methods),
                    lambda accessor, name=_name: setattr(duckdb.DuckDBPyConnection, name, property(accessor)),
-                   doc=_doc)
+                   _name, doc=_doc)
 logger.debug("Registered sparql + validation namespaces")

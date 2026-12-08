@@ -9,10 +9,20 @@ Every function takes the violations DataFrame a validation returned
 - ``concat_violations`` — several runs' frames as one, run metadata merged;
 - ``has_violation`` — whether a frame holds a data Violation (shape notes do not count).
 """
-from .context import ENRICHMENT_COLUMNS, concat_violations, enrich
-from .locations import LOCATION_COLUMNS, locate
+from . import context, locations, shacl_report
+from .context import concat_violations, enrich
+from .locations import locate
 from .sarif import to_sarif
-from .shacl_report import VALIDATION_FAILURE, VIOLATION_COLUMNS, has_violation, to_csv, to_excel, to_shacl_report
+from .shacl_report import has_violation, to_csv, to_excel, to_shacl_report
+
+#: The columns every violations frame has; some runs add more (VALUE_KIND, ID_KIND, INSTANCE_ID, PROFILE).
+VIOLATION_COLUMNS = shacl_report.VIOLATION_COLUMNS
+#: The context columns ``enrich`` adds.
+ENRICHMENT_COLUMNS = context.ENRICHMENT_COLUMNS
+#: The source position columns ``locate`` adds.
+LOCATION_COLUMNS = locations.LOCATION_COLUMNS
+#: The VIOLATION_TYPE of a run the engine gave up on (pyshacl's ValidationFailure): the report is partial.
+VALIDATION_FAILURE = shacl_report.VALIDATION_FAILURE
 
 __all__ = ["enrich", "locate", "to_sarif", "to_shacl_report", "to_csv", "to_excel", "concat_violations",
            "has_violation", "VIOLATION_COLUMNS", "ENRICHMENT_COLUMNS", "LOCATION_COLUMNS", "VALIDATION_FAILURE"]

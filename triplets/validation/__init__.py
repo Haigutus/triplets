@@ -7,7 +7,8 @@
   source instance, against target instances and profiles.
 
 Each returns a violations DataFrame; ``report`` enriches, locates, joins and
-exports it. The DataFrame accessor mirrors these paths:
+exports it. The DataFrame accessor mirrors these paths for the functions that
+take its object first (the data; the violations frame for ``report``):
 ``data.validation.shacl.validate(shapes)``,
 ``violations.validation.report.to_sarif(path=...)``.
 

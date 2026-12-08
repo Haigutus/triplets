@@ -174,7 +174,7 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     """
     from .. import validation
     from ..iri import load_rdf_map
-    from ..validation.schema_ir import schema_name
+    from ..validation.schema import schema_name
 
     schema_file, rdf_map = schema_name(rdf_map), load_rdf_map(rdf_map)
     loaded = declared_profiles(data, rdf_map, **pick(kwargs, declared_profiles))

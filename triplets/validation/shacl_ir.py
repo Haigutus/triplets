@@ -93,7 +93,7 @@ _COMPILE_CACHE: dict = register_cache({})  # (content hash, file names) → Comp
 _GRAPH_CACHE: dict = register_cache({})    # file content digest → parsed rdflib.Graph
 
 
-def compile_shapes(shapes) -> CompiledShapes:
+def compile(shapes) -> CompiledShapes:  # noqa: A001 — the public validation.shacl.compile
     """Parse SHACL *shapes* (str/path | list of paths | rdflib.Graph) once.
 
     Returns the cached ``CompiledShapes`` when the same shape content was

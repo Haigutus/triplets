@@ -13,7 +13,7 @@ from ..iri import CIM_NS, load_rdf_map, value_types
 from ._core import (_TO_ENGINE, _focus_kinds, _present, _report_metadata, _run, _subjects, _table_ref,
                     get_engine)
 from .schema_scope import SCOPE_KEY, _class_ancestors, require_entries, scoped_rdf_map
-from .shacl_ir import CompiledShapes, compile_shapes as compile  # noqa: A001 — public API name
+from .shacl_ir import CompiledShapes, compile  # noqa: A001 — public API name
 from .shacl_report import VALIDATION_FAILURE, has_violation
 
 __all__ = ["validate", "compile", "CompiledShapes"]
