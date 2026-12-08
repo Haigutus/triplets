@@ -21,6 +21,7 @@ import pandas
 
 from . import pandas_engine
 from .._engine_detect import flavor, match_flavor, to_pandas
+from .._keywords import forwards, pick
 from .._header import PROFILE_KEYS, REFERENCE_KEYS, HEADER_TYPES  # noqa: F401 — header vocabulary, re-exported
 from ..tools import _engine_functions, _deprecated_alias
 from .pandas_engine import (  # noqa: F401 — no triplet-data argument, re-exported as-is
@@ -115,7 +116,7 @@ def _data_dispatch(name):
 
 # ── schema validation by instance header (the CIM orchestration) ────────────
 
-def declared_profiles(data, rdf_map, data_scope=None, **kwargs):
+def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None, table_name=None):
     """``{INSTANCE_ID: [schema section, ...]}`` — the profiles each instance header declares.
 
     The header's profile-identity fields (``Model.messageType``, ``keyword``,
@@ -123,7 +124,7 @@ def declared_profiles(data, rdf_map, data_scope=None, **kwargs):
     own declared identity (section key / keyword / versionIRI / profileVersionIRI /
     conformsTo; an identifier several profiles share identifies none), legacy
     CGMES 2.4.15 profile URLs by substring. An instance without a match maps to
-    an empty list. DuckDB: ``table`` / ``schema`` / ``table_name`` kwargs.
+    an empty list. DuckDB: ``table`` / ``schema`` / ``table_name`` name the triplets relation.
 
     Examples
     --------
@@ -134,11 +135,18 @@ def declared_profiles(data, rdf_map, data_scope=None, **kwargs):
     from ..iri import load_rdf_map
 
     rdf_map = load_rdf_map(rdf_map)
-    hints = _instance_hints(data, _table(data, **kwargs))
+    hints = _instance_hints(data, _table(data, table, schema, table_name))
     instances = hints if data_scope is None else {instance: hints.get(str(instance), []) for instance in data_scope}
     return {instance: profile_sections(found, rdf_map) for instance, found in instances.items()}
 
 
+def _header_receivers():
+    """The functions ``validate_by_header`` passes its **kwargs to."""
+    from .. import validation
+    return declared_profiles, validation.validate_schema, validation.validate_schema_references
+
+
+@forwards(_header_receivers)
 def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, report_undefined_keys=False,
                        references=False, report_missing_targets=True, engine="auto", severity="Violation", **kwargs):
     """Schema-validate every instance against the profiles its header declares.
@@ -159,12 +167,16 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding of both validations (``triplets:lexicalForm``
         stays Warning).
+    ``**kwargs``
+        Passed on to ``declared_profiles`` and the schema validations, each the
+        keywords it takes; a keyword none of them takes raises TypeError before
+        any run.
     """
     from .. import validation
     from ..iri import load_rdf_map
 
     schema_file, rdf_map = validation.schema_name(rdf_map), load_rdf_map(rdf_map)
-    loaded = declared_profiles(data, rdf_map, **kwargs)
+    loaded = declared_profiles(data, rdf_map, **pick(kwargs, declared_profiles))
     if rdf_map_scope is not None:
         override = [rdf_map_scope] if isinstance(rdf_map_scope, str) else list(rdf_map_scope)
         loaded = {instance: override for instance in loaded}
@@ -181,11 +193,12 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     for sections, instances in groups.items():
         frames.append(validation.validate_schema(data, rdf_map, data_scope=instances, rdf_map_scope=list(sections),
                                                  report_undefined_keys=report_undefined_keys, engine=engine,
-                                                 severity=severity, **kwargs))
+                                                 severity=severity, **pick(kwargs, validation.validate_schema, engine)))
         if references:
             frames.append(validation.validate_schema_references(
                 data, rdf_map, instances, list(sections), list(loaded), target_profiles,
-                report_missing_targets=report_missing_targets, engine=engine, severity=severity, **kwargs))
+                report_missing_targets=report_missing_targets, engine=engine, severity=severity,
+                **pick(kwargs, validation.validate_schema_references, engine)))
     violations = validation.concat_violations(frames)
     for column in ("PROFILE", "INSTANCE_ID"):           # no instance resolved: no run stamped them
         if column not in violations.columns:
@@ -196,7 +209,7 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     return violations
 
 
-def _table(data, table=None, schema=None, table_name=None, **kwargs):
+def _table(data, table=None, schema=None, table_name=None):
     """The triplets relation of a DuckDB connection; unused for other flavors."""
     if flavor(data) == "duckdb":
         from ..tools.duckdb_engine import _resolve_table

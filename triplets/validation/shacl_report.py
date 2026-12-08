@@ -507,7 +507,7 @@ def _default_path(fmt):
 
 def export_to_shacl_report(violations, sources=None, path=None, export_to_memory=False,
                            format=None, report_source=None, report_references=None,
-                           rdf_map=None, undefined_namespace=CIM_NS, source_root=None):
+                           *, rdf_map=None, undefined_namespace=CIM_NS, source_root=None):
     r"""Violations frame → standard sh:ValidationReport (any rdflib format).
 
     Parameters

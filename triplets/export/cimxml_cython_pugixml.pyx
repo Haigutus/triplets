@@ -11,6 +11,7 @@ into pugixml nodes.
 from itertools import chain, count
 
 from triplets.iri import namespaces
+from triplets.export.cimxml_utils import warn_undefined_enums
 
 from libcpp.string cimport string
 from libcpp.vector cimport vector
@@ -419,6 +420,7 @@ def generate_xml_from_arrow(arrow_table_or_batch,
         obj_index[py_id] = store_idx
 
     # ── Second pass: add attributes ──────────────────────────────
+    cdef set undefined_enums = set()
     for i in range(n):
         if key_col.is_null(i) or id_col.is_null(i) or val_col.is_null(i):
             continue
@@ -456,6 +458,7 @@ def generate_xml_from_arrow(arrow_table_or_batch,
                     enum_ns = schema_namespaces.get(py_val)
                 if not enum_ns:                           # undefined enum value: same switch as undefined classes / keys
                     if not export_undefined:
+                        undefined_enums.add(py_val)
                         continue
                     enum_ns = undefined_namespace
                 s_combined = enum_ns.encode('utf-8')
@@ -493,6 +496,8 @@ def generate_xml_from_arrow(arrow_table_or_batch,
             if py_language:
                 language_bytes = py_language.encode('utf-8')
                 attr_node.append_attribute(b"xml:lang").set_value(<const char*>language_bytes)
+
+    warn_undefined_enums(file_name, undefined_enums)
 
     for uri, prefix in generated.items():
         ns_attr_name = f"xmlns:{prefix}".encode('utf-8')

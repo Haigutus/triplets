@@ -36,7 +36,8 @@ ENRICHMENT_COLUMNS = [
 ]
 
 
-def enrich(violations, data=None, shapes=None, rdf_map=None, rdf_map_scope=None, data_scope=None, **kwargs):
+def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=None, data_scope=None, table=None,
+           schema=None, table_name=None):
     """Return a copy of the violations frame with ENRICHMENT_COLUMNS added.
 
     A cell the frame already fills is kept, only empty ones are filled: enriching
@@ -59,7 +60,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, rdf_map_scope=None,
         to the first instance holding its triple (ID, KEY, VALUE) — a finding of an
         absent property (``sh:minCount``) to the first holding its ID but not its KEY, in
         either direction — else its ID, and its duplicate values are those of every instance. OBJECT_TYPE / OBJECT_NAME
-        are the row's instance's, else the first instance's stating them. DuckDB: ``table`` / ``schema`` / ``table_name`` kwargs as
+        are the row's instance's, else the first instance's stating them. DuckDB: ``table`` / ``schema`` / ``table_name`` keywords as
         for the duckdb engine.
     shapes : CompiledShapes or shape source, optional
         Fills SHAPE_NAME / SHAPE_DESCRIPTION (sh:name / sh:description of
@@ -94,12 +95,12 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, rdf_map_scope=None,
 
     if data is not None:
         from . import _table_ref
-        table_name = _table_ref(data, **kwargs)
+        relation = _table_ref(data, table, schema, table_name)
         if data_scope is not None:
-            data, table_name = _scoped(data, data_scope, table_name), "triplets"
+            data, relation = _scoped(data, data_scope, relation), "triplets"
         ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
-        _add_target(enriched, own, data, ir, value_types(rdf_map), table_name)
-        _add_instance_context(enriched, own, _to_pandas(data))
+        _add_target(enriched, own, data, ir, value_types(rdf_map), relation)
+        _add_instance_context(enriched, own, _to_pandas(_scoped(data, None, relation)))
     if compiled is not None:
         _add_shape_context(enriched, compiled.ir)
     def keep():                                  # a filled cell is kept: enriching again changes nothing

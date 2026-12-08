@@ -17,6 +17,15 @@ any RDF loaded as triplets, CIM or not. Every input has a scope named after it:
 | `validate_schema(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False, severity="Violation")` | cardinality, datatypes and enumerations of the scoped profiles (merged); `report_undefined_keys` also reports keys no scoped profile defines for the object's class | per instance in `data_scope` — cardinality never counts another instance's rows |
 | `validate_schema_references(data, rdf_map, data_scope, rdf_map_scope, target_data_scope, target_rdf_map_scope=(), report_missing_targets=True, inheritance=True, severity="Violation")` — `target_data_scope=None` = every instance | the reference type of each association of the source profiles (merged, or a union of several): valid classes from the source and target profiles, referenced objects from the source and target instances | per source instance; findings on source objects only |
 
+Keywords a validation does not read itself go to the functions it calls:
+`table` / `schema` / `table_name` (the relation of DuckDB data), the chosen
+engine's own options (the named parameters of its `validate`: e.g.
+`max_workers`, `components`; pyshacl `store`, `inference`, `advanced`) and, for
+the schema validations, `lexical`. Each is checked against those signatures
+before the run, so a keyword no receiver takes raises `TypeError` and one a
+receiver adds is accepted with no other change (`triplets._keywords.forwards`).
+`enrich`, `declared_profiles` and `validate_by_header` raise the same way.
+
 The CIM header logic lives outside the core, in `triplets.cgmes_tools`:
 `declared_profiles(data, rdf_map)` maps each instance to the profiles its
 header declares, and `validate_by_header(data, rdf_map, references=False)`
@@ -278,11 +287,12 @@ touching the public API:
 | `pyshacl` | `validation/shacl_pyshacl.py` | pyshacl + rdflib (`pip install triplets[validation]`) | **reference** — spec-complete, rdflib-based. `store="oxigraph"` loads the data graph through the oxigraph SPARQL engine's cached store (identical results; opt in only when the store is already loaded for SPARQL) |
 | `pandas` | `validation/shacl_pandas.py` | core (+`sparql` extra for sh:sparql rules) | compiled-IR executor for debugging; **complete registry** — `sh:sparql` delegated to `triplets.sparql` (`max_workers` parallelizes those queries), `sh:node` expanded at compile time and run against the referenced value nodes (the focus node on a node shape), `sh:nodeKind` decided by the rdf_map schema (value form when schema is silent). Explicit `engine="pandas"` |
 | `polars` | `validation/shacl_polars.py` | polars | compiled-IR executor for performance: one LazyFrame plan per constraint, single `polars.collect_all` (parallel, common subplans eliminated). Same semantics as pandas; nested/query components delegate to the pandas implementations. The fast in-memory default |
-| `duckdb` | `validation/shacl_duckdb.py` | duckdb | compiled-IR executor for **larger-than-memory** data: one SQL query per constraint against the connection's triplets table (streams/spills via DuckDB's executor; SPARQL targets and the delegated components materialize the scoped table). Defaults come from the connection (`duckdb.connect(table=..., schema=...)`); call kwargs `table`/`schema`/`table_name` override. Accepts a connection or registers any frame. Constraints batch 100-per-`UNION ALL` statement — explicit choice (`engine="duckdb"`, not in auto) when the data does not fit in memory |
+| `duckdb` | `validation/shacl_duckdb.py` | duckdb | compiled-IR executor for **larger-than-memory** data: one SQL query per constraint against the connection's triplets table (streams/spills via DuckDB's executor; SPARQL targets and the delegated components materialize the scoped table). Defaults come from the connection (`duckdb.connect(table=..., schema=...)`); call keywords `table`/`schema`/`table_name` override. Accepts a connection or registers any frame. Constraints batch 100-per-`UNION ALL` statement — explicit choice (`engine="duckdb"`, not in auto) when the data does not fit in memory |
 
 Auto order: `polars → pandas → pyshacl` (first importable).
 `engine="reference"` always gives the pure pyshacl view. Custom
-engines via `triplets.validation.register_engine(name, module)`.
+engines via `triplets.validation.register_engine(name, module)`; an engine's own
+options are the named parameters of its `validate`.
 
 ## Compile Once (`shacl_ir.py`)
 

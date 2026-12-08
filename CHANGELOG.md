@@ -270,6 +270,23 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the rest under `-m performance`).
 
 ### Changed
+- **Breaking: the validation entry points reject unknown keywords.** `validate_shacl`,
+  `validate_schema`, `validate_schema_references`, `enrich`, `cgmes_tools.declared_profiles` and
+  `validate_by_header` raise `TypeError` for a keyword they do not take; before, `**kwargs` dropped
+  it, so a 0.2.0 `validate(data, shapes, scope=[...])` renamed to `validate_shacl` ran unscoped, and
+  `validate_schema(closed=True)` ignored `closed`. A keyword they pass on is checked against the
+  signatures of the functions they call: `table` / `schema` / `table_name`, the chosen engine's own
+  options (the named parameters of its `validate`: `max_workers`, `components`; pyshacl `store` /
+  `inference` / `advanced` — `max_workers` with pyshacl now raises) and, for the schema validations,
+  `lexical`. With DuckDB data, `enrich` and the polars and pandas engines read the
+  relation `table` / `schema` / `table_name` name (they read the default table before). The new-in-0.3 parameters of `enrich`
+  (`rdf_map_scope`, `data_scope`), `export_to_sarif` (`source_root`, `data_scope`) and
+  `export_to_shacl_report` (`rdf_map`, `undefined_namespace`, `source_root`) are keyword-only.
+- **`export_to_excel` and `export_to_networkx` show their real signature** (`help()`, IDEs);
+  `triplets.sparql` lists its public names in `__all__`.
+- **CIM XML export warns about the enum values it drops.** With `export_undefined=False`, a value the
+  schema does not define for an enumeration KEY is not written; both engines now log one warning per
+  file naming those values (it was a debug message on `python_lxml` and silent on `cython_pugixml`).
 - **`cgmes_tools.get_loaded_model_parts` lists one row per header of each instance**, with
   a new `INSTANCE_ID` column on every result flavor (pandas and duckdb input: header IDs
   stay the index, which is not unique when two files share a header ID; arrow input: an

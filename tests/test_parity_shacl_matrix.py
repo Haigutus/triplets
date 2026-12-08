@@ -1046,7 +1046,8 @@ def test_sparql_values_keep_their_term_kind(engine, sparql_engine, monkeypatch):
                                                           ("b3", "Breaker", "class")])):
         for workers in (None,) if sparql_engine == "rdflib" else (None, 2):
             violations = triplets.validation.validate_shacl(frame(CASES[case][1]), compiled(case), engine=engine,
-                                                            lexical=False, max_workers=workers, **DEFAULTS)
+                                                            lexical=False, **DEFAULTS,
+                                                            **({} if engine == "pyshacl" else {"max_workers": workers}))
             assert sorted(zip(violations["ID"], violations["VALUE"], violations["VALUE_KIND"])) == rows
 
 

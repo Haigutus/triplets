@@ -9,6 +9,7 @@ pytest.importorskip("pyshacl")
 
 import pandas
 import triplets
+from triplets import cgmes_tools  # noqa: F401 — triplets.cgmes_tools in the keyword tests
 
 from pathlib import Path
 
@@ -217,3 +218,92 @@ def test_real_cgmes_eq_shapes(svedala_eq):
     from triplets.validation.shacl_report import VIOLATION_COLUMNS
     violations = svedala_eq.shacl.validate_shacl(str(CGMES_EQ_SHACL), rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*")
     assert list(violations.columns) == [*VIOLATION_COLUMNS, "EXPECTED", "MESSAGE_SOURCE"]
+
+
+UNKNOWN_KEYWORD_CALLS = {
+    "validate_shacl": lambda data, shapes: triplets.validation.validate_shacl(data, shapes, scope=["i"]),
+    "validate_shacl engine option": lambda data, shapes: triplets.validation.validate_shacl(
+        data, shapes, engine="pandas", store="oxigraph"),
+    "validate_schema": lambda data, shapes: triplets.validation.validate_schema(data, SCHEMA, closed=True),
+    "validate_schema_references": lambda data, shapes: triplets.validation.validate_schema_references(
+        data, SCHEMA, profiles=["EQ"]),
+    "enrich": lambda data, shapes: triplets.validation.enrich(data, data=data, context=True),
+    "declared_profiles": lambda data, shapes: triplets.cgmes_tools.declared_profiles(data, SCHEMA, bogus=1),
+    "validate_by_header": lambda data, shapes: triplets.cgmes_tools.validate_by_header(data, SCHEMA, scope=["i"]),
+    "accessor": lambda data, shapes: data.shacl.validate_shacl(shapes, scope=["i"]),
+}
+SCHEMA = {"Breaker": {"type": "Class", "namespace": "http://iec.ch/TC57/CIM100#"}}
+
+
+@pytest.mark.parametrize("call", UNKNOWN_KEYWORD_CALLS.values(), ids=UNKNOWN_KEYWORD_CALLS)
+def test_unknown_keyword_raises(shape_file, call):
+    """A keyword no parameter and no engine option takes is an error, never dropped:
+    the 0.2.0 names (scope, closed, profiles, context) included."""
+    data = pandas.DataFrame({"ID": ["b"], "KEY": ["Type"], "VALUE": ["Breaker"], "INSTANCE_ID": ["i"]})
+    with pytest.raises(TypeError, match="unexpected keyword"):
+        call(data, str(shape_file))
+
+
+CIM = "http://iec.ch/TC57/CIM100#"
+LINE = pandas.DataFrame({"ID": ["l", "l"], "KEY": ["Type", "Conductor.length"], "VALUE": ["ACLineSegment", "1"],
+                         "INSTANCE_ID": ["i", "i"]})
+
+
+def test_engine_options_follow_the_engine_signature(shape_file):
+    """An engine's own options are the named parameters of its validate — a new one
+    is accepted with no other edit, one it does not name raises before the run —
+    and keywords the caller did not pass never reach it."""
+    from types import SimpleNamespace
+    from triplets.validation import shacl_pandas
+    seen = {}
+
+    def validate(data, compiled, marker=None, **kwargs):
+        seen.update(kwargs, marker=marker)
+        return shacl_pandas.validate(data, compiled, **kwargs)
+
+    triplets.validation.register_engine("spy", SimpleNamespace(validate=validate))
+    triplets.validation.validate_shacl(LINE, shape_file, engine="spy", marker="m")
+    assert seen["marker"] == "m"
+    assert not {"table", "schema", "table_name", "max_workers"} & set(seen)
+    with pytest.raises(TypeError, match="'max_workers'"):
+        triplets.validation.validate_shacl(LINE, shape_file, engine="spy", max_workers=2)
+    with pytest.raises(TypeError, match="'marker'"):            # validate_by_header reaches the engine too
+        triplets.cgmes_tools.validate_by_header(LINE, SCHEMA, engine="pandas", marker="m")
+    with pytest.raises(TypeError, match="'store'"):             # checked before any run, none resolved here
+        triplets.cgmes_tools.validate_by_header(LINE, SCHEMA, engine="pandas", store="memory")
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_schema_validation_lexical_switch(engine):
+    """lexical=False drops the triplets:lexicalForm Warning of the schema validations too."""
+    pytest.importorskip(engine)
+    schema = {"EQ": {"ProfileMetadata": {"keyword": "EQ"},
+                     "ACLineSegment": {"type": "Class", "namespace": CIM, "inheritance": [CIM + "ACLineSegment"],
+                                       "parameters": ["Conductor.length"]},
+                     "Conductor.length": {"type": "Attribute", "multiplicity": "0..1", "xsd:minOccours": "0",
+                                          "xsd:maxOccours": "1", "xsd:type": "xsd:float"}}}
+    lexical = triplets.validation.validate_schema(LINE, schema, rdf_map_scope="EQ", engine=engine)
+    assert "triplets:lexicalForm" in set(lexical["VIOLATION_TYPE"])
+    plain = triplets.validation.validate_schema(LINE, schema, rdf_map_scope="EQ", engine=engine, lexical=False)
+    assert "triplets:lexicalForm" not in set(plain["VIOLATION_TYPE"])
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_duckdb_relation_reaches_the_engine_and_enrich(shape_file, engine):
+    """table / schema / table_name name the relation every engine and enrich read."""
+    duckdb = pytest.importorskip("duckdb")
+    pytest.importorskip("polars") if engine == "polars" else None
+    connection = duckdb.connect()
+    connection.register("rows", LINE)
+    connection.execute("CREATE SCHEMA s; CREATE TABLE s.t AS SELECT * FROM rows")
+    violations = triplets.validation.validate_shacl(connection, shape_file, engine=engine, schema="s",
+                                                    table_name="t", lexical=False)
+    assert ("l", "sh:minCount") in set(zip(violations["ID"], violations["VIOLATION_TYPE"]))
+    enriched = triplets.validation.enrich(violations, data=connection, schema="s", table_name="t")
+    assert set(enriched["OBJECT_TYPE"]) == {"ACLineSegment"}
+
+
+def test_rdf_parser_get_qname_shim():
+    from triplets import rdf_parser
+    with pytest.warns(DeprecationWarning):
+        assert rdf_parser._get_qname("http://x#", "a") == "{http://x#}a"

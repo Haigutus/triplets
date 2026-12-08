@@ -53,6 +53,7 @@ from typing import Any
 import pandas
 
 from .._engine_detect import flavor
+from .._keywords import forwards
 from .._registry import EngineRegistry
 from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_value, is_iri, load_rdf_map, local_value, split_iri, value_types
 from .shacl_ir import CompiledShapes, compile_shapes as compile  # noqa: A001 — public API name
@@ -107,6 +108,16 @@ def get_engine(name: str = "auto"):
     return _REGISTRY.get(name)
 
 
+def _engine_validate(name):
+    """The chosen engine's ``validate``: its named parameters are the engine's options."""
+    return get_engine(name)[1].validate
+
+
+# the entry points' **kwargs go to the table resolve, the engine pass and the engine
+_TO_ENGINE = forwards(lambda: (_table_ref, _run), engine=_engine_validate)
+
+
+@_TO_ENGINE
 def validate_shacl(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, engine="auto", lexical=True,
                    undefined_namespace=CIM_NS, inheritance=False, deactivated_shapes=None, abort_on_first=False,
                    **kwargs):
@@ -172,6 +183,11 @@ def validate_shacl(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=No
         on the rows. polars / duckdb stop after the vectorized pass, pandas
         between rules, pyshacl after its first failing constraint (the lexical
         supplement is then skipped).
+    **kwargs
+        Passed on: ``table`` / ``schema`` / ``table_name`` (the relation of
+        DuckDB data) and the chosen engine's own ``validate`` parameters (e.g.
+        ``max_workers``, ``components``; pyshacl ``store``, ``inference``,
+        ``advanced``). A keyword none of them takes raises TypeError before the run.
 
     Notes
     -----
@@ -183,6 +199,7 @@ def validate_shacl(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=No
     it, so SARIF, the sh:ValidationReport and the csv/excel exports tell the
     same story.
     """
+    engine_name, engine_mod = get_engine(engine)
     compiled = (shapes if isinstance(shapes, CompiledShapes) else compile(shapes)).active(deactivated_shapes)
     rdf_map = load_rdf_map(rdf_map)        # dict from here on — the engines and enrich take only dicts
     started = datetime.now(timezone.utc)   # after compile — duration is the run, cache-independent
@@ -192,7 +209,6 @@ def validate_shacl(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=No
     if rdf_map:
         require_entries(scoped[SCOPE_KEY], rdf_map_scope)
     ancestors = _class_ancestors(scoped[SCOPE_KEY]) if rdf_map and inheritance else None
-    engine_name, engine_mod = get_engine(engine)
     table_ref = _table_ref(data, **kwargs)
     violations = _run(data, compiled, engine_name, engine_mod, scoped, data_scope, lexical,
                       undefined_namespace=undefined_namespace, ancestors=ancestors,
@@ -318,17 +334,15 @@ def _present(violations, ir, language):
     return violations
 
 
-def _table_ref(data, **kwargs):
+def _table_ref(data, table=None, schema=None, table_name=None, **_other):
     """The SQL relation the helper queries read: duckdb inputs resolve through
     the connection's configured table/schema exactly like the duckdb engine
-    (call kwargs → connection config → package default); other flavors never
-    read it."""
+    (call keywords → connection config → package default); other flavors never
+    read it. Takes the entry point's whole **kwargs, the other keywords unread."""
     if flavor(data) == "duckdb":
         from ..tools.duckdb_engine import _resolve_table
-        return _resolve_table(data, table=kwargs.get("table"),
-                              schema=kwargs.get("schema"),
-                              table_name=kwargs.get("table_name"))
-    return kwargs.get("table_name", "triplets")
+        return _resolve_table(data, table=table, schema=schema, table_name=table_name)
+    return table_name or "triplets"
 
 
 def _shown(member):
@@ -415,6 +429,7 @@ def _message_sources(violations, ir):
                                                       violations["SOURCE_SHAPE"])]
 
 
+@_TO_ENGINE
 def validate_schema(data, rdf_map, data_scope=None, rdf_map_scope=None, report_undefined_keys=False,
                     engine="auto", severity="Violation", **kwargs):
     """Validate triplet data against the export schema: cardinality, datatypes and
@@ -435,16 +450,19 @@ def validate_schema(data, rdf_map, data_scope=None, rdf_map_scope=None, report_u
         Also report keys on an object that no scoped profile defines for its class.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding (``triplets:lexicalForm`` stays Warning).
+    ``**kwargs``
+        Passed on as by ``validate_shacl`` (schema validation does not run on
+        pyshacl), plus ``lexical=False``: no ``triplets:lexicalForm`` Warnings.
 
     The PROFILE column lists the scoped section keys (``["EQ", "OP", "SC"]``); the
     INSTANCE_ID column, the instance the finding was found in.
     """
     started = datetime.now(timezone.utc)
-    schema = load_rdf_map(rdf_map)
-    compiled = compile_schema(schema, rdf_map_scope, report_undefined_keys, severity)
-    sections = scope_sections(schema, rdf_map_scope)
-    table_name = _table_ref(data, **kwargs)
     engine_name, engine_mod = get_engine(engine)
+    rdf_map_dict = load_rdf_map(rdf_map)
+    compiled = compile_schema(rdf_map_dict, rdf_map_scope, report_undefined_keys, severity)
+    sections = scope_sections(rdf_map_dict, rdf_map_scope)
+    table_name = _table_ref(data, **kwargs)
 
     instances = list(data_scope) if data_scope is not None else _instances(data, table_name)
     # one raw engine pass per instance — the presentation pass runs ONCE on the concat
@@ -458,6 +476,7 @@ def validate_schema(data, rdf_map, data_scope=None, rdf_map_scope=None, report_u
     return violations
 
 
+@_TO_ENGINE
 def validate_schema_references(data, rdf_map, data_scope=None, rdf_map_scope=None, target_data_scope=None,
                                target_rdf_map_scope=(), report_missing_targets=True, engine="auto",
                                inheritance=True, severity="Violation", **kwargs):
@@ -488,16 +507,18 @@ def validate_schema_references(data, rdf_map, data_scope=None, rdf_map_scope=Non
         False accepts the range class itself only.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding.
+    ``**kwargs``
+        Passed on as by ``validate_schema``.
 
     The INSTANCE_ID column names the source instance of each finding.
     """
     started = datetime.now(timezone.utc)
-    schema = load_rdf_map(rdf_map)
-    compiled = compile_references(schema, rdf_map_scope, target_rdf_map_scope, report_missing_targets, inheritance,
-                                  severity)
-    sections = scope_sections(schema, rdf_map_scope)
-    table_name = _table_ref(data, **kwargs)
     engine_name, engine_mod = get_engine(engine)
+    rdf_map_dict = load_rdf_map(rdf_map)
+    compiled = compile_references(rdf_map_dict, rdf_map_scope, target_rdf_map_scope, report_missing_targets,
+                                  inheritance, severity)
+    sections = scope_sections(rdf_map_dict, rdf_map_scope)
+    table_name = _table_ref(data, **kwargs)
     loaded = _instances(data, table_name) if data_scope is None or target_data_scope is None else None
     sources = loaded if data_scope is None else list(data_scope)
     targets = loaded if target_data_scope is None else list(target_data_scope)

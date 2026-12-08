@@ -614,7 +614,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     so results are identical across both. With *abort_on_first*, a Violation
     from the vectorized pass skips the delegated components.
     """
-    frame = _to_polars(data)
+    frame = _to_polars(data, table=kwargs.get("table"), schema=kwargs.get("schema"),
+                       table_name=kwargs.get("table_name"))
     if data_scope is not None:
         frame = frame.filter(polars.col("INSTANCE_ID").is_in([str(s) for s in data_scope]))
     frame = without_metadata(frame)
@@ -668,10 +669,10 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     return violations
 
 
-def _to_polars(data):
-    """Any supported flavor → polars DataFrame with Utf8 columns."""
+def _to_polars(data, table=None, schema=None, table_name=None):
+    """Any supported flavor → polars DataFrame with Utf8 columns (DuckDB: that relation)."""
     from .._engine_detect import to_polars
-    frame = to_polars(data)
+    frame = to_polars(data, table=table, schema=schema, table_name=table_name)
     if list(frame.columns) != list(_COLUMNS):
         frame = frame.select(list(_COLUMNS))
     return frame.with_columns([polars.col(column).cast(polars.Utf8) for column in _COLUMNS])

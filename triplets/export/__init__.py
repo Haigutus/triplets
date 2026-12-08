@@ -19,6 +19,7 @@ import os
 import logging
 import zipfile
 import datetime
+import functools
 import multiprocessing
 
 from io import BytesIO
@@ -30,7 +31,7 @@ import pandas
 from .excel_pandas import export_to_excel as _export_to_excel
 from .. import iri
 from ..iri import TRIPLETS_NS, TYPE_KEY, load_rdf_map
-from .cimxml_pandas import generate_xml, _get_qname
+from .cimxml_pandas import generate_xml
 from .networkx_pandas import export_to_networkx as _export_to_networkx
 
 logger = logging.getLogger(__name__)
@@ -67,16 +68,14 @@ _CSV = EngineRegistry(
 )
 
 
+@functools.wraps(_export_to_excel)
 def export_to_excel(data, *args, **kwargs):
     return _export_to_excel(_to_pandas(data), *args, **kwargs)
 
 
+@functools.wraps(_export_to_networkx)
 def export_to_networkx(data, *args, **kwargs):
     return _export_to_networkx(_to_pandas(data), *args, **kwargs)
-
-
-export_to_excel.__doc__ = _export_to_excel.__doc__
-export_to_networkx.__doc__ = _export_to_networkx.__doc__
 
 
 REQUIRED_COLUMNS = ("ID", "KEY", "VALUE", "INSTANCE_ID")
@@ -209,8 +208,7 @@ def _set_schema(*schema):
 
 def _generate_in_worker(generate, instance, namespace_map, schema, **kwargs):
     rdf_map, key_datatypes, key_languages = schema or _worker_schema
-    return generate(instance, rdf_map, namespace_map,
-                    key_datatypes=key_datatypes, key_languages=key_languages, **kwargs)
+    return generate(instance, rdf_map, namespace_map, key_datatypes, key_languages, **kwargs)
 
 
 class ExportType(StrEnum):
@@ -322,7 +320,7 @@ def export_to_cimxml(data,
     if _flavor(data) == "pyarrow":
         data = _to_pandas(data)          # arrow-backed dtypes — near zero-copy
     engine_name, engine_module = get_cimxml_engine(engine)
-    generate = engine_module.generate_xml
+    generate = engine_module._generate_xml
 
     if engine_name == "python_lxml" and _flavor(data) == "polars":
         # the lxml engine's per-instance pipeline is pandas; the cython engine
@@ -358,16 +356,14 @@ def export_to_cimxml(data,
             futures = [executor.submit(_generate_in_worker, generate, instance, namespace_map,
                                        None if forked else schema,
                                        class_KEY=class_KEY, export_undefined=export_undefined,
-                                       comment=comment, debug=debug, datatypes=datatypes,
+                                       comment=comment, debug=debug,
                                        undefined_namespace=undefined_namespace)
                        for instance in instances]
             xml_documents = [future.result() for future in futures]
     else:
-        xml_documents = [generate(instance, rdf_map, namespace_map,
+        xml_documents = [generate(instance, rdf_map, namespace_map, key_datatypes, key_languages,
                                   class_KEY=class_KEY, export_undefined=export_undefined,
-                                  comment=comment, debug=debug, datatypes=datatypes,
-                                  undefined_namespace=undefined_namespace,
-                                  key_datatypes=key_datatypes, key_languages=key_languages)
+                                  comment=comment, debug=debug, undefined_namespace=undefined_namespace)
                          for instance in instances]
 
     if debug:
@@ -458,5 +454,4 @@ __all__ = [
     "generate_xml",
     "get_cimxml_engine",
     "ExportType",
-    "_get_qname",
 ]

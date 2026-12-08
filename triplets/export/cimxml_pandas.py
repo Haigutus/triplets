@@ -13,7 +13,7 @@ from lxml.etree import QName
 
 from .. import iri
 from ..iri import DESCRIPTION_TYPE, RDF_NS, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, XML_NS
-from .cimxml_utils import declared_namespaces, load_rdf_map, resolve_instance_config
+from .cimxml_utils import declared_namespaces, load_rdf_map, resolve_instance_config, warn_undefined_enums
 
 logger = logging.getLogger(__name__)
 
@@ -83,9 +83,7 @@ def generate_xml(instance_data,
                  comment=None,
                  debug=False,
                  datatypes=False,
-                 undefined_namespace=TRIPLETS_NS,
-                 key_datatypes=None,
-                 key_languages=None):
+                 undefined_namespace=TRIPLETS_NS):
     """
         Generate an RDF XML file from a triplet dataset instance.
 
@@ -111,10 +109,10 @@ def generate_xml(instance_data,
         class_KEY : str, default "Type"
             Column key used to identify object class/type in the triplet data.
         export_undefined : bool, default False
-            If True, also export classes and attributes without a schema definition
-            (internal structures like Distribution/NamespaceMap) under
+            If True, also export classes, attributes and enum values without a schema
+            definition (internal structures like Distribution/NamespaceMap) under
             ``undefined_namespace``. Off by default — normal exports carry
-            only schema-defined content.
+            only schema-defined content; the dropped enum values are one warning per file.
         undefined_namespace : str, default "http://triplets#"
             Namespace for the undefined names ``export_undefined`` writes.
         comment : str, optional
@@ -123,13 +121,6 @@ def generate_xml(instance_data,
             If True, annotate literal elements with rdf:datatype from the schema's
             xsd:type (like the N-Quads export); xsd:string stays unannotated.
             A schema ``language`` writes ``xml:lang`` either way.
-        key_datatypes : dict, optional
-            KEY → datatype IRI to annotate, as ``iri.datatypes(rdf_map)`` builds it
-            (``{}`` writes none). If ``None``, built from ``rdf_map`` per ``datatypes``.
-        key_languages : dict, optional
-            KEY → ``xml:lang`` tag, as ``iri.languages(rdf_map)`` builds it. If ``None``,
-            built from ``rdf_map``. :func:`triplets.export.export_to_cimxml` builds both
-            once per export and passes them to every instance.
         debug : bool, default False
             If True, log detailed timing and debug information during processing.
 
@@ -167,19 +158,23 @@ def generate_xml(instance_data,
         - Uses ``lxml.etree`` with ``ElementMaker`` for XML construction.
         - Undefined classes are exported with ``rdf:about="urn:uuid:<ID>"`` when ``export_undefined=True``.
         """
+    rdf_map = load_rdf_map(rdf_map)
+    # KEY → xsd datatype IRI as the N-Quads export annotates it (Attributes only; string → None);
+    # KEY → xml:lang tag, written whatever datatypes says (part of the value, not an annotation)
+    return _generate_xml(instance_data, rdf_map, namespace_map, iri.datatypes(rdf_map) if datatypes else {},
+                         iri.languages(rdf_map), class_KEY=class_KEY, export_undefined=export_undefined,
+                         comment=comment, debug=debug, undefined_namespace=undefined_namespace)
+
+
+def _generate_xml(instance_data, rdf_map, namespace_map, key_datatypes, key_languages, class_KEY=TYPE_KEY,
+                  export_undefined=False, comment=None, debug=False, undefined_namespace=TRIPLETS_NS):
+    """:func:`generate_xml` on a loaded *rdf_map* with its KEY maps built:
+    :func:`triplets.export.export_to_cimxml` builds them once for every instance."""
     # TODO - Use if logger debug
     if debug:
         start_time = datetime.datetime.now()
 
-    rdf_map = load_rdf_map(rdf_map)
     file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)
-
-    # KEY → xsd datatype IRI as the N-Quads export annotates it (Attributes only; string → None)
-    if key_datatypes is None:
-        key_datatypes = iri.datatypes(rdf_map) if datatypes else {}
-    # KEY → xml:lang tag, written whatever datatypes says (part of the value, not an annotation)
-    if key_languages is None:
-        key_languages = iri.languages(rdf_map)
 
     namespace_map = declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undefined_namespace)
     schema_namespaces = iri.namespaces(rdf_map)
@@ -256,6 +251,7 @@ def generate_xml(instance_data,
     # TODO - maybe make work que here, all Objects are generated, we now need to just add attributes to them, but we are going object by object
     # TODO - maybe group by KEY: avoid all prefix building lookups
     # TODO - maybe filter out all rows without Type before: avoid checking in the loop
+    undefined_enums = set()
     for attribute_data in instance_data[instance_data["KEY"] != class_KEY].dropna(subset=["VALUE"]).itertuples():
     #for attribute_data in instance_data[instance_data["KEY"] != class_KEY].itertuples():
 
@@ -290,7 +286,7 @@ def generate_xml(instance_data,
                             value_prefix = schema_namespaces.get(VALUE)
                         if not value_prefix:                 # undefined enum value: same switch as undefined classes / keys
                             if not export_undefined:
-                                logger.debug("Definition missing for enum value: " + str(VALUE))
+                                undefined_enums.add(str(VALUE))
                                 continue
                             value_prefix = undefined_namespace
 
@@ -321,6 +317,7 @@ def generate_xml(instance_data,
         else:
             logger.debug("No Object with ID: {}".format(ID))
             pass
+    warn_undefined_enums(file_name, undefined_enums)
 
     # etree.tostring(RDF, pretty_print=True, xml_declaration=True, encoding='UTF-8')
     # logger.debug(etree.tostring(RDF, pretty_print=True).decode())

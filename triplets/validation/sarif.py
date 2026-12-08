@@ -46,7 +46,7 @@ _LINK_BREAKERS = set("[]\\")
 
 
 def export_to_sarif(violations, data=None, shapes=None, rdf_map=None, group=True,
-                    sources=None, path=None, export_to_memory=False, source_root=None, data_scope=None):
+                    sources=None, path=None, export_to_memory=False, *, source_root=None, data_scope=None):
     """Violations frame(s) → SARIF 2.1.0 log.
 
     Parameters
