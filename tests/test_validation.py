@@ -250,6 +250,11 @@ def test_unknown_keyword_raises(shape_file, call):
 CIM = "http://iec.ch/TC57/CIM100#"
 LINE = pandas.DataFrame({"ID": ["l", "l"], "KEY": ["Type", "Conductor.length"], "VALUE": ["ACLineSegment", "1"],
                          "INSTANCE_ID": ["i", "i"]})
+LINE_SCHEMA = {"EQ": {"ProfileMetadata": {"keyword": "EQ"},
+                      "ACLineSegment": {"type": "Class", "namespace": CIM, "inheritance": [CIM + "ACLineSegment"],
+                                        "parameters": ["Conductor.length"]},
+                      "Conductor.length": {"type": "Attribute", "multiplicity": "0..1", "xsd:minOccours": "0",
+                                           "xsd:maxOccours": "1", "xsd:type": "xsd:float"}}}
 
 
 def test_engine_options_follow_the_engine_signature(shape_file):
@@ -280,11 +285,7 @@ def test_engine_options_follow_the_engine_signature(shape_file):
 def test_schema_validation_lexical_switch(engine):
     """lexical=False drops the triplets:lexicalForm Warning of the schema validations too."""
     pytest.importorskip(engine)
-    schema = {"EQ": {"ProfileMetadata": {"keyword": "EQ"},
-                     "ACLineSegment": {"type": "Class", "namespace": CIM, "inheritance": [CIM + "ACLineSegment"],
-                                       "parameters": ["Conductor.length"]},
-                     "Conductor.length": {"type": "Attribute", "multiplicity": "0..1", "xsd:minOccours": "0",
-                                          "xsd:maxOccours": "1", "xsd:type": "xsd:float"}}}
+    schema = LINE_SCHEMA
     lexical = triplets.validation.schema.validate(LINE, schema, rdf_map_scope="EQ", engine=engine)
     assert "triplets:lexicalForm" in set(lexical["VIOLATION_TYPE"])
     plain = triplets.validation.schema.validate(LINE, schema, rdf_map_scope="EQ", engine=engine, lexical=False)
@@ -312,14 +313,15 @@ def test_rdf_parser_get_qname_shim():
         assert rdf_parser._get_qname("http://x#", "a") == "{http://x#}a"
 
 
-ACCESSOR_PATHS = {"shacl": ["validate"], "schema": ["validate", "validate_associations"],
-                  "report": ["enrich", "locate", "to_sarif", "to_shacl_report", "to_csv", "to_excel"]}
+ACCESSOR_NAMESPACES = {"shacl": "data", "schema": "data", "report": "violations"}   # module → its object parameter
 
 
 @pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
 def test_accessor_mirrors_the_module_paths(shape_file, flavor):
-    """data.validation.<module>.<function> is triplets.validation.<module>.<function>
-    with the data (frame or connection) as its first argument."""
+    """data.validation.<module>.<function> is triplets.validation.<module>.<function> with
+    the data (frame or connection) as its first argument: every public function whose first
+    parameter is that object, and no other. A connection is never a violations frame."""
+    import inspect
     data = LINE
     if flavor == "polars":
         data = pytest.importorskip("polars").from_pandas(LINE)
@@ -327,16 +329,29 @@ def test_accessor_mirrors_the_module_paths(shape_file, flavor):
         data = pytest.importorskip("duckdb").connect()
         data.register("_rows", LINE)
         data.execute("CREATE TABLE triplets AS SELECT * FROM _rows")
-    for module, names in ACCESSOR_PATHS.items():
-        for name in names:
-            method = getattr(getattr(data.validation, module), name)
-            assert method.__wrapped__ is getattr(getattr(triplets.validation, module), name)
-    through_accessor = data.validation.shacl.validate(shape_file, engine="pandas")
-    direct = triplets.validation.shacl.validate(data, shape_file, engine="pandas")
-    pandas.testing.assert_frame_equal(through_accessor, direct)
-    assert len(direct)
-    enriched = through_accessor.validation.report.enrich(data=data)
-    pandas.testing.assert_frame_equal(enriched, triplets.validation.report.enrich(direct, data=data))
+    for module_name, first in ACCESSOR_NAMESPACES.items():
+        if flavor == "duckdb" and first == "violations":
+            assert not hasattr(data.validation, module_name)
+            continue
+        module, namespace = getattr(triplets.validation, module_name), getattr(data.validation, module_name)
+        assert type(namespace).__name__ == f"Validation{module_name.title()}Accessor"
+        for name in module.__all__:
+            function = getattr(module, name)
+            method = inspect.isfunction(function) and next(iter(inspect.signature(function).parameters)) == first
+            assert hasattr(namespace, name) == method, name
+            assert not method or getattr(namespace, name).__wrapped__ is function
+    for path, call in {"shacl.validate": lambda target, *args: target(*args, shape_file, engine="pandas"),
+                       "schema.validate": lambda target, *args: target(*args, LINE_SCHEMA, rdf_map_scope="EQ"),
+                       "schema.validate_associations": lambda target, *args: target(*args, LINE_SCHEMA,
+                                                                                     rdf_map_scope="EQ")}.items():
+        module_name, name = path.split(".")
+        through_accessor = call(getattr(getattr(data.validation, module_name), name))
+        pandas.testing.assert_frame_equal(through_accessor,
+                                          call(getattr(getattr(triplets.validation, module_name), name), data))
+    violations = data.validation.shacl.validate(shape_file, engine="pandas")
+    assert len(violations) and violations.validation.report.has_violation()
+    pandas.testing.assert_frame_equal(violations.validation.report.enrich(data=data),
+                                      triplets.validation.report.enrich(violations, data=data))
 
 
 def test_flat_names_are_gone():
