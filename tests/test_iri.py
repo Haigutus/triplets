@@ -889,6 +889,272 @@ def test_nquads_value_prefix_read_back(export_undefined):
     assert rows(pandas.read_nquads(buffer)) == rows(written)
 
 
+# ── subject prefix: a class's absolute rdf:about namespace ─────────────────────
+
+ABOUT = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about"
+SKOS = "http://www.w3.org/2004/02/skos/core#"
+EXAMPLE = "http://example.org/"
+SUBJECT_MAP = {
+    "Concept": {"type": "Class", "namespace": SKOS, "attrib": {"attribute": ABOUT, "value_prefix": EXAMPLE}},
+    "ConceptScheme": {"type": "Class", "namespace": SKOS, "attrib": {"attribute": ABOUT, "value_prefix": EXAMPLE}},
+    "inScheme": {"type": "Association", "namespace": SKOS, "attrib": {"attribute": RESOURCE, "value_prefix": EXAMPLE}},
+    "Breaker": {"type": "Class", "namespace": CIM16, "attrib": {"attribute": ABOUT, "value_prefix": "urn:uuid:"}},  # ID form
+}
+
+
+def test_subject_prefixes_absolute_class_prefixes_only():
+    """An absolute rdf:about prefix of a Class; the CIM XML ID forms are left out."""
+    assert iri.subject_prefixes(SUBJECT_MAP) == {"Concept": EXAMPLE, "ConceptScheme": EXAMPLE}
+    assert iri.subject_prefixes(None) == {}
+
+
+@pytest.mark.parametrize("path", sorted((Path(triplets.__file__).parent / "export_schema").glob("*.json")),
+                         ids=lambda path: path.stem)
+def test_bundled_schemas_have_no_subject_prefix(path):
+    rdf_map = iri.load_rdf_map(str(path))
+    assert iri.subject_prefixes(rdf_map) == {}
+
+
+# (ID, prefix, subject)
+SUBJECT_CASES = [
+    ("Scheme", EXAMPLE, EXAMPLE + "Scheme"),
+    ("Scheme/a b", EXAMPLE, EXAMPLE + "Scheme/a%20b"),
+    ("urn:uuid:x", EXAMPLE, "urn:uuid:x"),                   # absolute: as is
+    ("http://other.org/x", EXAMPLE, "http://other.org/x"),
+    ("x", "urn:uuid:", "urn:uuid:x"),
+]
+
+NODES = {EXAMPLE + "Scheme/a": "Scheme/a"}
+# (IRI, ID): exact lookup in NODES, else local_id
+NODE_CASES = [
+    (EXAMPLE + "Scheme/a", "Scheme/a"),
+    (EXAMPLE + "Scheme/b", EXAMPLE + "Scheme/b"),             # under the prefix, not prefixed by the export
+    ("urn:uuid:x", "x"),
+    (None, None),
+]
+
+
+@pytest.mark.parametrize("text,prefix,expected", SUBJECT_CASES)
+def test_scalar_absolute_id_prefix(text, prefix, expected):
+    assert iri.absolute_id(text, prefix) == expected
+
+
+@pytest.mark.parametrize("flavor", ["pandas-object", "pandas-arrow", "polars"])
+def test_flavor_absolute_id_prefix_matches_scalar(flavor):
+    texts, prefixes, expected = map(list, zip(*SUBJECT_CASES))
+    if flavor == "polars":
+        polars = pytest.importorskip("polars")
+        from triplets.iri import iri_polars
+        frame = polars.DataFrame({"x": texts, "p": prefixes})
+        assert frame.select(iri_polars.absolute_id("x", polars.col("p")).alias("y"))["y"].to_list() == expected
+    else:
+        dtype = object if flavor == "pandas-object" else pandas.ArrowDtype(pytest.importorskip("pyarrow").string())
+        got = iri_pandas.absolute_id(pandas.Series(texts, dtype=dtype), pandas.Series(prefixes, dtype=object))
+        assert got.tolist() == expected
+
+
+@pytest.mark.parametrize("text,expected", NODE_CASES)
+def test_scalar_local_node(text, expected):
+    assert iri._local_node(text, NODES) == expected
+
+
+@pytest.mark.parametrize("flavor", ["pandas-object", "pandas-arrow"])
+def test_flavor_local_node_matches_scalar(flavor):
+    dtype = object if flavor == "pandas-object" else pandas.ArrowDtype(pytest.importorskip("pyarrow").string())
+    texts, expected = map(list, zip(*NODE_CASES))
+    assert [_norm(value) for value in iri_pandas._local_node(pandas.Series(texts, dtype=dtype), NODES).tolist()] == expected
+
+
+def subject_frame(absolute=False):
+    """A scheme, a concept in it, and a concept "in" another concept (an sh:class violation);
+    *absolute*: the IDs and references as the absolute IRIs a parsed file holds."""
+    node = (lambda text: EXAMPLE + text) if absolute else (lambda text: text)
+    return pandas.DataFrame([(node("Scheme"), "Type", "ConceptScheme", "i1"), (node("Scheme/a"), "Type", "Concept", "i1"),
+                             (node("Scheme/a"), "inScheme", node("Scheme"), "i1"),
+                             (node("Scheme/b"), "Type", "Concept", "i1"),
+                             (node("Scheme/b"), "inScheme", node("Scheme/a"), "i1")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+
+
+ID_FORMS = pytest.mark.parametrize("absolute", [False, True], ids=["bare", "absolute"])
+
+
+def triplet_rows(data):
+    return sorted(map(tuple, data[["ID", "KEY", "VALUE"]].astype(str).values.tolist()))
+
+
+def test_node_ids_exact_inverse_from_the_data():
+    """The IRIs the export prefixed, each to its bare ID; an ID or reference that is absolute
+    in the data is not in it."""
+    from triplets.export.nquads_pandas import _node_ids
+    assert _node_ids(subject_frame(), SUBJECT_MAP) == {EXAMPLE + name: name for name in ("Scheme", "Scheme/a", "Scheme/b")}
+    assert _node_ids(subject_frame(absolute=True), SUBJECT_MAP) == {}
+    assert _node_ids(subject_frame(), None) == {}
+
+
+@ID_FORMS
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_nquads_subject_prefix_matches_cimxml(engine, absolute):
+    """The subject of an object of a prefixed class is its rdf:about IRI, so the references to
+    it join: N-Quads states the triples the CIM XML export states, and every referenced
+    object has a type. An absolute ID is written as it is, by both."""
+    rdflib = pytest.importorskip("rdflib")
+    pytest.importorskip(engine)
+    frame = subject_frame(absolute)
+    buffer = triplets.export.export_to_nquads(frame, rdf_map=SUBJECT_MAP, engine=engine, export_to_memory=True)
+    lines = buffer.getvalue().decode().splitlines()
+    assert (f"<{EXAMPLE}Scheme/a> <{SKOS}inScheme> <{EXAMPLE}Scheme> <urn:uuid:i1> .") in lines
+    assert (f"<{EXAMPLE}Scheme> <{RDF_TYPE}> <{SKOS}ConceptScheme> <urn:uuid:i1> .") in lines   # graph: urn:uuid:
+    dataset = rdflib.Dataset()
+    dataset.parse(data=buffer.getvalue(), format="nquads")
+    from_nquads = {(s, p, o) for s, p, o, _ in dataset.quads()}
+    xml = frame.export_to_cimxml(rdf_map=SUBJECT_MAP, export_type="xml_per_instance", export_to_memory=True)[0]
+    assert from_nquads == set(rdflib.Graph().parse(data=xml.getvalue(), format="xml"))
+    references = {o for _, p, o in from_nquads if p == rdflib.URIRef(SKOS + "inScheme")}
+    assert references and references <= {s for s, p, _ in from_nquads if p == rdflib.RDF.type}
+
+
+def test_nquads_subject_prefix_streams_across_batches():
+    """A streamed export takes the prefixes from a first pass over the Type rows, so an ID whose
+    Type row is in another batch is prefixed; without that pass such a schema raises."""
+    pyarrow = pytest.importorskip("pyarrow")
+    pytest.importorskip("polars")
+    frame = subject_frame()
+    whole = triplets.export.export_to_nquads(frame, rdf_map=SUBJECT_MAP, engine="polars", export_to_memory=True)
+    table = pyarrow.Table.from_pandas(frame.iloc[::-1], preserve_index=False)      # attribute rows before Type rows
+    reader = lambda: pyarrow.RecordBatchReader.from_batches(table.schema, table.to_batches(max_chunksize=1))  # noqa: E731
+    type_rows = lambda: table.filter(pyarrow.compute.equal(table["KEY"], "Type")).select(["ID", "VALUE"])  # noqa: E731
+    streamed = triplets.export.export_to_nquads(reader(), rdf_map=SUBJECT_MAP, export_to_memory=True, _type_rows=type_rows)
+    assert sorted(streamed.getvalue().splitlines()) == sorted(whole.getvalue().splitlines())
+    with pytest.raises(ValueError, match="Type rows"):
+        triplets.export.export_to_nquads(reader(), rdf_map=SUBJECT_MAP, export_to_memory=True)
+
+
+def test_duckdb_nquads_subject_prefix_streams():
+    """The DuckDB connection streams with a first pass over its Type rows."""
+    duckdb = pytest.importorskip("duckdb")
+    pytest.importorskip("polars")
+    frame = subject_frame()
+    con = duckdb.connect()
+    con.register("_src", frame)
+    con.execute("CREATE TABLE triplets AS SELECT * FROM _src")
+    streamed = con.export_to_nquads(rdf_map=SUBJECT_MAP, export_to_memory=True).getvalue()
+    whole = triplets.export.export_to_nquads(frame, rdf_map=SUBJECT_MAP, export_to_memory=True).getvalue()
+    assert sorted(streamed.splitlines()) == sorted(whole.splitlines())
+
+
+def test_read_nquads_subject_prefix_as_cimxml_parse():
+    """read_nquads reads without a schema: the absolute IRIs come back whole, ID and reference
+    alike, so they still join — the rows the CIM XML parsers give for the CIM XML export, with
+    local_resources True or False."""
+    frame = subject_frame()
+    nquads = pandas.read_nquads(frame.export_to_nquads(rdf_map=SUBJECT_MAP, export_to_memory=True))
+    assert triplet_rows(nquads) == triplet_rows(subject_frame(absolute=True))
+    xml = frame.export_to_cimxml(rdf_map=SUBJECT_MAP, export_type="xml_per_instance", export_to_memory=True)[0]
+    for local_resources in (True, False):
+        xml.seek(0)
+        parsed = triplets.parse(xml, local_resources=local_resources, engine="python_lxml_pandas")
+        parsed = parsed[parsed["ID"].str.startswith(EXAMPLE)]
+        assert triplet_rows(parsed) == triplet_rows(nquads)
+
+
+SUBJECT_SHAPES = f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .
+<http://shapes.example/Concept> a sh:NodeShape ; sh:targetClass skos:Concept ;
+    sh:property [ sh:path skos:inScheme ; sh:class skos:ConceptScheme ] ;
+    sh:property [ sh:path skos:inScheme ; sh:in ( <{EXAMPLE}Other> ) ] ."""
+
+
+def found(violations):
+    return sorted(map(tuple, violations[["ID", "VALUE", "VIOLATION_TYPE"]].astype(object).fillna("").values.tolist()))
+
+
+@ID_FORMS
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_pyshacl_subject_prefix_matches_engines(engine, absolute):
+    """pyshacl reads the N-Quads graph: the reference to the scheme has its type (no false
+    sh:class violation), and focus nodes and values come back as the data holds them — the
+    bare IDs the export prefixed, an absolute ID whole — as the vectorized engines report."""
+    rdflib = pytest.importorskip("rdflib")
+    pytest.importorskip("pyshacl")
+    pytest.importorskip(engine)
+    shapes = rdflib.Graph().parse(data=SUBJECT_SHAPES, format="turtle")
+    frame = subject_frame(absolute)
+    node = (lambda text: EXAMPLE + text) if absolute else (lambda text: text)
+    reference = triplets.validation.shacl.validate(frame, shapes, rdf_map=SUBJECT_MAP, engine="pyshacl")
+    assert found(reference) == sorted([(node("Scheme/a"), node("Scheme"), "sh:in"), (node("Scheme/b"), node("Scheme/a"), "sh:in"),
+                                       (node("Scheme/b"), node("Scheme/a"), "sh:class")])
+    data = pytest.importorskip("polars").from_pandas(frame) if engine == "polars" else frame
+    assert found(triplets.validation.shacl.validate(data, shapes, rdf_map=SUBJECT_MAP, engine=engine)) == found(reference)
+
+
+SPARQL_SHAPES = f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .
+<http://shapes.example/InSchemeOfConcept> a sh:NodeShape ; sh:targetClass skos:Concept ;
+    sh:sparql [ sh:select "SELECT $this ?value WHERE {{ $this skos:inScheme ?value . ?value a skos:Concept }}" ;
+                sh:prefixes <http://shapes.example/p> ] .
+<http://shapes.example/Targeted> a sh:NodeShape ;
+    sh:target [ a sh:SPARQLTarget ; sh:prefixes <http://shapes.example/p> ;
+                sh:select "SELECT ?this WHERE {{ ?this a skos:Concept }}" ] ;
+    sh:property [ sh:path skos:inScheme ; sh:maxCount 0 ] .
+<http://shapes.example/p> sh:declare [ sh:prefix "skos" ; sh:namespace "{SKOS}" ] ."""
+
+
+@ID_FORMS
+@pytest.mark.parametrize("sparql_engine", ["rdflib", "oxigraph", "qlever"])
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_sparql_shapes_subject_prefix_match_pyshacl(engine, sparql_engine, absolute):
+    """sh:sparql binds each focus node as the subject the loaded graph holds, and a SPARQL
+    target or result reads it back as the data holds it — on every SPARQL engine, as pyshacl
+    reports."""
+    rdflib = pytest.importorskip("rdflib")
+    pytest.importorskip("pyshacl")
+    pytest.importorskip(engine)
+    try:
+        triplets.set_engine(sparql=sparql_engine)
+    except ImportError as error:
+        pytest.skip(str(error))
+    try:
+        shapes = rdflib.Graph().parse(data=SPARQL_SHAPES, format="turtle")
+        frame = subject_frame(absolute)
+        node = (lambda text: EXAMPLE + text) if absolute else (lambda text: text)
+        reference = triplets.validation.shacl.validate(frame, shapes, rdf_map=SUBJECT_MAP, engine="pyshacl")
+        assert found(reference) == [(node("Scheme/a"), "", "sh:maxCount"), (node("Scheme/b"), "", "sh:maxCount"),
+                                    (node("Scheme/b"), node("Scheme/a"), "sh:sparql")]
+        data = pytest.importorskip("polars").from_pandas(frame) if engine == "polars" else frame
+        assert found(triplets.validation.shacl.validate(data, shapes, rdf_map=SUBJECT_MAP, engine=engine)) == found(reference)
+    finally:
+        triplets.set_engine(sparql=None)
+
+
+@ID_FORMS
+@pytest.mark.parametrize("engine", ["rdflib", "oxigraph", "qlever"])
+def test_sparql_select_subject_prefix_same_subjects(engine, absolute):
+    """Every SPARQL engine loads the subject IRIs the N-Quads export writes, so a reference
+    joins its object and a query names it by its IRI, whichever form the data holds."""
+    try:
+        triplets.sparql.get_engine(engine)
+    except ImportError as error:
+        pytest.skip(str(error))
+    result = triplets.sparql.query(subject_frame(absolute), f"SELECT ?s WHERE {{ ?s <{SKOS}inScheme> <{EXAMPLE}Scheme> . "
+                                   f"<{EXAMPLE}Scheme> a <{SKOS}ConceptScheme> }}", rdf_map=SUBJECT_MAP, engine=engine,
+                                   return_type="pandas")
+    assert result.values.tolist() == [[EXAMPLE + "Scheme/a"]]
+
+
+@ID_FORMS
+@pytest.mark.parametrize("engine", ["rdflib", "oxigraph", "qlever"])
+def test_sparql_construct_subject_prefix_gives_the_data_ids(engine, absolute):
+    """A CONSTRUCT over the loaded graph gives back the frame: the IRIs the export prefixed are
+    the bare IDs, an absolute ID stays whole, on every SPARQL engine."""
+    try:
+        triplets.sparql.get_engine(engine)
+    except ImportError as error:
+        pytest.skip(str(error))
+    frame = subject_frame(absolute)
+    result = triplets.sparql.query(frame, "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", rdf_map=SUBJECT_MAP,
+                                   engine=engine, return_type="pandas")
+    assert triplet_rows(result) == triplet_rows(frame)
+
+
 # ── RDF/XML reference resolution (local_resources=False) ─────────────────────
 
 BASE = "http://iec.ch/TC57/CIM100"
