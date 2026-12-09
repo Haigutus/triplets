@@ -53,6 +53,7 @@ def validate(data, rdf_map, data_scope=None, rdf_map_scope=None, structure=True,
     if not runs:
         raise ValueError("schema.validate needs structure=True or associations=True")
     loaded = load_rdf_map(rdf_map)                       # a path is parsed once for both runs
+    data_scope = None if data_scope is None else list(data_scope)   # an iterator would feed the first run only
     frames = [run(data, loaded, data_scope, rdf_map_scope, engine=engine, severity=severity,
                   **pick(kwargs, run, engine)) for run in runs]
     violations = frames[0] if len(frames) == 1 else concat_violations(frames)
