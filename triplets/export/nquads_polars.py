@@ -5,13 +5,27 @@ from io import BytesIO
 
 import polars as pl
 
-from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, datatypes, iri_polars, languages, load_rdf_map, namespaces,
-                   value_prefixes, value_types)
+from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, datatypes, iri_polars, languages, load_rdf_map,
+                   namespaces, subject_prefixes, value_prefixes, value_types)
 
 logger = logging.getLogger(__name__)
 
 
-def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS_NS):
+def _subject_ids(type_rows, prefixes):
+    """ID → subject prefix, from *type_rows* (frame or Arrow table with ID, VALUE — the ``Type``
+    rows, or the whole frame with KEY): the first row of each ID that names a class in
+    *prefixes* (:func:`~triplets.iri.subject_prefixes`). Empty without such a class."""
+    if not prefixes:
+        return {}
+    rows = pl.from_arrow(type_rows) if not isinstance(type_rows, pl.DataFrame) else type_rows
+    if "KEY" in rows.columns:
+        rows = rows.filter(pl.col("KEY").cast(pl.Utf8) == TYPE_KEY)
+    rows = (rows.select(pl.col("ID", "VALUE").cast(pl.Utf8))
+            .filter(pl.col("VALUE").is_in(list(prefixes))).unique("ID", keep="first", maintain_order=True))
+    return dict(zip(rows["ID"], rows["VALUE"].replace_strict(prefixes, return_dtype=pl.Utf8)))
+
+
+def _quads(data, maps, tags, subjects, export_undefined=True, undefined_namespace=TRIPLETS_NS):
     """Triplets frame → collected quads frame [s, p, o, g, end].
 
     The shared formatting core: the whole-frame export and the per-batch
@@ -30,7 +44,10 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
         plain_literal = pl.when(tag.is_not_null()).then(pl.format('"{}"@{}', escaped, tag)).otherwise(plain_literal)
 
     kind, payload = iri_polars.absolute_value("KEY", "VALUE", undefined_namespace=undefined_namespace, **maps)
-    subject = pl.format("<{}>", iri_polars.absolute_id("ID"))
+    # an ID of a class with a subject prefix (*subjects*: ID → prefix) is prefix + ID
+    prefix = (pl.col("ID").replace_strict(subjects, default=UUID_PREFIX, return_dtype=pl.Utf8) if subjects
+              else pl.lit(UUID_PREFIX))
+    subject = pl.format("<{}>", iri_polars.absolute_id("ID", prefix))
     predicate = pl.format("<{}>", iri_polars.absolute_key("KEY", maps["namespaces"], undefined_namespace))
     objects = (pl.when(pl.col("_kind") == "iri").then(pl.format("<{}>", pl.col("_payload")))
                .when(pl.col("_payload").is_not_null())
@@ -61,12 +78,12 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
 
 
 def _maps(rdf_map):
-    """The flat schema maps the term rules take, and the language tags the literal
-    quoting takes, built once per export."""
+    """The flat schema maps the term rules take, the language tags the literal quoting
+    takes and the class subject prefixes, built once per export."""
     rdf_map = load_rdf_map(rdf_map)
     return (dict(namespaces=namespaces(rdf_map), value_types=value_types(rdf_map), datatypes=datatypes(rdf_map),
                  value_prefixes=value_prefixes(rdf_map)),
-            languages(rdf_map))
+            languages(rdf_map), subject_prefixes(rdf_map))
 
 
 def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, export_undefined=True,
@@ -90,7 +107,8 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     undefined_namespace : str, default "http://triplets#"
         Namespace those names are written in.
     """
-    quads = _quads(data, *_maps(rdf_map), export_undefined, undefined_namespace)
+    maps, tags, prefixes = _maps(rdf_map)
+    quads = _quads(data, maps, tags, _subject_ids(data, prefixes), export_undefined, undefined_namespace)
 
     # write straight from Rust with a space separator — the CSV writer joins
     # the columns into "<s> <p> <o> <g> ." per row. No Python string
@@ -107,14 +125,24 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     quads.write_csv(path, include_header=False, quote_style="never", separator=" ")
 
 
-def write_nquads_batches(reader, handle, rdf_map=None, export_undefined=True, undefined_namespace=TRIPLETS_NS):
+def write_nquads_batches(reader, handle, rdf_map=None, export_undefined=True, undefined_namespace=TRIPLETS_NS,
+                         type_rows=None):
     """Stream a ``pyarrow.RecordBatchReader`` into an open binary handle.
 
     One batch is formatted and written at a time, so memory stays bounded by
     a single batch regardless of the total size — the out-of-core export
     counterpart of ``parse_batches``. The schema metadata is resolved once.
+    A schema with :func:`~triplets.iri.subject_prefixes` takes the subject prefixes
+    from *type_rows* (the ``Type`` rows of the whole data, ID and VALUE, read in a
+    first pass): a subject's prefix comes from its ID's ``Type`` row, which any
+    batch may hold.
     """
-    maps, tags = _maps(rdf_map)
+    maps, tags, prefixes = _maps(rdf_map)
+    if prefixes and type_rows is None:
+        raise ValueError("the schema gives classes a subject prefix (attrib value_prefix http://…): a streamed "
+                         "N-Quads export needs the Type rows of the whole data first — export a table or a DuckDB "
+                         "connection")
+    subjects = _subject_ids(type_rows, prefixes)
     for batch in reader:
-        _quads(pl.from_arrow(batch), maps, tags, export_undefined, undefined_namespace).write_csv(
+        _quads(pl.from_arrow(batch), maps, tags, subjects, export_undefined, undefined_namespace).write_csv(
             handle, include_header=False, quote_style="never", separator=" ")

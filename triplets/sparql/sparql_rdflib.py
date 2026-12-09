@@ -23,7 +23,8 @@ import pandas
 
 from .._engine_detect import flavor, to_return_type
 from .._rdflib_loader import load_dataset, scoped_graph
-from ..iri import CIM_NS, CLASS, RDF_TYPE, decode_iri, local_id, local_key, local_value
+from ..export.nquads_pandas import _node_ids
+from ..iri import CIM_NS, CLASS, RDF_TYPE, _local_node, decode_iri, local_id, local_key, local_value
 from . import json_terms
 
 if find_spec("rdflib") is None:  # registry contract: an unavailable engine fails at import
@@ -46,7 +47,8 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     if result.type == "ASK":
         return bool(result.askAnswer)
     if result.type in ("CONSTRUCT", "DESCRIBE"):
-        return to_return_type(_graph_to_triplets(result.graph), return_type)
+        nodes = {} if hasattr(data, "triples") else _node_ids(data, rdf_map)   # an rdflib graph: loaded already
+        return to_return_type(_graph_to_triplets(result.graph, nodes), return_type)
     if terms:
         return json_terms(result.serialize(format="json"), return_type)
     return to_return_type(_select_to_dataframe(result), return_type)
@@ -62,19 +64,22 @@ def _select_to_dataframe(result):
     return pandas.read_csv(io.BytesIO(payload), dtype=str, keep_default_na=False, na_values=[""])
 
 
-def _graph_to_triplets(graph):
+def _graph_to_triplets(graph, nodes=None):
     """CONSTRUCT/DESCRIBE result graph → triplet DataFrame (ID/KEY/VALUE).
 
     Inverse of the N-Quads export conventions, with read_nquads' rules: IRIs
     decoded once, then local_id on subjects, local_key on predicates (rdf:type →
     'Type'), local_value on IRI objects (kind ``class`` on type rows; a guessed
-    value that is a subject shortens like its ID), literals verbatim.
+    value that is a subject shortens like its ID), literals verbatim. A subject or
+    object in *nodes* (IRI → bare ID, the nodes the export wrote under a schema
+    prefix — ``nquads_pandas._node_ids`` of the data) is that ID.
     INSTANCE_ID is None (a constructed graph has no source instance).
 
     Measured: serialize(format="nt") + read_nquads loses to this loop (~9%
     slower per 84k triples — rdflib's NT serializer overhead exceeds the
     vectorized decode gain), so the direct iteration stays.
     """
+    nodes = nodes or {}
     subjects = {str(subject) for subject in graph.subjects()}
     rows = []
     for subject, predicate, obj in graph:
@@ -83,9 +88,10 @@ def _graph_to_triplets(graph):
         elif str(predicate) == RDF_TYPE:
             value = local_value(decode_iri(str(obj)), CLASS)
         else:
-            value = (local_id if str(obj) in subjects else local_value)(decode_iri(str(obj)))
+            iri = decode_iri(str(obj))
+            value = nodes.get(iri) or (local_id if str(obj) in subjects else local_value)(iri)
         # Tuples are faster than dicts to convert to dataframe
-        rows.append((local_id(decode_iri(str(subject))),        # ID
+        rows.append((_local_node(decode_iri(str(subject)), nodes),  # ID
                      local_key(decode_iri(str(predicate))),     # KEY
                      value,                                     # VALUE
                      None))                                     # INSTANCE_ID — constructed graph has no source instance

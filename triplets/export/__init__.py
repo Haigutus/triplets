@@ -122,7 +122,7 @@ def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, sing
 
 
 def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_memory=False,
-                     export_undefined=True, undefined_namespace=TRIPLETS_NS):
+                     export_undefined=True, undefined_namespace=TRIPLETS_NS, _type_rows=None):
     """Export triplet DataFrame to N-Quads file.
 
     Parameters
@@ -147,6 +147,11 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
     undefined_namespace : str, default "http://triplets#"
         Namespace those names are written in. ``sparql.query`` / ``validate``
         load with CIM100 here so schema-less data answers ``cim:`` queries.
+    _type_rows : callable, optional
+        RecordBatchReader input only: returns the ``Type`` rows (ID, VALUE) of the
+        whole data as an Arrow table — the first pass a schema with class subject
+        prefixes (``triplets.iri.subject_prefixes``) needs; the DuckDB accessor
+        passes it. Without it such a schema raises ValueError for a reader.
     """
     _check_columns(data)
     if not export_to_memory:
@@ -160,16 +165,18 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
         if engine_name != "polars":
             raise ValueError("streaming N-Quads export (RecordBatchReader input) requires "
                              "the polars engine. Install with: pip install triplets[polars].")
+        rdf_map = load_rdf_map(rdf_map)
+        type_rows = _type_rows() if _type_rows is not None and iri.subject_prefixes(rdf_map) else None
+        stream = functools.partial(engine_module.write_nquads_batches, data, rdf_map=rdf_map, type_rows=type_rows,
+                                   export_undefined=export_undefined, undefined_namespace=undefined_namespace)
         if export_to_memory:
             buffer = BytesIO()
-            engine_module.write_nquads_batches(data, buffer, rdf_map=rdf_map, export_undefined=export_undefined,
-                                               undefined_namespace=undefined_namespace)
+            stream(buffer)
             buffer.name = "export.nq"
             buffer.seek(0)
             return buffer
         with open(path, "wb") as handle:
-            engine_module.write_nquads_batches(data, handle, rdf_map=rdf_map, export_undefined=export_undefined,
-                                               undefined_namespace=undefined_namespace)
+            stream(handle)
         return None
 
     if engine_name != _flavor(data):

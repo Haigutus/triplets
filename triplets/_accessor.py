@@ -23,6 +23,7 @@ import functools
 import pandas
 
 from . import tools, export
+from .iri import TYPE_KEY
 from .tools import _engine_functions, pandas_engine
 
 logger = logging.getLogger(__name__)
@@ -149,6 +150,14 @@ if duckdb:
 
     _STREAM_BATCH_ROWS = 1_000_000
 
+    def _type_rows(connection, ref):
+        """The ``Type`` rows (ID, VALUE) of the table, on a cursor of their own."""
+        cursor = connection.cursor()
+        try:
+            return cursor.sql(f"SELECT ID, VALUE FROM {ref} WHERE KEY = '{TYPE_KEY}'").to_arrow_table()
+        finally:
+            cursor.close()
+
     def _duckdb_export_fn(name):
         """A connection-first export callable: fetch the triplets table, run the export.
 
@@ -174,7 +183,9 @@ if duckdb:
                     reader = cursor.sql(
                         f"SELECT ID, KEY, VALUE, INSTANCE_ID FROM {ref}"
                     ).to_arrow_reader(_STREAM_BATCH_ROWS)
-                    return function(reader, *args, **kwargs)
+                    # the first pass a schema with class subject prefixes needs: the Type rows only
+                    type_rows = functools.partial(_type_rows, connection, ref)
+                    return function(reader, *args, _type_rows=type_rows, **kwargs)
                 finally:
                     cursor.close()
             data = _to_arrow(connection, table=table, schema=schema, table_name=table_name)
