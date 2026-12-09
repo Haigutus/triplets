@@ -1,5 +1,7 @@
 """Per-instance Excel / CSV file names: the instance's ``Distribution`` label, as CIM XML
 names its files, with the extension replaced and any directory kept."""
+import re
+
 import pandas
 import pytest
 
@@ -86,3 +88,19 @@ def test_missing_directories_are_created(name, tmp_path):
     written = {path.name for path in (tmp_path / "a" / "GeneratedData").iterdir()}
     assert {"FaultCauseType_Concept.csv", "FaultCauseType_Distribution.csv", "FaultCauseType.rdf"} <= written
     assert ("FaultCauseType.xlsx" in written) is (name == "pandas")
+
+
+@pytest.mark.parametrize("name", CSV_FLAVORS)
+def test_unlabelled_instance_gets_a_uuid_name(name):
+    """An instance without a Distribution label is written under a new UUID, as CIM XML writes it."""
+    pytest.importorskip("openpyxl")
+    data = frame(instance("labelled.rdf", "i1"), [("c-i2", "Type", "Concept", "i2"), ("c-i2", "label", "data", "i2")])
+    uuid_name = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    csv_names = sorted(file.name for file in export.export_to_csv(flavor(data, name), export_to_memory=True))
+    assert csv_names[1:] == ["labelled_Concept.csv", "labelled_Distribution.csv"]
+    assert re.fullmatch(uuid_name.pattern + "_Concept.csv", csv_names[0])
+    xml_names = [file.name for file in export.export_to_cimxml(data, export_to_memory=True, export_type="xml_per_instance")]
+    assert re.fullmatch(uuid_name.pattern + r"\.xml", xml_names[1])
+    if name == "pandas":
+        excel_names = [file.name for file in export.export_to_excel(data, export_to_memory=True)]
+        assert excel_names[0] == "labelled.xlsx" and re.fullmatch(uuid_name.pattern + r"\.xlsx", excel_names[1])
