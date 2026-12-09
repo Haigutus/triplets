@@ -9,6 +9,7 @@ from io import BytesIO
 
 import pandas
 
+from triplets._header import instance_file_names
 from triplets.tools import triplets_to_tableviews
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,10 @@ def export_to_excel(data, path=None, multivalue=True, export_to_memory=False, si
     export_to_memory : bool, default False
         If True, return BytesIO objects; if False, save to disk.
     single_file : bool, default False
-        If True, export all data to a single file instead of one file per INSTANCE_ID.
+        If True, export all data to a single file. Else one file per INSTANCE_ID:
+        ``<label>.xlsx``, the ``label`` of the instance's ``Distribution`` object (the
+        source file name, as CIM XML names its files) with its extension replaced — a
+        directory in the label is kept, under *path*; ``<uuid>.xlsx`` without one.
     filename : str, optional
         Filename to use when single_file=True. If None, uses 'export.xlsx'.
     apply_formatting : bool, default True
@@ -85,18 +89,18 @@ def export_to_excel(data, path=None, multivalue=True, export_to_memory=False, si
                 export_path = os.path.join(path, filename)
             else:
                 export_path = path
+            os.makedirs(os.path.dirname(export_path) or ".", exist_ok=True)
             with open(export_path, 'wb') as f:
                 f.write(output.read())
             logger.info(f'Saved {export_path}')
             return filename
     else:
-        labels = data.query("KEY == 'label'")
         exported_files = []
 
-        for _, label in labels.iterrows():
-            instance_data = data[data.INSTANCE_ID == label.INSTANCE_ID]
+        for instance_id, label in instance_file_names(data):
+            instance_data = data[data.INSTANCE_ID == instance_id]
             tableviews = triplets_to_tableviews(instance_data, string_to_number=string_to_number, multivalue=multivalue)
-            file_name = '{}.xlsx'.format(label.VALUE.split(".")[0])
+            file_name = os.path.splitext(label)[0] + '.xlsx'
             output = BytesIO()
             output.name = file_name
 
@@ -112,6 +116,7 @@ def export_to_excel(data, path=None, multivalue=True, export_to_memory=False, si
             exported_file_names = []
             for file_object in exported_files:
                 export_path = os.path.join(path, file_object.name)
+                os.makedirs(os.path.dirname(export_path) or ".", exist_ok=True)
                 with open(export_path, 'wb') as f:
                     file_object.seek(0)
                     f.write(file_object.read())
