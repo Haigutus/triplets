@@ -279,7 +279,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`df.validation.schema.validate(rdf_map)` is `triplets.validation.schema.validate(df, rdf_map)`)
   for every function that takes its object first — the violations frame for `report`, which a
   DuckDB connection does not have — and replaces `df.shacl`. Unknown-keyword errors name the
-  full path (`triplets.validation.schema.validate()`). Parameters are unchanged. In the implementation modules,
+  full path (`triplets.validation.schema.validate()`). Parameters are unchanged except for the schema
+  validations below. In the implementation modules,
   `locations.locate` is the frame pass and the id finder is `locations.find_objects`. The old names
   are removed:
 
@@ -297,7 +298,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   New `schema.validate` runs `validate_structure` and `validate_associations` (`structure=` /
   `associations=`, both True). `cgmes_tools.validate_by_header` takes the same two switches:
-  `references=False` is gone, so it checks associations unless `associations=False`.
+  `references=False` is gone, so it checks associations unless `associations=False`;
+  `report_undefined_keys` and `report_missing_targets` reach the two validators through `**kwargs`
+  (still checked) instead of being named parameters.
 - **Breaking: the validation entry points reject unknown keywords.** `shacl.validate`,
   `schema.validate`, `schema.validate_associations`, `enrich`, `cgmes_tools.declared_profiles` and
   `validate_by_header` raise `TypeError` for a keyword they do not take; before, `**kwargs` dropped

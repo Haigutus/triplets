@@ -798,9 +798,11 @@ needed, no rdflib on this path:
 
 ```python
 rdf_map = schemas.ENTSOE_CGMES_3_0_0_552_ED2
-violations = triplets.validation.schema.validate(data, rdf_map, rdf_map_scope=["EQ", "OP", "SC"])  # both
+violations = triplets.validation.schema.validate_structure(data, rdf_map, rdf_map_scope=["EQ", "OP", "SC"])
 violations = data.validation.schema.validate_structure(rdf_map, data_scope=[eq_id], rdf_map_scope="EQ",
                                                        engine="duckdb", report_undefined_keys=True)
+violations = triplets.validation.schema.validate(       # both checks: the SSH with its EQ loaded
+    data, rdf_map, [ssh_id], ["SSH"], target_data_scope=[eq_id], target_rdf_map_scope=["EQ"])
 references = triplets.validation.schema.validate_associations(
     data, rdf_map, [ssh_id], ["SSH"], target_data_scope=[eq_id], target_rdf_map_scope=["EQ"])
 references = triplets.validation.schema.validate_associations(   # every loaded instance, source and target
