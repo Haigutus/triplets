@@ -44,10 +44,13 @@ rules — `md:FullModel` / `dcat:Dataset` headers use `rdf:about` with
 `urn:uuid:` in real documents regardless of the body edition.
 
 **The edition only affects CIM XML export.** N-Quads export is
-serialization-edition-independent: `export_to_nquads` reconstructs every
-subject, reference and graph as an absolute `urn:uuid:` IRI from the bare
-UUID (see `export/nquads_utils.py`), so a bundle's ED1 and ED2 produce
-byte-identical `.nq` output — both valid input for any SPARQL engine. The
+serialization-edition-independent: `export_to_nquads` writes every subject,
+reference and graph as an absolute `urn:uuid:` IRI from the bare ID
+(`triplets.iri.absolute_id`), so a bundle's ED1 and ED2 produce byte-identical
+`.nq` output — both valid input for any SPARQL engine. Only an absolute
+`value_prefix` (`http://…`), which no bundle has, replaces `urn:uuid:`: on a class
+`attrib` it is the subject of every object of the class, on a reference key its
+values — the IRIs CIM XML writes ([exports.md](exports.md#cim-xml-engines)). The
 `#uuid` fragment-reference pitfall that makes ED1 unsafe to load into a
 triplestore is specific to RDF/XML (`rdf:resource="#uuid"` resolves against
 the document `xml:base`, often the filename); it does not arise here because
@@ -327,7 +330,7 @@ data = pandas.read_RDF(["nc_instances.zip"])
 
 # exporters take a bundle as rdf_map (Path or dict)
 files = data.export_to_cimxml(rdf_map=schemas.ENTSOE_NC_2_4_1_552_ED1, export_to_memory=True)
-# N-Quads is edition-independent (always absolute urn:uuid: IRIs) — see the note below
+# N-Quads is edition-independent (absolute urn:uuid: IRIs for every bundle) — see the note below
 data.export_to_nquads("nc.nq", rdf_map=schemas.ENTSOE_NC_2_4_1_552_ED2)
 
 # validation and its context enrichment use the same bundles, scoped to the profiles
