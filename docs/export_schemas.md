@@ -139,7 +139,7 @@ carries a `language` tags it in every profile. A tagged literal has no datatype
 annotation, so the KEY's `xsd:type` (its first entry with one) must be `""`,
 `xsd:string` or `rdf:langString`; any other type, or a tag that is not a well-formed
 BCP 47 tag (`en`, `en-GB`), raises `ValueError` naming the KEY — in the exports and in
-`validate_schema`, which checks no datatype on a tagged KEY. The parsers drop the tag
+`schema.validate_structure`, which checks no datatype on a tagged KEY. The parsers drop the tag
 ([parsers.md](parsers.md)).
 
 The generator gives every Attribute whose datatype is `rdf:LangString` (or
@@ -331,8 +331,8 @@ files = data.export_to_cimxml(rdf_map=schemas.ENTSOE_NC_2_4_1_552_ED1, export_to
 data.export_to_nquads("nc.nq", rdf_map=schemas.ENTSOE_NC_2_4_1_552_ED2)
 
 # validation and its context enrichment use the same bundles, scoped to the profiles
-report = data.shacl.validate_shacl(shapes, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
-report = report.shacl.enrich(data=data, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
+report = data.validation.shacl.validate(shapes, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
+report = report.validation.report.enrich(data=data, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"])
 
 # a bundle is plain JSON — inspect it directly
 import json

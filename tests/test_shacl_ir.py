@@ -12,7 +12,8 @@ import triplets
 
 from pathlib import Path
 
-from triplets.validation import compile as compile_shapes, validate_shacl
+from triplets import validation
+from triplets.validation.shacl import compile as compile_shapes
 from triplets.validation.shacl_ir import IR_COLUMNS, KNOWN_COMPONENTS
 
 # One shape exercising most IR components: scalars, RDF lists, inverse path,
@@ -153,7 +154,7 @@ def test_same_content_reports_its_own_file_names(tmp_path):
     for path in (first, second):
         path.write_text(RICH_SHAPE)
     data = pandas.DataFrame([("b1", "Type", "Breaker", "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    runs = [validate_shacl(data, shapes, engine="pandas").attrs["validation"]
+    runs = [validation.shacl.validate(data, shapes, engine="pandas").attrs["validation"]
             for shapes in (str(first), str(second), [str(first), str(second)])]
     assert [run["references"] for run in runs] == [["first.ttl"], ["second.ttl"], ["first.ttl", "second.ttl"]]
     assert len({run["compiled_hash"] for run in runs}) == 1
@@ -340,10 +341,9 @@ def test_deactivated_shapes_compile_and_filter(flag, off):
 
 
 def test_schema_compile_has_no_shapes_to_switch_off():
-    from triplets.validation.schema_ir import compile_schema
     rdf_map = {"Breaker": {"type": "Class", "parameters": ["IdentifiedObject.name"]},
                "IdentifiedObject.name": {"type": "Attribute", "xsd:type": "xsd:string", "xsd:minOccours": "1"}}
-    compiled = compile_schema(rdf_map)
+    compiled = validation.schema.compile(rdf_map)
     assert compiled.active() is compiled
     with pytest.raises(ValueError, match="schema compile"):
         compiled.active(["urn:x"])
@@ -430,8 +430,8 @@ def test_unions_share_per_file_parses(tmp_path, monkeypatch):
         return original(self, source, *args, **kwargs)
 
     monkeypatch.setattr(rdflib.Graph, "parse", counting_parse)
-    shacl_ir.compile_shapes([str(shared)])
-    shacl_ir.compile_shapes([str(shared), str(other)])   # shared.ttl must not re-parse
+    shacl_ir.compile([str(shared)])
+    shacl_ir.compile([str(shared), str(other)])   # shared.ttl must not re-parse
     assert parsed.count(str(shared)) == 1
     assert parsed.count(str(other)) == 1
 
@@ -442,8 +442,8 @@ def test_union_key_ignores_order_and_duplicates(tmp_path):
 
     triplets.clear_caches()
     shared, other = _shape_files(tmp_path)
-    forward = shacl_ir.compile_shapes([str(shared), str(other)])
-    backward = shacl_ir.compile_shapes([str(other), str(shared), str(shared)])
+    forward = shacl_ir.compile([str(shared), str(other)])
+    backward = shacl_ir.compile([str(other), str(shared), str(shared)])
     assert forward is backward                            # same cache entry
 
 
@@ -458,7 +458,7 @@ def test_union_sources_are_sorted_whatever_was_compiled_first(tmp_path):
     for first, second in (orders, orders[::-1]):
         triplets.clear_caches()
         for paths in (first, second):                     # the second compile meets the first one's cache entry
-            assert shacl_ir.compile_shapes(paths).sources == ("other.ttl", "shared.ttl")
+            assert shacl_ir.compile(paths).sources == ("other.ttl", "shared.ttl")
 
 
 def test_cached_graphs_survive_compiled_graph_mutation(tmp_path):
@@ -470,9 +470,9 @@ def test_cached_graphs_survive_compiled_graph_mutation(tmp_path):
 
     triplets.clear_caches()
     shared, other = _shape_files(tmp_path)
-    first = shacl_ir.compile_shapes([str(shared)])
+    first = shacl_ir.compile([str(shared)])
     first.graph.add((rdflib.URIRef("urn:x"), rdflib.URIRef("urn:y"), rdflib.URIRef("urn:z")))
-    second = shacl_ir.compile_shapes([str(shared), str(other)])
+    second = shacl_ir.compile([str(shared), str(other)])
     assert (rdflib.URIRef("urn:x"), rdflib.URIRef("urn:y"), rdflib.URIRef("urn:z")) \
         not in second.graph
 

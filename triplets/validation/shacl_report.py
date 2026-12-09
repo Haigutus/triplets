@@ -279,7 +279,7 @@ def violations_to_report_graph(violations, report_source=None, report_references
     A result carries several plain-text ``sh:resultMessage``\ s when the frame
     has the context/location columns: the engine message, the shape and
     schema descriptions (context.enrich) and the source position
-    (locations.locate_violations) — SHACL has no location vocabulary, so a
+    (locations.locate) — SHACL has no location vocabulary, so a
     message is the interoperable carrier.
 
     Report-level metadata (always): ``prov:generatedAtTime``,
@@ -356,7 +356,7 @@ def violations_to_report_graph(violations, report_source=None, report_references
     graph.bind("prov", prov)
     graph.bind("dcterms", dcterms)
 
-    # embed the violated shapes' definitions (CBD, stamped by validate_shacl())
+    # embed the violated shapes' definitions (CBD, stamped by shacl.validate())
     # so sh:sourceShape is never an empty blank node — the constraint
     # parameters (sh:in list, sh:minCount, ...) are IN the report
     for text in meta.get("source_shapes", {}).values():
@@ -417,7 +417,7 @@ def _messages(row, language="shacl"):
     constraint requires ([shacl_expected]), the referenced object's state
     ([context_message]), the validated object ([context_object] — context.enrich), the shape
     and schema descriptions ([shacl_description]/[schema_property]), the source position
-    and line text ([context_location]/[context_snippet] — locations.locate_violations)."""
+    and line text ([context_location]/[context_snippet] — locations.locate)."""
     def cell(name):
         value = getattr(row, name, None)
         return None if value is None or pandas.isna(value) else value
@@ -505,9 +505,9 @@ def _default_path(fmt):
     return "report.ttl"
 
 
-def export_to_shacl_report(violations, sources=None, path=None, export_to_memory=False,
-                           format=None, report_source=None, report_references=None,
-                           *, rdf_map=None, undefined_namespace=CIM_NS, source_root=None):
+def to_shacl_report(violations, sources=None, path=None, export_to_memory=False,
+                    format=None, report_source=None, report_references=None,
+                    *, rdf_map=None, undefined_namespace=CIM_NS, source_root=None):
     r"""Violations frame → standard sh:ValidationReport (any rdflib format).
 
     Parameters
@@ -626,7 +626,7 @@ def _meta_frame(meta):
     return pandas.DataFrame(_meta_rows(meta), columns=["KEY", "VALUE"])
 
 
-def violations_to_csv(violations, path="violations.csv", export_to_memory=False):
+def to_csv(violations, path="violations.csv", export_to_memory=False):
     """Violations frame → CSV, plus a ``<name>_meta.<ext>`` sidecar carrying
     the validation metadata (``violations.attrs["validation"]``) as KEY,VALUE
     rows (no sidecar when the frame carries none). ``export_to_memory=True``
@@ -650,7 +650,7 @@ def violations_to_csv(violations, path="violations.csv", export_to_memory=False)
     return path
 
 
-def violations_to_excel(violations, path="violations.xlsx", export_to_memory=False):
+def to_excel(violations, path="violations.xlsx", export_to_memory=False):
     """Violations frame → Excel; the validation metadata
     (``violations.attrs["validation"]``) goes to a second "metadata" sheet.
     ``export_to_memory=True`` returns a BytesIO (with .name)."""

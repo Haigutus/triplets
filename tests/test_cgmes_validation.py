@@ -61,7 +61,7 @@ def profiles(violations):
 def test_header_fields_resolve_to_the_profile(engine, header_key, value):
     rows = [("h", header_key, value, "eq")] + breaker("b1")
     assert cgmes_tools.declared_profiles(frame(rows), SCHEMA) == {"eq": ["EQ"]}
-    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, engine=engine)
+    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, associations=False, engine=engine)
     assert profiles(v) == {("EQ",)} and ("b1", "IdentifiedObject.name") in set(zip(v["ID"], v["KEY"]))
 
 
@@ -70,23 +70,24 @@ def test_each_instance_against_its_own_profiles(engine):
     instance's own profile requirement is checked in that instance."""
     rows = ([("h1", "keyword", "EQ", "eq"), ("h2", "keyword", "SSH", "ssh")]
             + breaker("b1", *OK) + breaker("b1", ("Switch.open", "true"), instance="ssh"))
-    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, engine=engine)
+    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, associations=False, engine=engine)
     assert set(zip(v["ID"], v["KEY"], v["PROFILE"].map(tuple))) == {("b1", "IdentifiedObject.mRID", ("SSH",))}
 
 
 def test_instance_declaring_two_profiles_merges_them(engine):
     rows = ([("h", "conformsTo", "http://example.org/profile/EQ", "one"),
              ("h", "conformsTo", "http://example.org/profile/SSH", "one")] + breaker("b1", *OK, instance="one"))
-    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, engine=engine)
+    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, associations=False, engine=engine)
     assert set(zip(v["KEY"], v["PROFILE"].map(tuple))) == {("Switch.open", ("EQ", "SSH"))}
 
 
 def test_unresolved_instance_is_skipped_with_a_note(engine):
     rows = breaker("b1")                                       # no header at all
-    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, engine=engine)
+    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, associations=False, engine=engine)
     assert len(v) == 0
     assert any("no schema profile matched" in note for note in v.attrs["validation"]["skipped_shapes"])
-    forced = cgmes_tools.validate_by_header(frame(rows), SCHEMA, rdf_map_scope=["EQ"], engine=engine)
+    forced = cgmes_tools.validate_by_header(frame(rows), SCHEMA, rdf_map_scope=["EQ"], associations=False,
+                                            engine=engine)
     assert len(forced) > 0
 
 
@@ -120,7 +121,7 @@ def test_references_against_the_other_loaded_instances(engine):
             + breaker("b1", *OK, ("Equipment.EquipmentContainer", "vl1")) + breaker("b2", *OK, ("Equipment.EquipmentContainer", "b1"))
             + [("vl1", "Type", "VoltageLevel", "ssh")] + breaker("b1", ("IdentifiedObject.mRID", "b1"), ("Switch.open", "true"),
                                                           instance="ssh"))
-    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, references=True, engine=engine)
+    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, engine=engine)
     assert set(zip(v["ID"], v["VIOLATION_TYPE"], v["VALUE"])) == {("b2", "rdfs:range", "b1")}
 
 
@@ -132,14 +133,14 @@ def test_references_name_the_schema_file(tmp_path):
     rows = [("h1", "keyword", "EQ", "eq")] + breaker("b1", *OK)
     for rdf_map, name in ((path, "schema.json"), (str(path), "schema.json"), (SCHEMA, "rdf_map")):
         for data in (rows, breaker("b1", *OK)):               # header, no header
-            v = cgmes_tools.validate_by_header(frame(data), rdf_map, references=True, engine="pandas")
+            v = cgmes_tools.validate_by_header(frame(data), rdf_map, engine="pandas")
             assert v.attrs["validation"]["references"] == [name]
 
 
 def test_severity_reaches_both_runs(engine):
     rows = [("h1", "keyword", "EQ", "eq")] + breaker("b1", ("IdentifiedObject.mRID", "b1"),
                                                      ("Equipment.EquipmentContainer", "ghost"))
-    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, references=True, engine=engine, severity="Warning")
+    v = cgmes_tools.validate_by_header(frame(rows), SCHEMA, engine=engine, severity="Warning")
     assert set(v["VIOLATION_TYPE"]) == {"xsd:minOccurs", "triplets:missing"} and set(v["SEVERITY"]) == {"Warning"}
     import inspect
     assert inspect.signature(cgmes_tools.validate_by_header).parameters["severity"].default == "Violation"
@@ -156,7 +157,7 @@ def test_data_scope_selects_sources_but_references_see_every_instance(engine):
         *SCHEMA["SSH"]["Breaker"]["parameters"], "Equipment.EquipmentContainer"]},
         "Equipment.EquipmentContainer": SCHEMA["EQ"]["Equipment.EquipmentContainer"],
         "VoltageLevel": SCHEMA["EQ"]["VoltageLevel"]}}
-    v = cgmes_tools.validate_by_header(frame(rows), schema, data_scope=["ssh"], references=True, engine=engine)
+    v = cgmes_tools.validate_by_header(frame(rows), schema, data_scope=["ssh"], engine=engine)
     assert v.empty
     assert v.attrs["validation"]["profiles"] == ["SSH"]
 
@@ -166,12 +167,12 @@ def test_schema_and_reference_runs_count_their_own_rules(engine):
     run and a reference run on the same profiles both count."""
     from triplets import validation
     data = frame([("h1", "keyword", "EQ", "eq")] + breaker("b1", *OK))
-    schema_run = validation.validate_schema(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine)
-    reference_run = validation.validate_schema_references(data, SCHEMA, ["eq"], ["EQ"], engine=engine)
-    both = validation.concat_violations([schema_run, reference_run])
+    schema_run = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine)
+    reference_run = validation.schema.validate_associations(data, SCHEMA, ["eq"], ["EQ"], engine=engine)
+    both = validation.report.concat_violations([schema_run, reference_run])
     assert both.attrs["validation"]["constraints"] == (schema_run.attrs["validation"]["constraints"]
                                                        + reference_run.attrs["validation"]["constraints"])
-    again = validation.concat_violations([schema_run, schema_run])
+    again = validation.report.concat_violations([schema_run, schema_run])
     assert again.attrs["validation"]["constraints"] == schema_run.attrs["validation"]["constraints"]
 
 
@@ -181,20 +182,21 @@ def test_by_header_frames_join_again(engine):
     from triplets import validation
     rows = ([("h1", "keyword", "EQ", "eq"), ("h2", "keyword", "SSH", "ssh")]
             + breaker("b1", ("Equipment.EquipmentContainer", "ghost")) + breaker("b2", instance="ssh"))
-    by_header = cgmes_tools.validate_by_header(frame(rows), SCHEMA, references=True, engine=engine)
+    by_header = cgmes_tools.validate_by_header(frame(rows), SCHEMA, engine=engine)
     meta = by_header.attrs["validation"]
     assert len(meta["rule_sets"]) == 4 and isinstance(meta["compiled_hash"], list)
-    assert validation.concat_violations([by_header]).attrs["validation"] == meta
-    schema_run = validation.validate_schema(frame(rows), SCHEMA, data_scope=["eq"], rdf_map_scope=["EQ"], engine=engine)
-    both = validation.concat_violations([by_header, schema_run]).attrs["validation"]
+    assert validation.report.concat_violations([by_header]).attrs["validation"] == meta
+    schema_run = validation.schema.validate_structure(frame(rows), SCHEMA, data_scope=["eq"], rdf_map_scope=["EQ"],
+                                                      engine=engine)
+    both = validation.report.concat_violations([by_header, schema_run]).attrs["validation"]
     assert (both["constraints"], both["rule_sets"]) == (meta["constraints"], meta["rule_sets"])
     assert both["profiles"] == meta["profiles"] == ["EQ", "SSH"]
     # no instance resolved: a frame without a run joins too
-    unresolved = cgmes_tools.validate_by_header(frame(breaker("b1")), SCHEMA, engine=engine)
-    again = validation.concat_violations([unresolved, by_header]).attrs["validation"]
+    unresolved = cgmes_tools.validate_by_header(frame(breaker("b1")), SCHEMA, associations=False, engine=engine)
+    again = validation.report.concat_violations([unresolved, by_header]).attrs["validation"]
     assert again["constraints"] == meta["constraints"] and again["started_at"] == meta["started_at"]
     assert any("no schema profile matched" in entry for entry in again["skipped_shapes"])
-    assert validation.concat_violations([unresolved]).attrs["validation"]["skipped_shapes"] \
+    assert validation.report.concat_violations([unresolved]).attrs["validation"]["skipped_shapes"] \
         == unresolved.attrs["validation"]["skipped_shapes"]
 
 
@@ -205,7 +207,7 @@ def test_duckdb_connection_with_configured_table():
     con.register("_src", frame([("h", "keyword", "EQ", "eq")] + breaker("b1")))
     con.execute("CREATE TABLE cim.grid AS SELECT * FROM _src")
     assert cgmes_tools.declared_profiles(con, SCHEMA) == {"eq": ["EQ"]}
-    v = cgmes_tools.validate_by_header(con, SCHEMA, engine="duckdb")
+    v = cgmes_tools.validate_by_header(con, SCHEMA, associations=False, engine="duckdb")
     assert profiles(v) == {("EQ",)}
 
 
@@ -225,7 +227,7 @@ def test_real_data_resolves_its_profile():
     for name in ENGINES:
         if name != "pandas":
             pytest.importorskip(name)
-        v = cgmes_tools.validate_by_header(data, schemas.ENTSOE_CGMES_3_0_0_552_ED1, engine=name)
+        v = cgmes_tools.validate_by_header(data, schemas.ENTSOE_CGMES_3_0_0_552_ED1, associations=False, engine=name)
         assert profiles(v) <= {("EQ",)} and v.attrs["validation"]["profiles"] == ["EQ"]
         results[name] = set(zip(v["ID"], v["KEY"].astype(str), v["VIOLATION_TYPE"]))
     assert results["pandas"] == results["polars"] == results["duckdb"]

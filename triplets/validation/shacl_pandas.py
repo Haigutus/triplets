@@ -908,7 +908,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     ----------
     data : triplet DataFrame (pandas/polars), arrow, or DuckDB connection
     compiled : CompiledShapes
-        From ``triplets.validation.compile`` — this engine executes the IR.
+        From ``triplets.validation.shacl.compile`` — this engine executes the IR.
     rdf_map : dict, optional
         Scoped export schema (``schema_scope.scoped_rdf_map``): typed literals for
         the sh:sparql graph and the IRI/literal decision for sh:nodeKind. Every

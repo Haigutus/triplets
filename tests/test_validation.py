@@ -55,7 +55,8 @@ def shape_file(tmp_path_factory):
 def test_typed_data_conforms(svedala_eq, shape_file):
     """With rdf_map, Conductor.length is xsd:float → datatype constraint passes."""
     from triplets.export_schema import schemas
-    violations = svedala_eq.shacl.validate_shacl(shape_file, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*",
+    violations = svedala_eq.validation.shacl.validate(shape_file, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1,
+                                                      rdf_map_scope="*",
                                            engine="reference", lexical=False)
     assert isinstance(violations, pandas.DataFrame)
     assert len(violations) == 0
@@ -63,15 +64,15 @@ def test_typed_data_conforms(svedala_eq, shape_file):
 
 def test_untyped_data_trips_datatype(svedala_eq, shape_file):
     """Without rdf_map, Conductor.length is a plain string → xsd:float violations."""
-    violations = svedala_eq.shacl.validate_shacl(shape_file, engine="reference", lexical=False)
+    violations = svedala_eq.validation.shacl.validate(shape_file, engine="reference", lexical=False)
     assert len(violations) > 0
     assert (violations["VIOLATION_TYPE"] == "sh:datatype").all()
 
 
 def test_violations_columns(svedala_eq, shape_file):
     from triplets.validation.shacl_report import VIOLATION_COLUMNS
-    violations = svedala_eq.shacl.validate_shacl(shape_file)
-    # canonical schema + the columns validate_shacl() stamps
+    violations = svedala_eq.validation.shacl.validate(shape_file)
+    # canonical schema + the columns shacl.validate() stamps
     assert list(violations.columns) == VIOLATION_COLUMNS + ["EXPECTED", "MESSAGE_SOURCE"]
     # focusNode stripped to bare UUID (no urn:uuid:)
     assert not violations["ID"].str.startswith("urn:uuid:").any()
@@ -80,9 +81,10 @@ def test_violations_columns(svedala_eq, shape_file):
 def test_scope_excludes_out_of_scope_instances(svedala_eq, shape_file):
     """Scoping to an instance without ACLineSegments yields no violations."""
     instance = str(svedala_eq["INSTANCE_ID"].astype(str).iloc[0])
-    in_scope = svedala_eq.shacl.validate_shacl(shape_file, engine="reference", data_scope=[instance])
+    in_scope = svedala_eq.validation.shacl.validate(shape_file, engine="reference", data_scope=[instance])
     assert len(in_scope) > 0  # the EQ instance has the ACLineSegments
-    out_scope = svedala_eq.shacl.validate_shacl(shape_file, engine="reference", data_scope=["00000000-0000-0000-0000-000000000000"])
+    out_scope = svedala_eq.validation.shacl.validate(shape_file, engine="reference",
+                                                     data_scope=["00000000-0000-0000-0000-000000000000"])
     assert len(out_scope) == 0
 
 
@@ -107,13 +109,13 @@ def test_pyshacl_scope_equals_prefiltered_and_loads_only_the_scope(shape_file, m
                         lambda rows, **kwargs: loaded.append(set(rows["INSTANCE_ID"])) or load_dataset(rows, **kwargs))
 
     key = ["ID", "KEY", "VALUE", "VIOLATION_TYPE", "SOURCE_SHAPE", "SEVERITY"]
-    scoped = triplets.validation.validate_shacl(data, shape_file, engine="pyshacl", data_scope=["a"])
-    prefiltered = triplets.validation.validate_shacl(frame[frame["INSTANCE_ID"] == "a"], shape_file, engine="pyshacl")
+    scoped = triplets.validation.shacl.validate(data, shape_file, engine="pyshacl", data_scope=["a"])
+    prefiltered = triplets.validation.shacl.validate(frame[frame["INSTANCE_ID"] == "a"], shape_file, engine="pyshacl")
     assert loaded == [{"a"}, {"a"}]
     assert list(scoped["ID"]) == ["x3"]
     assert scoped[key].sort_values(key).reset_index(drop=True).equals(
         prefiltered[key].sort_values(key).reset_index(drop=True))
-    assert len(triplets.validation.validate_shacl(frame, shape_file, engine="pyshacl")) > 0   # b's rows do trip
+    assert len(triplets.validation.shacl.validate(frame, shape_file, engine="pyshacl")) > 0   # b's rows do trip
 
 
 # ── lexical-form datatype deviation (documented divergence from pyshacl) ──────
@@ -133,7 +135,7 @@ def lexical_data():
 
 def test_lexical_two_levels(lexical_data, shape_file):
     """"abc" → sh:datatype Violation; "1" under xsd:float → triplets:lexicalForm Warning."""
-    violations = triplets.validation.validate_shacl(lexical_data, shape_file, engine="pandas")
+    violations = triplets.validation.shacl.validate(lexical_data, shape_file, engine="pandas")
     by_value = violations.set_index("VALUE")
     assert by_value.loc["abc", "VIOLATION_TYPE"] == "sh:datatype"
     assert by_value.loc["abc", "SEVERITY"] == "Violation"
@@ -143,9 +145,9 @@ def test_lexical_two_levels(lexical_data, shape_file):
 
 
 def test_lexical_supplements_pyshacl(lexical_data, shape_file):
-    """Default validate_shacl(): pyshacl report + lexical findings, no duplicate rows."""
+    """Default shacl.validate(): pyshacl report + lexical findings, no duplicate rows."""
     from triplets.export_schema import schemas
-    violations = triplets.validation.validate_shacl(lexical_data, shape_file,
+    violations = triplets.validation.shacl.validate(lexical_data, shape_file,
                                               rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*")
     # pyshacl accepts both "1" and "abc"... "abc"^^xsd:float is ill-typed → sh:datatype;
     # "1" passes pyshacl but the lexical check reports it as a Warning.
@@ -164,7 +166,7 @@ def test_lexical_false_drops_lexical_form(lexical_data, shape_file, engine):
     from triplets.export_schema import schemas
 
     def findings(**kwargs):
-        violations = triplets.validation.validate_shacl(lexical_data, shape_file, engine=engine,
+        violations = triplets.validation.shacl.validate(lexical_data, shape_file, engine=engine,
                                                         rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1,
                                                         rdf_map_scope="*", **kwargs)
         columns = ["ID", "KEY", "VALUE", "VIOLATION_TYPE", "SOURCE_SHAPE", "SEVERITY"]
@@ -196,13 +198,13 @@ def test_lexical_false_nested(lexical_data, tmp_path, engine):
         pytest.importorskip(engine)
     path = tmp_path / "nested.ttl"
     path.write_text(NESTED_DATATYPE_SHAPE)
-    violations = triplets.validation.validate_shacl(lexical_data, str(path), engine=engine, lexical=False)
+    violations = triplets.validation.shacl.validate(lexical_data, str(path), engine=engine, lexical=False)
     assert set(zip(violations["ID"], violations["VIOLATION_TYPE"])) == {("a3", "sh:and")}
 
 
 def test_lexical_polars_input(lexical_data, shape_file):
     polars = pytest.importorskip("polars")
-    violations = triplets.validation.validate_shacl(polars.from_pandas(lexical_data), shape_file,
+    violations = triplets.validation.shacl.validate(polars.from_pandas(lexical_data), shape_file,
                                               engine="pandas")
     assert (violations["VALUE"] == "1").any()
 
@@ -216,21 +218,22 @@ def test_real_cgmes_eq_shapes(svedala_eq):
     """Validate Svedala EQ against the real CGMES Equipment SHACL profile."""
     from triplets.export_schema import schemas
     from triplets.validation.shacl_report import VIOLATION_COLUMNS
-    violations = svedala_eq.shacl.validate_shacl(str(CGMES_EQ_SHACL), rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope="*")
+    violations = svedala_eq.validation.shacl.validate(str(CGMES_EQ_SHACL), rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1,
+                                                      rdf_map_scope="*")
     assert list(violations.columns) == [*VIOLATION_COLUMNS, "EXPECTED", "MESSAGE_SOURCE"]
 
 
 UNKNOWN_KEYWORD_CALLS = {
-    "validate_shacl": lambda data, shapes: triplets.validation.validate_shacl(data, shapes, scope=["i"]),
-    "validate_shacl engine option": lambda data, shapes: triplets.validation.validate_shacl(
+    "shacl.validate": lambda data, shapes: triplets.validation.shacl.validate(data, shapes, scope=["i"]),
+    "shacl.validate engine option": lambda data, shapes: triplets.validation.shacl.validate(
         data, shapes, engine="pandas", store="oxigraph"),
-    "validate_schema": lambda data, shapes: triplets.validation.validate_schema(data, SCHEMA, closed=True),
-    "validate_schema_references": lambda data, shapes: triplets.validation.validate_schema_references(
+    "schema.validate": lambda data, shapes: triplets.validation.schema.validate(data, SCHEMA, closed=True),
+    "schema.validate_associations": lambda data, shapes: triplets.validation.schema.validate_associations(
         data, SCHEMA, profiles=["EQ"]),
-    "enrich": lambda data, shapes: triplets.validation.enrich(data, data=data, context=True),
+    "report.enrich": lambda data, shapes: triplets.validation.report.enrich(data, data=data, context=True),
     "declared_profiles": lambda data, shapes: triplets.cgmes_tools.declared_profiles(data, SCHEMA, bogus=1),
     "validate_by_header": lambda data, shapes: triplets.cgmes_tools.validate_by_header(data, SCHEMA, scope=["i"]),
-    "accessor": lambda data, shapes: data.shacl.validate_shacl(shapes, scope=["i"]),
+    "accessor": lambda data, shapes: data.validation.shacl.validate(shapes, scope=["i"]),
 }
 SCHEMA = {"Breaker": {"type": "Class", "namespace": "http://iec.ch/TC57/CIM100#"}}
 
@@ -247,6 +250,11 @@ def test_unknown_keyword_raises(shape_file, call):
 CIM = "http://iec.ch/TC57/CIM100#"
 LINE = pandas.DataFrame({"ID": ["l", "l"], "KEY": ["Type", "Conductor.length"], "VALUE": ["ACLineSegment", "1"],
                          "INSTANCE_ID": ["i", "i"]})
+LINE_SCHEMA = {"EQ": {"ProfileMetadata": {"keyword": "EQ"},
+                      "ACLineSegment": {"type": "Class", "namespace": CIM, "inheritance": [CIM + "ACLineSegment"],
+                                        "parameters": ["Conductor.length"]},
+                      "Conductor.length": {"type": "Attribute", "multiplicity": "0..1", "xsd:minOccours": "0",
+                                           "xsd:maxOccours": "1", "xsd:type": "xsd:float"}}}
 
 
 def test_engine_options_follow_the_engine_signature(shape_file):
@@ -262,11 +270,11 @@ def test_engine_options_follow_the_engine_signature(shape_file):
         return shacl_pandas.validate(data, compiled, **kwargs)
 
     triplets.validation.register_engine("spy", SimpleNamespace(validate=validate))
-    triplets.validation.validate_shacl(LINE, shape_file, engine="spy", marker="m")
+    triplets.validation.shacl.validate(LINE, shape_file, engine="spy", marker="m")
     assert seen["marker"] == "m"
     assert not {"table", "schema", "table_name", "max_workers"} & set(seen)
     with pytest.raises(TypeError, match="'max_workers'"):
-        triplets.validation.validate_shacl(LINE, shape_file, engine="spy", max_workers=2)
+        triplets.validation.shacl.validate(LINE, shape_file, engine="spy", max_workers=2)
     with pytest.raises(TypeError, match="'marker'"):            # validate_by_header reaches the engine too
         triplets.cgmes_tools.validate_by_header(LINE, SCHEMA, engine="pandas", marker="m")
     with pytest.raises(TypeError, match="'store'"):             # checked before any run, none resolved here
@@ -277,14 +285,11 @@ def test_engine_options_follow_the_engine_signature(shape_file):
 def test_schema_validation_lexical_switch(engine):
     """lexical=False drops the triplets:lexicalForm Warning of the schema validations too."""
     pytest.importorskip(engine)
-    schema = {"EQ": {"ProfileMetadata": {"keyword": "EQ"},
-                     "ACLineSegment": {"type": "Class", "namespace": CIM, "inheritance": [CIM + "ACLineSegment"],
-                                       "parameters": ["Conductor.length"]},
-                     "Conductor.length": {"type": "Attribute", "multiplicity": "0..1", "xsd:minOccours": "0",
-                                          "xsd:maxOccours": "1", "xsd:type": "xsd:float"}}}
-    lexical = triplets.validation.validate_schema(LINE, schema, rdf_map_scope="EQ", engine=engine)
+    schema = LINE_SCHEMA
+    lexical = triplets.validation.schema.validate_structure(LINE, schema, rdf_map_scope="EQ", engine=engine)
     assert "triplets:lexicalForm" in set(lexical["VIOLATION_TYPE"])
-    plain = triplets.validation.validate_schema(LINE, schema, rdf_map_scope="EQ", engine=engine, lexical=False)
+    plain = triplets.validation.schema.validate_structure(LINE, schema, rdf_map_scope="EQ", engine=engine,
+                                                          lexical=False)
     assert "triplets:lexicalForm" not in set(plain["VIOLATION_TYPE"])
 
 
@@ -296,10 +301,10 @@ def test_duckdb_relation_reaches_the_engine_and_enrich(shape_file, engine):
     connection = duckdb.connect()
     connection.register("rows", LINE)
     connection.execute("CREATE SCHEMA s; CREATE TABLE s.t AS SELECT * FROM rows")
-    violations = triplets.validation.validate_shacl(connection, shape_file, engine=engine, schema="s",
+    violations = triplets.validation.shacl.validate(connection, shape_file, engine=engine, schema="s",
                                                     table_name="t", lexical=False)
     assert ("l", "sh:minCount") in set(zip(violations["ID"], violations["VIOLATION_TYPE"]))
-    enriched = triplets.validation.enrich(violations, data=connection, schema="s", table_name="t")
+    enriched = triplets.validation.report.enrich(violations, data=connection, schema="s", table_name="t")
     assert set(enriched["OBJECT_TYPE"]) == {"ACLineSegment"}
 
 
@@ -307,3 +312,61 @@ def test_rdf_parser_get_qname_shim():
     from triplets import rdf_parser
     with pytest.warns(DeprecationWarning):
         assert rdf_parser._get_qname("http://x#", "a") == "{http://x#}a"
+
+
+ACCESSOR_NAMESPACES = {"shacl": "data", "schema": "data", "report": "violations"}   # module → its object parameter
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
+def test_accessor_mirrors_the_module_paths(shape_file, flavor):
+    """data.validation.<module>.<function> is triplets.validation.<module>.<function> with
+    the data (frame or connection) as its first argument: every public function whose first
+    parameter is that object, and no other. A connection is never a violations frame."""
+    import inspect
+    data = LINE
+    if flavor == "polars":
+        data = pytest.importorskip("polars").from_pandas(LINE)
+    elif flavor == "duckdb":
+        data = pytest.importorskip("duckdb").connect()
+        data.register("_rows", LINE)
+        data.execute("CREATE TABLE triplets AS SELECT * FROM _rows")
+    for module_name, first in ACCESSOR_NAMESPACES.items():
+        if flavor == "duckdb" and first == "violations":
+            assert not hasattr(data.validation, module_name)
+            continue
+        module, namespace = getattr(triplets.validation, module_name), getattr(data.validation, module_name)
+        assert type(namespace).__name__ == f"Validation{module_name.title()}Accessor"
+        for name in module.__all__:
+            function = getattr(module, name)
+            method = inspect.isfunction(function) and next(iter(inspect.signature(function).parameters)) == first
+            assert hasattr(namespace, name) == method, name
+            assert not method or getattr(namespace, name).__wrapped__ is function
+    for path, call in {"shacl.validate": lambda target, *args: target(*args, shape_file, engine="pandas"),
+                       "schema.validate": lambda target, *args: target(*args, LINE_SCHEMA, rdf_map_scope="EQ"),
+                       "schema.validate_structure": lambda target, *args: target(*args, LINE_SCHEMA,
+                                                                                  rdf_map_scope="EQ"),
+                       "schema.validate_associations": lambda target, *args: target(*args, LINE_SCHEMA,
+                                                                                     rdf_map_scope="EQ")}.items():
+        module_name, name = path.split(".")
+        through_accessor = call(getattr(getattr(data.validation, module_name), name))
+        pandas.testing.assert_frame_equal(through_accessor,
+                                          call(getattr(getattr(triplets.validation, module_name), name), data))
+    violations = data.validation.shacl.validate(shape_file, engine="pandas")
+    assert len(violations) and violations.validation.report.has_violation()
+    pandas.testing.assert_frame_equal(violations.validation.report.enrich(data=data),
+                                      triplets.validation.report.enrich(violations, data=data))
+
+
+def test_flat_names_are_gone():
+    """Validation lives in the shacl / schema / report submodules only — no flat
+    names on the package, no df.shacl namespace."""
+    polars = pytest.importorskip("polars")
+    duckdb = pytest.importorskip("duckdb")
+    for name in ("validate_shacl", "validate_schema", "validate_schema_references", "compile", "compile_schema",
+                 "compile_references", "CompiledShapes", "enrich", "locate_violations", "export_to_sarif",
+                 "export_to_shacl_report", "violations_to_csv", "violations_to_excel", "concat_violations",
+                 "has_violation", "VIOLATION_COLUMNS", "ENRICHMENT_COLUMNS", "LOCATION_COLUMNS", "VALIDATION_FAILURE"):
+        assert not hasattr(triplets.validation, name), name
+    for target in (pandas.DataFrame, polars.DataFrame, duckdb.DuckDBPyConnection):
+        assert not hasattr(target, "shacl")
+        assert hasattr(target, "validation")

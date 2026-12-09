@@ -45,8 +45,8 @@ _TARGETS = 3   # distinct TARGET texts a [context_message] line shows
 _LINK_BREAKERS = set("[]\\")
 
 
-def export_to_sarif(violations, data=None, shapes=None, rdf_map=None, group=True,
-                    sources=None, path=None, export_to_memory=False, *, source_root=None, data_scope=None):
+def to_sarif(violations, data=None, shapes=None, rdf_map=None, group=True,
+             sources=None, path=None, export_to_memory=False, *, source_root=None, data_scope=None):
     """Violations frame(s) → SARIF 2.1.0 log.
 
     Parameters
@@ -132,7 +132,7 @@ def build_sarif(violations, group=True, sources=None, source_root=None):
     location columns the frame lacks, see locations.locate_missing).
     *source_root*:
     absolute file names under it are written relative to it (see
-    export_to_sarif)."""
+    to_sarif)."""
     check_source_root(source_root)
     frames = _frames(violations)
     if not isinstance(violations, pandas.DataFrame):
@@ -262,7 +262,7 @@ def _shape_name(shape, anonymous=()):
       (``AllowedClasses-property-1f0c9a2e``) — shapes of one local name in several
       namespaces are several rules;
     - a shape without an IRI: its stable name from the run metadata (*anonymous*,
-      ``validation._anonymous_shapes``)."""
+      ``_core._anonymous_shapes``)."""
     if shape.startswith(SCHEMA_SHAPE_STARTS):
         scope, _, name = shape.removeprefix(SCHEMA_SHAPES).partition("#")
         return ":".join((*sorted(filter(None, scope.split(":"))), name))

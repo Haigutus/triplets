@@ -353,12 +353,12 @@ def test_shacl_sparql_delegation_via_oxigraph(no_qlever, svedala):
     assert triplets.sparql.get_engine("auto")[0] == "oxigraph"
     graph = shape_graph('SELECT $this ?value WHERE { $this $PATH ?value . '
                         'FILTER (str(?value) = "no-such-name") }')
-    violations = triplets.validation.validate_shacl(svedala, graph, engine="pandas")
+    violations = triplets.validation.shacl.validate(svedala, graph, engine="pandas")
     assert len(violations.loc[violations["VIOLATION_TYPE"] == "sh:sparql"]) == 0
 
 
 def test_shacl_sparql_scoped_validation_uses_single_graph(no_qlever, svedala, monkeypatch):
-    """validate_shacl with a one-instance data_scope hands sh:sparql a frame
+    """shacl.validate with a one-instance data_scope hands sh:sparql a frame
     filtered to that instance — its store is a single-graph store, queried
     with that instance's graph (no union copy)."""
     pytest.importorskip("pyshacl")
@@ -372,7 +372,7 @@ def test_shacl_sparql_scoped_validation_uses_single_graph(no_qlever, svedala, mo
     monkeypatch.setattr(sparql_oxigraph, "_store_for",
                         lambda *args, **kwargs: seen.append(store_for(*args, **kwargs)) or seen[-1])
     graph = shape_graph("SELECT $this ?value WHERE { $this $PATH ?value }")
-    violations = triplets.validation.validate_shacl(svedala, graph, engine="pandas", data_scope=[instance])
+    violations = triplets.validation.shacl.validate(svedala, graph, engine="pandas", data_scope=[instance])
     assert (violations["VIOLATION_TYPE"] == "sh:sparql").sum() > 0
     assert seen and all(default_graph == [NamedNode(absolute_id(instance))] for _store, default_graph in seen)
 
@@ -382,12 +382,12 @@ def test_shacl_sparql_positive_violations_parity(no_qlever, svedala):
     pytest.importorskip("pyshacl")
     graph = shape_graph("SELECT $this ?value WHERE { $this $PATH ?value }")
 
-    via_oxigraph = triplets.validation.validate_shacl(svedala, graph, engine="pandas")
+    via_oxigraph = triplets.validation.shacl.validate(svedala, graph, engine="pandas")
     import triplets.sparql as sparql_registry
     saved = sparql_registry._REGISTRY.auto
     sparql_registry._REGISTRY.auto = ["rdflib"]
     try:
-        via_rdflib = triplets.validation.validate_shacl(svedala, graph, engine="pandas")
+        via_rdflib = triplets.validation.shacl.validate(svedala, graph, engine="pandas")
     finally:
         sparql_registry._REGISTRY.auto = saved
 
@@ -433,9 +433,9 @@ def test_benchmark_shacl_sparql_backend(benchmark, svedala, monkeypatch, sparql_
     rdflib = pytest.importorskip("rdflib")
     graph = rdflib.Graph()
     graph.parse(data=SPARQL_HEAVY_SHAPE, format="turtle")
-    compiled = triplets.validation.compile(graph)
+    compiled = triplets.validation.shacl.compile(graph)
     benchmark.extra_info.update({"sparql_engine": sparql_engine})
-    benchmark(lambda: triplets.validation.validate_shacl(svedala, compiled, engine="pandas"))
+    benchmark(lambda: triplets.validation.shacl.validate(svedala, compiled, engine="pandas"))
 
 
 def test_invalid_constraint_query_reported_not_fixed(no_qlever, svedala):
@@ -447,7 +447,7 @@ def test_invalid_constraint_query_reported_not_fixed(no_qlever, svedala):
     pytest.importorskip("pyshacl")
     graph = shape_graph('SELECT $this ?value WHERE { $this $PATH ?value . '
                         'FILTER (str(?value) = "no-such-name") } GROUP BY $this')
-    violations = triplets.validation.validate_shacl(svedala, graph, engine="pandas")
+    violations = triplets.validation.shacl.validate(svedala, graph, engine="pandas")
     flags = violations[violations["VIOLATION_TYPE"] == "triplets:invalidSparql"]
     assert len(flags) == 1                                       # flagged once, not per fanout
     assert flags["SEVERITY"].iloc[0] == "Warning"
@@ -495,14 +495,14 @@ def test_shacl_sparql_threads_match_sequential(svedala, monkeypatch, sparql_engi
     rdflib = pytest.importorskip("rdflib")
     graph = rdflib.Graph()
     graph.parse(data=THREADED_SHAPES, format="turtle")
-    compiled = triplets.validation.compile(graph)
-    sequential = triplets.validation.validate_shacl(svedala, compiled, engine="pandas")
+    compiled = triplets.validation.shacl.compile(graph)
+    sequential = triplets.validation.shacl.validate(svedala, compiled, engine="pandas")
 
     threads = set()
     run_one = shacl_pandas._sparql
     monkeypatch.setattr(shacl_pandas, "_sparql", lambda context, rule: (
         threads.add(threading.current_thread() is threading.main_thread()), run_one(context, rule))[1])
-    parallel = triplets.validation.validate_shacl(svedala, compiled, engine="pandas", max_workers=4)
+    parallel = triplets.validation.shacl.validate(svedala, compiled, engine="pandas", max_workers=4)
 
     assert threads == {True, False}                   # first query alone, the rest on the pool
     key = list(sequential.columns)

@@ -14,6 +14,7 @@ from importlib.util import find_spec
 from ..iri import CIM_NS
 from .._header import without_metadata
 from .._rdflib_loader import load_dataset
+from ._core import _table_ref
 from .context import _scoped
 from .shacl_ir import _mark_switched_off
 from .shacl_report import VALIDATION_FAILURE, VIOLATION_COLUMNS, report_to_violations
@@ -33,7 +34,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
     ----------
     data : triplet DataFrame (pandas/polars), arrow, or DuckDB connection
     compiled : CompiledShapes
-        From ``triplets.validation.compile`` — this engine uses the shapes graph.
+        From ``triplets.validation.shacl.compile`` — this engine uses the shapes graph.
     rdf_map : dict, optional
         Scoped export schema (``schema_scope.scoped_rdf_map``) — xsd-typed
         literals and class IRIs in the data graph, and the exact reading of an
@@ -72,7 +73,6 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
 
     from pyshacl import validate as pyshacl_validate
 
-    from . import _table_ref
     # filter before the export — data outside the scope and the objects the parsers
     # add to every file are never loaded
     data = without_metadata(_scoped(data, data_scope, _table_ref(data, **kwargs)))
@@ -99,7 +99,7 @@ def _not_validated(failure):
     query it does not accept, or any other cause it reports that way) — a
     ``triplets:validationFailure`` Violation without a focus node. pyshacl stops at the
     first such shape and names none, so the row has no SOURCE_SHAPE and pyshacl
-    reports nothing else; ``validate_shacl`` lists the stop in ``skipped_shapes``."""
+    reports nothing else; ``shacl.validate`` lists the stop in ``skipped_shapes``."""
     reason = " ".join(str(getattr(failure, "message", failure)).split())
     logger.error("pyshacl stopped the validation: %s", reason)
     message = f"pyshacl stopped the validation — {reason} Nothing was evaluated: no data finding, the run is partial."

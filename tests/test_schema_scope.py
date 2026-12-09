@@ -106,13 +106,13 @@ def test_metadata_only_scope_selects_no_entries():
         require_entries(scoped_rdf_map(SCHEMA | {"ProfileNamespaceMap": {"cim": CIM}}, ["SC"])[0][SCOPE_KEY], ["SC"])
 
 
-def test_validate_shacl_rdflib_loads_custom_datatype():
+def test_shacl_validate_rdflib_loads_custom_datatype():
     """Root-only ProfileNamespaceMap on a sectioned schema: the scoped map the pyshacl engine
     loads expands cim:ActivePower, and the literal carries it."""
     pytest.importorskip("pyshacl")
     import pandas
     import rdflib
-    from triplets.validation import validate_shacl
+    from triplets import validation
     shapes = rdflib.Graph().parse(format="turtle", data=f"""
         @prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <{CIM}> .
         @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -125,7 +125,8 @@ def test_validate_shacl_rdflib_loads_custom_datatype():
                      "SvPowerFlow.p": {**POWER, "namespace": CIM}}}
     data = pandas.DataFrame([("f", "Type", "SvPowerFlow", "i"), ("f", "SvPowerFlow.p", "1.5", "i")],
                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    report = validate_shacl(data, shapes, rdf_map=schema, rdf_map_scope="SV", engine="pyshacl", lexical=False)
+    report = validation.shacl.validate(data, shapes, rdf_map=schema, rdf_map_scope="SV", engine="pyshacl",
+                                       lexical=False)
     assert report[["VIOLATION_TYPE", "EXPECTED"]].values.tolist() == [["sh:datatype", "a xsd:float value"]]
 
 

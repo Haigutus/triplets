@@ -47,12 +47,12 @@ def shapes():
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=SHAPE, format="turtle")
-    return triplets.validation.compile(graph)
+    return triplets.validation.shacl.compile(graph)
 
 
 @pytest.fixture()
 def violations(shapes):
-    return triplets.validation.validate_shacl(DATA, shapes, engine="pandas")
+    return triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
 
 
 def test_enrich_all_sources(violations, shapes):
@@ -87,7 +87,7 @@ def test_enrich_sources_optional(violations):
 
 
 def test_enrich_after_validate(shapes):
-    violations = triplets.validation.validate_shacl(DATA, shapes, engine="pandas", rdf_map=RDF_MAP, rdf_map_scope="*")
+    violations = triplets.validation.shacl.validate(DATA, shapes, engine="pandas", rdf_map=RDF_MAP, rdf_map_scope="*")
     assert "TARGET" not in violations.columns                # what was found comes from enrich
     result = enrich(violations, data=DATA, shapes=shapes, rdf_map=RDF_MAP)   # the run's profiles from attrs
     assert set(ENRICHMENT_COLUMNS) <= set(result.columns)
@@ -100,7 +100,7 @@ def test_pyshacl_engine_enrichment_degrades_gracefully(shapes):
     """pyshacl SOURCE_SHAPE joins on the same shape IRIs; anonymous property
     shapes fall back to null shape columns — never an error."""
     pytest.importorskip("pyshacl")
-    violations = enrich(triplets.validation.validate_shacl(DATA, shapes, engine="pyshacl"), data=DATA, shapes=shapes)
+    violations = enrich(triplets.validation.shacl.validate(DATA, shapes, engine="pyshacl"), data=DATA, shapes=shapes)
     assert set(ENRICHMENT_COLUMNS) <= set(violations.columns)
     assert (violations["OBJECT_TYPE"] == "ACLineSegment").any()
 
@@ -179,7 +179,8 @@ def test_enrich_data_scope_reads_what_the_run_saw(flavor):
     data = pandas.DataFrame([("x1", "Type", "VoltageLevel", "i1"), ("b1", "Type", "Breaker", "i2"),
                              ("b1", "Equipment.EquipmentContainer", "x1", "i2")],
                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    violations = triplets.validation.validate_schema_references(data, schema, ["i2"], ["EQ"], [], engine="pandas")   # no targets
+    violations = triplets.validation.schema.validate_associations(data, schema, ["i2"], ["EQ"], [],
+                                                                  engine="pandas")   # no targets
     assert violations["VIOLATION_TYPE"].tolist() == ["triplets:missing"]
     if flavor == "polars":
         data = pytest.importorskip("polars").from_pandas(data)
@@ -197,7 +198,8 @@ def test_enrich_data_scope_reads_what_the_run_saw(flavor):
 
     # the SARIF export enriches the same way: with the run's scope the finding is
     # not linked to x1, which the run did not see
-    sarif = lambda **scope: violations.shacl.to_sarif(data=data, group=False, export_to_memory=True, **scope).read()
+    sarif = lambda **scope: violations.validation.report.to_sarif(data=data, group=False, export_to_memory=True,
+                                                                  **scope).read()
     assert b"referenced object x1 not found in the data" in sarif(data_scope=["i2"])
     assert b"referenced object x1 found" in sarif()
 
@@ -205,10 +207,10 @@ def test_enrich_data_scope_reads_what_the_run_saw(flavor):
 def test_concat_violations_merges_run_metadata(shapes):
     """Two runs of the same shapes: rows concatenated, the run window spans both,
     shape counts once, data sources united."""
-    from triplets.validation import concat_violations
+    from triplets.validation.report import concat_violations
     other = DATA.assign(INSTANCE_ID="g2", ID=DATA["ID"].str.replace("1111", "9999"))
-    first = triplets.validation.validate_shacl(DATA, shapes, engine="pandas")
-    second = triplets.validation.validate_shacl(other.assign(VALUE=other["VALUE"].replace(
+    first = triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
+    second = triplets.validation.shacl.validate(other.assign(VALUE=other["VALUE"].replace(
         "20220615T2230Z_Svedala_EQ.xml", "other.xml")), shapes, engine="pandas")
     both = concat_violations([first, second])
     meta = both.attrs["validation"]
@@ -245,6 +247,6 @@ cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:Id
                              ("b1", "Type", "Breaker", "ssh"), ("b1", "IdentifiedObject.name", "A", "ssh"),
                              ("b1", "IdentifiedObject.name", "B", "ssh"), ("b1", "IdentifiedObject.name", None, "ssh")],
                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    violations = triplets.validation.validate_shacl(data, rdflib.Graph().parse(data=shapes, format="turtle"),
+    violations = triplets.validation.shacl.validate(data, rdflib.Graph().parse(data=shapes, format="turtle"),
                                                     engine=engine)
     assert enrich(violations, data=data)["TARGET"].tolist() == ["found 2 values: 'A', 'B'"]

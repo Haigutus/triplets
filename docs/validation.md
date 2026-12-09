@@ -9,13 +9,27 @@ any RDF loaded as triplets, CIM or not. Every input has a scope named after it:
 | Input | Scope | Values |
 |-------|-------|--------|
 | `data` | `data_scope` | INSTANCE_IDs — rows outside the scope are not loaded, so references into unscoped instances count as absent; None = every instance, `[]` = none |
-| `rdf_map` | `rdf_map_scope` | the export schema's profiles: section keys (`"EQ"`) and/or the IRIs a profile declares (keyword / versionIRI / profileVersionIRI / conformsTo), mixed, in any sequence; `"*"` = every section; None = the rdf_map's root entries (an unsectioned, hand-made schema — a sectioned bundle has none). An unknown identifier, one several profiles share, and an empty scope raise `ValueError`: no entries at all for `validate_shacl`, no Class entries for the schema validations. `rdf_map_scope` without an `rdf_map` raises too |
+| `rdf_map` | `rdf_map_scope` | the export schema's profiles: section keys (`"EQ"`) and/or the IRIs a profile declares (keyword / versionIRI / profileVersionIRI / conformsTo), mixed, in any sequence; `"*"` = every section; None = the rdf_map's root entries (an unsectioned, hand-made schema — a sectioned bundle has none). An unknown identifier, one several profiles share, and an empty scope raise `ValueError`: no entries at all for `shacl.validate`, no Class entries for the schema validations. `rdf_map_scope` without an `rdf_map` raises too |
 
 | Function | Checks | Runs |
 |----------|--------|------|
-| `validate_shacl(data, shapes, rdf_map, data_scope, rdf_map_scope, lexical=True, inheritance=False, deactivated_shapes=None, abort_on_first=False)` | SHACL shapes; the scoped profiles give typed literals, the `sh:nodeKind` decision, the value space of `sh:lessThan` / `sh:lessThanOrEquals` operands and, with `inheritance=True`, class inheritance | once over the scoped data |
-| `validate_schema(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False, severity="Violation")` | cardinality, datatypes and enumerations of the scoped profiles (merged); `report_undefined_keys` also reports keys no scoped profile defines for the object's class | per instance in `data_scope` — cardinality never counts another instance's rows |
-| `validate_schema_references(data, rdf_map, data_scope, rdf_map_scope, target_data_scope, target_rdf_map_scope=(), report_missing_targets=True, inheritance=True, severity="Violation")` — `target_data_scope=None` = every instance | the reference type of each association of the source profiles (merged, or a union of several): valid classes from the source and target profiles, referenced objects from the source and target instances | per source instance; findings on source objects only |
+| `shacl.validate(data, shapes, rdf_map, data_scope, rdf_map_scope, lexical=True, inheritance=False, deactivated_shapes=None, abort_on_first=False)` | SHACL shapes; the scoped profiles give typed literals, the `sh:nodeKind` decision, the value space of `sh:lessThan` / `sh:lessThanOrEquals` operands and, with `inheritance=True`, class inheritance | once over the scoped data |
+| `schema.validate(data, rdf_map, data_scope, rdf_map_scope, structure=True, associations=True, severity="Violation")` | `validate_structure` and `validate_associations` of the same instances and profiles, joined; associations need the referenced instances loaded too — for one profile on its own pass `associations=False` | as the two below |
+| `schema.validate_structure(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False, severity="Violation")` | cardinality, datatypes and enumerations of the scoped profiles (merged); `report_undefined_keys` also reports keys no scoped profile defines for the object's class | per instance in `data_scope` — cardinality never counts another instance's rows |
+| `schema.validate_associations(data, rdf_map, data_scope, rdf_map_scope, target_data_scope, target_rdf_map_scope=(), report_missing_targets=True, inheritance=True, severity="Violation")` — `target_data_scope=None` = every instance | the reference type of each association of the source profiles (merged, or a union of several): valid classes from the source and target profiles, referenced objects from the source and target instances | per source instance; findings on source objects only |
+
+The functions live in three submodules of `triplets.validation`: `shacl`
+(`validate`, `compile`, `CompiledShapes`), `schema` (`validate`, `validate_structure`,
+`validate_associations`, `compile`, `compile_associations`, `schema_name`) and `report`
+(`enrich`, `locate`, `to_sarif`, `to_shacl_report`, `to_csv`, `to_excel`,
+`concat_violations`, `has_violation` and the column lists). The `validation` accessor of
+pandas and polars DataFrames and DuckDB connections mirrors the paths for every function
+whose first argument is the object it is called on — the data for `shacl` and `schema`,
+the violations frame for `report` (so a DuckDB connection has no `report`):
+`data.validation.shacl.validate(shapes)` is
+`triplets.validation.shacl.validate(data, shapes)`, and
+`violations.validation.report.to_sarif(path=...)` is
+`triplets.validation.report.to_sarif(violations, path=...)`.
 
 Keywords a validation does not read itself go to the functions it calls:
 `table` / `schema` / `table_name` (the relation of DuckDB data), the chosen
@@ -24,11 +38,11 @@ engine's own options (the named parameters of its `validate`: e.g.
 the schema validations, `lexical`. Each is checked against those signatures
 before the run, so a keyword no receiver takes raises `TypeError` and one a
 receiver adds is accepted with no other change (`triplets._keywords.forwards`).
-`enrich`, `declared_profiles` and `validate_by_header` raise the same way.
+`report.enrich`, `declared_profiles` and `validate_by_header` raise the same way.
 
 The CIM header logic lives outside the core, in `triplets.cgmes_tools`:
 `declared_profiles(data, rdf_map)` maps each instance to the profiles its
-header declares, and `validate_by_header(data, rdf_map, references=False)`
+header declares, and `validate_by_header(data, rdf_map, structure=True, associations=True)`
 validates each instance against them (see *CIM helpers* below).
 
 ### Merged schema (`schema_scope.scoped_rdf_map`)
@@ -43,15 +57,15 @@ Operation and ShortCircuit as published. Same-named entries combine:
   `multiplicity` follows.
 - Attribute `xsd:type`: when the profiles differ (a definition without a type
   counts) the intended type is unknown — the key is left untyped and logged as
-  an error. `validate_schema` does not check its datatype. Under
-  `validate_shacl` its literals stay plain: pyshacl then reports an
+  an error. `schema.validate_structure` does not check its datatype. Under
+  `shacl.validate` its literals stay plain: pyshacl then reports an
   `sh:datatype` shape on such a key for every value, while the vectorized
   engines' lexical check judges the text. The types compare expanded by the
   merged prefixes: `xsd:float` and `http://www.w3.org/2001/XMLSchema#float` agree.
 - Enumeration `values`: union.
 
 An `xsd:type` outside the XSD namespace (`cim:ActivePower`) is checked by
-`validate_schema` as its base type: the `xsd:type` of the schema's own entry
+`schema.validate_structure` as its base type: the `xsd:type` of the schema's own entry
 for that datatype (named by the Attribute's `dataType`, else the IRI's local
 name — the `CIMDatatype` entry a bundle carries). Without one it is listed in
 `skipped_shapes` (`SvPowerFlow.p: datatype cim:ActivePower has no xsd base
@@ -78,10 +92,10 @@ for 1–2 keys (NC).
 
 ### Class inheritance (`schema_scope.class_ancestors`)
 
-`validate_shacl` matches the exact `rdf:type` by default (`inheritance=False`):
+`shacl.validate` matches the exact `rdf:type` by default (`inheritance=False`):
 plain SHACL reads `rdfs:subClassOf` from the data graph, CIM files carry none,
 and the ENTSO-E shapes list concrete classes. `inheritance=True` widens
-`sh:targetClass` and `sh:class` through the schema; `validate_schema_references`
+`sh:targetClass` and `sh:class` through the schema; `schema.validate_associations`
 has its own `inheritance=True` default for the range check. The map is one per
 run, built from all profiles in `rdf_map_scope`:
 
@@ -143,7 +157,7 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   with `sh:select`; `$shapesGraph` / `$currentShape` are not bound). Shapes
   reached solely through a `sh:target` without `sh:select` (a
   `sh:SPARQLTargetType` instance, a JavaScript or other custom target) are
-  invisible to polars/pandas/duckdb — `compile()` logs a warning naming them;
+  invisible to polars/pandas/duckdb — `shacl.compile()` logs a warning naming them;
   use `engine="pyshacl"` for full spec coverage. `sh:rule` (SPARQLRule
   inference) is never applied by the vectorized engines; pyshacl applies it
   (`advanced=True`), so shapes with rules diverge by design — both land in
@@ -206,7 +220,7 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   operand's space comes from the first source that answers: the shape (a
   `sh:datatype` on the same property shape types the path side), the schema
   (the KEY's `xsd:type` in the scoped `rdf_map`; a non-XSD type by its XSD base
-  type, as `validate_schema` checks it; a type that does not resolve, such as an
+  type, as `schema.validate_structure` checks it; a type that does not resolve, such as an
   unbound prefix, counts as no type), the other operand. Two operands without a
   type compare as numbers: without an `rdf_map` that is every pair whose
   property shape has no `sh:datatype`. Operands typed in no value space, such
@@ -477,10 +491,10 @@ together with the SPARQL engines' loaded state, and
 see [sparql.md](sparql.md).
 
 ```python
-compiled = triplets.validation.compile(["equipment.ttl", "topology.ttl"])
-triplets.validation.validate_shacl(data_a, compiled)
-triplets.validation.validate_shacl(data_b, compiled)   # shapes parsed once, plans reused
-triplets.validation.validate_shacl(data_b, compiled, deactivated_shapes=["http://example.org/OptionalShape"])
+compiled = triplets.validation.shacl.compile(["equipment.ttl", "topology.ttl"])
+triplets.validation.shacl.validate(data_a, compiled)
+triplets.validation.shacl.validate(data_b, compiled)   # shapes parsed once, plans reused
+triplets.validation.shacl.validate(data_b, compiled, deactivated_shapes=["http://example.org/OptionalShape"])
 ```
 
 ## Engine Contract
@@ -492,7 +506,7 @@ validate(data, compiled: CompiledShapes, rdf_map=None, data_scope=None, ancestor
 ```
 
 `rdf_map` is the scoped, merged schema (`scoped_rdf_map`), `ancestors` the
-`class_ancestors` map (None = exact `rdf:type`). `validate_shacl` hands the
+`class_ancestors` map (None = exact `rdf:type`). `shacl.validate` hands the
 engines `compiled.active(...)`, the rule set with the switched-off shapes
 already removed; an engine called directly with the full compile validates
 them too.
@@ -564,7 +578,7 @@ reported for it. The `sh:datatype` of a property shape, also one reached through
 The vectorized engines check both levels inline. pyshacl gets the pandas
 datatype check as a supplement (duplicates dropped on
 `[ID, KEY, VALUE, VIOLATION_TYPE, SOURCE_SHAPE, SEVERITY]`).
-`validate_shacl(..., lexical=False)` skips the `triplets:lexicalForm` level on
+`shacl.validate(..., lexical=False)` skips the `triplets:lexicalForm` level on
 every engine and pyshacl's supplement; values
 outside the lexical space stay `sh:datatype` violations on the vectorized engines.
 Parity tests treat `triplets:lexicalForm` rows as documented extras: engines
@@ -616,10 +630,10 @@ SHACL report writes `sh:value` / `sh:focusNode` by them:
   a subject in the data is the node. `reference` on the other rows.
 
 Violations DataFrames export like any other DataFrame (`export_to_csv`, Excel, ...),
-as a standard `sh:ValidationReport` (`violations.shacl.to_shacl_report(...)` — the
+as a standard `sh:ValidationReport` (`violations.validation.report.to_shacl_report(...)` — the
 exact inverse of the pyshacl report mapping in `shacl_report.py`) or as SARIF 2.1.0
-(`violations.shacl.to_sarif(...)`, see below). Source positions come from one shared
-pass — `violations.shacl.locate(sources=...)` stamps `LOCATION_COLUMNS` onto the frame;
+(`violations.validation.report.to_sarif(...)`, see below). Source positions come from one shared
+pass — `violations.validation.report.locate(sources=...)` stamps `LOCATION_COLUMNS` onto the frame;
 both exports run it automatically when given `sources=` and stamp only what the frame
 lacks: the three `SOURCE_*` columns, when all are on the frame, are kept as they are. The
 SARIF export also locates the `TARGET_*` columns whenever the frame has a `TARGET_ID` and
@@ -666,17 +680,17 @@ one — and the result is the same however the runs are grouped:
 
 | key | meaning |
 |-----|---------|
-| `started_at` / `generated_at` / `duration_seconds` | validation start/end (UTC, Zulu form) and wall-clock duration of the run — `validate_shacl` excludes the shapes compilation (cache-independent); the schema validations include `compile_schema` / `compile_references` |
+| `started_at` / `generated_at` / `duration_seconds` | validation start/end (UTC, Zulu form) and wall-clock duration of the run — `shacl.validate` excludes the shapes compilation (cache-independent); the schema validations include `schema.compile` / `schema.compile_associations` |
 | `engine` | the engine that produced the report |
 | `creator` | tool + version |
 | `source` | data file names (from the data's Distribution `label` meta rows; a file read from a zip is `<zip file name>/<label>`) |
-| `references` | the shape file names given to the run, sorted, each name once (`[]` for a Graph; a compile is cached per content and names); the schema validations: the `rdf_map` file name, `"rdf_map"` for a dict (`triplets.validation.schema_name(rdf_map)`) |
+| `references` | the shape file names given to the run, sorted, each name once (`[]` for a Graph; a compile is cached per content and names); the schema validations: the `rdf_map` file name, `"rdf_map"` for a dict (`triplets.validation.schema.schema_name(rdf_map)`) |
 | `compiled_hash` | the shape files' content hash (`CompiledShapes.hash`, the same with any `deactivated_shapes`); a schema compile: the schema content, profiles and options — the same under any file name |
 | `deactivated_shapes` | the shape ids the run switched off, sorted (`[]` = every shape ran); the run's rule set is `compiled_hash` + `deactivated_shapes` — `concat_violations` counts shapes and constraints once per rule set |
 | `node_shapes` / `constraints` | count of NodeShapes not switched off / distinct constraints of the run's rule set (IR rows that differ only in lineage count once) |
 | `profiles` | the section keys the run used, a list (None = root entries, or no rdf_map) |
-| `inheritance` | whether class inheritance was applied — `validate_shacl`: an rdf_map scope with classes and `inheritance=True`; `validate_schema_references`: the `inheritance` flag |
-| `skipped_shapes` | what THIS run did not evaluate as written: keys whose datatype differs between the merged profiles (every engine); shapes reached only through a `sh:target` without `sh:select`, `sh:rule` shapes (not applied), inexpressible `sh:path` forms (a listed property shape's sibling constraints on the same NodeShape may still have run), range constraints whose bound is in no value space, the blank-node `sh:nodeKind` kinds, node-level value constraints on a focus of unknown term kind or below a property shape's `sh:node`, logical operators over a member the IR cannot express and `sh:node` rows whose target has nothing left but skipped parts; malformed shapes (the compile's load checks), each with the reason — for `engine="pyshacl"` (spec-complete) only the malformed shapes' entries and the operator / `sh:node` rows dropped over them; a shape switched off takes its entries along; association ranges no given profile defines (`validate_schema_references`) |
+| `inheritance` | whether class inheritance was applied — `shacl.validate`: an rdf_map scope with classes and `inheritance=True`; `schema.validate_associations`: the `inheritance` flag |
+| `skipped_shapes` | what THIS run did not evaluate as written: keys whose datatype differs between the merged profiles (every engine); shapes reached only through a `sh:target` without `sh:select`, `sh:rule` shapes (not applied), inexpressible `sh:path` forms (a listed property shape's sibling constraints on the same NodeShape may still have run), range constraints whose bound is in no value space, the blank-node `sh:nodeKind` kinds, node-level value constraints on a focus of unknown term kind or below a property shape's `sh:node`, logical operators over a member the IR cannot express and `sh:node` rows whose target has nothing left but skipped parts; malformed shapes (the compile's load checks), each with the reason — for `engine="pyshacl"` (spec-complete) only the malformed shapes' entries and the operator / `sh:node` rows dropped over them; a shape switched off takes its entries along; association ranges no given profile defines (`schema.validate_associations`) |
 | `aborted` | True when `abort_on_first` met a Violation; the report may then be partial |
 | `relaxed_constraints` | checks the profile merge loosened: cardinality relaxed, enumeration values united (every engine) |
 | `skipped_components` | constraint components the engine neither vectorizes nor delegates, and the terms the IR keeps as unimplemented rows (`sh:qualifiedValueShape`, …) |
@@ -733,7 +747,7 @@ semantics), but every message entry is column-driven — drop a column
 enrichment itself is opt-in.
 
 The SHACL report additionally **embeds the violated shapes' defining triples**
-(CBD, stamped by `validate_shacl()` into the run metadata as `source_shapes`), so `sh:sourceShape` is
+(CBD, stamped by `shacl.validate()` into the run metadata as `source_shapes`), so `sh:sourceShape` is
 never an empty blank node — the `sh:in` list and every other constraint
 parameter are machine-recoverable from the report alone. SARIF carries the
 located line as the native `region.snippet.text`. All of this happens in the
@@ -777,25 +791,35 @@ SHACL report node still gets `prov:generatedAtTime` (export time) and
 `dcterms:creator` — a standard report always says when and by what it was
 written.
 
-## Schema validation (`validate_schema` / `validate_schema_references`)
+## Schema validation (`schema.validate` / `validate_structure` / `validate_associations`)
 
 Validate data directly against the export schema (rdf_map) — no SHACL shapes
 needed, no rdflib on this path:
 
 ```python
 rdf_map = schemas.ENTSOE_CGMES_3_0_0_552_ED2
-violations = triplets.validation.validate_schema(data, rdf_map, rdf_map_scope=["EQ", "OP", "SC"])
-violations = data.shacl.validate_schema(rdf_map, data_scope=[eq_id], rdf_map_scope="EQ",
-                                        engine="duckdb", report_undefined_keys=True)
-references = triplets.validation.validate_schema_references(
+violations = triplets.validation.schema.validate_structure(data, rdf_map, rdf_map_scope=["EQ", "OP", "SC"])
+violations = data.validation.schema.validate_structure(rdf_map, data_scope=[eq_id], rdf_map_scope="EQ",
+                                                       engine="duckdb", report_undefined_keys=True)
+violations = triplets.validation.schema.validate(       # both checks: the SSH with its EQ loaded
     data, rdf_map, [ssh_id], ["SSH"], target_data_scope=[eq_id], target_rdf_map_scope=["EQ"])
-references = triplets.validation.validate_schema_references(   # every loaded instance, source and target
+references = triplets.validation.schema.validate_associations(
+    data, rdf_map, [ssh_id], ["SSH"], target_data_scope=[eq_id], target_rdf_map_scope=["EQ"])
+references = triplets.validation.schema.validate_associations(   # every loaded instance, source and target
     data, rdf_map, rdf_map_scope=["SSH"], target_rdf_map_scope=["EQ"])
-compiled = triplets.validation.compile_schema(rdf_map, ["EQ", "OP", "SC"])     # cached
-compiled = triplets.validation.compile_references(rdf_map, ["SSH"], ["EQ"])
+compiled = triplets.validation.schema.compile(rdf_map, ["EQ", "OP", "SC"])     # cached
+compiled = triplets.validation.schema.compile_associations(rdf_map, ["SSH"], ["EQ"])
 ```
 
-**`validate_schema`: per instance, against the merged scoped profiles.**
+**`schema.validate`** runs `validate_structure` and `validate_associations` with
+the same `data_scope` and `rdf_map_scope` and joins them with `concat_violations`;
+`structure=False` / `associations=False` skips one, and each keyword goes to the
+validator that takes it. Structure needs only the instance itself; associations
+are meaningful only when the referenced instances are loaded too (the EQ of an
+SSH), so a single profile on its own gets `associations=False` or
+`validate_structure`.
+
+**`schema.validate_structure`: per instance, against the merged scoped profiles.**
 Every instance in `data_scope` is validated on its own (None = every
 instance). This is why the run is per instance: every CGMES 3.0 profile
 serializes `IdentifiedObject.mRID` 1..1 — a union frame carries duplicate mRID
@@ -808,7 +832,7 @@ membership from `values`, and with `report_undefined_keys=True` keys an object
 carries that no scoped profile defines for its class (`schema:domainIncludes`).
 Class rules never widen to subclasses.
 
-**`validate_schema_references`: reference types against target instances and
+**`schema.validate_associations`: reference types against target instances and
 profiles.** Each source instance's associations (the source profiles, merged)
 are checked with the referenced objects looked up in that instance and the
 `target_data_scope` instances. A reference conforms when ANY type of its
@@ -858,17 +882,18 @@ The only code that reads instance headers, built on the generic calls:
 from triplets import cgmes_tools
 
 cgmes_tools.declared_profiles(data, rdf_map)        # {INSTANCE_ID: ["EQ"], ...}
-violations = cgmes_tools.validate_by_header(data, rdf_map, references=True)
+violations = cgmes_tools.validate_by_header(data, rdf_map)                      # a full model
+violations = cgmes_tools.validate_by_header(data, rdf_map, associations=False)  # one profile
 ```
 
 `declared_profiles` matches the header's profile-identity fields
 (`Model.messageType`, `keyword`, `Model.profile`, `conformsTo`) against the
 schema profiles' declared identity, with the legacy CGMES 2.4.15 profile-URL
 substrings as fallback; an identifier several profiles share matches none.
-`validate_by_header` runs `validate_schema` for each group of instances
-declaring the same profiles (merged), with `references=True` also
-`validate_schema_references` against every loaded instance and its declared
-profiles, and joins the runs with `concat_violations`. `data_scope=` selects
+`validate_by_header` runs `schema.validate` for each group of instances
+declaring the same profiles (merged) — structure and, against every loaded
+instance and its declared profiles, associations (`structure=` / `associations=`
+switch each off) — and joins the runs with `concat_violations`. `data_scope=` selects
 the validated instances; references still resolve in every loaded instance.
 An instance whose header matches no profile is skipped and named in
 `skipped_shapes`; `rdf_map_scope=` overrides the declared profiles for
@@ -889,11 +914,11 @@ loading, so data outside the scope is never exported or parsed:
 ## Call Sequence
 
 ```
-data.shacl.validate_shacl(shapes, rdf_map=..., rdf_map_scope=["EQ"])
+data.validation.shacl.validate(shapes, rdf_map=..., rdf_map_scope=["EQ"])
 |
-'-> validation.validate_shacl(data, shapes, engine="auto", lexical=True)
+'-> validation.shacl.validate(data, shapes, engine="auto", lexical=True)
     |
-    |-> compile(shapes)                        # cached by content hash + file names
+    |-> shacl.compile(shapes)                  # cached by content hash + file names
     |   '-> _load_shapes -> parse_ir           # rdflib parses ONCE
     |
     |-> scoped_rdf_map(rdf_map, rdf_map_scope) # the merged schema of the run
@@ -909,11 +934,11 @@ data.shacl.validate_shacl(shapes, rdf_map=..., rdf_map_scope=["EQ"])
     |-> + shacl_pandas datatype/lexical supplement   # ONLY for engine="pyshacl", lexical=True
     '-> EXPECTED / MESSAGE_SOURCE, run metadata
 
-validation.validate_schema(data, rdf_map, data_scope, rdf_map_scope)
-|-> compile_schema(rdf_map, rdf_map_scope)     # merged, cached
+validation.schema.validate_structure(data, rdf_map, data_scope, rdf_map_scope)
+|-> schema.compile(rdf_map, rdf_map_scope)     # merged, cached
 '-> one engine pass per instance (data_scope=[instance]), PROFILE = the scoped section keys
 
-enrich(violations, data=, shapes=, rdf_map=, rdf_map_scope=, data_scope=)  # TARGET + context columns, a separate call
+report.enrich(violations, data=, shapes=, rdf_map=, rdf_map_scope=, data_scope=)  # TARGET + context columns, a separate call
 ```
 
 ## File Layout
@@ -922,9 +947,13 @@ enrich(violations, data=, shapes=, rdf_map=, rdf_map_scope=, data_scope=)  # TAR
 triplets/
 |-- _rdflib_loader.py        # shared with sparql: load_dataset()
 '-- validation/
-    |-- __init__.py          # validate_shacl / validate_schema / validate_schema_references, engine registry
+    |-- __init__.py          # register_engine / get_engine, the shacl / schema / report submodules
+    |-- shacl.py             # validate, compile, CompiledShapes
+    |-- schema.py            # validate, validate_associations, compile, compile_associations
+    |-- report.py            # enrich, locate, to_sarif / to_shacl_report / to_csv / to_excel, concat_violations
+    |-- _core.py             # engine registry, engine pass, presentation and run metadata
     |-- schema_scope.py      # rdf_map_scope: profile resolution, merged schema, class_ancestors
-    |-- schema_ir.py         # export schema -> CompiledShapes (compile_schema, compile_references)
+    |-- schema_ir.py         # export schema -> CompiledShapes (compile, compile_associations)
     |-- shacl_ir.py          # shapes -> CompiledShapes (IR compiler, content-hash cache)
     |-- shacl_pyshacl.py     # reference engine: data + compiled.graph -> report
     |-- shacl_pandas.py      # compiled-IR executor (full registry; eager, debugging)
@@ -948,42 +977,42 @@ data = pandas.read_RDF(["grid.zip"])
 # validate against a shapes file (format auto-detected by extension) — empty = conforms;
 # the scoped profiles type the literals (and, with inheritance=True, give the class inheritance)
 rdf_map = schemas.ENTSOE_CGMES_3_0_0_552_ED1
-violations = data.shacl.validate_shacl("shapes.ttl", rdf_map=rdf_map, rdf_map_scope=["EQ"])
+violations = data.validation.shacl.validate("shapes.ttl", rdf_map=rdf_map, rdf_map_scope=["EQ"])
 
 # compile once, validate many
-compiled = triplets.validation.compile(["equipment.ttl", "topology.ttl"])
-violations = data.shacl.validate_shacl(compiled)
+compiled = triplets.validation.shacl.compile(["equipment.ttl", "topology.ttl"])
+violations = data.validation.shacl.validate(compiled)
 
 # one compiled base, shapes switched off per run (the NC validation aggregates):
 # each set is filtered from the same compile and cached on it
-base = triplets.validation.compile(base_shape_files)
-violations = data.shacl.validate_shacl(base, deactivated_shapes=aggregate_off)
+base = triplets.validation.shacl.compile(base_shape_files)
+violations = data.validation.shacl.validate(base, deactivated_shapes=aggregate_off)
 
 # data_scope filters to the named graphs (validated instances) — out-of-scope
 # data is not loaded; include dependency instances for cross-instance references
 one_instance = str(data["INSTANCE_ID"].astype(str).iloc[0])
-violations = data.shacl.validate_shacl("shapes.ttl", data_scope=[one_instance])
+violations = data.validation.shacl.validate("shapes.ttl", data_scope=[one_instance])
 
 # engines: auto is polars -> pandas -> pyshacl; works on any input flavor
-data.shacl.validate_shacl("shapes.ttl", engine="pyshacl")      # or "polars" / "pandas" / "duckdb"
-triplets.validation.validate_shacl(con, "shapes.ttl")          # DuckDB connection
-violations = data.shacl.validate_shacl("shapes.ttl", lexical=False)   # no triplets:lexicalForm Warnings (pyshacl: the pure report)
+data.validation.shacl.validate("shapes.ttl", engine="pyshacl")      # or "polars" / "pandas" / "duckdb"
+triplets.validation.shacl.validate(con, "shapes.ttl")          # DuckDB connection
+violations = data.validation.shacl.validate("shapes.ttl", lexical=False)   # no triplets:lexicalForm Warnings (pyshacl: the pure report)
 
 # pyshacl on the oxigraph engine's cached store (identical results; opt in
 # when the store is already loaded for SPARQL — Memory is faster otherwise)
-data.shacl.validate_shacl("shapes.ttl", engine="pyshacl", store="oxigraph")
+data.validation.shacl.validate("shapes.ttl", engine="pyshacl", store="oxigraph")
 
 # the context pass, a separate call — TARGET (what was found), instance/file,
 # object type/name, shape sh:name/sh:description and schema definition columns
-violations = violations.shacl.enrich(data=data, shapes=compiled, rdf_map=rdf_map, rdf_map_scope=["EQ"])
+violations = violations.validation.report.enrich(data=data, shapes=compiled, rdf_map=rdf_map, rdf_map_scope=["EQ"])
 
 # SARIF 2.1.0 for GitHub / SonarQube / any SARIF viewer
-violations.shacl.to_sarif(path="report.sarif")
+violations.validation.report.to_sarif(path="report.sarif")
 # located lines; absolute file names under the repository directory are
 # written relative to it: artifactLocation.uri "models/grid.xml"
 repository = "/srv/checkout/grid-models"
-violations.shacl.to_sarif(path="report.sarif", sources=[f"{repository}/models/grid.xml"],
-                          source_root=repository)
+violations.validation.report.to_sarif(path="report.sarif", sources=[f"{repository}/models/grid.xml"],
+                                      source_root=repository)
 
 # standard sh:ValidationReport for SHACL tooling (format from path suffix,
 # or format=); sources= adds an "[context_location] file line N" message per
@@ -991,8 +1020,8 @@ violations.shacl.to_sarif(path="report.sarif", sources=[f"{repository}/models/gr
 # everywhere); the dcterms metadata (timestamp, creator, data/shape file
 # names) comes from violations.attrs — stamped by the validation, overridable
 # with report_source=/report_references=
-violations.shacl.to_shacl_report(path="report.ttl", sources=["grid.zip"])
-violations.shacl.to_shacl_report(path="report.xml")  # RDF/XML via .xml
+violations.validation.report.to_shacl_report(path="report.ttl", sources=["grid.zip"])
+violations.validation.report.to_shacl_report(path="report.xml")  # RDF/XML via .xml
 # sh:resultPath is the violated shape's own sh:path (a sequence, inverse or
 # alternative path as its blank node, embedded with the shape); without it
 # rdf_map= expands the KEY to its profile namespace
@@ -1001,18 +1030,18 @@ violations.shacl.to_shacl_report(path="report.xml")  # RDF/XML via .xml
 # export_to_nquads writes; report_to_violations(graph, rdf_map=rdf_map) reads
 # them back as the VALUEs they were (without rdf_map it guesses: an http IRI
 # with a "#" loses its namespace)
-violations.shacl.to_shacl_report(path="report.ttl", rdf_map=rdf_map)
+violations.validation.report.to_shacl_report(path="report.ttl", rdf_map=rdf_map)
 
 # tabular exports with the same metadata: CSV writes a report_meta.csv
 # sidecar, Excel a second "metadata" sheet
-violations.shacl.to_csv(path="report.csv")
-violations.shacl.to_excel(path="report.xlsx")
+violations.validation.report.to_csv(path="report.csv")
+violations.validation.report.to_excel(path="report.xlsx")
 
 # the location pass standalone — LOCATION_COLUMNS (SOURCE_* for the finding, TARGET_*
 # for the referenced object of an enriched reference finding), reused by both report
 # exports; SOURCE_URI / TARGET_URI are the source names as given (a file in a zip:
 # <zip file name>/<member name>)
-violations = violations.shacl.locate(sources=["grid.zip"])
+violations = violations.validation.report.locate(sources=["grid.zip"])
 ```
 
 pyshacl pass-through options (`inference`, `advanced`, `store`) are forwarded
@@ -1029,7 +1058,7 @@ exports with source locations — `uv run examples/shacl_reports.py`).
 
 ## Context enrichment (`validation/context.py`)
 
-`enrich(violations, data=, shapes=, rdf_map=, rdf_map_scope=, data_scope=)` —
+`report.enrich(violations, data=, shapes=, rdf_map=, rdf_map_scope=, data_scope=)` —
 a separate call after any validation — appends `ENRICHMENT_COLUMNS` to the
 report. Every source is optional; absent sources leave their columns null, so
 the output schema is stable. A cell the frame already fills is kept and only
@@ -1054,8 +1083,8 @@ parse, so a re-parsed graph cannot be matched.
 
 ## SARIF 2.1.0 export (`validation/sarif.py`)
 
-`triplets.validation.export_to_sarif(violations, ...)` /
-`violations.shacl.to_sarif(...)` — a spec-valid SARIF 2.1.0 log for GitHub,
+`triplets.validation.report.to_sarif(violations, ...)` /
+`violations.validation.report.to_sarif(...)` — a spec-valid SARIF 2.1.0 log for GitHub,
 SonarQube or any SARIF viewer. Passing `data=`/`shapes=`/`rdf_map=` runs the
 enrichment pass first (an enriched frame keeps its filled cells and gets the
 empty ones filled).
@@ -1072,7 +1101,7 @@ empty ones filled).
   schema shape (`urn:triplets:schema…`), else `shacl` — so is a frame that
   mixes both, which is exported as one SHACL run.
 - **A schema run and a SHACL run in one file**: pass the frames as a list,
-  `triplets.validation.export_to_sarif([schema_violations, shacl_violations], ...)`
+  `triplets.validation.report.to_sarif([schema_violations, shacl_violations], ...)`
   (also `build_sarif`). The log has one run per frame, in order, each with its
   own tool name, rules and run metadata; the other arguments apply to every
   frame. Runs of one language would share a tool name, which GitHub code
@@ -1111,7 +1140,7 @@ empty ones filled).
   object name). Passing `sources=` (the original CIM/XML files — paths,
   zips or file-likes; an open file handle is read from its start by every
   pass, a stream that cannot be rewound serves one pass and the next one
-  logs a warning for it) runs the shared `locate_violations` pass
+  logs a warning for it) runs the shared `report.locate` pass
   (`validation/locations.py`) and adds a fully bounded
   whole-line `physicalLocation.region` (`startLine` == `endLine`)
   on the violated property element's line (or the object
@@ -1119,7 +1148,7 @@ empty ones filled).
   order) — what GitHub code scanning needs to annotate lines. One
   grep-style pass per file; the parse/validate hot paths are untouched.
   The pass stamps only what the frame lacks: the three `SOURCE_*` columns
-  already on the frame (from `violations.shacl.locate(sources=...)`) are
+  already on the frame (from `violations.validation.report.locate(sources=...)`) are
   kept, and so are the `TARGET_*` columns once a referenced object is
   located. The sources are read when the `SOURCE_*` columns are missing, or
   when the frame has a `TARGET_ID` and no located referenced object.
@@ -1139,7 +1168,7 @@ empty ones filled).
     against the repository root), the SHACL report's `[context_location]`
     message — and `TARGET_URI`, the `artifactLocation.uri` of a SARIF related
     location. It makes no difference whether `sources=` locates the frame in
-    the export or `violations.shacl.locate(sources=...)` did before;
+    the export or `violations.validation.report.locate(sources=...)` did before;
   - the `INSTANCE_LABEL` fallback location (SARIF);
   - the run metadata's `source` — SARIF run `properties` and whole-file
     fallback locations, SHACL `dcterms:source`;

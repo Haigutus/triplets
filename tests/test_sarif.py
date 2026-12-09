@@ -12,7 +12,8 @@ import pytest
 pytest.importorskip("rdflib")
 
 import triplets
-from triplets.validation.sarif import build_sarif, export_to_sarif
+from triplets.validation.report import to_sarif
+from triplets.validation.sarif import build_sarif
 
 SHAPE = """
 @prefix sh: <http://www.w3.org/ns/shacl#> .
@@ -42,14 +43,14 @@ def shapes():
     import rdflib
     graph = rdflib.Graph()
     graph.parse(data=SHAPE, format="turtle")
-    return triplets.validation.compile(graph)
+    return triplets.validation.shacl.compile(graph)
 
 
 @pytest.fixture(scope="module")
 def violations(shapes):
     data = frame()
-    violations = triplets.validation.validate_shacl(data, shapes, engine="pandas")   # 8 name + 8 length violations
-    return triplets.validation.enrich(violations, data=data, shapes=shapes)
+    violations = triplets.validation.shacl.validate(data, shapes, engine="pandas")   # 8 name + 8 length violations
+    return triplets.validation.report.enrich(violations, data=data, shapes=shapes)
 
 
 def test_document_skeleton(violations):
@@ -83,8 +84,8 @@ def test_grouped_default(violations):
 
 def test_small_group_lists_all(shapes):
     data = frame(count=2)
-    violations = triplets.validation.enrich(triplets.validation.validate_shacl(data, shapes, engine="pandas"),
-                                            data=data, shapes=shapes)
+    violations = triplets.validation.report.enrich(triplets.validation.shacl.validate(data, shapes, engine="pandas"),
+                                                   data=data, shapes=shapes)
     result = build_sarif(violations)["runs"][0]["results"][0]
     assert result["occurrenceCount"] == 2
     assert len(result["locations"]) == 2
@@ -195,25 +196,25 @@ def test_message_fallback_generated():
 
 def test_export_paths_and_memory(violations, tmp_path):
     target = tmp_path / "out.sarif"
-    export_to_sarif(violations, path=target)
+    to_sarif(violations, path=target)
     on_disk = json.loads(target.read_text(encoding="utf-8"))
 
-    buffer = export_to_sarif(violations, export_to_memory=True)
+    buffer = to_sarif(violations, export_to_memory=True)
     assert isinstance(buffer, io.BytesIO) and buffer.name == "report.sarif"
     assert json.loads(buffer.read().decode("utf-8")) == on_disk
 
-    as_str = export_to_sarif(violations, path=str(tmp_path / "out2.sarif"))
+    as_str = to_sarif(violations, path=str(tmp_path / "out2.sarif"))
     assert Path(as_str).exists()
 
 
 def test_exporter_runs_enrichment(shapes):
-    """Passing the sources to export_to_sarif enriches internally."""
+    """Passing the sources to to_sarif enriches internally."""
     data = frame(count=2)
-    violations = triplets.validation.validate_shacl(data, shapes, engine="pandas")   # no context
+    violations = triplets.validation.shacl.validate(data, shapes, engine="pandas")   # no context
     document = build_sarif(violations)
     assert "logicalLocations" in json.dumps(document)    # works without enrichment too
 
-    buffer = export_to_sarif(violations, data=data, shapes=shapes, export_to_memory=True)
+    buffer = to_sarif(violations, data=data, shapes=shapes, export_to_memory=True)
     document = json.loads(buffer.read().decode("utf-8"))
     rule = document["runs"][0]["tool"]["driver"]["rules"][0]
     assert rule["shortDescription"]["text"] == "SHACL Line completeness (2×)"
@@ -222,9 +223,9 @@ def test_exporter_runs_enrichment(shapes):
 
 
 def test_accessor(violations):
-    buffer = violations.shacl.to_sarif(export_to_memory=True)
+    buffer = violations.validation.report.to_sarif(export_to_memory=True)
     assert json.loads(buffer.read().decode("utf-8"))["version"] == "2.1.0"
-    enriched = violations.shacl.enrich()
+    enriched = violations.validation.report.enrich()
     assert "OBJECT_NAME" in enriched.columns
 
 
@@ -287,7 +288,7 @@ def _schema_violations():
                                        "parameters": ["IdentifiedObject.name"]},
                      "IdentifiedObject.name": {"type": "Attribute", "xsd:minOccours": "1", "xsd:maxOccours": "1",
                                                "xsd:type": "xsd:string"}}}
-    return triplets.validation.validate_schema(frame(1), schema, rdf_map_scope="EQ", engine="pandas")
+    return triplets.validation.schema.validate_structure(frame(1), schema, rdf_map_scope="EQ", engine="pandas")
 
 
 def test_one_log_for_a_schema_run_and_a_shacl_run(violations, tmp_path):
@@ -307,7 +308,7 @@ def test_one_log_for_a_schema_run_and_a_shacl_run(violations, tmp_path):
         for result in run["results"]:
             assert run["tool"]["driver"]["rules"][result["ruleIndex"]]["id"] == result["ruleId"]
 
-    path = export_to_sarif([schema_violations, violations], data=frame(), path=tmp_path / "both.sarif")
+    path = to_sarif([schema_violations, violations], data=frame(), path=tmp_path / "both.sarif")
     written = json.loads(Path(path).read_text(encoding="utf-8"))
     assert [run["tool"]["driver"]["name"] for run in written["runs"]] == ["triplets-rdfs", "triplets-shacl"]
     uris = {location["physicalLocation"]["artifactLocation"]["uri"]
@@ -323,8 +324,8 @@ def test_frames_of_one_language_are_joined_first(violations):
         with pytest.raises(ValueError, match="(shacl|rdfs).*concat_violations"):
             build_sarif(frames)
     with pytest.raises(ValueError, match="rdfs"):
-        export_to_sarif([schema_violations, schema_violations], export_to_memory=True)
-    joined = triplets.validation.concat_violations([schema_violations, schema_violations])
+        to_sarif([schema_violations, schema_violations], export_to_memory=True)
+    joined = triplets.validation.report.concat_violations([schema_violations, schema_violations])
     assert [run["tool"]["driver"]["name"] for run in build_sarif((joined, violations))["runs"]] \
         == ["triplets-rdfs", "triplets-shacl"]
     assert build_sarif([])["runs"] == []
@@ -397,8 +398,8 @@ def test_regions_from_sources(shapes, tmp_path):
     xml = tmp_path / "grid EQ.xml"
     xml.write_text(XML, encoding="utf-8")
     data = pandas.read_RDF([str(xml)])
-    violations = triplets.validation.enrich(triplets.validation.validate_shacl(data, shapes, engine="pandas"),
-                                            data=data, shapes=shapes)
+    violations = triplets.validation.report.enrich(triplets.validation.shacl.validate(data, shapes, engine="pandas"),
+                                                   data=data, shapes=shapes)
 
     run = build_sarif(violations, group=False, sources=[str(xml)])["runs"][0]
     regions = {(result["properties"]["id"], result["properties"]["key"]):
@@ -426,8 +427,8 @@ cim:ShortName a sh:NodeShape ; sh:targetClass cim:ACLineSegment ;
     xml = tmp_path / "grid.xml"
     xml.write_text(XML, encoding="utf-8")
     data = pandas.read_RDF([str(xml)])
-    violations = triplets.validation.enrich(triplets.validation.validate_shacl(data, graph, engine="pandas"),
-                                            data=data, shapes=graph)
+    violations = triplets.validation.report.enrich(triplets.validation.shacl.validate(data, graph, engine="pandas"),
+                                                   data=data, shapes=graph)
 
     run = build_sarif(violations, sources=[str(xml)])["runs"][0]
     region = run["results"][0]["locations"][0]["physicalLocation"]["region"]
@@ -445,8 +446,8 @@ def test_regions_schema_and_github_shape(shapes, tmp_path):
     xml = tmp_path / "grid.xml"
     xml.write_text(XML, encoding="utf-8")
     data = pandas.read_RDF([str(xml)])
-    violations = triplets.validation.enrich(triplets.validation.validate_shacl(data, shapes, engine="pandas"),
-                                            data=data, shapes=shapes)
+    violations = triplets.validation.report.enrich(triplets.validation.shacl.validate(data, shapes, engine="pandas"),
+                                                   data=data, shapes=shapes)
     jsonschema.validate(build_sarif(violations, sources=[str(xml)]), schema)
     jsonschema.validate(build_sarif(violations, group=False, sources=[str(xml)]), schema)
 
@@ -454,8 +455,8 @@ def test_regions_schema_and_github_shape(shapes, tmp_path):
 def test_sources_absent_ids_fall_back(shapes):
     """IDs not found in the sources keep the enrichment-label location."""
     data = frame(count=2)
-    violations = triplets.validation.enrich(triplets.validation.validate_shacl(data, shapes, engine="pandas"),
-                                            data=data, shapes=shapes)
+    violations = triplets.validation.report.enrich(triplets.validation.shacl.validate(data, shapes, engine="pandas"),
+                                                   data=data, shapes=shapes)
     run = build_sarif(violations, sources=[])["runs"][0]           # nothing locatable
     location = run["results"][0]["locations"][0]
     assert location["physicalLocation"]["artifactLocation"]["uri"] == "Svedala%20EQ.xml"
@@ -546,8 +547,9 @@ def test_tags_equal_after_csv_and_excel_round_trip():
     pytest.importorskip("openpyxl")
     violations = bare([["EQ", "OP"], ["OP", "SC"], None])
     tags = lambda frame: build_sarif(frame)["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["tags"]
-    for read_back in (pandas.read_csv(violations.shacl.to_csv(export_to_memory=True)[0]),
-                      pandas.read_excel(violations.shacl.to_excel(export_to_memory=True), sheet_name="violations")):
+    for read_back in (pandas.read_csv(violations.validation.report.to_csv(export_to_memory=True)[0]),
+                      pandas.read_excel(violations.validation.report.to_excel(export_to_memory=True),
+                                        sheet_name="violations")):
         assert read_back["PROFILE"].tolist()[:2] == ["EQ, OP", "OP, SC"]
         assert tags(read_back) == tags(violations) == ["shacl", "sh:minCount", "EQ", "OP", "SC"]
 
@@ -567,7 +569,7 @@ def parsed_run(root, parse_path):
     (root / "models" / "grid.xml").write_text(XML, encoding="utf-8")
     (root / "shapes" / "shapes.ttl").write_text(SHAPE, encoding="utf-8")
     data = pandas.read_RDF([parse_path])
-    return data, data.shacl.validate_shacl(str(root / "shapes" / "shapes.ttl"), engine="pandas")
+    return data, data.validation.shacl.validate(str(root / "shapes" / "shapes.ttl"), engine="pandas")
 
 
 @pytest.mark.parametrize("group", [True, False])
@@ -579,16 +581,17 @@ def test_source_root_end_to_end(tmp_path, group):
     root = tmp_path / "repo"
     model = str(root / "models" / "grid.xml")
     data, violations = parsed_run(root, model)
-    enriched = violations.shacl.enrich(data=data)
+    enriched = violations.validation.report.enrich(data=data)
     assert violations.attrs["validation"]["source"] == [model]
     assert set(enriched["INSTANCE_LABEL"]) == {model}
 
     documents = {
         "sources": build_sarif(enriched, group=group, sources=[model], source_root=root),
-        "located": build_sarif(enriched.shacl.locate(sources=[model]), group=group, source_root=root),
+        "located": build_sarif(enriched.validation.report.locate(sources=[model]), group=group, source_root=root),
         "label": build_sarif(enriched, group=group, source_root=root),
-        "accessor": json.loads(violations.shacl.to_sarif(data=data, group=group, sources=[model], source_root=root,
-                                                         export_to_memory=True).read()),
+        "accessor": json.loads(violations.validation.report.to_sarif(data=data, group=group, sources=[model],
+                                                                     source_root=root,
+                                                                     export_to_memory=True).read()),
     }
     for flow, document in documents.items():
         assert file_names(document) == {"models/grid.xml"}, flow
@@ -609,12 +612,13 @@ def test_source_root_relative_parse_path(tmp_path, monkeypatch, caplog):
     (root / "work").mkdir(parents=True)
     monkeypatch.chdir(root / "work")
     data, violations = parsed_run(root, "../models/grid.xml")
-    enriched = violations.shacl.enrich(data=data)
+    enriched = violations.validation.report.enrich(data=data)
 
     with caplog.at_level("WARNING", logger="triplets.validation.locations"):
         documents = [build_sarif(enriched, sources=["../models/grid.xml"], source_root=source_root)
                      for source_root in (root, "..")]
-        documents.append(build_sarif(enriched.shacl.locate(sources=["../models/grid.xml"]), source_root=root))
+        documents.append(build_sarif(enriched.validation.report.locate(sources=["../models/grid.xml"]),
+                                     source_root=root))
         documents.append(build_sarif(enriched, source_root=root))
     for document in documents:
         assert file_names(document) == {"../models/grid.xml"}
@@ -626,13 +630,13 @@ def test_source_root_outside_names_one_warning(tmp_path, caplog):
     warning per export names it once, the same text from both exporters."""
     model = str(tmp_path / "repo" / "models" / "grid.xml")
     data, violations = parsed_run(tmp_path / "repo", model)
-    enriched = violations.shacl.enrich(data=data)
+    enriched = violations.validation.report.enrich(data=data)
     root = tmp_path / "elsewhere"
     root.mkdir()
 
     with caplog.at_level("WARNING", logger="triplets.validation.locations"):
         document = build_sarif(enriched, sources=[model], source_root=root)
-        enriched.shacl.to_shacl_report(sources=[model], source_root=root, export_to_memory=True)
+        enriched.validation.report.to_shacl_report(sources=[model], source_root=root, export_to_memory=True)
     assert file_names(document) == {model}
     assert [record.getMessage() for record in caplog.records] \
         == [f"1 file name(s) outside source_root {root} keep their names: {model}"] * 2
@@ -651,9 +655,9 @@ def test_zip_member_has_one_name_in_the_log(tmp_path):
         bundle.writestr("models/grid.xml", XML)
     shapes = str(root / "shapes" / "shapes.ttl")
     data = pandas.read_RDF([archive])
-    violations = data.shacl.validate_shacl(shapes, engine="pandas")
+    violations = data.validation.shacl.validate(shapes, engine="pandas")
     assert violations.attrs["validation"]["source"] == ["grid.zip/models/grid.xml"]
-    enriched = violations.shacl.enrich(data=data)
+    enriched = violations.validation.report.enrich(data=data)
     assert set(enriched["INSTANCE_LABEL"]) == {"grid.zip/models/grid.xml"}
 
     for group in (True, False):
@@ -665,12 +669,12 @@ def test_zip_member_has_one_name_in_the_log(tmp_path):
 
     polars = pytest.importorskip("polars")
     frame = polars.from_pandas(data.astype(str))
-    assert frame.shacl.validate_shacl(shapes, engine="polars").attrs["validation"]["source"] \
+    assert frame.validation.shacl.validate(shapes, engine="polars").attrs["validation"]["source"] \
         == ["grid.zip/models/grid.xml"]
     duckdb = pytest.importorskip("duckdb")
     connection = duckdb.connect()
     connection.register("triplets", data.astype(str))
-    assert triplets.validation.validate_shacl(connection, shapes, engine="duckdb").attrs["validation"]["source"] \
+    assert triplets.validation.shacl.validate(connection, shapes, engine="duckdb").attrs["validation"]["source"] \
         == ["grid.zip/models/grid.xml"]
 
 
@@ -689,9 +693,10 @@ def test_source_root_must_be_a_directory(tmp_path):
             with pytest.raises(ValueError, match=message):
                 build_sarif(frame, sources=absent, source_root=source_root)
             with pytest.raises(ValueError, match=message):
-                frame.shacl.to_sarif(data=data, sources=absent, source_root=source_root, export_to_memory=True)
+                frame.validation.report.to_sarif(data=data, sources=absent, source_root=source_root,
+                                                 export_to_memory=True)
             with pytest.raises(ValueError, match=message):
-                frame.shacl.to_shacl_report(sources=absent, source_root=source_root, export_to_memory=True)
+                frame.validation.report.to_shacl_report(sources=absent, source_root=source_root, export_to_memory=True)
 
 
 CIM = "http://iec.ch/TC57/CIM100#"
@@ -740,15 +745,15 @@ def reference_run(directory):
     xml = directory / "sub" / "grid EQ.xml"
     xml.write_text(REFERENCE_XML, encoding="utf-8")
     data = pandas.read_RDF([str(xml)])
-    violations = triplets.validation.validate_schema_references(data, REFERENCE_SCHEMA, data["INSTANCE_ID"].unique(),
-                                                                ["EQ"], engine="pandas")
+    violations = triplets.validation.schema.validate_associations(data, REFERENCE_SCHEMA, data["INSTANCE_ID"].unique(),
+                                                                  ["EQ"], engine="pandas")
     return violations, data, str(xml)
 
 
 def references(directory):
     """The reference_run findings, enriched, and the xml path."""
     violations, data, xml = reference_run(directory)
-    return triplets.validation.enrich(violations, data=data, rdf_map=REFERENCE_SCHEMA), xml
+    return triplets.validation.report.enrich(violations, data=data, rdf_map=REFERENCE_SCHEMA), xml
 
 
 def class_findings(directory, refs, found):
@@ -766,7 +771,7 @@ def class_findings(directory, refs, found):
         [[f"b{index}", "Equipment.EquipmentContainer", ref, "sh:class", "m", "Violation", "urn:shape"]
          for index, ref in enumerate(refs)],
         columns=["ID", "KEY", "VALUE", "VIOLATION_TYPE", "MESSAGE", "SEVERITY", "SOURCE_SHAPE"])
-    return triplets.validation.enrich(violations, data=data), str(xml)
+    return triplets.validation.report.enrich(violations, data=data), str(xml)
 
 
 def by_id(document):
@@ -861,8 +866,9 @@ def test_related_location_through_the_exporter(tmp_path):
     """The public path on a raw frame: to_sarif(data=, rdf_map=, sources=, source_root=)
     enriches and locates inside the exporter."""
     violations, data, xml = reference_run(tmp_path)
-    document = json.loads(violations.shacl.to_sarif(data=data, rdf_map=REFERENCE_SCHEMA, group=False, sources=[xml],
-                                                    source_root=tmp_path, export_to_memory=True).read())
+    document = json.loads(violations.validation.report.to_sarif(data=data, rdf_map=REFERENCE_SCHEMA, group=False,
+                                                                sources=[xml],
+                                                                source_root=tmp_path, export_to_memory=True).read())
     related = by_id(document)["b2"]["relatedLocations"]
     assert [(entry["id"], entry["logicalLocations"], entry["physicalLocation"]["artifactLocation"]["uri"],
              entry["physicalLocation"]["region"]["startLine"]) for entry in related] \
@@ -875,16 +881,16 @@ def test_related_location_when_located_before_enriched(tmp_path):
     columns: the export locates the referenced objects, and the log is the one
     of a frame enriched first."""
     violations, data, xml = reference_run(tmp_path)
-    expected = build_sarif(triplets.validation.enrich(violations, data=data, rdf_map=REFERENCE_SCHEMA),
+    expected = build_sarif(triplets.validation.report.enrich(violations, data=data, rdf_map=REFERENCE_SCHEMA),
                            group=False, sources=[xml])
     assert by_id(expected)["b2"]["relatedLocations"][0]["physicalLocation"]["region"]["startLine"] == 4
 
-    located = triplets.validation.locate_violations(violations, [xml])
+    located = triplets.validation.report.locate(violations, [xml])
     assert located["TARGET_URI"].isna().all()
-    enriched = triplets.validation.enrich(located, data=data, rdf_map=REFERENCE_SCHEMA)
+    enriched = triplets.validation.report.enrich(located, data=data, rdf_map=REFERENCE_SCHEMA)
     assert build_sarif(enriched, group=False, sources=[xml]) == expected
 
-    through_exporter = violations.shacl.locate(sources=[xml]).shacl.to_sarif(
+    through_exporter = violations.validation.report.locate(sources=[xml]).validation.report.to_sarif(
         data=data, rdf_map=REFERENCE_SCHEMA, group=False, sources=[xml], export_to_memory=True)
     assert json.loads(through_exporter.read()) == expected
 
@@ -895,20 +901,20 @@ def test_open_file_handle_is_read_again(tmp_path):
     file from its start, and the log is the one the path gives (the handle's
     name is the path)."""
     violations, data, xml = reference_run(tmp_path)
-    expected = build_sarif(triplets.validation.enrich(violations, data=data, rdf_map=REFERENCE_SCHEMA),
+    expected = build_sarif(triplets.validation.report.enrich(violations, data=data, rdf_map=REFERENCE_SCHEMA),
                            group=False, sources=[xml])
     assert by_id(expected)["b2"]["relatedLocations"][0]["physicalLocation"]["region"]["startLine"] == 4
 
     with open(xml, "rb") as handle:
-        located = violations.shacl.locate(sources=[handle])
+        located = violations.validation.report.locate(sources=[handle])
         assert located["SOURCE_LINE"].notna().all()
-        through_exporter = located.shacl.to_sarif(data=data, rdf_map=REFERENCE_SCHEMA, group=False,
-                                                  sources=[handle], export_to_memory=True)
+        through_exporter = located.validation.report.to_sarif(data=data, rdf_map=REFERENCE_SCHEMA, group=False,
+                                                              sources=[handle], export_to_memory=True)
         assert json.loads(through_exporter.read()) == expected
 
         for _ in range(2):                             # two exports of a frame not located
-            export = violations.shacl.to_sarif(data=data, rdf_map=REFERENCE_SCHEMA, group=False,
-                                               sources=[handle], export_to_memory=True)
+            export = violations.validation.report.to_sarif(data=data, rdf_map=REFERENCE_SCHEMA, group=False,
+                                                           sources=[handle], export_to_memory=True)
             assert json.loads(export.read()) == expected
 
 
@@ -927,7 +933,7 @@ def test_locate_pass_keeps_source_columns_on_the_frame(tmp_path):
         assert results["b4"]["locations"][0]["physicalLocation"]["region"] == {"startLine": 1, "endLine": 1}
         assert results["b2"]["relatedLocations"][0]["physicalLocation"]["region"]["startLine"] == 4
 
-    located = triplets.validation.locate_violations(violations, [xml])     # nothing lacks: the sources are not read
+    located = triplets.validation.report.locate(violations, [xml])     # nothing lacks: the sources are not read
     assert build_sarif(located, group=False, sources=[str(tmp_path / "absent.xml")]) \
         == build_sarif(located, group=False)
 
@@ -998,8 +1004,8 @@ def test_shacl_rule_ids_are_a_function_of_the_shape_iri():
     the same in any row order, with or without findings of a shape of the same local
     name, with or without run metadata, alone or joined with a run of other shape files."""
     import rdflib
-    compiled = triplets.validation.compile(rdflib.Graph().parse(data=SAME_NAME, format="turtle"))
-    violations = triplets.validation.validate_shacl(frame(2), compiled, engine="pandas")
+    compiled = triplets.validation.shacl.compile(rdflib.Graph().parse(data=SAME_NAME, format="turtle"))
+    violations = triplets.validation.shacl.validate(frame(2), compiled, engine="pandas")
     eq, ssh, long = ("http://example.org/eq#Named-property", "http://example.org/ssh#Named-property",
                      "http://iec.ch/TC57/CIM100#Long-property")
     expected = {shape: hashed(shape) for shape in (eq, ssh, long)}
@@ -1014,14 +1020,14 @@ def test_shacl_rule_ids_are_a_function_of_the_shape_iri():
     # two runs on two shape files that each hold a shape P, joined
     runs = {}
     for namespace in ("http://a.org/s#", "http://b.org/s#"):
-        shapes = triplets.validation.compile(rdflib.Graph().parse(format="turtle", data=f"""
+        shapes = triplets.validation.shacl.compile(rdflib.Graph().parse(format="turtle", data=f"""
             @prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
             <{namespace}N> a sh:NodeShape ; sh:targetClass cim:ACLineSegment ; sh:property <{namespace}P> .
             <{namespace}P> a sh:PropertyShape ; sh:path cim:IdentifiedObject.name ; sh:minCount 1 ."""))
-        runs[namespace + "P"] = triplets.validation.validate_shacl(frame(2), shapes, engine="pandas")
+        runs[namespace + "P"] = triplets.validation.shacl.validate(frame(2), shapes, engine="pandas")
     alone = {shape: rule_ids(run)[shape] for shape, run in runs.items()}
     assert alone == {shape: hashed(shape) for shape in runs}
-    assert rule_ids(triplets.validation.concat_violations(runs.values())) == alone
+    assert rule_ids(triplets.validation.report.concat_violations(runs.values())) == alone
     assert "anonymous_shapes" not in build_sarif(violations)["runs"][0]["properties"]
 
 
@@ -1035,14 +1041,15 @@ def test_schema_rule_id_does_not_follow_the_scope_order():
                                                "xsd:type": "xsd:string"}} for name in ("OP", "EQ#1")}
     ids = set()
     for scope in (["OP", "EQ#1"], ["EQ#1", "OP"]):
-        violations = triplets.validation.validate_schema(frame(1), schema, rdf_map_scope=scope, engine="pandas")
+        violations = triplets.validation.schema.validate_structure(frame(1), schema, rdf_map_scope=scope,
+                                                                   engine="pandas")
         assert set(violations["SOURCE_SHAPE"]) == {
             "urn:triplets:schema:" + ":".join(name.replace("#", "%23") for name in scope) + "#ACLineSegment.IdentifiedObject.name"}
         ids |= set(rule_ids(violations).values())
     assert ids == {"EQ%231:OP:ACLineSegment.IdentifiedObject.name/xsd:minOccurs"}
-    runs = [triplets.validation.validate_schema(frame(1), schema, rdf_map_scope=scope, engine="pandas")
+    runs = [triplets.validation.schema.validate_structure(frame(1), schema, rdf_map_scope=scope, engine="pandas")
             for scope in (["OP", "EQ#1"], ["EQ#1", "OP"])]
-    (run,) = build_sarif(triplets.validation.concat_violations(runs))["runs"]       # joined: still one rule
+    (run,) = build_sarif(triplets.validation.report.concat_violations(runs))["runs"]       # joined: still one rule
     assert [rule["id"] for rule in run["tool"]["driver"]["rules"]] == sorted(ids)
     assert run["results"][0]["occurrenceCount"] == 2
     other = violations.assign(SOURCE_SHAPE="urn:triplets:schemaX#MyShape")
@@ -1070,9 +1077,9 @@ def test_rule_ids_of_anonymous_shapes_are_the_same_in_every_parse():
     runs = []
     for engine in ("pandas", "polars", "duckdb", "pyshacl", "pandas"):
         pytest.importorskip(engine)
-        compiled = triplets.validation.compile(rdflib.Graph().parse(
+        compiled = triplets.validation.shacl.compile(rdflib.Graph().parse(
             data="@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> ." + ANONYMOUS, format="turtle"))
-        runs.append(triplets.validation.validate_shacl(data, compiled, engine=engine, lexical=False))
+        runs.append(triplets.validation.shacl.validate(data, compiled, engine=engine, lexical=False))
     assert not set(runs[0]["SOURCE_SHAPE"]) & set(runs[4]["SOURCE_SHAPE"])        # one engine, two parses: other labels
     documents = [build_sarif(run)["runs"][0] for run in runs]
     levels = [{rule["id"]: rule["defaultConfiguration"]["level"] for rule in document["tool"]["driver"]["rules"]}
@@ -1085,6 +1092,6 @@ def test_rule_ids_of_anonymous_shapes_are_the_same_in_every_parse():
     twice = [level for rule, level in levels[0].items() if rule.startswith("Twice.")]
     assert sorted(twice) == ["error", "error", "warning"]
     assert sorted(rule_ids(runs[0].iloc[::-1]).values()) == ids
-    joined = build_sarif(triplets.validation.concat_violations([runs[0], runs[4]]))["runs"][0]
+    joined = build_sarif(triplets.validation.report.concat_violations([runs[0], runs[4]]))["runs"][0]
     assert sorted(rule["id"] for rule in joined["tool"]["driver"]["rules"]) == ids      # two parses, one rule each
     assert "anonymous_shapes" not in joined["properties"]

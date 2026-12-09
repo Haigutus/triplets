@@ -23,10 +23,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   VALUE is written as its text). `True` writes the columns that hold only numbers as
   numbers — number cells in Excel, for sums and charts — and does not keep the text form
   (`1.0` → `1`, `007` → `7`).
-- **One SARIF log for several validation runs** — `export_to_sarif` and `build_sarif` take
+- **One SARIF log for several validation runs** — `report.to_sarif` and `build_sarif` take
   a list of violations frames and write one run per frame, in order, each with the tool
   name, rules and run metadata of its own frame:
-  `triplets.validation.export_to_sarif([schema_violations, shacl_violations], data=data)`
+  `triplets.validation.report.to_sarif([schema_violations, shacl_violations], data=data)`
   is one file with a `triplets-rdfs` run and a `triplets-shacl` run. The other arguments
   apply to every frame; a single frame gives the same log as before. Runs of one
   constraint language would share a tool name: two frames of one language raise
@@ -52,8 +52,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `label`, they stay out of CIM XML (unless `export_undefined=True`) and of `cim-diff` /
   `cim-spreadsheet` (unless `--keep-metadata`)
   ([#229](https://github.com/Haigutus/triplets/issues/229)).
-- **`validate_schema(..., severity=)` / `validate_schema_references(..., severity=)`** (and
-  `compile_schema` / `compile_references`) — report schema findings as `"Warning"` or `"Info"`
+- **`schema.validate(..., severity=)` / `schema.validate_associations(..., severity=)`** (and
+  `schema.compile` / `schema.compile_associations`) — report schema findings as `"Warning"` or `"Info"`
   instead of `"Violation"` (SARIF `warning` / `note`, `sh:resultSeverity`); other values raise
   `ValueError`, `triplets:lexicalForm` findings stay `Warning`; `cgmes_tools.validate_by_header` has the same
   `severity=` parameter, for both of its runs
@@ -80,8 +80,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with skipped entries gets an invocation too. GitHub code scanning does not display
   invocation notifications; SARIF viewers do
   ([#94](https://github.com/Haigutus/triplets/issues/94)).
-- **`source_root=` on `export_to_sarif` / `to_sarif` and `export_to_shacl_report` /
-  `to_shacl_report`** (also `build_sarif`, `violations_to_report_graph`) — a file name
+- **`source_root=` on `report.to_sarif` and `report.to_shacl_report`** (also `build_sarif`,
+  `violations_to_report_graph`) — a file name
   that is an absolute path under that directory is written relative to it, with forward
   slashes. Every other name is written as given: a relative path, a path outside the
   directory, a file in a zip (`grid.zip/models/grid.xml`). The rule covers every file name of the export: `SOURCE_URI`
@@ -107,11 +107,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   referenced object their `[context_message]` line shows (three at most), each linked.
   A related location needs a located referenced object — `sources=` on the export, or `locate`
   after `enrich`: GitHub code scanning rejects an upload with a related location that has no
-  file position. A dangling reference gets none. `data_scope=` on `export_to_sarif` /
-  `to_sarif` keeps the export's enrichment to the instances the run saw, as on `enrich`. New
+  file position. A dangling reference gets none. `data_scope=` on
+  `report.to_sarif` keeps the export's enrichment to the instances the run saw, as on `enrich`. New
   enrichment columns `TARGET_ID` and `TARGET_TYPE` (`enrich` with `data=`: the referenced
   object's id and Type when it is in the data) and
-  location columns `TARGET_URI`, `TARGET_LINE`, `TARGET_SNIPPET` (`locate_violations`, the same
+  location columns `TARGET_URI`, `TARGET_LINE`, `TARGET_SNIPPET` (`report.locate`, the same
   single pass; only referenced objects in the data are searched). The `TARGET` text in the
   frame, csv / Excel and the SHACL report is unchanged
   ([#94](https://github.com/Haigutus/triplets/issues/94)).
@@ -121,7 +121,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `datatypes=`; the tagged literal gets no datatype annotation. `language` on a KEY whose
   `xsd:type` is other than `""` / `xsd:string` / `rdf:langString`, or a tag that is not
   well-formed BCP 47, raises `ValueError` naming the KEY, in the exports and in
-  `validate_schema` (which checks no datatype on a tagged KEY). New flat map
+  `schema.validate` (which checks no datatype on a tagged KEY). New flat map
   `iri.languages(rdf_map)`, scalar `iri.language_tag(key, tag, declared, prefixes)` and
   constant `iri.XML_NS`. The schema generator gives every `rdf:LangString` Attribute
   `"language": "en"`: the NC 2.4.1 and 2.5.0 bundles export DatasetMetadata `description` and
@@ -134,7 +134,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   keys (`export_undefined=True`) included; polars input stays on the cython engine. Before,
   the engine raised `NotImplementedError` and `engine="auto"` switched to `python_lxml`
   ([#158](https://github.com/Haigutus/triplets/issues/158)).
-- **`validate_shacl(..., abort_on_first=False)`** — stop at the first Violation for
+- **`shacl.validate(..., abort_on_first=False)`** — stop at the first Violation for
   a yes/no gate (polars / duckdb before the pandas-delegated components, pandas between
   rules, pyshacl after its first failing constraint); `attrs["validation"]["aborted"]`:
   True when `abort_on_first` met a Violation (the report may then be partial). Warnings and `triplets:invalidSparql` never stop the run
@@ -152,7 +152,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `sh:lessThanOrEquals` compare in the value space of their two operands on pandas, polars
   and duckdb, nested members included: each side's space comes from a `sh:datatype` on the
   property shape (path side), else the KEY's `xsd:type` in the `rdf_map` (a non-XSD type by
-  its XSD base type, the new `iri.xsd_base` that `validate_schema` uses too), else the other
+  its XSD base type, the new `iri.xsd_base` that `schema.validate` uses too), else the other
   side; untyped operands compare as numbers, as before. Operands in different spaces, a value
   that does not parse and a zoned dateTime against an unzoned one violate (the SHACL rule;
   pyshacl reports nothing for some of them). The IR `params` of a pair beside a `sh:datatype`
@@ -201,28 +201,31 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   profile's identity (section keys, each field as a list in scope order).
   `rdf_map_entries` (and the flat maps on it) skip ProfileMetadata. Nothing in `triplets.validation` reads
   instance headers.
-  - `validate_shacl(data, shapes, rdf_map, data_scope, rdf_map_scope, inheritance=False)`
+  - `shacl.validate(data, shapes, rdf_map, data_scope, rdf_map_scope, inheritance=False)`
     — SHACL; the scoped profiles give typed literals, nodeKind and, with
-    `inheritance=True`, class inheritance. The `inheritance` flag stays on `validate_shacl` and
-    `validate_schema_references`; `attrs["validation"]["inheritance"]` says
+    `inheritance=True`, class inheritance. The `inheritance` flag stays on `shacl.validate` and
+    `schema.validate_associations`; `attrs["validation"]["inheritance"]` says
     whether it was applied.
-  - `validate_schema(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False)`
+  - `schema.validate(data, rdf_map, data_scope, rdf_map_scope, structure=True, associations=True)`
+    — both checks below on the same instances and profiles, joined; `structure=False` /
+    `associations=False` skips one (associations need the referenced instances loaded).
+  - `schema.validate_structure(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False)`
     — cardinality, datatypes and enumerations, each instance on its own,
     against the merged profiles; PROFILE and `attrs["validation"]["profiles"]`
     list the scoped section keys (`["EQ", "OP", "SC"]`), the reports format
     the list for display.
-  - `validate_schema_references(data, rdf_map, data_scope, rdf_map_scope,
+  - `schema.validate_associations(data, rdf_map, data_scope, rdf_map_scope,
     target_data_scope, target_rdf_map_scope, report_missing_targets=True, inheritance=True)`
     — the reference types of each source instance's associations, against the
     objects in the source and target instances (both data scopes default to
     every instance); valid classes from the source
     and target profiles; a reference to an object not in the data is
     `triplets:missing`; a range class no given profile defines is listed in
-    `skipped_shapes`. `compile_references` compiles the checks.
+    `skipped_shapes`. `schema.compile_associations` compiles the checks.
   - `cgmes_tools.declared_profiles` (header → profiles, legacy 2.4.15 URLs)
     and `cgmes_tools.validate_by_header` (each instance against its declared
-    profiles, optionally its references against every loaded instance;
-    `data_scope` selects the validated instances only)
+    profiles through `schema.validate`, associations against every loaded instance;
+    `structure=` / `associations=` as there; `data_scope` selects the validated instances only)
     hold the CIM header logic.
   - `concat_violations(frames)` joins the frames of several runs, merging their
     run metadata (shape and constraint counts once per rule set: `compiled_hash`
@@ -235,7 +238,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its pairs (the IR is not fanned out); pyshacl gets the same edges as
   `rdfs:subClassOf` in `ont_graph` (recorded parent IRIs as is,
   `https://cim.ucaiug.io/ns#IdentifiedObject` for NC). `inheritance=False`
-  (the `validate_shacl` default) matches the exact `rdf:type`. Schema class rules never widen: each Class
+  (the `shacl.validate` default) matches the exact `rdf:type`. Schema class rules never widen: each Class
   entry already lists its inherited attributes. Identical findings are
   reported once on every engine (a property shape on both a parent and a
   child node shape, the same triple in two instance files).
@@ -248,7 +251,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   [application-profiles-library](https://github.com/entsoe/application-profiles-library)
   release branch `ncp-v2-5-0` (`NCP/RDFS`, tag `ncp-2.5.0`). DatasetMetadata header attributes bind again via `schema:domainIncludes`
   ([#99](https://github.com/entsoe/application-profiles-library/pull/99) / [#92](https://github.com/entsoe/application-profiles-library/issues/92)).
-- **`sh:deactivated` honoured; `validate_shacl(deactivated_shapes=)`** — every
+- **`sh:deactivated` honoured; `shacl.validate(deactivated_shapes=)`** — every
   shape compiles once; `compiled.deactivated` lists the shapes the graph
   declares `sh:deactivated`, and the run's rule set is `compiled.active(...)`:
   the declared set switched off, or the caller's set instead of it (None =
@@ -270,18 +273,46 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the rest under `-m performance`).
 
 ### Changed
-- **Breaking: the validation entry points reject unknown keywords.** `validate_shacl`,
-  `validate_schema`, `validate_schema_references`, `enrich`, `cgmes_tools.declared_profiles` and
+- **Breaking — validation in three submodules.** `triplets.validation` keeps `register_engine`,
+  `get_engine`, `class_ancestors`, `scoped_rdf_map` and the submodules `shacl`, `schema` and
+  `report`; the DataFrame / DuckDB connection accessor `df.validation` mirrors their paths
+  (`df.validation.schema.validate(rdf_map)` is `triplets.validation.schema.validate(df, rdf_map)`)
+  for every function that takes its object first — the violations frame for `report`, which a
+  DuckDB connection does not have — and replaces `df.shacl`. Unknown-keyword errors name the
+  full path (`triplets.validation.schema.validate()`). Parameters are unchanged except for the schema
+  validations below. In the implementation modules,
+  `locations.locate` is the frame pass and the id finder is `locations.find_objects`. The old names
+  are removed:
+
+  | Name on main before (never released) | Module | Accessor |
+  |--------|--------|----------|
+  | `validate_shacl` | `shacl.validate` | `df.validation.shacl.validate` |
+  | `compile`, `CompiledShapes` | `shacl.compile`, `shacl.CompiledShapes` | – |
+  | `validate_schema` | `schema.validate_structure` | `df.validation.schema.validate_structure` |
+  | `validate_schema_references` | `schema.validate_associations` | `df.validation.schema.validate_associations` |
+  | `compile_schema`, `compile_references`, `schema_name` | `schema.compile`, `schema.compile_associations`, `schema.schema_name` | – |
+  | `enrich`, `locate_violations` | `report.enrich`, `report.locate` | `violations.validation.report.enrich` / `.locate` |
+  | `export_to_sarif`, `export_to_shacl_report` | `report.to_sarif`, `report.to_shacl_report` | `violations.validation.report.to_sarif` / `.to_shacl_report` |
+  | `violations_to_csv`, `violations_to_excel` | `report.to_csv`, `report.to_excel` | `violations.validation.report.to_csv` / `.to_excel` |
+  | `concat_violations`, `has_violation`, `VIOLATION_COLUMNS`, `ENRICHMENT_COLUMNS`, `LOCATION_COLUMNS`, `VALIDATION_FAILURE` | `report.<same name>` | – |
+
+  New `schema.validate` runs `validate_structure` and `validate_associations` (`structure=` /
+  `associations=`, both True). `cgmes_tools.validate_by_header` takes the same two switches:
+  `references=False` is gone, so it checks associations unless `associations=False`;
+  `report_undefined_keys` and `report_missing_targets` reach the two validators through `**kwargs`
+  (still checked) instead of being named parameters.
+- **Breaking: the validation entry points reject unknown keywords.** `shacl.validate`,
+  `schema.validate`, `schema.validate_associations`, `enrich`, `cgmes_tools.declared_profiles` and
   `validate_by_header` raise `TypeError` for a keyword they do not take; before, `**kwargs` dropped
-  it, so a 0.2.0 `validate(data, shapes, scope=[...])` renamed to `validate_shacl` ran unscoped, and
-  `validate_schema(closed=True)` ignored `closed`. A keyword they pass on is checked against the
+  it, so a 0.2.0 `validate(data, shapes, scope=[...])` renamed to `shacl.validate` ran unscoped, and
+  `schema.validate(closed=True)` ignored `closed`. A keyword they pass on is checked against the
   signatures of the functions they call: `table` / `schema` / `table_name`, the chosen engine's own
   options (the named parameters of its `validate`: `max_workers`, `components`; pyshacl `store` /
   `inference` / `advanced` — `max_workers` with pyshacl now raises) and, for the schema validations,
   `lexical`. With DuckDB data, `enrich` and the polars and pandas engines read the
   relation `table` / `schema` / `table_name` name (they read the default table before). The new-in-0.3 parameters of `enrich`
-  (`rdf_map_scope`, `data_scope`), `export_to_sarif` (`source_root`, `data_scope`) and
-  `export_to_shacl_report` (`rdf_map`, `undefined_namespace`, `source_root`) are keyword-only.
+  (`rdf_map_scope`, `data_scope`), `report.to_sarif` (`source_root`, `data_scope`) and
+  `report.to_shacl_report` (`rdf_map`, `undefined_namespace`, `source_root`) are keyword-only.
 - **`export_to_excel` and `export_to_networkx` show their real signature** (`help()`, IDEs);
   `triplets.sparql` lists its public names in `__all__`.
 - **CIM XML export warns about the enum values it drops.** With `export_undefined=False`, a value the
@@ -305,14 +336,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and a part that depends on its header depends on it.
 - **The `polars` and `dev` extras require `polars>=1.24`** (was `>=1.0`): the null-safe
   joins use `join(nulls_equal=True)`, which older polars names `join_nulls`.
-- **`validate_shacl` defaults to `inheritance=False`** — `sh:targetClass` and `sh:class`
+- **`shacl.validate` defaults to `inheritance=False`** — `sh:targetClass` and `sh:class`
   match the exact `rdf:type`, as plain SHACL does on a data graph without
   `rdfs:subClassOf` (CIM files carry none, and the ENTSO-E shapes list concrete classes).
   The default was `True`: a run with an `rdf_map` also matched instances of subclasses
   from the scoped profiles' `inheritance` lists. Pass `inheritance=True` for that
   behaviour; a caller that relied on the old default gets fewer findings on abstract
   class targets and more `sh:class` findings on subclass references.
-  `validate_schema_references` keeps `inheritance=True`: a reference to a subclass of
+  `schema.validate_associations` keeps `inheritance=True`: a reference to a subclass of
   the range class conforms.
 - **`export_to_excel` and `export_to_csv` (pandas) write every VALUE as its text**, so
   `cim-spreadsheet` CIM XML → Excel → CIM XML keeps the lexical form of numbers. A column
@@ -348,7 +379,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   keep their IRIs with `local_resources=False`, as `rdfs_tools` parses them.
 - **`triplets.rdfs_tools.cim_rdfs_to_json_deprecated` is removed** — a script that ran on
   import; use `triplets.rdfs_tools.cim_rdfs_to_json`.
-- **`triplets.validation.schema_name(rdf_map)`** — the name a schema run reports in
+- **`triplets.validation.schema.schema_name(rdf_map)`** — the name a schema run reports in
   `references`: the file name for a path, `"rdf_map"` for a dict.
 - **`export_to_cimxml` raises `ValueError` for an unsupported `export_type`**, before any
   work; it logged "Not supported option" and returned an empty list.
@@ -365,22 +396,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `rdf:type` where the entry has them (previously name → type string). For example,
   `key_types(rdf_map)["DateTimeStamp"]` is
   `{"type": "Primitive", "stereotype": ["Primitive", "eumd"], "rdf:type": ["rdfs:Class"]}`.
-- **`validate_schema` / `validate_schema_references` parse an `rdf_map` path once per call**
-  and hand the loaded dict down. `compile_schema` / `compile_references` cache on the loaded
+- **`schema.validate` / `schema.validate_associations` parse an `rdf_map` path once per call**
+  and hand the loaded dict down. `schema.compile` / `schema.compile_associations` cache on the loaded
   schema's content and the given file name (`"rdf_map"` for a dict); the run metadata's
   `references` is the `rdf_map` file name given to the validation call, or to
-  `compile_schema` when its result goes to `validate_shacl`.
+  `schema.compile` when its result goes to `shacl.validate`.
 - **`data_unchanged=True` also asserts the `rdf_map` dict is unchanged** (`sparql.query`,
   `load_dataset`, the engines): passed again with the same data object, the same dict object
   reuses the schema serialization stored with the data digest instead of a `json.dumps` per
-  call (a path is still read per call). The sh:sparql phase of `validate_shacl` serializes its
+  call (a path is still read per call). The sh:sparql phase of `shacl.validate` serializes its
   scoped schema once per run instead of once per query (~1 ms each): warm `engine="polars"`
   on Belgovia / Svedala EQ with the CGMES 3.0 shapes ~0.45 → ~0.35 s / ~0.82 → ~0.72 s.
 - **SARIF rule titles name the constraint language**: `SHACL …` / `RDFS …` on every
   rule, `sh:name` titles included (`SHACL Line completeness (8×)`)
   ([#150](https://github.com/Haigutus/triplets/issues/150)).
 - **SARIF tool name per constraint language**: `tool.driver.name` is `triplets-rdfs` for
-  schema runs (`validate_schema` / `validate_schema_references` / `validate_by_header`);
+  schema runs (`schema.validate` / `schema.validate_associations` / `validate_by_header`);
   SHACL runs and bare frames stay `triplets-shacl`. On GitHub code scanning the alerts of a
   schema category uploaded earlier as `triplets-shacl` keep their numbers and are matched by
   the `triplets-rdfs` upload, but they stay open even after the finding is fixed, held by the
@@ -397,7 +428,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   instance's graph, which — as with `data_scope` — takes precedence over a FROM in the
   query. Other stores still get the union copied into the default graph at load.
   RealGrid 2.4 EQ (892 k rows) cold load + query 3.8 s → 2.5 s, peak RSS ~200 MB less;
-  Svedala EQ 0.22 s → 0.16 s. Per-instance `validate_shacl` runs (sh:sparql) take this
+  Svedala EQ 0.22 s → 0.16 s. Per-instance `shacl.validate` runs (sh:sparql) take this
   path.
 - **polars SHACL batch plans join the class membership before the rules** (on ID, then
   on KEY + class), instead of pairing every row with every rule on its KEY first.
@@ -409,7 +440,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   WHERE group instead of closing it, so the engine starts the authored pattern (e.g. a
   `FILTER NOT EXISTS`) from the focus nodes. Svedala EQ against the CGMES 3.0
   Equipment-AP shapes on oxigraph, sh:sparql phase 3.5 s → 0.4 s sequential and
-  2.3 s → 0.25 s at 4 workers (`validate_shacl` warm 4.3 s → 1.2 s / 3.1 s → 1.1 s).
+  2.3 s → 0.25 s at 4 workers (`shacl.validate` warm 4.3 s → 1.2 s / 3.1 s → 1.1 s).
   Same findings on Svedala EQ. Fixes missed violations when the query starts with
   `BIND (EXISTS { $this … } AS ?x)` (40 shipped NC queries), on every SPARQL engine,
   or with `OPTIONAL { $this p ?v } FILTER (!bound(?v))`, on oxigraph and qlever
@@ -437,13 +468,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   vocabulary (ID, KEY, VALUE, Type), not SHACL's.
 - **Breaking — `sparql.query(scope=)` → `data_scope=`**, matching the validations
   (also `_rdflib_loader.scoped_graph(dataset, data_scope=)`).
-- **Breaking — validation entry points:** `validate` is `validate_shacl` and its
-  `scope` is `data_scope`; `validate_schema` takes `data_scope` /
+- **Breaking — validation entry points:** `triplets.validation.validate` is `shacl.validate` and its
+  `scope` is `data_scope`; `schema.validate_structure` takes `data_scope` /
   `rdf_map_scope` and `report_undefined_keys` (was `closed`) instead of
   resolving instance headers (`profiles=` removed — `cgmes_tools.validate_by_header`
   reads headers); listed profiles are merged instead of run one by one; its
-  `rdfs:range` reference findings move to `validate_schema_references`.
-  `compile_schema(rdf_map, rdf_map_scope, report_undefined_keys)` returns one
+  `rdfs:range` reference findings move to `schema.validate_associations` (`schema.validate` runs both).
+  `schema.compile(rdf_map, rdf_map_scope, report_undefined_keys)` returns one
   `CompiledShapes` (`CompiledSchema` removed). The engines take `data_scope`
   and an `ancestors` map. A sectioned `rdf_map` needs `rdf_map_scope`.
 - **Breaking — enrichment is its own call:** validation adds EXPECTED and
@@ -513,7 +544,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   instead of being written bare; an `undefined_namespace` the document already
   binds, such as CIM100, keeps its own prefix instead of adding `triplets:`). Schema-less `export_to_nquads` therefore
   changes from CIM100 to `http://triplets#`. A schema-less query does not:
-  `sparql.query`, `validate_shacl` and `export_to_shacl_report`
+  `sparql.query`, `shacl.validate` and `report.to_shacl_report`
   keep every row and default `undefined_namespace` to CIM100, so `cim:`
   queries keep working; all of them take the parameter.
 - **Performance** (RealGrid, 1.15M rows): `read_nquads` 12.2 s → 2.9 s (line
@@ -528,7 +559,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   while evaluating over one shared store, so the queries run on a thread pool
   instead of sequentially; rdflib keeps the forked process pool. Svedala EQ
   against the CGMES 3.0 Equipment-AP shapes (92 constraint queries), sh:sparql
-  phase on oxigraph 6.8 s → 2.4 s at 4 workers, 1.8 s at 8 (`validate_shacl`
+  phase on oxigraph 6.8 s → 2.4 s at 4 workers, 1.8 s at 8 (`shacl.validate`
   12.6 s → 7.9 s); on qlever 0.84 s → 0.35 s at 4. Same findings as sequential.
 - `read_nquads` / CONSTRUCT decoding shorten per column: `ID` / `INSTANCE_ID`
   via `local_id`, `KEY` via `local_key`, `VALUE` via `local_value` — a
@@ -601,7 +632,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Known import / export deviations that stay (CIM XML without percent-encoding,
   `http(s)` IDs, blank nodes, …) are listed in `docs/parsers.md` → *Known
   limitations*.
-- `violations_to_report_graph` / `export_to_shacl_report` accept `rdf_map`;
+- `violations_to_report_graph` / `report.to_shacl_report` accept `rdf_map`;
   `sh:resultPath` then keeps the profile namespace instead of CIM100.
 - SPARQL `scope` / validation `data_scope` build graph IRIs with `absolute_id`: a URI-shaped
   `INSTANCE_ID` scopes correctly (was silently empty), and an `https:` one is
@@ -636,8 +667,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   profile's entry (`Equipment.inService` from SSI in an RA file). Names that no profile
   defines get an `ExternalValue` entry in ER and RA, from the EnergyReferenceData
   PropertyReference list (5.0.0 for 2.4.1, 5.1.0 for 2.5.0, vendored in `rdfs/ENTSOE_ERD/`).
-- **Schema findings name the instance they were found in.** `validate_schema`,
-  `validate_schema_references` and `validate_by_header` add an `INSTANCE_ID` column, and
+- **Schema findings name the instance they were found in.** `schema.validate`,
+  `schema.validate_associations` and `validate_by_header` add an `INSTANCE_ID` column, and
   `enrich` keeps it: `INSTANCE_LABEL` and the duplicate values of a maximum-count finding
   are that instance's. Two files that share an object ID (a header ID reused across
   files) were both attributed to the first file. A row without an `INSTANCE_ID` (SHACL
@@ -661,7 +692,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`locate` puts a finding of an absent property at its object's definition** (`sh:minCount`,
   `xsd:minOccurs`), also when another finding on the same ID searched that KEY: it took
   that KEY's element, possibly in another file.
-- **`export_to_sarif` enriches an enriched frame too** when given `data` / `shapes` /
+- **`report.to_sarif` enriches an enriched frame too** when given `data` / `shapes` /
   `rdf_map`: the empty cells are filled, the filled ones kept. A frame carrying every
   enrichment column was used as-is, so one enriched without data named no file and a
   shared-ID finding was located in the first file read.
@@ -676,7 +707,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **SHACL `sh:in` / `sh:hasValue` compare enumeration values and nodes as IRIs, not local names** (pandas / polars / duckdb): an enumeration value or node of the same name in another namespace no longer passes, as pyshacl reports. A class member matches by its local name whatever its namespace, the one rule of `sh:targetClass` and `sh:class`: `( assoc rdf:type ) sh:in ( cim16:ACLineSegment cim17:ACLineSegment )` passes on data in a third CIM namespace, also where the scoped schema declares `ACLineSegment` there — a deliberate divergence from pyshacl, which compares the IRIs. A string literal member stays a literal, also when its text reads as an IRI (`sh:in ( "http://iec.ch/TC57/CIM100#Breaker" )` on `rdf:type` matches no class).
 - **`locate` (SARIF / SHACL report locations) points a finding on a KEY at the file holding that KEY's element** (an SSH property of an object the EQ file defines), not at the first file defining the ID; the definition stays the fallback. A finding of an absent property (`sh:minCount`, `xsd:minOccurs`) is located at the definition and its KEY is not searched. `locate()`'s `keyLines` entries are `(uri, line, snippet)`, were `(line, snippet)`.
 - **A row without a VALUE counts for no cardinality** (`sh:minCount` / `sh:maxCount`, `xsd:minOccurs` / `xsd:maxOccurs`, pandas / polars / duckdb): it states no triple, as pyshacl sees it.
-- **SHACL count constraints count a triple stated in several instances once** (`sh:minCount` / `sh:maxCount`, every path form, pandas / polars / duckdb): value nodes are a set, as in the RDF merge pyshacl validates, and `enrich` lists each of them once in TARGET ("found 2 values: 'A', 'B'"). `validate_schema` counts every element, as XSD does: a property written twice with the same value breaks `xsd:maxOccurs` 1.
+- **SHACL count constraints count a triple stated in several instances once** (`sh:minCount` / `sh:maxCount`, every path form, pandas / polars / duckdb): value nodes are a set, as in the RDF merge pyshacl validates, and `enrich` lists each of them once in TARGET ("found 2 values: 'A', 'B'"). `schema.validate` counts every element, as XSD does: a property written twice with the same value breaks `xsd:maxOccurs` 1.
 - **SHACL report `sh:resultPath` is the shape's own path** (sequence, inverse, alternative, …) as pyshacl writes it, not the path's first predicate.
 - **SHACL report `sh:value` of a `sh:sparql` result has the `?value` binding's term kind**: a node on an `rdf:type` path is `urn:uuid:…`, not a class IRI; an inverse path's value is the node; a literal `?value` keeps its full text and stays a literal, also when it reads as a node or an IRI (`"urn:uuid:b1"`).
 - **SHACL report `sh:focusNode` of a literal focus node** is the literal, not `urn:uuid:<text>`: `ID_KIND` is decided per row — an object of a `sh:targetObjectsOf` KEY has the term kind the export writes for it (an Attribute, or without a schema entry a text that is no IRI or UUID, is a literal), and of a shape with other targets too, an ID that is a subject in the data is a node; engines and pyshacl agree, the rows of the lexical supplement next to pyshacl are nodes.
@@ -768,7 +799,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`triplets.validation.shacl_report.shape_triples(text)` reads one back, blank-node
   labels kept); the SHACL report embeds the same triples as before.
 - **SHACL report: `sh:value` has the term kind of the data**, by the schema entry type of
-  the KEY (`rdf_map=` on `export_to_shacl_report` / `violations_to_report_graph`): the
+  the KEY (`rdf_map=` on `report.to_shacl_report` / `violations_to_report_graph`): the
   referenced object's IRI for an Association (`<urn:uuid:…>`, an absolute IRI as it is),
   the enumeration value IRI for an Enumeration, the class IRI for a `Type` VALUE (also
   without `rdf_map`: in `undefined_namespace`, CIM100 by default) and for the class a
@@ -803,7 +834,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `type` (read as a profile section) exported every object and logged the warning once per
   file. The warning is for a schema with sections whose root entries define no class of
   the instance (a bundled schema with one added root attribute still warns).
-- **`validate_schema_references` on the pandas engine no longer costs by the number of typed
+- **`schema.validate_associations` on the pandas engine no longer costs by the number of typed
   objects in every rule.** `Series.isin` on the pandas 3 `str` dtype converts every member
   of the ID list one by one at each call (about 40 ms for 15 000 IDs), and the reference
   rules made that call once or twice each with the ID of every typed object. The pandas
@@ -872,11 +903,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   key keeps its name and can be used in the `filename_mask`.
 - **`cgmes_tools.validate_by_header` reports the schema file name.** The run metadata
   `references` held `"rdf_map"` for a schema given as a path; they hold the file name, as
-  with `validate_schema`, and `"rdf_map"` for a dict. A run where no instance resolves a
+  with `schema.validate`, and `"rdf_map"` for a dict. A run where no instance resolves a
   profile has `references` too. In SARIF, a tool finding without a location takes that
   file name as its artifact, where it took `rdf_map`.
 - **The order of a run's shape file names does not depend on earlier runs.** A second
-  `compile` / `validate_shacl` of the same shape files given in another order returned the
+  `shacl.compile` / `shacl.validate` of the same shape files given in another order returned the
   first call's order in `references` (`CompiledShapes.sources`). The names are sorted, each
   name once: two files with one base name in different directories report one name. In
   SARIF, a tool finding without a location takes the alphabetically first shape file as its
@@ -915,7 +946,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   stereotypes, its `type` is `""` and a warning is logged.
 - **A range bound that is not a number no longer fails the SHACL compile**: a
   `sh:minInclusive` … `sh:maxExclusive` bound such as `"2020-01-01"^^xsd:date` raised
-  `ValueError` in `compile()`, so no shape was validated. pandas, polars and duckdb
+  `ValueError` in `shacl.compile()`, so no shape was validated. pandas, polars and duckdb
   compare a date or dateTime bound (see Added), checked as rdflib reads it: an ill-typed
   bound rdflib can read (`"2020-06-01"^^xsd:dateTime`) is compared as its value; a bound in
   no value space (a string, an `xsd:time`, a number, date or dateTime rdflib cannot read)
@@ -968,7 +999,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `iri.absolute_datatype(key, text, prefixes)`; the scoped validation schema keeps the
   root's and every scoped profile's prefixes, bound as in the full schema
   ([#158](https://github.com/Haigutus/triplets/issues/158)).
-- **`validate_schema` checks a non-xsd `xsd:type` by its xsd base type**: `cim:ActivePower`
+- **`schema.validate` checks a non-xsd `xsd:type` by its xsd base type**: `cim:ActivePower`
   or a full IRI (an XSD one too) was compiled as is and checked nothing. The type is now
   expanded by the schema's prefixes; a non-XSD one takes the `xsd:type` of the schema's own
   datatype entry (`dataType`, else the IRI's local name), and without one is listed in
@@ -987,7 +1018,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   same as validating the pre-filtered frame. A DuckDB connection is filtered SQL-side.
   Each scope is its own entry in the in-process rdflib dataset cache; with
   `store="oxigraph"` a scoped run loads its own store of the scoped rows.
-- **`validate_shacl(..., lexical=False)` skips the `triplets:lexicalForm` check on every
+- **`shacl.validate(..., lexical=False)` skips the `triplets:lexicalForm` check on every
   engine**: pandas, polars and duckdb no longer emit the narrower-form Warnings (nested
   datatype checks included) — the datatype check skips the second pattern; values outside
   the lexical space stay `sh:datatype` violations. pyshacl gets no supplement, as before.

@@ -1,4 +1,4 @@
-"""Reference types (triplets.validation.validate_schema_references): each source
+"""Reference types (triplets.validation.schema.validate_associations): each source
 instance's associations against the referenced objects in the source and target
 instances, with the valid classes from the source and target profiles."""
 import json
@@ -6,8 +6,8 @@ import json
 import pandas
 import pytest
 
-from triplets.validation import (compile_references, concat_violations, enrich, validate_schema_references,
-                                 validate_shacl)
+from triplets import validation
+from triplets.validation.report import concat_violations, enrich
 
 ENGINES = ["pandas", "polars", "duckdb"]
 CIM = "http://iec.ch/TC57/CIM100#"
@@ -63,7 +63,7 @@ def violating(violations, violation_type):
 def test_range_accepts_subclasses(engine):
     """Bay is an EquipmentContainer, Substation is not; the TARGET says what was found."""
     rows = breaker("b1", "bay1") + breaker("b2", "sub1") + CONTAINERS
-    v = validate_schema_references(frame(rows), SCHEMA, ["eq"], ["EQ"], engine=engine)
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ"], engine=engine)
     assert violating(v, "rdfs:range") == {("b2", "sub1")} and violating(v, "triplets:missing") == set()
     v = enrich(v, data=frame(rows), rdf_map=SCHEMA)              # the schema tells a reference from an enum
     assert v["TARGET"].tolist() == ['referenced object sub1 found — Substation "Main Sub"']
@@ -74,12 +74,12 @@ def test_range_accepts_subclasses(engine):
 
 def test_missing_targets(engine):
     rows = breaker("b1", "ghost") + CONTAINERS
-    v = validate_schema_references(frame(rows), SCHEMA, ["eq"], ["EQ"], engine=engine)
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ"], engine=engine)
     assert violating(v, "triplets:missing") == {("b1", "ghost")}
     v = enrich(v, data=frame(rows))
     assert v["TARGET"].tolist() == ["referenced object ghost not found in the data"]
-    quiet = validate_schema_references(frame(rows), SCHEMA, ["eq"], ["EQ"], report_missing_targets=False,
-                                       engine=engine)
+    quiet = validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ"], report_missing_targets=False,
+                                                    engine=engine)
     assert len(quiet) == 0
 
 
@@ -92,7 +92,7 @@ def test_pandas_string_storage(storage):
     with pandas.option_context("mode.string_storage", storage):
         data = frame(rows)
         for typed in (data, data.astype(object)):
-            v = validate_schema_references(typed, SCHEMA, ["eq"], ["EQ"], engine="pandas")
+            v = validation.schema.validate_associations(typed, SCHEMA, ["eq"], ["EQ"], engine="pandas")
             assert violating(v, "rdfs:range") == {("b2", "sub1")}
             assert violating(v, "triplets:missing") == {("b3", "ghost")}
 
@@ -109,7 +109,7 @@ def test_parsed_frame(tmp_path):
     path.write_text(f'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cim="{CIM}">{body}</rdf:RDF>')
     for parser in ("auto", "python_lxml_pandas"):
         data = triplets.parse(str(path), engine=parser)
-        v = validate_schema_references(data, SCHEMA, rdf_map_scope=["EQ"], engine="pandas")
+        v = validation.schema.validate_associations(data, SCHEMA, rdf_map_scope=["EQ"], engine="pandas")
         assert violating(v, "rdfs:range") == {("b2", "sub1")}, data.dtypes
         assert violating(v, "triplets:missing") == {("b3", "ghost")}, data.dtypes
 
@@ -120,16 +120,18 @@ def test_targets_are_looked_up_in_the_target_instances(engine):
     rows = [("v1", "Type", "SvVoltage", "sv"), ("v1", "SvVoltage.TopologicalNode", "n1", "sv"),
             ("v2", "Type", "SvVoltage", "sv"), ("v2", "SvVoltage.TopologicalNode", "bay1", "sv"),
             ("n1", "Type", "TopologicalNode", "tp")] + CONTAINERS
-    alone = validate_schema_references(frame(rows), SCHEMA, ["sv"], ["SV"], engine=engine)
+    alone = validation.schema.validate_associations(frame(rows), SCHEMA, ["sv"], ["SV"], engine=engine)
     assert len(alone) == 0                         # the range class is defined by no given profile
     assert any("SvVoltage.TopologicalNode" in entry for entry in alone.attrs["validation"]["skipped_shapes"])
-    v = validate_schema_references(frame(rows), SCHEMA, ["sv"], ["SV"], ["tp", "eq"], ["TP"], engine=engine)
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["sv"], ["SV"], ["tp", "eq"], ["TP"],
+                                                engine=engine)
     assert violating(v, "rdfs:range") == {("v2", "bay1")}
-    without_targets = validate_schema_references(frame(rows), SCHEMA, ["sv"], ["SV"], [], ["TP"], engine=engine)
+    without_targets = validation.schema.validate_associations(frame(rows), SCHEMA, ["sv"], ["SV"], [], ["TP"],
+                                                              engine=engine)
     assert violating(without_targets, "triplets:missing") == {("v1", "n1"), ("v2", "bay1")}
     # no data scopes: every instance is a source and a target
-    everything = validate_schema_references(frame(rows), SCHEMA, rdf_map_scope=["SV"],
-                                            target_rdf_map_scope=["TP"], engine=engine)
+    everything = validation.schema.validate_associations(frame(rows), SCHEMA, rdf_map_scope=["SV"],
+                                                         target_rdf_map_scope=["TP"], engine=engine)
     assert violating(everything, "rdfs:range") == {("v2", "bay1")}
 
 
@@ -137,15 +139,16 @@ def test_findings_are_on_source_rows_only(engine):
     """EQ and SSH share object IDs: a bad reference stored only in the target file
     is not the source instance's finding."""
     rows = breaker("b1", "bay1") + CONTAINERS + breaker("b1", "sub1", instance="ssh")
-    assert len(validate_schema_references(frame(rows), SCHEMA, ["eq"], ["EQ"], ["ssh"], engine=engine)) == 0
-    v = validate_schema_references(frame(rows), SCHEMA, ["ssh"], ["EQ"], ["eq"], engine=engine)
+    assert len(validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ"], ["ssh"],
+                                                       engine=engine)) == 0
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["ssh"], ["EQ"], ["eq"], engine=engine)
     assert violating(v, "rdfs:range") == {("b1", "sub1")}
 
 
 def test_source_profiles_are_merged(engine):
     """EQ + OP: both profiles' associations of Breaker are checked."""
     rows = breaker("b1", "sub1") + [("b1", "Breaker.backup", "bay1", "eq")] + CONTAINERS
-    v = validate_schema_references(frame(rows), SCHEMA, ["eq"], ["EQ", "OP"], engine=engine)
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ", "OP"], engine=engine)
     assert set(zip(v["KEY"], v["VALUE"])) == {("Equipment.EquipmentContainer", "sub1"), ("Breaker.backup", "bay1")}
     assert {tuple(profile) for profile in v["PROFILE"]} == {("EQ", "OP")}
 
@@ -153,13 +156,14 @@ def test_source_profiles_are_merged(engine):
 def test_multi_typed_target_conforms(engine):
     """SSH/TP re-type EQ objects (issue #100): ANY of the target's types in the range set conforms."""
     rows = breaker("b1", "x1") + [("x1", "Type", "Substation", "eq"), ("x1", "Type", "Bay", "eq")]
-    assert len(validate_schema_references(frame(rows), SCHEMA, ["eq"], ["EQ"], engine=engine)) == 0
+    assert len(validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ"], engine=engine)) == 0
 
 
 def test_without_inheritance(engine):
     """A concrete range (Switch) accepts Switch only; an abstract one is skipped."""
     rows = breaker("b1", "bay1") + [("b1", "Breaker.backup", "b2", "eq")] + breaker("b2", "bay1") + CONTAINERS
-    v = validate_schema_references(frame(rows), SCHEMA, ["eq"], ["EQ", "OP"], inheritance=False, engine=engine)
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ", "OP"], inheritance=False,
+                                                engine=engine)
     assert violating(v, "rdfs:range") == {("b1", "b2")}
     assert any("EquipmentContainer" in entry for entry in v.attrs["validation"]["skipped_shapes"])
     assert v.attrs["validation"]["inheritance"] is False
@@ -167,7 +171,7 @@ def test_without_inheritance(engine):
 
 def test_severity(engine):
     rows = breaker("b1", "sub1") + breaker("b2", "ghost") + CONTAINERS
-    v = validate_schema_references(frame(rows), SCHEMA, ["eq"], ["EQ"], engine=engine, severity="Warning")
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ"], engine=engine, severity="Warning")
     assert set(v["VIOLATION_TYPE"]) == {"rdfs:range", "triplets:missing"} and set(v["SEVERITY"]) == {"Warning"}
 
 
@@ -177,8 +181,9 @@ def test_duckdb_connection_keeps_source_rows_only():
     connection = duckdb.connect()
     connection.register("_rows", frame(breaker("b1", "bay1") + CONTAINERS + breaker("b1", "sub1", instance="ssh")))
     connection.execute("CREATE TABLE triplets AS SELECT * FROM _rows")
-    assert len(validate_schema_references(connection, SCHEMA, ["eq"], ["EQ"], ["ssh"], engine="duckdb")) == 0
-    v = validate_schema_references(connection, SCHEMA, ["ssh"], ["EQ"], ["eq"], engine="duckdb")
+    assert len(validation.schema.validate_associations(connection, SCHEMA, ["eq"], ["EQ"], ["ssh"],
+                                                       engine="duckdb")) == 0
+    v = validation.schema.validate_associations(connection, SCHEMA, ["ssh"], ["EQ"], ["eq"], engine="duckdb")
     assert violating(v, "rdfs:range") == {("b1", "sub1")}
 
 
@@ -187,31 +192,31 @@ def test_missing_targets_export(tmp_path):
     import json
     rdflib = pytest.importorskip("rdflib")
     rows = breaker("b1", "ghost") + CONTAINERS
-    v = validate_schema_references(frame(rows), SCHEMA, ["eq"], ["EQ"], engine="pandas")
-    v.shacl.to_shacl_report(path=str(tmp_path / "report.ttl"))
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ"], engine="pandas")
+    v.validation.report.to_shacl_report(path=str(tmp_path / "report.ttl"))
     graph = rdflib.Graph().parse(str(tmp_path / "report.ttl"), format="turtle")
     component = rdflib.URIRef("http://www.w3.org/ns/shacl#sourceConstraintComponent")
     assert [str(value).rsplit("#", 1)[-1] for value in graph.objects(None, component)] == ["missing"]
-    v.shacl.to_sarif(path=str(tmp_path / "report.sarif"))
+    v.validation.report.to_sarif(path=str(tmp_path / "report.sarif"))
     sarif = json.loads((tmp_path / "report.sarif").read_text())
     results = sarif["runs"][0]["results"]
     assert len(results) == 1 and "ghost" in json.dumps(results[0])
 
 
 def test_compiled_references_cache():
-    compiled = compile_references(SCHEMA, ["SV"], ["TP"])
-    assert compiled is compile_references(SCHEMA, ["SV"], ["TP"])
-    assert compiled is not compile_references(SCHEMA, ["SV"], ["TP"], report_missing_targets=False)
-    assert compiled is not compile_references(SCHEMA, ["SV"], ["TP"], severity="Warning")
+    compiled = validation.schema.compile_associations(SCHEMA, ["SV"], ["TP"])
+    assert compiled is validation.schema.compile_associations(SCHEMA, ["SV"], ["TP"])
+    assert compiled is not validation.schema.compile_associations(SCHEMA, ["SV"], ["TP"], report_missing_targets=False)
+    assert compiled is not validation.schema.compile_associations(SCHEMA, ["SV"], ["TP"], severity="Warning")
     with pytest.raises(ValueError, match="severity"):
-        compile_references(SCHEMA, ["SV"], ["TP"], severity="Error")
+        validation.schema.compile_associations(SCHEMA, ["SV"], ["TP"], severity="Error")
     assert set(compiled.ir["component"]) == {"triplets:range", "triplets:missing"}
     assert compiled.ir["params"].iloc[0] == ["TopologicalNode"]
 
 
 def test_schema_file_name_is_the_callers(tmp_path):
     """references names the file this call was given, never the one that filled
-    the compile cache — through validate_schema_references and through a direct
+    the compile cache — through schema.validate_associations and through a direct
     compile; the content has one compiled_hash under any name, so a concat counts
     its shapes once."""
     first, second = tmp_path / "first.json", tmp_path / "second.json"
@@ -219,13 +224,14 @@ def test_schema_file_name_is_the_callers(tmp_path):
         path.write_text(json.dumps(SCHEMA))
     data = frame([("sv1", "Type", "SvVoltage", "sv"), ("sv1", "SvVoltage.TopologicalNode", "tn1", "sv"),
                   ("tn1", "Type", "TopologicalNode", "tp")])
-    compiled_hash = compile_references(SCHEMA, ["SV"], ["TP"]).hash
+    compiled_hash = validation.schema.compile_associations(SCHEMA, ["SV"], ["TP"]).hash
     for rdf_map, name in ((first, "first.json"), (SCHEMA, "rdf_map"), (str(second), "second.json")):
-        meta = validate_schema_references(data, rdf_map, ["sv"], ["SV"], ["tp"], ["TP"],
-                                          engine="pandas").attrs["validation"]
+        meta = validation.schema.validate_associations(data, rdf_map, ["sv"], ["SV"], ["tp"], ["TP"],
+                                                       engine="pandas").attrs["validation"]
         assert meta["references"] == [name]
         assert meta["compiled_hash"] == compiled_hash       # one loaded dict, one compile
-    runs = [validate_shacl(data, compile_references(rdf_map, ["SV"], ["TP"]), engine="pandas")
+    runs = [validation.shacl.validate(data, validation.schema.compile_associations(rdf_map, ["SV"], ["TP"]),
+                                      engine="pandas")
             for rdf_map in (second, first, SCHEMA)]
     metas = [run.attrs["validation"] for run in runs]
     assert [meta["references"] for meta in metas] == [["second.json"], ["first.json"], ["rdf_map"]]
@@ -236,5 +242,49 @@ def test_schema_file_name_is_the_callers(tmp_path):
 
 
 def test_accessor():
-    v = frame(breaker("b1", "sub1") + CONTAINERS).shacl.validate_schema_references(SCHEMA, ["eq"], ["EQ"])
+    v = frame(breaker("b1", "sub1") + CONTAINERS).validation.schema.validate_associations(SCHEMA, ["eq"], ["EQ"])
     assert violating(v, "rdfs:range") == {("b1", "sub1")}
+
+
+def test_validate_runs_structure_and_associations(engine):
+    """schema.validate = validate_structure + validate_associations of the same
+    instances and profiles; either can be switched off, and each keyword reaches
+    the validator that takes it."""
+    data = frame(breaker("b1", "ghost") + breaker("b2", "sub1") + CONTAINERS + [("b1", "Breaker.madeUp", "x", "eq")])
+    structure = validation.schema.validate_structure(data, SCHEMA, ["eq"], ["EQ"], report_undefined_keys=True,
+                                                     engine=engine)
+    associations = validation.schema.validate_associations(data, SCHEMA, ["eq"], ["EQ"], report_missing_targets=False,
+                                                           engine=engine)
+    assert set(zip(structure["ID"], structure["VIOLATION_TYPE"])) == {("b1", "schema:domainIncludes")}
+    assert violating(associations, "rdfs:range") == {("b2", "sub1")} and len(associations) == 1
+
+    def run(**switches):
+        return validation.schema.validate(data, SCHEMA, ["eq"], ["EQ"], report_undefined_keys=True,
+                                          report_missing_targets=False, engine=engine, **switches)
+
+    pandas.testing.assert_frame_equal(run(), concat_violations([structure, associations]))
+    pandas.testing.assert_frame_equal(run(associations=False), structure)
+    pandas.testing.assert_frame_equal(run(structure=False), associations)
+    with pytest.raises(ValueError, match="structure=True or associations=True"):
+        run(structure=False, associations=False)
+
+
+def test_validate_parses_an_rdf_map_path_once(tmp_path, monkeypatch):
+    """schema.validate reads an rdf_map file once for both runs and names it in references."""
+    path = tmp_path / "schema.json"
+    path.write_text(json.dumps(SCHEMA))
+    parsed, load = [], validation.schema.load_rdf_map
+    monkeypatch.setattr(validation.schema, "load_rdf_map",
+                        lambda rdf_map: (parsed.append(rdf_map) if not isinstance(rdf_map, dict) else None)
+                        or load(rdf_map))
+    violations = validation.schema.validate(frame(breaker("b2", "sub1") + CONTAINERS), path, ["eq"], ["EQ"],
+                                            engine="pandas")
+    assert parsed == [path] and violations.attrs["validation"]["references"] == ["schema.json"]
+    assert violating(violations, "rdfs:range") == {("b2", "sub1")}
+
+
+def test_validate_takes_a_data_scope_iterator(engine):
+    """A generator data_scope reaches both runs, not only the first."""
+    data = frame(breaker("b2", "sub1") + CONTAINERS)
+    v = validation.schema.validate(data, SCHEMA, (instance for instance in ["eq"]), ["EQ"], engine=engine)
+    assert violating(v, "rdfs:range") == {("b2", "sub1")}

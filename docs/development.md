@@ -93,8 +93,8 @@ a node or an external URL; the export puts the schema on. SHACL terms use the ru
   `xml:lang`), and `prefixes` (prefix → namespace; the one map read from the
   `ProfileNamespaceMap`s instead of the entries, first binding wins; `xsd`,
   `rdf`, `rdfs` built in where no map binds them). No cache: each is built on
-  demand. Public entry points (`validate_shacl`,
-  `validate_schema`, `validate_schema_references`, `compile_schema` / `compile_references`,
+  demand. Public entry points (`shacl.validate`,
+  `schema.validate`, `schema.validate_structure`, `schema.validate_associations`, `schema.compile` / `schema.compile_associations`,
   `export_to_*`, the qlever ingest) call `load_rdf_map`
   once; below them only dicts flow, so a path is parsed once per call. The
   validations hand the engines the scoped, merged schema
@@ -106,7 +106,7 @@ a node or an external URL; the export puts the schema on. SHACL terms use the ru
   binds raises `ValueError` naming the KEY when the map is built — in every
   entry point that builds `datatypes`, whether or not the KEY occurs in the data.
   Validation reads a non-XSD type by its XSD base type (`xsd_base`: the
-  `xsd:type` of the schema's own datatype entry): `validate_schema` checks the
+  `xsd:type` of the schema's own datatype entry): `schema.validate_structure` checks the
   values against it, the SHACL engines compare `sh:lessThan` pairs in its value
   space.
 - **The schema entry type decides the serialisation form, never `xsd:type`**
@@ -129,7 +129,7 @@ a node or an external URL; the export puts the schema on. SHACL terms use the ru
   or drop them — N-Quads keeps them by default, CIM XML drops them unless
   it has no `rdf_map`, where it writes them all) and
   `undefined_namespace` (default `http://triplets#`). `sparql.query`,
-  `validate_shacl` and `export_to_shacl_report` always load every
+  `shacl.validate` and `report.to_shacl_report` always load every
   row and default the namespace to CIM100 so schema-less data answers `cim:`
   queries; the same frame therefore exports `triplets#Equipment` and is
   queried as `CIM100#Equipment` unless the parameter is passed.

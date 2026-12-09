@@ -54,7 +54,7 @@ class CompiledShapes:
     hash: str                     # content hash of the shape sources (any file name; a filtered compile keeps it)
     sources: tuple = ()           # shape file basenames, sorted, each name once (report metadata; () for a Graph)
     language: str = "shacl"       # constraint language — "rdfs" for schema-compiled IR
-    # cardinality counts every element (XSD, compile_schema), else the distinct value nodes (SHACL)
+    # cardinality counts every element (XSD, schema_ir.compile), else the distinct value nodes (SHACL)
     count_elements: bool = False
     stats: dict = field(default_factory=dict)  # coverage facts (see _shape_stats)
     plans: dict = field(default_factory=dict)  # engine name → compiled artifact (lazy)
@@ -93,7 +93,7 @@ _COMPILE_CACHE: dict = register_cache({})  # (content hash, file names) → Comp
 _GRAPH_CACHE: dict = register_cache({})    # file content digest → parsed rdflib.Graph
 
 
-def compile_shapes(shapes) -> CompiledShapes:
+def compile(shapes) -> CompiledShapes:  # noqa: A001 — the public validation.shacl.compile
     """Parse SHACL *shapes* (str/path | list of paths | rdflib.Graph) once.
 
     Returns the cached ``CompiledShapes`` when the same shape content was
@@ -121,7 +121,7 @@ def _shape_stats(graph, ir, skipped, off=frozenset()):
     """Coverage facts for the report metadata: shape/constraint counts plus
     what the vectorized engines skip (parse_ir's *skipped* entries as data —
     the pyshacl reference engine covers everything but the malformed shapes, so
-    validate_shacl() reports for it only ``malformed_shapes``: the entries a
+    shacl.validate() reports for it only ``malformed_shapes``: the entries a
     malformed shape causes). *off*: the shapes switched off."""
     import rdflib
 
@@ -343,7 +343,7 @@ def split_rules(ir, implemented, fallback_components, engine):
     engine's registries.
 
     Engines cache the result in ``CompiledShapes.plans[engine]`` so the split
-    runs once per compiled shapes, not once per validate call; validate_shacl()
+    runs once per compiled shapes, not once per validate call; shacl.validate()
     reads the skipped components into the report metadata.
     """
     rules = list(_distinct(ir).itertuples())

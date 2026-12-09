@@ -1,9 +1,9 @@
 """Schema-based validation: compile the export schema (rdf_map) into engine
-IR — cardinality, datatypes and enumerations (``compile_schema``) and the
-reference types of associations (``compile_references``), validated by the same
+IR — cardinality, datatypes and enumerations (``compile``) and the
+reference types of associations (``compile_associations``), validated by the same
 vectorized engines that run SHACL shapes.
 
-``compile_schema`` compiles the profiles of an ``rdf_map_scope``, merged into
+``compile`` compiles the profiles of an ``rdf_map_scope``, merged into
 one (``triplets.validation.schema_scope``): a CGMES 3.0 EQ file is
 ``["EQ", "OP", "SC"]``. One profile = that profile's own rules.
 
@@ -51,7 +51,7 @@ PRESENTED = {"sh:minCount": "xsd:minOccurs", "sh:maxCount": "xsd:maxOccurs",
 _SEVERITIES = ("Violation", "Warning", "Info")
 
 
-def compile_schema(rdf_map, rdf_map_scope=None, report_undefined_keys=False, severity="Violation") -> CompiledShapes:
+def compile(rdf_map, rdf_map_scope=None, report_undefined_keys=False, severity="Violation") -> CompiledShapes:
     """Compile the scoped profiles of an export schema (dict or path), merged into one.
 
     rdf_map_scope : profile identifier or sequence of them
@@ -90,8 +90,8 @@ def compile_schema(rdf_map, rdf_map_scope=None, report_undefined_keys=False, sev
     return compiled
 
 
-def compile_references(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report_missing_targets=True,
-                       inheritance=True, severity="Violation") -> CompiledShapes:
+def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report_missing_targets=True,
+                         inheritance=True, severity="Violation") -> CompiledShapes:
     """Compile the association reference checks of the scoped (source) profiles, merged.
 
     A reference conforms when ANY type of the referenced object (RDF types are

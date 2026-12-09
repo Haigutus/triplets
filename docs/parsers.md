@@ -372,7 +372,7 @@ Deviations between the importers and exporters that are known and not planned:
   schema (`xsd:type`, `language`), so a round trip keeps the value and the schema
   restores the tag.
 - **The undefined namespace depends on the direction.** `export_to_nquads` writes
-  undeclared names under `http://triplets#`; `sparql.query` / `validate_shacl` load the
+  undeclared names under `http://triplets#`; `sparql.query` / `shacl.validate` load the
   same frame under CIM100. Pass `undefined_namespace=` to align them. See
   [sparql.md](sparql.md) for what SELECT returns.
 

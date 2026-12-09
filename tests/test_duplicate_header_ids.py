@@ -8,7 +8,7 @@ source locations keep the two files apart. The twins below are small synthetic f
 ``alpha`` (EQ, valid header) and ``beta`` (SSH, ``Model.scenarioTime`` not a dateTime),
 read from memory, from paths and as two members of one zip, in both load orders.
 
-``validate_shacl`` over both instances merges the two header nodes (one IRI is one RDF
+``shacl.validate`` over both instances merges the two header nodes (one IRI is one RDF
 node); its findings on the content objects still locate in their own files.
 """
 import io
@@ -261,14 +261,14 @@ def header_findings(violations):
 BAD_HEADER = [("Model.scenarioTime", "not-a-time", "xsd:type")]
 
 
-def test_validate_schema_per_instance(path_pair, engine):
+def test_schema_validate_per_instance(path_pair, engine):
     """The header property invalid in beta only is found in beta's run only, and once
     over both, on beta's INSTANCE_ID: each instance counts its own header rows (no
     maxOccurs from the twin)."""
     data, instances = flavored(path_pair, engine)
 
     def run(scope=None):
-        return validation.validate_schema(data, SCHEMA, data_scope=scope, rdf_map_scope="EQ", engine=engine)
+        return validation.schema.validate_structure(data, SCHEMA, data_scope=scope, rdf_map_scope="EQ", engine=engine)
 
     assert header_findings(run([instances["alpha"]])) == []
     assert header_findings(run([instances["beta"]])) == BAD_HEADER
@@ -292,8 +292,8 @@ DANGLING = "deadbeef-0000-4000-8000-000000000000"
 
 
 def test_schema_references_per_instance(path_pair, engine):
-    """beta's header depends on a part nobody loaded: validate_schema_references and
-    validate_by_header(references=True) report it once, on beta's INSTANCE_ID and file —
+    """beta's header depends on a part nobody loaded: schema.validate_associations and
+    validate_by_header report it once, on beta's INSTANCE_ID and file —
     alpha's run does not see beta's association on the shared ID."""
     beta = cimxml("beta").replace(b"<md:Model.version>",
                                   f'<md:Model.DependentOn rdf:resource="urn:uuid:{DANGLING}"/>\n    '
@@ -303,12 +303,12 @@ def test_schema_references_per_instance(path_pair, engine):
     instances = path_pair.instances(data)
     data = build_engine(engine, data)
     expected = [(HEADER, "Model.DependentOn", DANGLING, "triplets:missing", instances["beta"])]
-    for violations in (validation.validate_schema_references(data, SCHEMA, rdf_map_scope="SSH", engine=engine),
-                       cgmes_tools.validate_by_header(data, SCHEMA, references=True, engine=engine)):
+    for violations in (validation.schema.validate_associations(data, SCHEMA, rdf_map_scope="SSH", engine=engine),
+                       cgmes_tools.validate_by_header(data, SCHEMA, engine=engine)):
         missing = violations[violations["VIOLATION_TYPE"] == "triplets:missing"]
         assert list(zip(missing["ID"], missing["KEY"], missing["VALUE"], missing["VIOLATION_TYPE"],
                         missing["INSTANCE_ID"])) == expected
-        assert list(validation.enrich(missing, data=data)["INSTANCE_LABEL"]) == [path_pair.label["beta"]]
+        assert list(validation.report.enrich(missing, data=data)["INSTANCE_LABEL"]) == [path_pair.label["beta"]]
 
 
 def test_scoped_finding_enriches_and_locates_in_its_file(path_pair, engine):
@@ -316,25 +316,25 @@ def test_scoped_finding_enriches_and_locates_in_its_file(path_pair, engine):
     INSTANCE_ID, file and line — in the frame and in the SARIF log."""
     data, instances = flavored(path_pair, engine)
     scope = [instances["beta"]]
-    violations = validation.validate_schema(data, SCHEMA, data_scope=scope, rdf_map_scope="EQ", engine=engine)
+    violations = validation.schema.validate_structure(data, SCHEMA, data_scope=scope, rdf_map_scope="EQ", engine=engine)
     violations = violations[violations["ID"] == HEADER]
-    enriched = validation.enrich(violations, data=data, data_scope=scope)
+    enriched = validation.report.enrich(violations, data=data, data_scope=scope)
     assert list(enriched["INSTANCE_ID"].astype(str)) == scope
     assert list(enriched["INSTANCE_LABEL"]) == [path_pair.uri["beta"]]
-    located = validation.locate_violations(enriched, path_pair.inputs())
+    located = validation.report.locate(enriched, path_pair.inputs())
     assert list(located["SOURCE_URI"]) == [path_pair.uri["beta"]]
     assert "not-a-time" in located["SOURCE_SNIPPET"].iloc[0]
-    log = json.loads(validation.export_to_sarif(violations, data=data, data_scope=scope, group=False,
+    log = json.loads(validation.report.to_sarif(violations, data=data, data_scope=scope, group=False,
                                                 sources=path_pair.inputs(), export_to_memory=True).getvalue())
     [result] = log["runs"][0]["results"]
     assert result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == path_pair.uri["beta"]
 
 
 def enriched_header_finding(pair_, engine):
-    """(data, {twin: INSTANCE_ID}, the header finding of validate_schema over both twins, enriched)."""
+    """(data, {twin: INSTANCE_ID}, the header finding of schema.validate over both twins, enriched)."""
     data, instances = flavored(pair_, engine)
-    violations = validation.validate_schema(data, SCHEMA, rdf_map_scope="EQ", engine=engine)
-    return data, instances, validation.enrich(violations[violations["ID"] == HEADER], data=data)
+    violations = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope="EQ", engine=engine)
+    return data, instances, validation.report.enrich(violations[violations["ID"] == HEADER], data=data)
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -350,8 +350,8 @@ def test_enrich_names_the_instance_of_the_finding(kind, order, tmp_path, engine)
 def test_enrich_without_data_keeps_the_instance(path_pair):
     """enrich with only an rdf_map (no data) keeps each schema finding's INSTANCE_ID."""
     data, instances = flavored(path_pair, "pandas")
-    violations = validation.validate_schema(data, SCHEMA, rdf_map_scope="EQ")
-    enriched = validation.enrich(violations, rdf_map=SCHEMA)
+    violations = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope="EQ")
+    enriched = validation.report.enrich(violations, rdf_map=SCHEMA)
     assert list(enriched["INSTANCE_ID"]) == list(violations["INSTANCE_ID"])
     assert list(enriched.loc[enriched["ID"] == HEADER, "INSTANCE_ID"]) == [instances["beta"]]
 
@@ -393,7 +393,7 @@ def test_enrich_object_type_and_name_are_the_instance_values(order, flavor):
     elif flavor != "pandas":
         pytest.importorskip(flavor)
         data = build_engine(flavor, data)
-    enriched = validation.enrich(rows, data=data)
+    enriched = validation.report.enrich(rows, data=data)
     first = {"alpha": ("Substation", "Alpha"), "beta": ("Bay", "Beta")}[ORDERS[order][0]]
     assert list(zip(enriched["OBJECT_TYPE"], enriched["OBJECT_NAME"])) == [
         ("Substation", "Alpha"), ("Bay", "Beta"), first, first, first]
@@ -404,15 +404,16 @@ def test_enrich_second_call_adds_what_the_first_could_not(path_pair):
     class description of the second call reads the OBJECT_TYPE of the first. With the
     rdf_map first, the data call adds every column but that one."""
     data, _ = flavored(path_pair, "pandas")
-    violations = validation.validate_schema(data, SCHEMA, rdf_map_scope="EQ")
-    both = validation.enrich(violations, data=data, rdf_map=SCHEMA)
+    violations = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope="EQ")
+    both = validation.report.enrich(violations, data=data, rdf_map=SCHEMA)
     assert both["INSTANCE_LABEL"].notna().all() and both["CLASS_DESCRIPTION"].notna().all()
     def cells(frame):                    # one null: the calls leave NA or NaN in empty cells
         return frame.astype(object).where(frame.notna(), None)
 
-    pandas.testing.assert_frame_equal(cells(validation.enrich(validation.enrich(violations, data=data), rdf_map=SCHEMA)),
+    pandas.testing.assert_frame_equal(cells(validation.report.enrich(validation.report.enrich(violations, data=data),
+                                                                     rdf_map=SCHEMA)),
                                       cells(both))
-    reversed_ = validation.enrich(validation.enrich(violations, rdf_map=SCHEMA), data=data)
+    reversed_ = validation.report.enrich(validation.report.enrich(violations, rdf_map=SCHEMA), data=data)
     pandas.testing.assert_frame_equal(cells(reversed_.drop(columns="CLASS_DESCRIPTION")),
                                       cells(both.drop(columns="CLASS_DESCRIPTION")))
 
@@ -432,10 +433,10 @@ def test_enrich_twice_equals_enrich_once(path_pair, engine):
     rdflib = pytest.importorskip("rdflib")
     data, _ = flavored(path_pair, engine)
     shapes = rdflib.Graph().parse(data=MAX_DESCRIPTION, format="turtle")
-    once = validation.enrich(validation.validate_shacl(data, shapes, engine=engine), data=data)
+    once = validation.report.enrich(validation.shacl.validate(data, shapes, engine=engine), data=data)
     values = ", ".join(repr(TWINS[twin]["description"]) for twin in path_pair.order)
     assert list(once["TARGET"]) == [f"found 2 values: {values}"]
-    pandas.testing.assert_frame_equal(validation.enrich(once, data=data), once, check_dtype=False)
+    pandas.testing.assert_frame_equal(validation.report.enrich(once, data=data), once, check_dtype=False)
 
 
 def test_enrich_found_values_are_the_instance_values(path_pair):
@@ -444,19 +445,19 @@ def test_enrich_found_values_are_the_instance_values(path_pair):
                                    b"<md:Model.description>beta again</md:Model.description>\n    <md:Model.version>")
     inputs = [named(TWINS[twin]["path"], twice if twin == "beta" else cimxml(twin)) for twin in path_pair.order]
     data = triplets.parse(inputs, engine="python_lxml_pandas")
-    violations = validation.validate_schema(data, SCHEMA, rdf_map_scope="EQ")
-    enriched = validation.enrich(violations[violations["ID"] == HEADER], data=data)
+    violations = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope="EQ")
+    enriched = validation.report.enrich(violations[violations["ID"] == HEADER], data=data)
     found = enriched.loc[enriched["VIOLATION_TYPE"] == "xsd:maxOccurs", "TARGET"]
     assert list(found) == ["found 2 values: 'beta header', 'beta again'"]
 
 
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("order", ORDERS)
-def test_locate_violations_finds_the_file_of_the_finding(kind, order, tmp_path):
+def test_locate_finds_the_file_of_the_finding(kind, order, tmp_path):
     """Over both twins, the enriched header finding is located at beta's scenarioTime line."""
     pair_ = Pair(kind, order, tmp_path)
     _, _, enriched = enriched_header_finding(pair_, "pandas")
-    located = validation.locate_violations(enriched, pair_.inputs())
+    located = validation.report.locate(enriched, pair_.inputs())
     assert list(located["SOURCE_URI"]) == [pair_.uri["beta"]]
     assert "not-a-time" in located["SOURCE_SNIPPET"].iloc[0]
 
@@ -468,8 +469,8 @@ def test_locate_without_enrich_falls_back_to_the_first_definition(kind, order, t
     the first definition in read order, the first-loaded twin's header."""
     pair_ = Pair(kind, order, tmp_path)
     data, _ = flavored(pair_, "pandas")
-    violations = validation.validate_schema(data, SCHEMA, rdf_map_scope="EQ")
-    located = validation.locate_violations(violations[violations["ID"] == HEADER], pair_.inputs())
+    violations = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope="EQ")
+    located = validation.report.locate(violations[violations["ID"] == HEADER], pair_.inputs())
     assert list(located["SOURCE_URI"]) == [pair_.uri[pair_.order[0]]]
 
 
@@ -480,9 +481,9 @@ def test_label_naming_no_source_falls_back_to_the_first_definition(order, tmp_pa
     pair_ = Pair("paths", order, tmp_path)
     _, _, enriched = enriched_header_finding(pair_, "pandas")
     enriched = enriched.assign(INSTANCE_LABEL="not-a-source.xml")
-    located = validation.locate_violations(enriched, pair_.inputs())
+    located = validation.report.locate(enriched, pair_.inputs())
     assert list(located["SOURCE_URI"]) == [pair_.uri[pair_.order[0]]]
-    log = json.loads(validation.export_to_sarif(enriched, sources=pair_.inputs(), group=False,
+    log = json.loads(validation.report.to_sarif(enriched, sources=pair_.inputs(), group=False,
                                                 export_to_memory=True).getvalue())
     [result] = log["runs"][0]["results"]
     assert result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == pair_.uri[pair_.order[0]]
@@ -494,8 +495,8 @@ def test_sarif_names_the_file_of_the_finding(order, tmp_path):
     beta's file (the instance file of the enrichment)."""
     pair_ = Pair("paths", order, tmp_path)
     data, _ = flavored(pair_, "pandas")
-    violations = validation.validate_schema(data, SCHEMA, rdf_map_scope="EQ")
-    log = json.loads(validation.export_to_sarif(violations[violations["ID"] == HEADER], data=data,
+    violations = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope="EQ")
+    log = json.loads(validation.report.to_sarif(violations[violations["ID"] == HEADER], data=data,
                                                 group=False, export_to_memory=True).getvalue())
     [result] = log["runs"][0]["results"]
     assert result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == pair_.uri["beta"]
@@ -507,8 +508,8 @@ def test_sarif_puts_the_finding_in_its_file(order, tmp_path):
     points at beta's scenarioTime line."""
     pair_ = Pair("paths", order, tmp_path)
     data, _ = flavored(pair_, "pandas")
-    violations = validation.validate_schema(data, SCHEMA, rdf_map_scope="EQ")
-    log = json.loads(validation.export_to_sarif(violations[violations["ID"] == HEADER], data=data,
+    violations = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope="EQ")
+    log = json.loads(validation.report.to_sarif(violations[violations["ID"] == HEADER], data=data,
                                                 sources=pair_.inputs(), group=False, export_to_memory=True).getvalue())
     [result] = log["runs"][0]["results"]
     location = result["locations"][0]["physicalLocation"]
@@ -518,14 +519,14 @@ def test_sarif_puts_the_finding_in_its_file(order, tmp_path):
 
 @pytest.mark.parametrize("order", ORDERS)
 def test_sarif_completes_a_frame_enriched_without_data(order, tmp_path, engine):
-    """A finding enriched with only the rdf_map names no file; export_to_sarif with data
+    """A finding enriched with only the rdf_map names no file; to_sarif with data
     and sources fills it in and points at beta's scenarioTime line."""
     pair_ = Pair("paths", order, tmp_path)
     data, _ = flavored(pair_, engine)
-    violations = validation.validate_schema(data, SCHEMA, rdf_map_scope="EQ", engine=engine)
-    enriched = validation.enrich(violations[violations["ID"] == HEADER], rdf_map=SCHEMA)
+    violations = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope="EQ", engine=engine)
+    enriched = validation.report.enrich(violations[violations["ID"] == HEADER], rdf_map=SCHEMA)
     assert enriched["INSTANCE_LABEL"].isna().all()
-    log = json.loads(validation.export_to_sarif(enriched, data=data, sources=pair_.inputs(), group=False,
+    log = json.loads(validation.report.to_sarif(enriched, data=data, sources=pair_.inputs(), group=False,
                                                 export_to_memory=True).getvalue())
     [result] = log["runs"][0]["results"]
     location = result["locations"][0]["physicalLocation"]
@@ -541,8 +542,8 @@ def test_grouped_sarif_locates_both_invalid_twins(order, tmp_path):
     bad = cimxml("alpha").replace(TWINS["alpha"]["scenario"].encode(), b"alpha-bad")
     (tmp_path / TWINS["alpha"]["path"]).write_bytes(bad)
     data, _ = flavored(pair_, "pandas")
-    violations = validation.validate_schema(data, SCHEMA, rdf_map_scope="EQ")
-    log = json.loads(validation.export_to_sarif(violations[violations["ID"] == HEADER], data=data,
+    violations = validation.schema.validate_structure(data, SCHEMA, rdf_map_scope="EQ")
+    log = json.loads(validation.report.to_sarif(violations[violations["ID"] == HEADER], data=data,
                                                 sources=pair_.inputs(), export_to_memory=True).getvalue())
     [result] = log["runs"][0]["results"]
     assert result["occurrenceCount"] == 2
@@ -564,15 +565,15 @@ md:FullModelShape a sh:NodeShape ; sh:targetClass md:FullModel ;
 
 
 def test_shacl_findings_locate_in_their_own_files(pair, engine):
-    """validate_shacl over both twins merges their header (the shared ID): its finding on
+    """shacl.validate over both twins merges their header (the shared ID): its finding on
     beta's description is enriched with beta's instance and located at beta's line; each
     content object's finding goes to its own file."""
     rdflib = pytest.importorskip("rdflib")
     data, instances = flavored(pair, engine)
     shapes = rdflib.Graph().parse(data=SHAPES, format="turtle")
-    violations = validation.validate_shacl(data, shapes, engine=engine)
-    enriched = validation.enrich(violations, data=data)
-    located = validation.locate_violations(enriched, pair.inputs())
+    violations = validation.shacl.validate(data, shapes, engine=engine)
+    enriched = validation.report.enrich(violations, data=data)
+    located = validation.report.locate(enriched, pair.inputs())
     owner = {TWINS[twin]["object"]: twin for twin in TWINS} | {HEADER: "beta"}
     assert sorted(located["ID"]) == sorted(owner)
     for object_id, instance, uri in zip(located["ID"], located["INSTANCE_ID"].astype(str), located["SOURCE_URI"]):

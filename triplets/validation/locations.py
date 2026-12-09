@@ -8,11 +8,12 @@ are wanted. For each violation, the violated property's own position is then
 searched inside that object's text window, so the annotation lands on the
 offending property element, not just the object.
 
-``locate_violations`` is the public pass: it stamps ``LOCATION_COLUMNS``
+``locate`` is the public pass: it stamps ``LOCATION_COLUMNS``
 (SOURCE_URI, SOURCE_LINE, SOURCE_SNIPPET — the located line's text — and the
 same three TARGET_* columns for the referenced object of a reference finding)
 onto a violations frame, and it is exposed as
-``violations.shacl.locate(sources=...)``. It stamps the source names as
+``triplets.validation.report.locate`` and
+``violations.validation.report.locate(sources=...)``. It stamps the source names as
 given, a zip member as ``<zip file name>/<member name>``. Both the SARIF and
 the sh:ValidationReport exports, given ``sources=``, run it through
 ``locate_missing``: only the columns the frame lacks are stamped, and the
@@ -62,7 +63,7 @@ def member_name(container, name):
     return f"{container}/{name}" if container else name
 
 
-def locate(wanted, sources, files=None):
+def find_objects(wanted, sources, files=None):
     """Find the wanted objects in the source XML.
 
     Parameters
@@ -153,8 +154,8 @@ def locate(wanted, sources, files=None):
 ABSENT_KEY_TYPES = frozenset({"sh:minCount", "sh:qualifiedMinCount", "xsd:minOccurs"})
 
 
-def locate_violations(violations, sources, targets=True):
-    """Stamp LOCATION_COLUMNS onto a violations frame — one locate() pass.
+def locate(violations, sources, targets=True):
+    """Stamp LOCATION_COLUMNS onto a violations frame — one find_objects() pass.
 
     Enrich before locate: the schema validations name a finding's instance
     (INSTANCE_ID), ``enrich`` turns it into its file name (INSTANCE_LABEL) —
@@ -178,9 +179,9 @@ def locate_violations(violations, sources, targets=True):
     of a reference finding found in the data (TARGET_ID — context.enrich) is
     located in the same pass, at its definition, into the TARGET_* columns; a
     frame without TARGET_ID gets nulls there. A definition is the first
-    rdf:ID / rdf:about element with the id, in read order (see locate).
+    rdf:ID / rdf:about element with the id, in read order (see find_objects).
     SOURCE_URI / TARGET_URI are the source names as given, a zip member
-    ``<zip file name>/<member name>`` (see locate). ``targets=False`` does
+    ``<zip file name>/<member name>`` (see find_objects). ``targets=False`` does
     not search the referenced objects: the TARGET_* columns get nulls.
     """
     import pandas
@@ -208,7 +209,7 @@ def locate_violations(violations, sources, targets=True):
     for target in targets:
         if target is not None:
             wanted.setdefault(target, set())
-    located = locate(wanted, sources, files)
+    located = find_objects(wanted, sources, files)
 
     def position(object_id, key=None, label=None):
         entry = located.get(object_id)
@@ -232,7 +233,7 @@ def locate_violations(violations, sources, targets=True):
 
 
 def locate_missing(violations, sources, targets=True):
-    """locate_violations for a report export: stamp only what the frame lacks.
+    """locate for a report export: stamp only what the frame lacks.
 
     The SOURCE_* columns are located unless the frame carries all three;
     all three on the frame are kept as they are, hand-stamped ones too. The
@@ -256,7 +257,7 @@ def locate_missing(violations, sources, targets=True):
               and not ("TARGET_URI" in present and violations["TARGET_URI"].notna().any()))
     if not (source or target):
         return violations
-    frame = locate_violations(violations, sources, targets=targets)
+    frame = locate(violations, sources, targets=targets)
     kept = [column for column, lacking in zip(LOCATION_COLUMNS, [source] * 3 + [target] * 3)
             if not lacking and column in present]
     frame[kept] = violations[kept]
