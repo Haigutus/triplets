@@ -193,10 +193,11 @@ from triplets.export_schema import schemas
 rdf_map = schemas.ENTSOE_CGMES_3_0_0_552_ED1
 violations = data.validation.shacl.validate("shapes.ttl", rdf_map=rdf_map, rdf_map_scope=["EQ"])
 
-# schema validation: cardinality / datatypes per instance, reference types
-# against target instances — or by instance header via cgmes_tools
-violations = data.validation.schema.validate(rdf_map, rdf_map_scope=["EQ"])
-violations = triplets.cgmes_tools.validate_by_header(data, rdf_map, references=True)
+# schema validation: structure (cardinality / datatypes) per instance and the
+# reference types of associations — or by instance header via cgmes_tools
+violations = data.validation.schema.validate(rdf_map, rdf_map_scope=["EQ", "OP", "SC"])
+violations = data.validation.schema.validate_structure(rdf_map, rdf_map_scope=["EQ"])  # one profile on its own
+violations = triplets.cgmes_tools.validate_by_header(data, rdf_map)
 
 # context pass, a separate call: what was found, source file, object
 # type/name, shape sh:name/sh:description, schema attribute/class definitions

@@ -206,7 +206,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     `inheritance=True`, class inheritance. The `inheritance` flag stays on `shacl.validate` and
     `schema.validate_associations`; `attrs["validation"]["inheritance"]` says
     whether it was applied.
-  - `schema.validate(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False)`
+  - `schema.validate(data, rdf_map, data_scope, rdf_map_scope, structure=True, associations=True)`
+    — both checks below on the same instances and profiles, joined; `structure=False` /
+    `associations=False` skips one (associations need the referenced instances loaded).
+  - `schema.validate_structure(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False)`
     — cardinality, datatypes and enumerations, each instance on its own,
     against the merged profiles; PROFILE and `attrs["validation"]["profiles"]`
     list the scoped section keys (`["EQ", "OP", "SC"]`), the reports format
@@ -221,8 +224,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     `skipped_shapes`. `schema.compile_associations` compiles the checks.
   - `cgmes_tools.declared_profiles` (header → profiles, legacy 2.4.15 URLs)
     and `cgmes_tools.validate_by_header` (each instance against its declared
-    profiles, optionally its references against every loaded instance;
-    `data_scope` selects the validated instances only)
+    profiles through `schema.validate`, associations against every loaded instance;
+    `structure=` / `associations=` as there; `data_scope` selects the validated instances only)
     hold the CIM header logic.
   - `concat_violations(frames)` joins the frames of several runs, merging their
     run metadata (shape and constraint counts once per rule set: `compiled_hash`
@@ -284,13 +287,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   |--------|--------|----------|
   | `validate_shacl` | `shacl.validate` | `df.validation.shacl.validate` |
   | `compile`, `CompiledShapes` | `shacl.compile`, `shacl.CompiledShapes` | – |
-  | `validate_schema` | `schema.validate` | `df.validation.schema.validate` |
+  | `validate_schema` | `schema.validate_structure` | `df.validation.schema.validate_structure` |
   | `validate_schema_references` | `schema.validate_associations` | `df.validation.schema.validate_associations` |
   | `compile_schema`, `compile_references`, `schema_name` | `schema.compile`, `schema.compile_associations`, `schema.schema_name` | – |
   | `enrich`, `locate_violations` | `report.enrich`, `report.locate` | `violations.validation.report.enrich` / `.locate` |
   | `export_to_sarif`, `export_to_shacl_report` | `report.to_sarif`, `report.to_shacl_report` | `violations.validation.report.to_sarif` / `.to_shacl_report` |
   | `violations_to_csv`, `violations_to_excel` | `report.to_csv`, `report.to_excel` | `violations.validation.report.to_csv` / `.to_excel` |
   | `concat_violations`, `has_violation`, `VIOLATION_COLUMNS`, `ENRICHMENT_COLUMNS`, `LOCATION_COLUMNS`, `VALIDATION_FAILURE` | `report.<same name>` | – |
+
+  New `schema.validate` runs `validate_structure` and `validate_associations` (`structure=` /
+  `associations=`, both True). `cgmes_tools.validate_by_header` takes the same two switches:
+  `references=False` is gone, so it checks associations unless `associations=False`.
 - **Breaking: the validation entry points reject unknown keywords.** `shacl.validate`,
   `schema.validate`, `schema.validate_associations`, `enrich`, `cgmes_tools.declared_profiles` and
   `validate_by_header` raise `TypeError` for a keyword they do not take; before, `**kwargs` dropped
@@ -459,11 +466,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Breaking — `sparql.query(scope=)` → `data_scope=`**, matching the validations
   (also `_rdflib_loader.scoped_graph(dataset, data_scope=)`).
 - **Breaking — validation entry points:** `triplets.validation.validate` is `shacl.validate` and its
-  `scope` is `data_scope`; `schema.validate` takes `data_scope` /
+  `scope` is `data_scope`; `schema.validate_structure` takes `data_scope` /
   `rdf_map_scope` and `report_undefined_keys` (was `closed`) instead of
   resolving instance headers (`profiles=` removed — `cgmes_tools.validate_by_header`
   reads headers); listed profiles are merged instead of run one by one; its
-  `rdfs:range` reference findings move to `schema.validate_associations`.
+  `rdfs:range` reference findings move to `schema.validate_associations` (`schema.validate` runs both).
   `schema.compile(rdf_map, rdf_map_scope, report_undefined_keys)` returns one
   `CompiledShapes` (`CompiledSchema` removed). The engines take `data_scope`
   and an `ancestors` map. A sectioned `rdf_map` needs `rdf_map_scope`.

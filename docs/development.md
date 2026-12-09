@@ -94,7 +94,7 @@ a node or an external URL; the export puts the schema on. SHACL terms use the ru
   `ProfileNamespaceMap`s instead of the entries, first binding wins; `xsd`,
   `rdf`, `rdfs` built in where no map binds them). No cache: each is built on
   demand. Public entry points (`shacl.validate`,
-  `schema.validate`, `schema.validate_associations`, `schema.compile` / `schema.compile_associations`,
+  `schema.validate`, `schema.validate_structure`, `schema.validate_associations`, `schema.compile` / `schema.compile_associations`,
   `export_to_*`, the qlever ingest) call `load_rdf_map`
   once; below them only dicts flow, so a path is parsed once per call. The
   validations hand the engines the scoped, merged schema
@@ -106,7 +106,7 @@ a node or an external URL; the export puts the schema on. SHACL terms use the ru
   binds raises `ValueError` naming the KEY when the map is built — in every
   entry point that builds `datatypes`, whether or not the KEY occurs in the data.
   Validation reads a non-XSD type by its XSD base type (`xsd_base`: the
-  `xsd:type` of the schema's own datatype entry): `schema.validate` checks the
+  `xsd:type` of the schema's own datatype entry): `schema.validate_structure` checks the
   values against it, the SHACL engines compare `sh:lessThan` pairs in its value
   space.
 - **The schema entry type decides the serialisation form, never `xsd:type`**

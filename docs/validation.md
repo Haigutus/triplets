@@ -14,11 +14,12 @@ any RDF loaded as triplets, CIM or not. Every input has a scope named after it:
 | Function | Checks | Runs |
 |----------|--------|------|
 | `shacl.validate(data, shapes, rdf_map, data_scope, rdf_map_scope, lexical=True, inheritance=False, deactivated_shapes=None, abort_on_first=False)` | SHACL shapes; the scoped profiles give typed literals, the `sh:nodeKind` decision, the value space of `sh:lessThan` / `sh:lessThanOrEquals` operands and, with `inheritance=True`, class inheritance | once over the scoped data |
-| `schema.validate(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False, severity="Violation")` | cardinality, datatypes and enumerations of the scoped profiles (merged); `report_undefined_keys` also reports keys no scoped profile defines for the object's class | per instance in `data_scope` — cardinality never counts another instance's rows |
+| `schema.validate(data, rdf_map, data_scope, rdf_map_scope, structure=True, associations=True, severity="Violation")` | `validate_structure` and `validate_associations` of the same instances and profiles, joined; associations need the referenced instances loaded too — for one profile on its own pass `associations=False` | as the two below |
+| `schema.validate_structure(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False, severity="Violation")` | cardinality, datatypes and enumerations of the scoped profiles (merged); `report_undefined_keys` also reports keys no scoped profile defines for the object's class | per instance in `data_scope` — cardinality never counts another instance's rows |
 | `schema.validate_associations(data, rdf_map, data_scope, rdf_map_scope, target_data_scope, target_rdf_map_scope=(), report_missing_targets=True, inheritance=True, severity="Violation")` — `target_data_scope=None` = every instance | the reference type of each association of the source profiles (merged, or a union of several): valid classes from the source and target profiles, referenced objects from the source and target instances | per source instance; findings on source objects only |
 
 The functions live in three submodules of `triplets.validation`: `shacl`
-(`validate`, `compile`, `CompiledShapes`), `schema` (`validate`,
+(`validate`, `compile`, `CompiledShapes`), `schema` (`validate`, `validate_structure`,
 `validate_associations`, `compile`, `compile_associations`, `schema_name`) and `report`
 (`enrich`, `locate`, `to_sarif`, `to_shacl_report`, `to_csv`, `to_excel`,
 `concat_violations`, `has_violation` and the column lists). The `validation` accessor of
@@ -41,7 +42,7 @@ receiver adds is accepted with no other change (`triplets._keywords.forwards`).
 
 The CIM header logic lives outside the core, in `triplets.cgmes_tools`:
 `declared_profiles(data, rdf_map)` maps each instance to the profiles its
-header declares, and `validate_by_header(data, rdf_map, references=False)`
+header declares, and `validate_by_header(data, rdf_map, structure=True, associations=True)`
 validates each instance against them (see *CIM helpers* below).
 
 ### Merged schema (`schema_scope.scoped_rdf_map`)
@@ -56,7 +57,7 @@ Operation and ShortCircuit as published. Same-named entries combine:
   `multiplicity` follows.
 - Attribute `xsd:type`: when the profiles differ (a definition without a type
   counts) the intended type is unknown — the key is left untyped and logged as
-  an error. `schema.validate` does not check its datatype. Under
+  an error. `schema.validate_structure` does not check its datatype. Under
   `shacl.validate` its literals stay plain: pyshacl then reports an
   `sh:datatype` shape on such a key for every value, while the vectorized
   engines' lexical check judges the text. The types compare expanded by the
@@ -64,7 +65,7 @@ Operation and ShortCircuit as published. Same-named entries combine:
 - Enumeration `values`: union.
 
 An `xsd:type` outside the XSD namespace (`cim:ActivePower`) is checked by
-`schema.validate` as its base type: the `xsd:type` of the schema's own entry
+`schema.validate_structure` as its base type: the `xsd:type` of the schema's own entry
 for that datatype (named by the Attribute's `dataType`, else the IRI's local
 name — the `CIMDatatype` entry a bundle carries). Without one it is listed in
 `skipped_shapes` (`SvPowerFlow.p: datatype cim:ActivePower has no xsd base
@@ -219,7 +220,7 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   operand's space comes from the first source that answers: the shape (a
   `sh:datatype` on the same property shape types the path side), the schema
   (the KEY's `xsd:type` in the scoped `rdf_map`; a non-XSD type by its XSD base
-  type, as `schema.validate` checks it; a type that does not resolve, such as an
+  type, as `schema.validate_structure` checks it; a type that does not resolve, such as an
   unbound prefix, counts as no type), the other operand. Two operands without a
   type compare as numbers: without an `rdf_map` that is every pair whose
   property shape has no `sh:datatype`. Operands typed in no value space, such
@@ -790,16 +791,16 @@ SHACL report node still gets `prov:generatedAtTime` (export time) and
 `dcterms:creator` — a standard report always says when and by what it was
 written.
 
-## Schema validation (`schema.validate` / `schema.validate_associations`)
+## Schema validation (`schema.validate` / `validate_structure` / `validate_associations`)
 
 Validate data directly against the export schema (rdf_map) — no SHACL shapes
 needed, no rdflib on this path:
 
 ```python
 rdf_map = schemas.ENTSOE_CGMES_3_0_0_552_ED2
-violations = triplets.validation.schema.validate(data, rdf_map, rdf_map_scope=["EQ", "OP", "SC"])
-violations = data.validation.schema.validate(rdf_map, data_scope=[eq_id], rdf_map_scope="EQ",
-                                             engine="duckdb", report_undefined_keys=True)
+violations = triplets.validation.schema.validate(data, rdf_map, rdf_map_scope=["EQ", "OP", "SC"])  # both
+violations = data.validation.schema.validate_structure(rdf_map, data_scope=[eq_id], rdf_map_scope="EQ",
+                                                       engine="duckdb", report_undefined_keys=True)
 references = triplets.validation.schema.validate_associations(
     data, rdf_map, [ssh_id], ["SSH"], target_data_scope=[eq_id], target_rdf_map_scope=["EQ"])
 references = triplets.validation.schema.validate_associations(   # every loaded instance, source and target
@@ -808,7 +809,15 @@ compiled = triplets.validation.schema.compile(rdf_map, ["EQ", "OP", "SC"])     #
 compiled = triplets.validation.schema.compile_associations(rdf_map, ["SSH"], ["EQ"])
 ```
 
-**`schema.validate`: per instance, against the merged scoped profiles.**
+**`schema.validate`** runs `validate_structure` and `validate_associations` with
+the same `data_scope` and `rdf_map_scope` and joins them with `concat_violations`;
+`structure=False` / `associations=False` skips one, and each keyword goes to the
+validator that takes it. Structure needs only the instance itself; associations
+are meaningful only when the referenced instances are loaded too (the EQ of an
+SSH), so a single profile on its own gets `associations=False` or
+`validate_structure`.
+
+**`schema.validate_structure`: per instance, against the merged scoped profiles.**
 Every instance in `data_scope` is validated on its own (None = every
 instance). This is why the run is per instance: every CGMES 3.0 profile
 serializes `IdentifiedObject.mRID` 1..1 — a union frame carries duplicate mRID
@@ -871,7 +880,8 @@ The only code that reads instance headers, built on the generic calls:
 from triplets import cgmes_tools
 
 cgmes_tools.declared_profiles(data, rdf_map)        # {INSTANCE_ID: ["EQ"], ...}
-violations = cgmes_tools.validate_by_header(data, rdf_map, references=True)
+violations = cgmes_tools.validate_by_header(data, rdf_map)                      # a full model
+violations = cgmes_tools.validate_by_header(data, rdf_map, associations=False)  # one profile
 ```
 
 `declared_profiles` matches the header's profile-identity fields
@@ -879,9 +889,9 @@ violations = cgmes_tools.validate_by_header(data, rdf_map, references=True)
 schema profiles' declared identity, with the legacy CGMES 2.4.15 profile-URL
 substrings as fallback; an identifier several profiles share matches none.
 `validate_by_header` runs `schema.validate` for each group of instances
-declaring the same profiles (merged), with `references=True` also
-`schema.validate_associations` against every loaded instance and its declared
-profiles, and joins the runs with `concat_violations`. `data_scope=` selects
+declaring the same profiles (merged) — structure and, against every loaded
+instance and its declared profiles, associations (`structure=` / `associations=`
+switch each off) — and joins the runs with `concat_violations`. `data_scope=` selects
 the validated instances; references still resolve in every loaded instance.
 An instance whose header matches no profile is skipped and named in
 `skipped_shapes`; `rdf_map_scope=` overrides the declared profiles for
@@ -922,7 +932,7 @@ data.validation.shacl.validate(shapes, rdf_map=..., rdf_map_scope=["EQ"])
     |-> + shacl_pandas datatype/lexical supplement   # ONLY for engine="pyshacl", lexical=True
     '-> EXPECTED / MESSAGE_SOURCE, run metadata
 
-validation.schema.validate(data, rdf_map, data_scope, rdf_map_scope)
+validation.schema.validate_structure(data, rdf_map, data_scope, rdf_map_scope)
 |-> schema.compile(rdf_map, rdf_map_scope)     # merged, cached
 '-> one engine pass per instance (data_scope=[instance]), PROFILE = the scoped section keys
 
