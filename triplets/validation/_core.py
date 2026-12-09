@@ -1,6 +1,6 @@
 """Shared run plumbing of the validations: the engine registry, the engine pass and
 the presentation and metadata passes every entry point (``shacl.validate``,
-``schema.validate``, ``schema.validate_associations``) runs."""
+``schema.validate_structure``, ``schema.validate_associations``) runs."""
 from __future__ import annotations
 
 import logging

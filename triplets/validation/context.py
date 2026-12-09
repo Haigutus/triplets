@@ -48,7 +48,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
 
     Parameters
     ----------
-    violations : DataFrame from shacl.validate / schema.validate / schema.validate_associations.
+    violations : DataFrame from shacl.validate or a schema validation.
     data : triplet DataFrame, arrow or DuckDB connection, optional
         Source data — fills TARGET (the referenced object found, or not; the
         duplicate values of a maximum-count finding), TARGET_ID / TARGET_TYPE (the

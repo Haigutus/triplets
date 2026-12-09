@@ -1,10 +1,11 @@
 """Validation over triplet data — three generic validations, scoped by the caller:
 
 - ``shacl.validate`` — SHACL shapes;
-- ``schema.validate`` — the export schema's cardinality, datatypes and
-  enumerations, per instance;
+- ``schema.validate_structure`` — the export schema's cardinality, datatypes
+  and enumerations, per instance;
 - ``schema.validate_associations`` — the reference types of associations, per
-  source instance, against target instances and profiles.
+  source instance, against target instances and profiles;
+- ``schema.validate`` runs both (associations need the referenced data loaded).
 
 Each returns a violations DataFrame; ``report`` enriches, locates, joins and
 exports it. The DataFrame accessor mirrors these paths for the functions that

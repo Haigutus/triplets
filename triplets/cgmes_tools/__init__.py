@@ -143,33 +143,36 @@ def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None
 def _header_receivers():
     """The functions ``validate_by_header`` passes its **kwargs to."""
     from .. import validation
-    return declared_profiles, validation.schema.validate, validation.schema.validate_associations
+    return declared_profiles, validation.schema.validate
 
 
 @forwards(_header_receivers)
-def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, report_undefined_keys=False,
-                       references=False, report_missing_targets=True, engine="auto", severity="Violation", **kwargs):
+def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, structure=True, associations=True,
+                       engine="auto", severity="Violation", **kwargs):
     """Schema-validate every instance against the profiles its header declares.
 
     Instances declaring the same profiles run together through
     ``triplets.validation.schema.validate`` (each instance still counted on its
-    own, its declared profiles merged). With *references*,
-    ``validation.schema.validate_associations`` checks each instance's references against
-    every loaded instance and its declared profiles. An instance whose header
-    matches no profile is skipped and named in ``skipped_shapes``. Every finding
-    carries the INSTANCE_ID it was found in.
+    own, its declared profiles merged); associations are checked against every
+    loaded instance and its declared profiles. An instance whose header matches
+    no profile is skipped and named in ``skipped_shapes``. Every finding carries
+    the INSTANCE_ID it was found in.
 
     data_scope : iterable of INSTANCE_ID, optional
         The instances to validate; None = every instance. References are still
         looked up in every loaded instance.
     rdf_map_scope : profile identifier(s), optional
         Override the declared profiles for every instance (header-less data).
+    structure, associations : bool, default True
+        Run ``validation.schema.validate_structure`` / ``validate_associations``.
+        Associations need the referenced instances loaded too: pass
+        ``associations=False`` for data that holds one profile only.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding of both validations (``triplets:lexicalForm``
         stays Warning).
     ``**kwargs``
-        Passed on to ``declared_profiles`` and the schema validations, each the
-        keywords it takes; a keyword none of them takes raises TypeError before
+        Passed on to ``declared_profiles`` and ``validation.schema.validate``, each
+        the keywords it takes; a keyword none of them takes raises TypeError before
         any run.
     """
     from .. import validation
@@ -190,16 +193,13 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
         else:
             unresolved.append(f"instance {instance}: no schema profile matched its header")
     target_profiles = list(dict.fromkeys(section for sections in loaded.values() for section in sections))
-    frames = []
-    for sections, instances in groups.items():
-        frames.append(validation.schema.validate(data, rdf_map, data_scope=instances, rdf_map_scope=list(sections),
-                                                 report_undefined_keys=report_undefined_keys, engine=engine,
-                                                 severity=severity, **pick(kwargs, validation.schema.validate, engine)))
-        if references:
-            frames.append(validation.schema.validate_associations(
-                data, rdf_map, instances, list(sections), list(loaded), target_profiles,
-                report_missing_targets=report_missing_targets, engine=engine, severity=severity,
-                **pick(kwargs, validation.schema.validate_associations, engine)))
+    schema_kwargs = pick(kwargs, validation.schema.validate, engine)
+    if associations:
+        schema_kwargs = {"target_data_scope": list(loaded), "target_rdf_map_scope": target_profiles, **schema_kwargs}
+    frames = [validation.schema.validate(data, rdf_map, instances, list(sections), structure=structure,
+                                         associations=associations, engine=engine, severity=severity,
+                                         **schema_kwargs)
+              for sections, instances in groups.items()]
     violations = validation.report.concat_violations(frames)
     for column in ("PROFILE", "INSTANCE_ID"):           # no instance resolved: no run stamped them
         if column not in violations.columns:

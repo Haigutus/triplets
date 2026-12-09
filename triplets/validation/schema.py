@@ -1,9 +1,10 @@
 """Schema validation of triplet data against the export schema (rdf_map).
 
-- ``validate`` — cardinality, datatypes and enumerations of the scoped
-  profiles, per instance;
+- ``validate_structure`` — cardinality, datatypes and enumerations of the
+  scoped profiles, per instance; needs only the instance itself;
 - ``validate_associations`` — the reference types of associations, per source
-  instance, against target instances and profiles.
+  instance, against target instances and profiles; needs the referenced data;
+- ``validate`` — both (each can be switched off).
 
 ``compile`` / ``compile_associations`` turn the scoped profiles into the engine
 IR the validators run (``triplets.validation.schema_ir``).
@@ -14,18 +15,54 @@ from datetime import datetime, timezone
 
 import pandas
 
+from .._keywords import forwards, pick
 from ..iri import load_rdf_map
 from ._core import (_TO_ENGINE, _concat_instances, _instance_triples, _instances, _present, _profile_column, _run,
                     _schema_metadata, _table_ref, get_engine)
+from .context import concat_violations
 from .schema_ir import compile, compile_associations, schema_name
 from .schema_scope import scope_sections
 
-__all__ = ["validate", "validate_associations", "compile", "compile_associations", "schema_name"]
+__all__ = ["validate", "validate_structure", "validate_associations", "compile", "compile_associations",
+           "schema_name"]
+
+
+@forwards(lambda: (validate_structure, validate_associations))
+def validate(data, rdf_map, data_scope=None, rdf_map_scope=None, structure=True, associations=True,
+             engine="auto", severity="Violation", **kwargs):
+    """Validate triplet data against the export schema: ``validate_structure`` and
+    ``validate_associations`` of the same instances and profiles, in one frame.
+
+    Associations are only meaningful when the referenced instances are loaded
+    too (the EQ of an SSH): for one instance or one profile on its own, pass
+    ``associations=False`` (or call ``validate_structure``).
+
+    structure : bool, default True
+        Run ``validate_structure``.
+    associations : bool, default True
+        Run ``validate_associations``.
+    ``**kwargs``
+        Passed on to each of the two the keywords it takes
+        (``report_undefined_keys`` to the first; ``target_data_scope``,
+        ``target_rdf_map_scope``, ``report_missing_targets``, ``inheritance`` to the
+        second; engine options to both).
+
+    The other parameters are those of the two validators.
+    """
+    runs = [run for run, wanted in ((validate_structure, structure), (validate_associations, associations)) if wanted]
+    if not runs:
+        raise ValueError("schema.validate needs structure=True or associations=True")
+    loaded = load_rdf_map(rdf_map)                       # a path is parsed once for both runs
+    frames = [run(data, loaded, data_scope, rdf_map_scope, engine=engine, severity=severity,
+                  **pick(kwargs, run, engine)) for run in runs]
+    violations = frames[0] if len(frames) == 1 else concat_violations(frames)
+    violations.attrs["validation"]["references"] = [schema_name(rdf_map)]
+    return violations
 
 
 @_TO_ENGINE
-def validate(data, rdf_map, data_scope=None, rdf_map_scope=None, report_undefined_keys=False,
-             engine="auto", severity="Violation", **kwargs):
+def validate_structure(data, rdf_map, data_scope=None, rdf_map_scope=None, report_undefined_keys=False,
+                       engine="auto", severity="Violation", **kwargs):
     """Validate triplet data against the export schema: cardinality, datatypes and
     enumerations of the scoped profiles, per instance.
 
@@ -102,7 +139,7 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding.
     ``**kwargs``
-        Passed on as by ``validate``.
+        Passed on as by ``validate_structure``.
 
     The INSTANCE_ID column names the source instance of each finding.
     """
