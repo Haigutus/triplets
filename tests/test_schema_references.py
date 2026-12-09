@@ -281,3 +281,10 @@ def test_validate_parses_an_rdf_map_path_once(tmp_path, monkeypatch):
                                             engine="pandas")
     assert parsed == [path] and violations.attrs["validation"]["references"] == ["schema.json"]
     assert violating(violations, "rdfs:range") == {("b2", "sub1")}
+
+
+def test_validate_takes_a_data_scope_iterator(engine):
+    """A generator data_scope reaches both runs, not only the first."""
+    data = frame(breaker("b2", "sub1") + CONTAINERS)
+    v = validation.schema.validate(data, SCHEMA, (instance for instance in ["eq"]), ["EQ"], engine=engine)
+    assert violating(v, "rdfs:range") == {("b2", "sub1")}
