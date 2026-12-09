@@ -244,3 +244,40 @@ def test_schema_file_name_is_the_callers(tmp_path):
 def test_accessor():
     v = frame(breaker("b1", "sub1") + CONTAINERS).validation.schema.validate_associations(SCHEMA, ["eq"], ["EQ"])
     assert violating(v, "rdfs:range") == {("b1", "sub1")}
+
+
+def test_validate_runs_structure_and_associations(engine):
+    """schema.validate = validate_structure + validate_associations of the same
+    instances and profiles; either can be switched off, and each keyword reaches
+    the validator that takes it."""
+    data = frame(breaker("b1", "ghost") + breaker("b2", "sub1") + CONTAINERS + [("b1", "Breaker.madeUp", "x", "eq")])
+    structure = validation.schema.validate_structure(data, SCHEMA, ["eq"], ["EQ"], report_undefined_keys=True,
+                                                     engine=engine)
+    associations = validation.schema.validate_associations(data, SCHEMA, ["eq"], ["EQ"], report_missing_targets=False,
+                                                           engine=engine)
+    assert set(zip(structure["ID"], structure["VIOLATION_TYPE"])) == {("b1", "schema:domainIncludes")}
+    assert violating(associations, "rdfs:range") == {("b2", "sub1")} and len(associations) == 1
+
+    def run(**switches):
+        return validation.schema.validate(data, SCHEMA, ["eq"], ["EQ"], report_undefined_keys=True,
+                                          report_missing_targets=False, engine=engine, **switches)
+
+    pandas.testing.assert_frame_equal(run(), concat_violations([structure, associations]))
+    pandas.testing.assert_frame_equal(run(associations=False), structure)
+    pandas.testing.assert_frame_equal(run(structure=False), associations)
+    with pytest.raises(ValueError, match="structure=True or associations=True"):
+        run(structure=False, associations=False)
+
+
+def test_validate_parses_an_rdf_map_path_once(tmp_path, monkeypatch):
+    """schema.validate reads an rdf_map file once for both runs and names it in references."""
+    path = tmp_path / "schema.json"
+    path.write_text(json.dumps(SCHEMA))
+    parsed, load = [], validation.schema.load_rdf_map
+    monkeypatch.setattr(validation.schema, "load_rdf_map",
+                        lambda rdf_map: (parsed.append(rdf_map) if not isinstance(rdf_map, dict) else None)
+                        or load(rdf_map))
+    violations = validation.schema.validate(frame(breaker("b2", "sub1") + CONTAINERS), path, ["eq"], ["EQ"],
+                                            engine="pandas")
+    assert parsed == [path] and violations.attrs["validation"]["references"] == ["schema.json"]
+    assert violating(violations, "rdfs:range") == {("b2", "sub1")}

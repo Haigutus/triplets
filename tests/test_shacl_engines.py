@@ -442,7 +442,7 @@ def test_less_than_typed_nested_members(engine):
     # the schema types one operand; the untyped other takes its space
     ("", typed_schema(Switch_plannedDate="xsd:date"), {"b1"}),
     ("", typed_schema(Switch_retiredDate="xsd:date"), {"b1"}),
-    # a non-XSD type compares by its XSD base type, as schema.validate checks it
+    # a non-XSD type compares by its XSD base type, as schema.validate_structure checks it
     ("", typed_schema(("Date", {"type": "CIMDatatype", "xsd:type": "xsd:date"}), Switch_plannedDate="cim:Date"), {"b1"}),
     # the shape's datatype comes first; operands in different spaces never compare
     ("sh:datatype xsd:float ;", typed_schema(Switch_plannedDate="xsd:date", Switch_retiredDate="xsd:date"), {"b0", "b1"}),

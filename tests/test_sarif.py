@@ -288,7 +288,7 @@ def _schema_violations():
                                        "parameters": ["IdentifiedObject.name"]},
                      "IdentifiedObject.name": {"type": "Attribute", "xsd:minOccours": "1", "xsd:maxOccours": "1",
                                                "xsd:type": "xsd:string"}}}
-    return triplets.validation.schema.validate(frame(1), schema, rdf_map_scope="EQ", engine="pandas")
+    return triplets.validation.schema.validate_structure(frame(1), schema, rdf_map_scope="EQ", engine="pandas")
 
 
 def test_one_log_for_a_schema_run_and_a_shacl_run(violations, tmp_path):
@@ -1041,12 +1041,13 @@ def test_schema_rule_id_does_not_follow_the_scope_order():
                                                "xsd:type": "xsd:string"}} for name in ("OP", "EQ#1")}
     ids = set()
     for scope in (["OP", "EQ#1"], ["EQ#1", "OP"]):
-        violations = triplets.validation.schema.validate(frame(1), schema, rdf_map_scope=scope, engine="pandas")
+        violations = triplets.validation.schema.validate_structure(frame(1), schema, rdf_map_scope=scope,
+                                                                   engine="pandas")
         assert set(violations["SOURCE_SHAPE"]) == {
             "urn:triplets:schema:" + ":".join(name.replace("#", "%23") for name in scope) + "#ACLineSegment.IdentifiedObject.name"}
         ids |= set(rule_ids(violations).values())
     assert ids == {"EQ%231:OP:ACLineSegment.IdentifiedObject.name/xsd:minOccurs"}
-    runs = [triplets.validation.schema.validate(frame(1), schema, rdf_map_scope=scope, engine="pandas")
+    runs = [triplets.validation.schema.validate_structure(frame(1), schema, rdf_map_scope=scope, engine="pandas")
             for scope in (["OP", "EQ#1"], ["EQ#1", "OP"])]
     (run,) = build_sarif(triplets.validation.report.concat_violations(runs))["runs"]       # joined: still one rule
     assert [rule["id"] for rule in run["tool"]["driver"]["rules"]] == sorted(ids)

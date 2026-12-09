@@ -1,4 +1,4 @@
-"""Schema validation (triplets.validation.schema.compile / validate):
+"""Schema validation (triplets.validation.schema.compile / validate_structure):
 cardinality, datatypes and enumerations straight from the export schema, run by
 the same vectorized engines as SHACL — presented with vocabulary-accurate
 rdfs:/xsd:/schema: types, not fake SHACL.
@@ -66,7 +66,8 @@ def breaker(object_id, *properties, instance="eq"):
 
 
 def run(rows, engine, rdf_map_scope="EQ", **kwargs):
-    return validation.schema.validate(frame(rows), SCHEMA, rdf_map_scope=rdf_map_scope, engine=engine, **kwargs)
+    return validation.schema.validate_structure(frame(rows), SCHEMA, rdf_map_scope=rdf_map_scope, engine=engine,
+                                                **kwargs)
 
 
 def profiles(violations):
@@ -188,7 +189,7 @@ def test_listed_profiles_are_merged(engine):
 def test_datatype_conflict_is_not_checked(engine, other, conflict):
     """Types compare expanded: the full IRI of xsd:boolean is the same type, still checked."""
     schema = {"EQ": EQ, "XX": {"Switch.retained": attribute("0", "1", other)}}
-    v = validation.schema.validate(frame(breaker("b1", *OK, ("Switch.retained", "maybe"))), schema,
+    v = validation.schema.validate_structure(frame(breaker("b1", *OK, ("Switch.retained", "maybe"))), schema,
                                    rdf_map_scope=["EQ", "XX"], engine=engine)
     assert violating(v, "xsd:type") == (set() if conflict else {("b1", "maybe")})
     assert any("Switch.retained: datatype conflict" in entry
@@ -213,7 +214,7 @@ def typed(entries, *properties):
 ])
 def test_datatype_checked_by_xsd_base_type(engine, retained, support):
     data, schema = typed({"Switch.retained": retained, **support}, *OK, ("Switch.retained", "not-a-number"))
-    v = validation.schema.validate(data, schema, rdf_map_scope="EQ", engine=engine)
+    v = validation.schema.validate_structure(data, schema, rdf_map_scope="EQ", engine=engine)
     assert violating(v, "xsd:type") == {("b1", "not-a-number")}
     assert v.attrs["validation"]["skipped_shapes"] == []
 
@@ -226,7 +227,7 @@ def test_datatype_without_xsd_base_is_not_checked(engine, datatype, skipped):
     """mRID is a parameter of Breaker and Switch: at most one note per key."""
     data, schema = typed({"IdentifiedObject.mRID": attribute("1", "1", datatype)},
                          ("IdentifiedObject.mRID", "not-a-number"), ("IdentifiedObject.name", "B"))
-    v = validation.schema.validate(data, schema, rdf_map_scope="EQ", engine=engine)
+    v = validation.schema.validate_structure(data, schema, rdf_map_scope="EQ", engine=engine)
     assert len(v) == 0 and v.attrs["validation"]["skipped_shapes"] == skipped
     ir = validation.schema.compile(schema, "EQ").ir
     assert "IdentifiedObject.mRID" not in set(ir.loc[ir["component"] == "sh:datatype", "path"])
@@ -268,7 +269,7 @@ def test_scope_errors():
 
 def test_root_entries_schema(engine):
     """An unsectioned schema is its own root scope: PROFILE stays empty."""
-    v = validation.schema.validate(frame(breaker("b1", ("IdentifiedObject.mRID", "b1"))), EQ, engine=engine)
+    v = validation.schema.validate_structure(frame(breaker("b1", ("IdentifiedObject.mRID", "b1"))), EQ, engine=engine)
     assert violating(v, "xsd:minOccurs") == {("b1", None)}
     assert v["PROFILE"].isna().all()
 
@@ -305,7 +306,8 @@ def test_schema_file_name_is_the_callers(tmp_path):
         path.write_text(json.dumps(SCHEMA))
     data = frame(breaker("b1", *OK))
     for rdf_map, name in ((first, "first.json"), (SCHEMA, "rdf_map"), (str(second), "second.json")):
-        meta = validation.schema.validate(data, rdf_map, rdf_map_scope="EQ", engine="pandas").attrs["validation"]
+        meta = validation.schema.validate_structure(data, rdf_map, rdf_map_scope="EQ",
+                                                    engine="pandas").attrs["validation"]
         assert meta["references"] == [name]
         assert meta["compiled_hash"] == validation.schema.compile(SCHEMA, "EQ").hash   # one loaded dict, one compile
     runs = [validation.shacl.validate(data, validation.schema.compile(rdf_map, "EQ"), engine="pandas")
@@ -367,7 +369,7 @@ def test_sarif_rule_id_keeps_the_scope():
         both.attrs = frames[0].attrs
         ids = {rule["id"] for rule in build_sarif(both)["runs"][0]["tool"]["driver"]["rules"]}
         assert expected <= ids and not any(rule_id.endswith("-2") for rule_id in ids)
-    flat = validation.schema.validate(frame(rows), SCHEMA["EQ"], engine="pandas")
+    flat = validation.schema.validate_structure(frame(rows), SCHEMA["EQ"], engine="pandas")
     assert "Breaker.IdentifiedObject.mRID/xsd:minOccurs" in {
         rule["id"] for rule in build_sarif(flat)["runs"][0]["tool"]["driver"]["rules"]}
 
@@ -461,12 +463,12 @@ def test_duckdb_connection_with_configured_table():
     con.execute("CREATE SCHEMA cim")
     con.register("_src", frame(breaker("b1")))
     con.execute("CREATE TABLE cim.grid AS SELECT * FROM _src")
-    v = validation.schema.validate(con, SCHEMA, rdf_map_scope="EQ", engine="duckdb")
+    v = validation.schema.validate_structure(con, SCHEMA, rdf_map_scope="EQ", engine="duckdb")
     assert ("b1", None) in violating(v, "xsd:minOccurs")
 
 
 def test_accessor():
-    v = frame(breaker("b1")).validation.schema.validate(SCHEMA, rdf_map_scope="EQ")
+    v = frame(breaker("b1")).validation.schema.validate_structure(SCHEMA, rdf_map_scope="EQ")
     assert ("b1", None) in violating(v, "xsd:minOccurs")
 
 
@@ -486,7 +488,8 @@ def test_real_schema_engines_agree():
     for engine in ENGINES:
         if engine != "pandas":
             pytest.importorskip(engine)
-        v = validation.schema.validate(data, schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"], engine=engine)
+        v = validation.schema.validate_structure(data, schemas.ENTSOE_CGMES_3_0_0_552_ED1, rdf_map_scope=["EQ"],
+                                                 engine=engine)
         assert profiles(v) <= {("EQ",)}
         results[engine] = set(zip(v["ID"], v["KEY"].astype(str), v["VIOLATION_TYPE"]))
     assert results["pandas"] == results["polars"] == results["duckdb"]

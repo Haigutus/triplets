@@ -286,9 +286,10 @@ def test_schema_validation_lexical_switch(engine):
     """lexical=False drops the triplets:lexicalForm Warning of the schema validations too."""
     pytest.importorskip(engine)
     schema = LINE_SCHEMA
-    lexical = triplets.validation.schema.validate(LINE, schema, rdf_map_scope="EQ", engine=engine)
+    lexical = triplets.validation.schema.validate_structure(LINE, schema, rdf_map_scope="EQ", engine=engine)
     assert "triplets:lexicalForm" in set(lexical["VIOLATION_TYPE"])
-    plain = triplets.validation.schema.validate(LINE, schema, rdf_map_scope="EQ", engine=engine, lexical=False)
+    plain = triplets.validation.schema.validate_structure(LINE, schema, rdf_map_scope="EQ", engine=engine,
+                                                          lexical=False)
     assert "triplets:lexicalForm" not in set(plain["VIOLATION_TYPE"])
 
 
@@ -342,6 +343,8 @@ def test_accessor_mirrors_the_module_paths(shape_file, flavor):
             assert not method or getattr(namespace, name).__wrapped__ is function
     for path, call in {"shacl.validate": lambda target, *args: target(*args, shape_file, engine="pandas"),
                        "schema.validate": lambda target, *args: target(*args, LINE_SCHEMA, rdf_map_scope="EQ"),
+                       "schema.validate_structure": lambda target, *args: target(*args, LINE_SCHEMA,
+                                                                                  rdf_map_scope="EQ"),
                        "schema.validate_associations": lambda target, *args: target(*args, LINE_SCHEMA,
                                                                                      rdf_map_scope="EQ")}.items():
         module_name, name = path.split(".")
