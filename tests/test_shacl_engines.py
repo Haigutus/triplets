@@ -883,6 +883,63 @@ def test_defective_sparql_reports_not_evaluated():
     assert "NOT evaluated" in message and "shapes bug" in message
 
 
+DEFECTIVE_SPARQL = {
+    "constraint": """cim:BadShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
+        sh:property [ sh:path cim:IdentifiedObject.name ; sh:sparql [
+            sh:select 'SELECT $this WHERE { $this nc:undeclared ?x }' ] ] .""",
+    "target": """cim:BadShape a sh:NodeShape ;
+        sh:target [ sh:select 'SELECT ?this WHERE { ?this nc:undeclared ?x }' ] ;
+        sh:property [ sh:path cim:IdentifiedObject.name ; sh:maxLength 2 ] .""",
+    # nested: an operator member left without its query is satisfied
+    "or": """cim:BadShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:or (
+        [ sh:sparql [ sh:select 'SELECT $this WHERE { $this nc:undeclared ?x }' ] ]
+        [ sh:property [ sh:path cim:IdentifiedObject.aliasName ; sh:minCount 1 ] ] ) .""",
+    "node": """cim:Named a sh:NodeShape ; sh:sparql [ sh:select 'SELECT $this WHERE { $this nc:undeclared ?x }' ] .
+        cim:BadShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:node cim:Named .""",
+}
+
+
+@pytest.mark.parametrize("case", DEFECTIVE_SPARQL)
+def test_defective_sparql_on_pyshacl(case):
+    """Issue #256: pyshacl leaves a constraint / SPARQL target whose query uses an
+    undeclared prefix out (nested under an operator or sh:node too), reports the
+    same triplets:invalidSparql Violation as pandas, and runs the other shapes; a
+    defective query judges no node on either engine."""
+    pytest.importorskip("pyshacl")
+    shape = DEFECTIVE_SPARQL[case] + """
+        cim:GoodShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
+            sh:property [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ."""
+    import rdflib
+    compiled = triplets.validation.shacl.compile(rdflib.Graph().parse(data=PREFIX + shape, format="turtle"))
+    data = pandas.DataFrame(breaker("b1", ("IdentifiedObject.name", "B1")), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    found = triplets.validation.shacl.validate(data, compiled, engine="pyshacl")
+
+    def notes(violations):
+        rows = violations[violations["VIOLATION_TYPE"] == "triplets:invalidSparql"]
+        return [tuple(row) for row in rows[["ID", "KEY", "SEVERITY", "SOURCE_SHAPE", "MESSAGE"]].itertuples(index=False)]
+    assert len(notes(found)) == 1 and found.attrs["validation"]["skipped_shapes"] == []
+    assert set(zip(found["ID"], found["VIOLATION_TYPE"])) == {("b1", "sh:minCount"), (None, "triplets:invalidSparql")}
+    for engine in ENGINES:
+        expected = triplets.validation.shacl.validate(data, compiled, engine=engine)
+        assert notes(expected) == notes(found), engine
+        assert set(zip(expected["ID"], expected["VIOLATION_TYPE"])) == set(zip(found["ID"], found["VIOLATION_TYPE"])), engine
+        assert expected.attrs["validation"]["skipped_shapes"] == [], engine
+
+
+def test_pyshacl_runs_a_query_with_its_own_prefixes():
+    """pyshacl also declares every owl:Ontology's prefixes when the sh:prefixes node is no
+    ontology: such a query runs on pyshacl, it is not left out as unparsable."""
+    pytest.importorskip("pyshacl")
+    shape = """@prefix owl: <http://www.w3.org/2002/07/owl#> .
+        <http://example.org/ontology> a owl:Ontology ;
+            sh:declare [ sh:prefix "cim" ; sh:namespace "http://iec.ch/TC57/CIM100#"^^xsd:anyURI ] .
+        <http://example.org/prefixes> sh:declare [ sh:prefix "ex" ; sh:namespace "http://example.org/"^^xsd:anyURI ] .
+        cim:NameShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:sparql [ sh:prefixes <http://example.org/prefixes> ;
+            sh:select 'SELECT $this ?value WHERE { $this cim:IdentifiedObject.name ?value }' ] ."""
+    violations = run(breaker("b1", ("IdentifiedObject.name", "B1")), shape, "pyshacl")
+    assert list(zip(violations["ID"], violations["VIOLATION_TYPE"])) == [("b1", "sh:sparql")]
+
+
 def test_unsupported_property_paths_still_skip_with_warning(caplog):
     """Longer sequences / zeroOrMorePath stay out of the IR — skipped with the
     coverage warning (pyshacl covers them)."""
