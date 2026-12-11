@@ -1015,32 +1015,99 @@ def test_nquads_subject_prefix_matches_cimxml(engine, absolute):
 
 
 def test_nquads_subject_prefix_streams_across_batches():
-    """A streamed export takes the prefixes from a first pass over the Type rows, so an ID whose
-    Type row is in another batch is prefixed; without that pass such a schema raises."""
+    """A streamed export takes each row's subject prefix from its SUBJECT_PREFIX column, so an
+    ID whose Type row is in another batch is prefixed; a reader without it raises."""
     pyarrow = pytest.importorskip("pyarrow")
-    pytest.importorskip("polars")
+    polars = pytest.importorskip("polars")
+    from triplets.export.nquads_polars import _subject_prefixes
     frame = subject_frame()
     whole = triplets.export.export_to_nquads(frame, rdf_map=SUBJECT_MAP, engine="polars", export_to_memory=True)
-    table = pyarrow.Table.from_pandas(frame.iloc[::-1], preserve_index=False)      # attribute rows before Type rows
-    reader = lambda: pyarrow.RecordBatchReader.from_batches(table.schema, table.to_batches(max_chunksize=1))  # noqa: E731
-    type_rows = lambda: table.filter(pyarrow.compute.equal(table["KEY"], "Type")).select(["ID", "VALUE"])  # noqa: E731
-    streamed = triplets.export.export_to_nquads(reader(), rdf_map=SUBJECT_MAP, export_to_memory=True, _type_rows=type_rows)
-    assert sorted(streamed.getvalue().splitlines()) == sorted(whole.getvalue().splitlines())
-    with pytest.raises(ValueError, match="Type rows"):
-        triplets.export.export_to_nquads(reader(), rdf_map=SUBJECT_MAP, export_to_memory=True)
+    rows = polars.from_pandas(frame.iloc[::-1])                                       # attribute rows before Type rows
+    prefixed = rows.join(_subject_prefixes(rows, iri.subject_prefixes(SUBJECT_MAP)).collect(), on="ID", how="left")
+    for table, streams in ((prefixed.to_arrow(), True), (rows.to_arrow(), False)):
+        reader = pyarrow.RecordBatchReader.from_batches(table.schema, table.to_batches(max_chunksize=1))
+        if streams:
+            streamed = triplets.export.export_to_nquads(reader, rdf_map=SUBJECT_MAP, export_to_memory=True)
+            assert sorted(streamed.getvalue().splitlines()) == sorted(whole.getvalue().splitlines())
+        else:
+            with pytest.raises(ValueError, match="SUBJECT_PREFIX"):
+                triplets.export.export_to_nquads(reader, rdf_map=SUBJECT_MAP, export_to_memory=True)
 
 
 def test_duckdb_nquads_subject_prefix_streams():
-    """The DuckDB connection streams with a first pass over its Type rows."""
+    """The DuckDB connection streams with the subject prefix joined in its query."""
     duckdb = pytest.importorskip("duckdb")
     pytest.importorskip("polars")
     frame = subject_frame()
     con = duckdb.connect()
-    con.register("_src", frame)
+    con.register("_src", frame.iloc[::-1])
     con.execute("CREATE TABLE triplets AS SELECT * FROM _src")
-    streamed = con.export_to_nquads(rdf_map=SUBJECT_MAP, export_to_memory=True).getvalue()
+    streamed = con.export_to_nquads(None, SUBJECT_MAP, export_to_memory=True).getvalue()   # rdf_map positional
     whole = triplets.export.export_to_nquads(frame, rdf_map=SUBJECT_MAP, export_to_memory=True).getvalue()
     assert sorted(streamed.splitlines()) == sorted(whole.splitlines())
+
+
+def test_polars_lazyframe_nquads_subject_prefix():
+    polars = pytest.importorskip("polars")
+    frame = subject_frame()
+    lazy = triplets.export.export_to_nquads(polars.from_pandas(frame).lazy(), rdf_map=SUBJECT_MAP, engine="polars",
+                                            export_to_memory=True)
+    whole = triplets.export.export_to_nquads(frame, rdf_map=SUBJECT_MAP, engine="pandas", export_to_memory=True)
+    assert sorted(lazy.getvalue().splitlines()) == sorted(whole.getvalue().splitlines())
+
+
+OTHER = "http://other.example/"
+MULTI_TYPE_MAP = {**SUBJECT_MAP,
+                  "Other": {"type": "Class", "namespace": SKOS, "attrib": {"attribute": ABOUT, "value_prefix": OTHER}}}
+# x: Type Other (prefix OTHER), then Concept (EXAMPLE); y: Breaker (urn:uuid:, no subject prefix), then Concept
+MULTI_TYPE_ROWS = [("x", "Type", "Other", "i1"), ("x", "Type", "Concept", "i2"),
+                   ("y", "Type", "Breaker", "i1"), ("y", "Type", "Concept", "i2")]
+
+
+def _subjects_pandas(frame):
+    buffer = triplets.export.export_to_nquads(frame, rdf_map=MULTI_TYPE_MAP, engine="pandas", export_to_memory=True)
+    return {line.split()[0][1:-1] for line in buffer.getvalue().decode().splitlines()}
+
+
+def _subjects_polars(frame):
+    pytest.importorskip("polars")
+    buffer = triplets.export.export_to_nquads(frame, rdf_map=MULTI_TYPE_MAP, engine="polars", export_to_memory=True)
+    return {line.split()[0][1:-1] for line in buffer.getvalue().decode().splitlines()}
+
+
+def _subjects_duckdb(frame):
+    duckdb = pytest.importorskip("duckdb")
+    pytest.importorskip("polars")
+    con = duckdb.connect()
+    con.register("_src", frame)
+    con.execute("CREATE TABLE triplets AS SELECT * FROM _src")
+    return {line.split()[0][1:-1] for line in con.export_to_nquads(rdf_map=MULTI_TYPE_MAP, export_to_memory=True)
+            .getvalue().decode().splitlines()}
+
+
+def _subjects_qlever(frame):
+    pyarrow = pytest.importorskip("pyarrow")
+    sparql_qlever = pytest.importorskip("triplets.sparql.sparql_qlever")
+    table = sparql_qlever._prefixed_ids(pyarrow.Table.from_pandas(frame, preserve_index=False),
+                                        iri.subject_prefixes(MULTI_TYPE_MAP))
+    return set(table["ID"].to_pylist())
+
+
+def _subjects_nodes(frame):
+    from triplets.export.nquads_pandas import _node_ids
+    return set(_node_ids(frame, MULTI_TYPE_MAP))
+
+
+@pytest.mark.parametrize("subjects", [_subjects_pandas, _subjects_polars, _subjects_duckdb, _subjects_qlever, _subjects_nodes],
+                         ids=lambda function: function.__name__[len("_subjects_"):])
+@pytest.mark.parametrize("reverse", [False, True], ids=["in-order", "reversed"])
+def test_subject_prefix_first_type_row_naming_a_prefixed_class(subjects, reverse):
+    """An ID with several Type rows takes the prefix of its first Type row (in row order) that
+    names a class with a subject prefix, in every instance: the order decides, a class without
+    one (Breaker) does not count."""
+    frame = pandas.DataFrame(MULTI_TYPE_ROWS[::-1] if reverse else MULTI_TYPE_ROWS,
+                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    assert subjects(frame) == {EXAMPLE + "x" if reverse else OTHER + "x", EXAMPLE + "y"}
 
 
 def test_read_nquads_subject_prefix_as_cimxml_parse():
@@ -1061,7 +1128,12 @@ def test_read_nquads_subject_prefix_as_cimxml_parse():
 SUBJECT_SHAPES = f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .
 <http://shapes.example/Concept> a sh:NodeShape ; sh:targetClass skos:Concept ;
     sh:property [ sh:path skos:inScheme ; sh:class skos:ConceptScheme ] ;
-    sh:property [ sh:path skos:inScheme ; sh:in ( <{EXAMPLE}Other> ) ] ."""
+    sh:property [ sh:path skos:inScheme ; sh:in ( <{EXAMPLE}Scheme> ) ] ;
+    sh:property [ sh:path skos:inScheme ; sh:hasValue <{EXAMPLE}Scheme> ] .
+<http://shapes.example/Target> a sh:NodeShape ; sh:targetNode <{EXAMPLE}Scheme/a> ;
+    sh:property [ sh:path skos:inScheme ; sh:maxCount 0 ] .
+<http://shapes.example/Subjects> a sh:NodeShape ; sh:targetSubjectsOf skos:inScheme ; sh:in ( <{EXAMPLE}Scheme/a> ) .
+<http://shapes.example/Objects> a sh:NodeShape ; sh:targetObjectsOf skos:inScheme ; sh:hasValue <{EXAMPLE}Scheme> ."""
 
 
 def found(violations):
@@ -1073,7 +1145,9 @@ def found(violations):
 def test_pyshacl_subject_prefix_matches_engines(engine, absolute):
     """pyshacl reads the N-Quads graph: the reference to the scheme has its type (no false
     sh:class violation), and focus nodes and values come back as the data holds them — the
-    bare IDs the export prefixed, an absolute ID whole — as the vectorized engines report."""
+    bare IDs the export prefixed, an absolute ID whole — as the vectorized engines report.
+    The engines read a shape's IRI (sh:targetNode, an sh:in / sh:hasValue member, on a path
+    and on the focus node) as the node the data holds, as pyshacl matches it."""
     rdflib = pytest.importorskip("rdflib")
     pytest.importorskip("pyshacl")
     pytest.importorskip(engine)
@@ -1081,10 +1155,67 @@ def test_pyshacl_subject_prefix_matches_engines(engine, absolute):
     frame = subject_frame(absolute)
     node = (lambda text: EXAMPLE + text) if absolute else (lambda text: text)
     reference = triplets.validation.shacl.validate(frame, shapes, rdf_map=SUBJECT_MAP, engine="pyshacl")
-    assert found(reference) == sorted([(node("Scheme/a"), node("Scheme"), "sh:in"), (node("Scheme/b"), node("Scheme/a"), "sh:in"),
-                                       (node("Scheme/b"), node("Scheme/a"), "sh:class")])
+    assert found(reference) == sorted([(node("Scheme/b"), node("Scheme/a"), "sh:in"), (node("Scheme/b"), node("Scheme/a"), "sh:class"),
+                                       (node("Scheme/b"), "", "sh:hasValue"), (node("Scheme/a"), "", "sh:maxCount"),
+                                       (node("Scheme/b"), "", "sh:in"), (node("Scheme/a"), "", "sh:hasValue")])
     data = pytest.importorskip("polars").from_pandas(frame) if engine == "polars" else frame
     assert found(triplets.validation.shacl.validate(data, shapes, rdf_map=SUBJECT_MAP, engine=engine)) == found(reference)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_shape_iri_on_unprefixed_reference_matches_pyshacl(engine):
+    """A reference KEY without a value_prefix writes urn:uuid:, also to an object of a prefixed
+    class: a shape's prefixed IRI matches no such value, on the engines as in pyshacl."""
+    rdflib = pytest.importorskip("rdflib")
+    pytest.importorskip("pyshacl")
+    pytest.importorskip(engine)
+    rdf_map = {**SUBJECT_MAP, "related": {"type": "Association", "namespace": SKOS}}
+    frame = pandas.concat([subject_frame(), pandas.DataFrame([("Scheme/b", "related", "Scheme/a", "i1")],
+                                                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])])
+    shapes = rdflib.Graph().parse(data=f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .
+        <http://shapes.example/Related> a sh:NodeShape ; sh:targetSubjectsOf skos:related ;
+            sh:property [ sh:path skos:related ; sh:hasValue <{EXAMPLE}Scheme/a> ] ;
+            sh:property [ sh:path skos:related ; sh:in ( <{EXAMPLE}Scheme/a> ) ] .""", format="turtle")
+    reference = triplets.validation.shacl.validate(frame, shapes, rdf_map=rdf_map, engine="pyshacl")
+    assert found(reference) == [("Scheme/b", "", "sh:hasValue"), ("Scheme/b", "Scheme/a", "sh:in")]
+    data = pytest.importorskip("polars").from_pandas(frame) if engine == "polars" else frame
+    assert found(triplets.validation.shacl.validate(data, shapes, rdf_map=rdf_map, engine=engine)) == found(reference)
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
+def test_report_graph_subject_prefix_terms_as_nquads(flavor):
+    """The SHACL report writes a focus node, a reference VALUE and an inverse path's subject
+    VALUE as the IRIs export_to_nquads writes: the class subject prefix comes from the Type
+    rows of the validated data, the reference prefix from the KEY. Without the data a focus
+    node is urn:uuid:; the public reader keeps a prefixed IRI whole."""
+    rdflib = pytest.importorskip("rdflib")
+    pytest.importorskip(flavor)
+    from triplets.validation.shacl_report import report_to_violations, violations_to_report_graph
+    frame = subject_frame()
+    shapes = rdflib.Graph().parse(data=f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .
+        <http://shapes.example/Concept> a sh:NodeShape ; sh:targetClass skos:Concept ;
+            sh:property [ sh:path skos:inScheme ; sh:class skos:ConceptScheme ] .
+        <http://shapes.example/Members> a sh:NodeShape ; sh:targetClass skos:ConceptScheme ;
+            sh:property [ sh:path [ sh:inversePath skos:inScheme ] ; sh:class skos:ConceptScheme ] .""", format="turtle")
+    violations = triplets.validation.shacl.validate(frame, shapes, rdf_map=SUBJECT_MAP, engine="pandas")
+    if flavor == "duckdb":
+        import duckdb
+        data = duckdb.connect()
+        data.register("_src", frame)
+        data.execute("CREATE TABLE triplets AS SELECT * FROM _src")
+    else:
+        data = pytest.importorskip("polars").from_pandas(frame) if flavor == "polars" else frame
+    sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
+    graph = violations_to_report_graph(violations, rdf_map=SUBJECT_MAP, data=data)
+    terms = {(str(graph.value(result, sh.focusNode)), str(graph.value(result, sh.value)))
+             for result in graph.subjects(rdflib.RDF.type, sh.ValidationResult)}
+    assert terms == {(EXAMPLE + "Scheme/b", EXAMPLE + "Scheme/a"), (EXAMPLE + "Scheme", EXAMPLE + "Scheme/a")}
+    written = rdflib.Dataset()
+    written.parse(data=frame.export_to_nquads(rdf_map=SUBJECT_MAP, export_to_memory=True).getvalue(), format="nquads")
+    assert {rdflib.URIRef(node) for pair in terms for node in pair} <= {subject for subject, *_ in written.quads()}
+    assert set(report_to_violations(graph, rdf_map=SUBJECT_MAP)["ID"]) == {EXAMPLE + "Scheme/b", EXAMPLE + "Scheme"}
+    bare = violations_to_report_graph(violations, rdf_map=SUBJECT_MAP)
+    assert {str(focus) for focus in bare.objects(None, sh.focusNode)} == {"urn:uuid:Scheme/b", "urn:uuid:Scheme"}
 
 
 SPARQL_SHAPES = f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .

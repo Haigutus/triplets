@@ -516,6 +516,32 @@ cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
     assert list(report_to_violations(typed, rdf_map=rdf_map)["VALUE"]) == ["Substation"]
 
 
+RESOURCE = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource"
+
+
+@pytest.mark.parametrize("entry,value", [
+    ({"type": "Association", "namespace": "http://example.org/ns#",
+      "attrib": {"attribute": RESOURCE, "value_prefix": ""}}, "Breaker"),                # a schema name
+    ({"type": "Enumeration", "namespace": "http://example.org/ns#",
+      "attrib": {"attribute": RESOURCE, "value_prefix": "http://enum.example/"}}, "open"),  # its own value namespace
+    ({"type": "Association", "namespace": "http://example.org/ns#",
+      "attrib": {"attribute": RESOURCE, "value_prefix": "http://example.org/"}}, "s1"),    # a reference namespace
+], ids=["names", "enum-prefix", "reference-prefix"])
+def test_report_value_in_key_value_prefix_as_nquads(entry, value):
+    """sh:value of a KEY with a value_prefix is the IRI export_to_nquads writes; a name reads
+    back as the VALUE, a prefixed reference IRI stays whole (as read_nquads keeps it)."""
+    rdflib = pytest.importorskip("rdflib")
+    rdf_map = {"Equipment.Key": entry, "Breaker": {"type": "Class", "namespace": "http://example.org/ns#"}}
+    violations = VIOLATIONS.iloc[:1].assign(KEY="Equipment.Key", VALUE=value)
+    graph = violations_to_report_graph(violations, rdf_map=rdf_map, undefined_namespace="http://example.org/ns#")
+    data = pandas.DataFrame([("b1", "Equipment.Key", value, "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    written = export_to_nquads(data, rdf_map=rdf_map, engine="pandas", export_to_memory=True,
+                               undefined_namespace="http://example.org/ns#").getvalue().decode().split()[2]
+    assert [f"<{term}>" for term in graph.objects(None, rdflib.Namespace("http://www.w3.org/ns/shacl#").value)] == [written]
+    back = report_to_violations(graph, rdf_map=rdf_map, undefined_namespace="http://example.org/ns#")["VALUE"].tolist()
+    assert back == [written[1:-1] if entry["attrib"]["value_prefix"].startswith("http://example.org/") else value]
+
+
 PATHS_TTL = """
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix cim: <http://iec.ch/TC57/CIM100#> .
