@@ -5,8 +5,8 @@ from io import BytesIO
 import pandas
 
 from .._engine_detect import to_pandas
-from ..iri import (DESCRIPTION_TYPE, REFERENCE, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, datatypes, iri_pandas, languages,
-                   load_rdf_map, namespaces, subject_prefixes, value_prefixes, value_types)
+from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, _reference_prefixes, datatypes, iri_pandas,
+                   languages, load_rdf_map, namespaces, subject_prefixes, value_prefixes, value_types)
 
 
 def _escape(series):
@@ -16,37 +16,33 @@ def _escape(series):
             .str.replace("\r", "\\r", regex=False))
 
 
-def _subject_prefix(data, ids, prefixes):
-    """Per ID of *ids*: the prefix of the first ``Type`` row of the ID in *data* that names a
-    class in *prefixes* (:func:`~triplets.iri.subject_prefixes`), else ``urn:uuid:`` — one
-    class per ID across instances, as the references to it are written."""
-    if not prefixes:
-        return UUID_PREFIX
-    types = data[(data["KEY"] == TYPE_KEY).fillna(False).astype(bool)]
+def _subject_prefixes(data, prefixes):
+    """ID → subject prefix, a Series indexed by the IDs: the prefix of the first ``Type`` row
+    of the ID in *data* that names a class in *prefixes* (:func:`~triplets.iri.subject_prefixes`)
+    — one class per ID across instances, as the references to it are written. An ID
+    without such a row is left out."""
+    types = data[(data["KEY"] == TYPE_KEY).fillna(False).astype(bool).to_numpy()]
     by_id = pandas.Series(types["VALUE"].astype(str).map(prefixes).to_numpy(), index=types["ID"].astype(str).to_numpy())
     by_id = by_id[by_id.notna()]
-    return ids.map(by_id[~by_id.index.duplicated()]).fillna(UUID_PREFIX).astype(object)
+    return by_id[~by_id.index.duplicated()]
 
 
 def _node_ids(data, rdf_map):
     """IRI → bare ID for every node the export writes under a schema prefix: an ID of a class in
     :func:`~triplets.iri.subject_prefixes` and a VALUE of an Association with an absolute
     ``value_prefix``, the IRI as the readers decode it (prefix + ID). The exact inverse the
-    SHACL report and SPARQL result readers look up: an ID or VALUE that is an absolute IRI
-    in the data is not in it, so it reads back as it is. Empty when the schema has no such
-    prefix — no bundled schema has one."""
+    SHACL engines and the SHACL report and SPARQL result readers look up: an ID or VALUE that
+    is an absolute IRI in the data is not in it, so it reads back as it is. Empty when the
+    schema has no such prefix — no bundled schema has one."""
     rdf_map = load_rdf_map(rdf_map)
-    subjects = subject_prefixes(rdf_map)
-    kinds = value_types(rdf_map)
-    references = {key: prefix for key, prefix in value_prefixes(rdf_map).items() if prefix and kinds.get(key) == REFERENCE}
+    subjects, references = subject_prefixes(rdf_map), _reference_prefixes(rdf_map)
     if not subjects and not references:
         return {}
     data = to_pandas(data)
-    keys, values = data["KEY"].astype(str), data["VALUE"]
-    typed = data.loc[((keys == TYPE_KEY) & values.isin(list(subjects))).to_numpy()].drop_duplicates("ID")
-    referenced = data.loc[(keys.isin(list(references)) & values.notna()).to_numpy()]
-    nodes = pandas.concat([typed["ID"].astype(str), referenced["VALUE"].astype(str)], ignore_index=True)
-    prefixes = pandas.concat([typed["VALUE"].astype(str).map(subjects), referenced["KEY"].astype(str).map(references)],
+    typed = _subject_prefixes(data, subjects)
+    referenced = data.loc[(data["KEY"].astype(str).isin(list(references)) & data["VALUE"].notna()).to_numpy()]
+    nodes = pandas.concat([pandas.Series(typed.index), referenced["VALUE"].astype(str)], ignore_index=True)
+    prefixes = pandas.concat([pandas.Series(typed.to_numpy()), referenced["KEY"].astype(str).map(references)],
                              ignore_index=True)
     bare = ~iri_pandas.is_iri(nodes)
     return dict(zip((prefixes + nodes)[bare], nodes[bare]))
@@ -91,7 +87,9 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     keys = data["KEY"].astype(str)
     values = data["VALUE"].astype(str)
     instances = data["INSTANCE_ID"].astype(str).where(data["INSTANCE_ID"].notna(), None)
-    subjects = iri_pandas.absolute_id(ids, _subject_prefix(unfiltered, ids, subject_prefixes(rdf_map)))
+    prefixes = subject_prefixes(rdf_map)
+    subjects = iri_pandas.absolute_id(ids, ids.map(_subject_prefixes(unfiltered, prefixes)).fillna(UUID_PREFIX).astype(object)
+                                      if prefixes else UUID_PREFIX)
 
     kind, payload = iri_pandas.absolute_value(keys, values, undefined_namespace=undefined_namespace, **maps)
     is_iri = (kind == "iri").to_numpy()

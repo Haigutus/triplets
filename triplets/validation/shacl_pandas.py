@@ -49,13 +49,13 @@ import numpy
 import pandas
 
 from .._header import without_metadata
-from ..export.nquads_pandas import _node_ids
+from ..export.nquads_pandas import _node_ids, _subject_prefixes
 from ..export.nquads_utils import make_subject
 from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_PREFIX, iri_pandas, name_kind, namespaces,
                    prefixes, rdf_map_entries, split_iri, subject_prefixes, value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
-from .shacl_ir import MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, member_values, path_kind, path_prefix, value_node_kind
+from .shacl_ir import MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, rule_members, target_node, value_node_kind
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from . import value_space
 
@@ -92,8 +92,8 @@ class _Context:
         self.prefixes = prefixes(rdf_map)
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self.subject_prefixes = subject_prefixes(rdf_map)   # sh:sparql: the focus node IRIs the loaded graph holds
+        self.node_ids = _node_ids(data, rdf_map)   # IRI → bare ID of the nodes the export writes under a schema prefix
         self._subjects = None
-        self._node_ids = None
         self._by_key = None
         self._class_ids = None
         self._all_ids = None
@@ -119,22 +119,12 @@ class _Context:
         return self._dataset
 
     def subjects(self):
-        """ID → its class's subject prefix, from the first ``Type`` row naming a class in
-        ``subject_prefixes`` (as the N-Quads export writes it); empty without such a class."""
+        """ID → its class's subject prefix (``nquads_pandas._subject_prefixes``), as the N-Quads
+        export writes the subject; empty without such a class."""
         if self._subjects is None:
-            self._subjects = {}
-            if self.subject_prefixes:
-                types = self.key_rows(TYPE_KEY)[["ID", "VALUE"]].astype(object)
-                types = types.assign(PREFIX=types["VALUE"].map(self.subject_prefixes)).dropna(subset=["PREFIX"])
-                self._subjects = dict(types.drop_duplicates("ID")[["ID", "PREFIX"]].itertuples(index=False, name=None))
+            self._subjects = (_subject_prefixes(self.key_rows(TYPE_KEY), self.subject_prefixes).to_dict()
+                              if self.subject_prefixes else {})
         return self._subjects
-
-    def node_ids(self):
-        """IRI → bare ID of the nodes the export writes under a schema prefix
-        (``nquads_pandas._node_ids``): what a sh:sparql result or target reads back exactly."""
-        if self._node_ids is None:
-            self._node_ids = _node_ids(self.data, self.rdf_map)
-        return self._node_ids
 
     def key_rows(self, key):
         """All rows at *key* — the data is grouped by KEY once, not per rule."""
@@ -195,7 +185,7 @@ class _Context:
         if by == "VALUE":
             return self.nodes(rule.target_on, self.key_rows(rule.target_on)["VALUE"].dropna()).unique()   # no VALUE, no node
         if by == "ID":
-            return numpy.array([rule.target_on], dtype=object)
+            return numpy.array([target_node(rule, self.node_ids)], dtype=object)
         return self.class_ids(rule.target_on)
 
     def path_rows(self, rule):
@@ -365,18 +355,11 @@ def _range(comparison, description):
     return validator
 
 
-def _members(context, rule, members):
-    """The members as the VALUE texts they are on the rule's path (``shacl_ir.member_values``)."""
-    kind = path_kind(rule, context.value_types)
-    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
-                               path_prefix(rule, context.value_prefixes))
-
-
 def _in(context, rule):
     """Each value against the members as the VALUEs they stand for on the path; on a KEY
     the schema lacks, the value's local form (an IRI's local id); the datatype is ignored."""
     rows = context.path_rows(rule)
-    kind, allowed = _members(context, rule, rule.params)
+    kind, allowed = rule_members(rule, rule.params, context)
     values = rows["PATH_VALUE"].astype(str)
     if kind is None:
         values = values.mask(iri_pandas.is_iri(values), iri_pandas.local_value(values))
@@ -387,7 +370,7 @@ def _in(context, rule):
 
 def _has_value(context, rule):
     rows = context.path_rows(rule)
-    value = _members(context, rule, [rule.params])[1][0]
+    value = rule_members(rule, [rule.params], context)[1][0]
     having = rows.loc[rows["PATH_VALUE"].astype(str) == value, "FOCUS"]
     missing = pandas.Index(context.focus(rule)).difference(having)
     return _frame(rule, missing, None, has_value_message(rule))
@@ -651,7 +634,7 @@ def _sparql(context, rule):
     except Exception as error:                            # noqa: BLE001 — defective authored query
         logger.error("sh:sparql constraint %s fails on every engine: %s", rule.shape_id, error)
         return _invalid_sparql(rule.shape_id, rule.path, _not_evaluated(rule, error), severity="Violation")
-    violations = _sparql_violations(rule, result, context.node_ids())
+    violations = _sparql_violations(rule, result, context.node_ids)
     if rejection is None:
         return violations
     note = _rejected(context, [rule.shape_id], rule.path, "constraint", rejection)
@@ -708,7 +691,7 @@ def _sparql_targets(context, rules):
             notes.append(_unchecked_target(shape_ids, "the query projects no ?this"))
             continue
         this = result["this"].dropna().astype(str)   # lexical: a focus node is always a node
-        targets[query_text] = _shorten(this, lambda texts: iri_pandas._local_node(texts, context.node_ids()),
+        targets[query_text] = _shorten(this, lambda texts: iri_pandas._local_node(texts, context.node_ids),
                                        iri_pandas.is_iri(this)).unique()
         if rejection is not None:
             notes.append(_rejected(context, shape_ids, None, "SPARQL target", rejection))
@@ -777,7 +760,7 @@ def _sparql_parallel(context, rules, max_workers):
         return [_sparql(context, rule) for rule in rules]
     finally:
         _FORK_DATASET = None
-    return [_sparql_violations(rule, result, context.node_ids()) for rule, result in zip(tasks, results)]
+    return [_sparql_violations(rule, result, context.node_ids) for rule, result in zip(tasks, results)]
 
 
 # ── logical operators (params: nested IR row-dict lists) ────────────────────

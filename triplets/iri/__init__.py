@@ -402,6 +402,12 @@ def subject_prefixes(rdf_map):
             and is_iri(prefix := attrib.get("value_prefix")) and prefix != UUID_PREFIX}
 
 
+def _reference_prefixes(rdf_map):
+    """Association → its absolute :func:`value_prefixes` namespace, the one its reference
+    VALUEs are written in."""
+    kinds = value_types(rdf_map)
+    return {key: prefix for key, prefix in value_prefixes(rdf_map).items() if prefix and kinds.get(key) == REFERENCE}
+
 def value_kind(kind, prefix):
     """The term rule of a KEY of *kind* with *prefix* from :func:`value_prefixes`: an Association
     whose prefix is ``""`` holds names, resolved as enumeration values; else *kind*."""
