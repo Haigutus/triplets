@@ -659,6 +659,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - **`cython_pugixml_arrow` keeps whitespace-only element text** (`'\n      '`, not `''`) and turns CRLF / CR in text into LF, as the lxml engines and rdflib do, and in every parser an `rdf:resource` / `rdf:nodeID` reference is the value even when the element has text (the lxml engines gave its whitespace) ([#254](https://github.com/Haigutus/triplets/issues/254)).
+- **`schema.validate_associations` does not judge a reference whose target is typed only with classes no source or target profile defines**: they gave false `rdfs:range` findings ([#255](https://github.com/Haigutus/triplets/issues/255)).
+- **`engine="pyshacl"` skips a `sh:sparql` constraint or SPARQL target whose query rdflib cannot parse** (an undeclared prefix) with the `triplets:invalidSparql` Violation the other engines give, instead of raising and stopping every shape; nested under a logical operator, `sh:node` or `sh:property` too. On every engine such a nested query now gets that row and judges no node: pandas, polars and duckdb dropped the row and could report a `sh:node` or `sh:and` finding without an `ID` ([#256](https://github.com/Haigutus/triplets/issues/256)).
 - **Excel and CSV files are named by the instance's `Distribution` label, as CIM XML files
   are.** `export_to_excel` took the file name from any `label` row, so an `rdfs:label` of the
   data wrote an extra workbook holding the whole instance. Both cut the label at its first
