@@ -1087,7 +1087,8 @@ def _subjects_duckdb(frame):
 
 def _subjects_qlever(frame):
     pyarrow = pytest.importorskip("pyarrow")
-    sparql_qlever = pytest.importorskip("triplets.sparql.sparql_qlever")
+    pytest.importorskip("triplets.sparql._qlever", reason="qlever extension not built")
+    from triplets.sparql import sparql_qlever
     table = sparql_qlever._prefixed_ids(pyarrow.Table.from_pandas(frame, preserve_index=False),
                                         iri.subject_prefixes(MULTI_TYPE_MAP))
     return set(table["ID"].to_pylist())
