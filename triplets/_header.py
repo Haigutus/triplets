@@ -16,6 +16,7 @@ identity. So does the merge of several profiles into one schema
 (merge_sections), shared by the CIM XML export and validation's
 rdf_map_scope. Import-light on purpose: stdlib only.
 """
+import uuid
 
 from .iri import _root_entries, _sections, absolute_datatype, prefixes
 from .iri import load_rdf_map  # noqa: F401 — re-exported for the export engines
@@ -242,3 +243,17 @@ def distribution_labels(data, label_key="label"):
     owners = data.loc[data["ID"].isin(labels["ID"])]              # the few labelled objects: one ID pass
     distributions = owners.loc[(owners["KEY"] == TYPE_KEY) & (owners["VALUE"] == "Distribution"), "ID"]
     return labels.loc[labels["ID"].isin(distributions)]
+
+
+def instance_file_names(data):
+    """``(INSTANCE_ID, file name)`` per instance, in frame order, as CIM XML names its files: the
+    ``label`` of the instance's first ``Distribution`` object (:func:`distribution_labels`),
+    else a new ``<uuid>.xml``. Excel and CSV replace the extension."""
+    labels = distribution_labels(data)
+    if flavor(data) == "polars":
+        names = dict(labels.select("INSTANCE_ID", "VALUE").reverse().iter_rows())    # the first label wins
+        instances = data["INSTANCE_ID"].drop_nulls().unique(maintain_order=True).to_list()
+    else:
+        names = dict(zip(labels["INSTANCE_ID"][::-1], labels["VALUE"][::-1]))
+        instances = data["INSTANCE_ID"].dropna().unique()
+    return [(instance, names.get(instance) or f"{uuid.uuid4()}.xml") for instance in instances]

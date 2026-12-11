@@ -84,6 +84,15 @@ writes `xml:lang="<tag>"` on the literal element in both engines, with or withou
 `datatypes=` — the tag is part of the value; that element carries no `rdf:datatype`.
 `export_to_nquads` writes the same KEY as `"text"@<tag>`.
 
+## Excel and CSV File Names
+
+Per instance (`single_file=False`), `export_to_excel` writes `<label>.xlsx` and `export_to_csv`
+`<label>_<Class>.csv` per class, where `<label>` is the `label` of the instance's first
+`Distribution` object without its extension — the source file name CIM XML names its file by;
+an instance without one gets a new UUID, as in CIM XML (`<uuid>.xlsx`, `<uuid>_<Class>.csv`).
+A directory in the label is kept, under `path`, and missing directories are created, as
+`export_to_cimxml` does.
+
 ## Call Sequence (CIM XML)
 
 ```

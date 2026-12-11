@@ -273,6 +273,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the rest under `-m performance`).
 
 ### Changed
+- **`export_to_excel` and `export_to_csv` write one file set per instance.** An instance with
+  several `Distribution` labels (merged files) is named by the first, as in CIM XML; each label
+  wrote the whole instance again before.
 - **Breaking — validation in three submodules.** `triplets.validation` keeps `register_engine`,
   `get_engine`, `class_ancestors`, `scoped_rdf_map` and the submodules `shacl`, `schema` and
   `report`; the DataFrame / DuckDB connection accessor `df.validation` mirrors their paths
@@ -655,6 +658,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **Excel and CSV files are named by the instance's `Distribution` label, as CIM XML files
+  are.** `export_to_excel` took the file name from any `label` row, so an `rdfs:label` of the
+  data wrote an extra workbook holding the whole instance. Both cut the label at its first
+  `.`: `../GeneratedData/FaultCauseType.rdf` became `""`, and 44 instances overwrote one file.
+  Only the extension is replaced now (`a.b.rdf` → `a.b.xlsx`), a directory in the label is
+  kept, and missing directories are created, as `export_to_cimxml` does. An instance without
+  a `Distribution` label, which both left out, is written under a new UUID, as CIM XML writes
+  `<uuid>.xml`.
 - **Value constraints on a node shape (`sh:in`, `sh:class`, `sh:datatype`, …) judge its focus
   nodes on the pandas, polars and duckdb engines**, as pyshacl does: they were skipped, so
   `sh:targetObjectsOf cim:Switch.kind ; sh:in ( … )` reported nothing. The blank-node

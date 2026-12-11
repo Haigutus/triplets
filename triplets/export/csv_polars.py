@@ -9,7 +9,7 @@ from io import BytesIO
 
 import polars as pl
 
-from triplets._header import distribution_labels
+from triplets._header import instance_file_names
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,11 @@ def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, sing
     export_to_memory : bool, default False
         If True, return BytesIO objects; if False, save to disk.
     single_file : bool, default False
-        If True, export all data using a single base filename.
+        If True, export all data using a single base filename. Else one file per
+        INSTANCE_ID and type: ``<label>_<type>.csv``, the ``label`` of the instance's
+        ``Distribution`` object (the source file name, as CIM XML names its files) without
+        its extension — a directory in the label is kept, under *path*; ``<uuid>_<type>.csv``
+        without one.
     base_filename : str, optional
         Base filename when single_file=True. If None, uses 'export'.
     string_to_number : bool, default False
@@ -61,12 +65,11 @@ def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, sing
             output.seek(0)
             exported_files.append(output)
     else:
-        labels = distribution_labels(data)
         exported_files = []
-        for row in labels.iter_rows(named=True):
-            instance_data = data.filter(pl.col("INSTANCE_ID") == row["INSTANCE_ID"])
+        for instance_id, label in instance_file_names(data):
+            instance_data = data.filter(pl.col("INSTANCE_ID") == instance_id)
             tableviews = _tableviews(instance_data)
-            base_name = row["VALUE"].split(".")[0]
+            base_name = os.path.splitext(label)[0]
             for class_type, class_data in tableviews.items():
                 file_name = f"{base_name}_{class_type}.csv"
                 output = BytesIO()
@@ -83,6 +86,7 @@ def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, sing
         exported_file_names = []
         for file_object in exported_files:
             export_path = os.path.join(path, file_object.name)
+            os.makedirs(os.path.dirname(export_path) or ".", exist_ok=True)
             with open(export_path, "wb") as f:
                 file_object.seek(0)
                 f.write(file_object.read())
