@@ -30,7 +30,8 @@ lexical strings (triplets are all-string; consumers cast):
   empty-string literal — the W3C CSV-results tradeoff) straight into
   pandas/polars, no per-term Python loop.
 - CONSTRUCT/DESCRIBE serializes to N-Quads (Rust-side) and comes back
-  through read_nquads — the same round-trip that loaded the data.
+  through the read_nquads decode — the same round-trip that loaded the data,
+  with the nodes the export wrote under a schema prefix read back as bare IDs.
 - ASK stays a bool.
 """
 import io
@@ -43,10 +44,11 @@ from pyoxigraph import DefaultGraph, NamedNode, QueryResultsFormat, RdfFormat
 
 from .._caches import register_cache
 from .._content_key import content_key
-from .._engine_detect import as_frame, flavor, to_pandas
+from .._engine_detect import as_frame, flavor, to_pandas, to_return_type
 from ..export import export_to_nquads
+from ..export.nquads_pandas import _node_ids
 from ..iri import CIM_NS, absolute_id
-from ..parser.nquads import read_nquads
+from ..parser.nquads import _nquads_to_triplets
 from . import json_terms
 
 logger = logging.getLogger(__name__)
@@ -79,7 +81,8 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     if isinstance(result, pyoxigraph.QueryBoolean):
         return bool(result)
     if isinstance(result, pyoxigraph.QueryTriples):
-        return read_nquads(result.serialize(format=RdfFormat.N_QUADS), return_type=return_type)
+        return to_return_type(_nquads_to_triplets(result.serialize(format=RdfFormat.N_QUADS),
+                                                  nodes=_node_ids(data, rdf_map)), return_type)
     if terms:
         return json_terms(result.serialize(format=QueryResultsFormat.JSON), return_type)
     return _select_frame(result.serialize(format=QueryResultsFormat.CSV), return_type)

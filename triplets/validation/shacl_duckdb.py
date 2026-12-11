@@ -23,12 +23,13 @@ does not fit.
 import pandas
 
 from .._engine_detect import flavor
-from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values, path_kind, path_prefix, split_rules,
+from ..export.nquads_pandas import _node_ids
+from .shacl_ir import (datatype_spec, has_value_message, holds_names, rule_members, split_rules, target_node,
                        value_node_kind, FALLBACK_COMPONENTS)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
-from ..iri import (CIM_NS, DISTRIBUTION_KEYS, METADATA_TYPES, REFERENCE_LIKE, TYPE_KEY, iri_duckdb, iri_pandas, namespaces,
-                   prefixes, rdf_map_entries, value_prefixes, value_types)
+from ..iri import (CIM_NS, DISTRIBUTION_KEYS, METADATA_TYPES, REFERENCE_LIKE, TYPE_KEY, _reference_prefixes, iri_duckdb,
+                   iri_pandas, namespaces, prefixes, rdf_map_entries, subject_prefixes, value_prefixes, value_types)
 from . import shacl_pandas, value_space
 
 _BATCH_SIZE = 100  # constraints per UNION ALL statement
@@ -189,18 +190,11 @@ def _range(operator, description):
     return builder
 
 
-def _members(rule, context, members):
-    """(path kind, the members as the VALUE texts they are on the path) — ``shacl_ir.member_values``."""
-    kind = path_kind(rule, context.value_types)
-    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
-                               path_prefix(rule, context.value_prefixes))
-
-
 def _in(rule, table, context):
     """Each value against the members as the VALUEs they stand for on the path; on a KEY
     the schema lacks, the value's local form (an IRI's local id); the datatype is ignored."""
     rows, rows_params = _rows_sql(rule, table, context)
-    kind, allowed = _members(rule, context, rule.params)
+    kind, allowed = rule_members(rule, rule.params, context)
     value = (f"CASE WHEN {iri_duckdb.is_iri('PV')} THEN {iri_duckdb.local_value('PV')} ELSE PV END"
              if kind is None else "PV")
     return _wrap(rule, f"value is not one of {sorted(allowed)}",
@@ -212,7 +206,7 @@ def _has_value(rule, table, context):
     from_sql = (f"SELECT f.ID AS FOCUS FROM ({_focus_sql(rule, table, context)}) f "
                 f"WHERE f.ID NOT IN (SELECT FOCUS FROM ({rows}) WHERE PV = ?)")
     return _wrap(rule, has_value_message(rule),
-                 from_sql, [rule.target_on, *rows_params, _members(rule, context, [rule.params])[1][0]], "TRUE", [],
+                 from_sql, [rule.target_on, *rows_params, rule_members(rule, [rule.params], context)[1][0]], "TRUE", [],
                  value_expr=_NULL_VALUE)
 
 
@@ -355,8 +349,9 @@ class _Context:
     operands' types resolve from, and the lexical flag (shared with the other
     vectorized engines)."""
 
-    def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False):
+    def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False, node_ids=None):
         self.rdf_map = rdf_map
+        self.node_ids = node_ids or {}   # IRI → bare ID of the nodes the export writes under a schema prefix
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
         # cardinality: every element (XSD), else distinct value nodes; a null VALUE is none
         self.count = "COUNT(PV)" if count_elements else "COUNT(DISTINCT PV)"
@@ -469,6 +464,14 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
         vectorized = [rule for rule in vectorized if rule.component in components]
         fallback = [rule for rule in fallback if rule.component in components]
 
+    node_ids = {}
+    subjects, references = subject_prefixes(rdf_map), _reference_prefixes(rdf_map)
+    if subjects or references:   # the IRIs the export writes under a schema prefix: from those rows only
+        rows = connection.execute(f"SELECT ID, KEY, VALUE FROM {table} WHERE (KEY = ? AND list_contains(?, VALUE)) "
+                                  f"OR list_contains(?, KEY)", [TYPE_KEY, list(subjects), list(references)]).df()
+        node_ids = _node_ids(rows, rdf_map)
+        vectorized = [rule._replace(target_on=target_node(rule, node_ids)) if rule.target_by == "ID" else rule
+                      for rule in vectorized]
     _create_types_table(connection, table, ancestor_pairs(ancestors))
     # SPARQL targets and the pandas fallback both read the (scoped) table as a frame
     sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]   # fallback resolves its own
@@ -478,7 +481,7 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
         targets, notes = shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,
                                                      undefined_namespace=undefined_namespace)
         _create_targets_table(connection, targets)
-    context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements)
+    context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements, node_ids)
     _create_names_table(connection, table, vectorized, context)
     built = [statement for rule in vectorized
              if (statement := SQL_BUILDERS[rule.component](rule, table, context)) is not None]

@@ -14,10 +14,11 @@ from importlib.util import find_spec
 from ..iri import CIM_NS
 from .._header import without_metadata
 from .._rdflib_loader import load_dataset
+from ..export.nquads_pandas import _node_ids
 from ._core import _table_ref
 from .context import _scoped
 from .shacl_ir import _mark_switched_off
-from .shacl_report import VALIDATION_FAILURE, VIOLATION_COLUMNS, report_to_violations
+from .shacl_report import VALIDATION_FAILURE, VIOLATION_COLUMNS, _report_to_violations
 
 if find_spec("pyshacl") is None:  # registry contract: an unavailable engine fails at import
     raise ImportError("pyshacl is not installed")
@@ -90,8 +91,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
         return _not_validated(report_graph)
     # with the schema an IRI sh:value is read exactly (a reference or a class of another
     # namespace stays whole, as the other engines report it); without one the form is guessed
-    return report_to_violations(report_graph, shapes_graph=shapes_graph, rdf_map=rdf_map,
-                                undefined_namespace=undefined_namespace)
+    # a node the export wrote under a schema prefix reads back as the bare ID the data holds
+    return _report_to_violations(report_graph, shapes_graph, rdf_map, undefined_namespace, _node_ids(data, rdf_map))
 
 
 def _not_validated(failure):

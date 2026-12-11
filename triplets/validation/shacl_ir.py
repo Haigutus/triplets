@@ -33,8 +33,8 @@ from dataclasses import dataclass, field
 import pandas
 
 from .._caches import register_cache
-from ..iri import (CLASS, ENUM, LITERAL, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value, is_iri, local_id,
-                   local_key, local_value, node_kind, split_iri, value_kind)
+from ..iri import (CLASS, ENUM, LITERAL, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value, decode_iri, is_iri,
+                   local_id, local_key, local_value, node_kind, split_iri, value_kind)
 from .value_space import bound_space, datatype_patterns, pair_params
 
 logger = logging.getLogger(__name__)
@@ -949,7 +949,7 @@ def datatype_spec(rule, value_types, lexical=True):
     return datatype_patterns(rule.params, lexical)
 
 
-def member_values(members, kind, namespaces, undefined_namespace, value_prefix=None):
+def member_values(members, kind, namespaces, undefined_namespace, value_prefix=None, nodes=None, subjects=False):
     """sh:in / sh:hasValue members → the VALUE texts they are on a path of *kind*
     (``path_kind``): an IRI member on a class path is its name, whatever its namespace,
     as ``sh:targetClass`` / ``sh:class`` match classes (a deliberate divergence from
@@ -964,8 +964,12 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
     and the engines compare the values' local forms. *value_prefix* is the path KEY's
     (:func:`path_prefix`): a namespace stands for its values; ``""`` means the values
     are schema names, so an IRI member is its local name, whatever its namespace (the
-    NC ``PropertyReference`` lists spell one property in several CIM namespaces)."""
+    NC ``PropertyReference`` lists spell one property in several CIM namespaces). *nodes*
+    (IRI → bare ID, ``nquads_pandas._node_ids`` of the data): a reference IRI member the
+    export writes under a schema prefix is that ID — as it is where the value nodes are
+    *subjects*, on a path when the path KEY's own prefix spells it."""
     kind = value_kind(kind, value_prefix)
+    nodes = nodes or {}
 
     def value(member):
         iri = str(member)
@@ -975,10 +979,30 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
             return local_value(iri)
         if kind == CLASS or value_prefix == "":    # a name, whatever its namespace
             return local_value(iri, kind)
-        text = local_value(iri, kind)
+        node = nodes.get(decode_iri(iri)) if kind == REFERENCE else None
+        if node is not None and subjects:
+            return node
+        text = node or local_value(iri, kind)
         if value_prefix and kind in (ENUM, REFERENCE):
             same = absolute_name(text, undefined_namespace=value_prefix) == iri
         else:
             same = absolute_value(None, text, namespaces, kind=kind, undefined_namespace=undefined_namespace)[1] == iri
         return text if same else iri
     return [value(member) for member in members]
+
+
+def rule_members(rule, members, context):
+    """(path kind, *members* as the VALUE texts they are on *rule*'s path) — :func:`member_values`
+    with an engine context's maps (``value_types``, ``value_prefixes``, ``namespaces``,
+    ``undefined_namespace``, ``node_ids``). The value nodes are subjects without a path (unless
+    the focus is a ``sh:targetObjectsOf`` VALUE) and on an inverse path."""
+    kind = path_kind(rule, context.value_types)
+    subjects = getattr(rule, "inverse", False) or (rule.path is None and getattr(rule, "target_by", "Type") != "VALUE")
+    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
+                               path_prefix(rule, context.value_prefixes), context.node_ids, subjects)
+
+
+def target_node(rule, nodes):
+    """*rule*'s ``sh:targetNode`` as the data spells it: an IRI the export writes under a
+    schema prefix (*nodes*, IRI → bare ID, ``nquads_pandas._node_ids``) is that ID."""
+    return nodes.get(decode_iri(rule.target_on), rule.target_on)

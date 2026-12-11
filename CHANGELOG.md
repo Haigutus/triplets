@@ -666,6 +666,20 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   kept, and missing directories are created, as `export_to_cimxml` does. An instance without
   a `Distribution` label, which both left out, is written under a new UUID, as CIM XML writes
   `<uuid>.xml`.
+- **N-Quads subjects take a class's absolute `rdf:about` prefix, so references to them
+  join** (https://github.com/Haigutus/triplets/issues/253). With a Class `attrib`
+  `"value_prefix": "http://example.org/"`, CIM XML wrote `rdf:about="http://example.org/Scheme"`
+  but N-Quads wrote `<urn:uuid:Scheme>`, while references wrote `<http://example.org/Scheme>`:
+  references dangled and pyshacl reported a false `sh:class`. The rdflib, oxigraph and qlever
+  graphs, the `sh:sparql` focus bindings and `to_shacl_report(data=)` use the same subjects (the
+  qlever index cache key changed); reports, query results and the pandas / polars / duckdb
+  engines' `sh:targetNode`, `sh:in` and `sh:hasValue` IRIs map them to the bare IDs. An ID with
+  several `Type` rows takes the prefix of the first one naming such a class; an ID that is
+  already an absolute IRI is unchanged, and one the data holds both bare and absolute is one
+  node. A streamed `RecordBatchReader` for such a schema needs a `SUBJECT_PREFIX` column (the
+  DuckDB connection export joins it). `to_shacl_report` writes a reference VALUE in its KEY's
+  `value_prefix` as the export does (an NC `PropertyReference` as its schema name IRI, was
+  `urn:uuid:`). New flat map `triplets.iri.subject_prefixes`. No bundled schema has such a prefix.
 - **Value constraints on a node shape (`sh:in`, `sh:class`, `sh:datatype`, …) judge its focus
   nodes on the pandas, polars and duckdb engines**, as pyshacl does: they were skipped, so
   `sh:targetObjectsOf cim:Switch.kind ; sh:in ( … )` reported nothing. The blank-node

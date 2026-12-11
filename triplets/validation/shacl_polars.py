@@ -27,10 +27,11 @@ import pandas
 import polars
 
 from .._header import without_metadata
+from ..export.nquads_polars import _node_ids
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
-from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values,  # noqa: F401 — re-exported
-                       path_kind, path_prefix, split_rules, value_node_kind, FALLBACK_COMPONENTS)
+from .shacl_ir import (datatype_spec, has_value_message, holds_names, rule_members, split_rules, target_node,
+                       value_node_kind, FALLBACK_COMPONENTS)
 from ..iri import (CIM_NS, REFERENCE_LIKE, TYPE_KEY, iri_polars, namespaces, prefixes, rdf_map_entries, value_prefixes,
                    value_types)
 from . import shacl_pandas, value_space
@@ -54,6 +55,7 @@ class _Context:
         self.prefixes = prefixes(rdf_map)
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self.undefined_namespace = undefined_namespace
+        self.node_ids = _node_ids(frame, rdf_map)   # IRI → bare ID of the nodes the export writes under a schema prefix
         # a set: an ID typed in several instances repeats its Type row, and every
         # join on these rows (batch path rows, via_type) would count its values again
         type_rows = frame.filter(polars.col("KEY") == TYPE_KEY).select("VALUE", "ID").unique()
@@ -122,7 +124,7 @@ class _Context:
         if by == "VALUE":
             return self._ids_of(rule.target_on, "VALUE")
         if by == "ID":
-            ids = polars.Series("ID", [rule.target_on], dtype=polars.Utf8)
+            ids = polars.Series("ID", [target_node(rule, self.node_ids)], dtype=polars.Utf8)
             return ids, ids.implode()
         return self.class_ids(rule.target_on), self.class_ids_in(rule.target_on)
 
@@ -281,17 +283,10 @@ def _in_form(column):
     return polars.when(iri_polars.is_iri(column)).then(iri_polars.local_value(column)).otherwise(polars.col(column))
 
 
-def _members(context, rule, members):
-    """(path kind, the members as the VALUE texts they are on the path) — ``shacl_ir.member_values``."""
-    kind = path_kind(rule, context.value_types)
-    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
-                               path_prefix(rule, context.value_prefixes))
-
-
 def _in(context, rule):
     """Each value against the members as the VALUEs they stand for on the path; on a KEY
     the schema lacks, the value's local form (an IRI's local id); the datatype is ignored."""
-    kind, allowed = _members(context, rule, rule.params)
+    kind, allowed = rule_members(rule, rule.params, context)
     values = _in_form("PATH_VALUE") if kind is None else polars.col("PATH_VALUE")
     plan = context.path_rows(rule).filter(~values.is_in(allowed))
     return _emit(plan, rule, f"value is not one of {sorted(allowed)}")
@@ -299,7 +294,7 @@ def _in(context, rule):
 
 def _has_value(context, rule):
     having = (context.path_rows(rule)
-              .filter(polars.col("PATH_VALUE") == _members(context, rule, [rule.params])[1][0])
+              .filter(polars.col("PATH_VALUE") == rule_members(rule, [rule.params], context)[1][0])
               .select("FOCUS"))
     plan = context.focus_frame(rule).join(having, on="FOCUS", how="anti")
     return _emit(plan, rule, has_value_message(rule), value=False)
@@ -579,7 +574,7 @@ def _batch_node_kind(context, rules):
 def _batch_in(context, rules):
     """Anti-join against the exploded allowed values: a path row with no
     (rule, allowed-value) match is a violation."""
-    members = {id(rule): _members(context, rule, rule.params) for rule in rules}
+    members = {id(rule): rule_members(rule, rule.params, context) for rule in rules}
     rules_frame = _rules_frame(rules, lambda r: f"value is not one of {sorted(members[id(r)][1])}",
                                LOCAL=lambda r: members[id(r)][0] is None)
     allowed = polars.LazyFrame({

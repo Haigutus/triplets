@@ -60,9 +60,11 @@ def decode_iri(column):
     return _col(column).str.replace_many(list(IRI_ESCAPES.values()), list(IRI_ESCAPES))
 
 
-def absolute_id(column):
+def absolute_id(column, prefix=UUID_PREFIX):
+    """*prefix*: one for every row, or an Expr of them (no nulls)."""
     expr = _col(column)
-    return encode_iri(polars.when(is_iri(expr)).then(expr).otherwise(polars.lit(UUID_PREFIX) + expr))
+    prefix = polars.lit(prefix) if isinstance(prefix, str) else prefix
+    return encode_iri(polars.when(is_iri(expr)).then(expr).otherwise(prefix + expr))
 
 
 def _lookup(expr, mapping, default=None):

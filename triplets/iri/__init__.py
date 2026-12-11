@@ -11,6 +11,7 @@ Which function for which column
 column / context                       local                           absolute
 =====================================  ==============================  ==================
 ``ID``, ``INSTANCE_ID``, focus, graph  ``local_id``                    ``absolute_id``
+``ID`` of a class subject prefix       (exact map from the data)       ``absolute_id(id, prefix)``
 ``KEY``                                ``local_key``                   ``absolute_key``
 ``VALUE``                              ``local_value(iri, kind)``      ``absolute_value``
 namespace + local name of any IRI      ``split_iri``                   —
@@ -25,8 +26,8 @@ working on imported data; where local names collide (``type`` is both
 
 Local rules are schema-free (a parse has no schema). Absolute rules take the
 flat maps built from the export schema — :func:`namespaces`, :func:`value_types`,
-:func:`value_prefixes`, :func:`datatypes`, :func:`languages`, :func:`prefixes`, one dict each,
-only the ones a call site needs. The schema entry type decides the serialisation form (Attribute → literal,
+:func:`value_prefixes`, :func:`subject_prefixes`, :func:`datatypes`, :func:`languages`,
+:func:`prefixes`, one dict each, only the ones a call site needs. The schema entry type decides the serialisation form (Attribute → literal,
 Association → reference, Enumeration → enum IRI); ``xsd:type`` only annotates literals —
 any prefixed name or IRI, expanded by the schema's ``ProfileNamespaceMap`` — and
 ``language`` tags them instead (a tagged literal has no datatype annotation). A name
@@ -175,6 +176,14 @@ def local_value(iri, kind=None):
     if kind is None and iri.startswith("http") and "#" in iri:
         return split_iri(iri)[1] or iri
     return iri
+
+
+def _local_node(text, nodes):
+    """Node IRI → ID: *nodes* (IRI → the bare ID the export wrote under a schema prefix, built
+    from the data) exactly, else :func:`local_id`. None → None."""
+    if text is None:
+        return None
+    return nodes.get(str(text)) or local_id(text)
 
 
 def is_iri(text):
@@ -383,6 +392,22 @@ def value_prefixes(rdf_map):
             and ((is_iri(prefix) and prefix != UUID_PREFIX) or (prefix == "" and kind == "Association"))}
 
 
+def subject_prefixes(rdf_map):
+    """Class → the ``attrib.value_prefix`` of its ``rdf:about`` IRIs when it is an absolute
+    namespace (``http://example.org/``): an object of the class is the IRI prefix + ID, in
+    CIM XML and N-Quads alike. Left out: the CIM XML ID forms (``urn:uuid:``, ``#_``, ``_``) —
+    such a subject is :func:`absolute_id` in every serialization."""
+    return {name: prefix for name, entry in rdf_map_entries(rdf_map)
+            if entry.get("type") == "Class" and isinstance(attrib := entry.get("attrib"), dict)
+            and is_iri(prefix := attrib.get("value_prefix")) and prefix != UUID_PREFIX}
+
+
+def _reference_prefixes(rdf_map):
+    """Association → its absolute :func:`value_prefixes` namespace, the one its reference
+    VALUEs are written in."""
+    kinds = value_types(rdf_map)
+    return {key: prefix for key, prefix in value_prefixes(rdf_map).items() if prefix and kinds.get(key) == REFERENCE}
+
 def value_kind(kind, prefix):
     """The term rule of a KEY of *kind* with *prefix* from :func:`value_prefixes`: an Association
     whose prefix is ``""`` holds names, resolved as enumeration values; else *kind*."""
@@ -391,12 +416,13 @@ def value_kind(kind, prefix):
 
 # ── absolute (schema-driven) ───────────────────────────────────────────────────
 
-def absolute_id(text):
-    """Bare ID / INSTANCE_ID → ``urn:uuid:…``; an absolute IRI passes through; then
+def absolute_id(text, prefix=UUID_PREFIX):
+    """Bare ID / INSTANCE_ID → *prefix* + ID (``urn:uuid:…``; an object of a class in
+    :func:`subject_prefixes` takes that prefix); an absolute IRI passes through; then
     :func:`encode_iri`. None → None."""
     if text is None:
         return None
-    return encode_iri(text if is_iri(text) else UUID_PREFIX + text)
+    return encode_iri(text if is_iri(text) else prefix + text)
 
 
 def absolute_name(name, namespaces=None, undefined_namespace=TRIPLETS_NS):

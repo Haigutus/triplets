@@ -5,10 +5,40 @@ from io import BytesIO
 
 import polars as pl
 
-from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, datatypes, iri_polars, languages, load_rdf_map, namespaces,
-                   value_prefixes, value_types)
+from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, _reference_prefixes, datatypes, iri_polars,
+                   languages, load_rdf_map, namespaces, subject_prefixes, value_prefixes, value_types)
 
 logger = logging.getLogger(__name__)
+
+
+SUBJECT_PREFIX = "SUBJECT_PREFIX"
+"""Column a streamed reader carries for a schema with :func:`~triplets.iri.subject_prefixes`:
+the prefix of the row's ID (:func:`_subject_prefixes`), null for ``urn:uuid:``."""
+
+
+def _subject_prefixes(data, prefixes):
+    """[ID, SUBJECT_PREFIX] (lazy) of the IDs with a ``Type`` row naming a class in *prefixes*
+    (:func:`~triplets.iri.subject_prefixes`): the prefix of the first such row of the ID — one
+    class per ID across instances, as the references to it are written."""
+    return (data.lazy().filter(pl.col("KEY").cast(pl.Utf8) == TYPE_KEY)
+            .select(pl.col("ID").cast(pl.Utf8), pl.col("VALUE").cast(pl.Utf8).replace_strict(
+                prefixes, default=None, return_dtype=pl.Utf8).alias(SUBJECT_PREFIX))
+            .drop_nulls(SUBJECT_PREFIX).unique("ID", keep="first", maintain_order=True))
+
+
+def _node_ids(data, rdf_map):
+    """IRI → bare ID of every node the export writes under a schema prefix — the polars
+    ``nquads_pandas._node_ids``."""
+    rdf_map = load_rdf_map(rdf_map)
+    subjects, references = subject_prefixes(rdf_map), _reference_prefixes(rdf_map)
+    if not subjects and not references:
+        return {}
+    data = data.lazy().select(pl.col("ID", "KEY", "VALUE").cast(pl.Utf8))
+    referenced = data.filter(pl.col("KEY").is_in(list(references)) & pl.col("VALUE").is_not_null()).select(
+        pl.col("VALUE").alias("ID"), pl.col("KEY").replace_strict(references, default=None, return_dtype=pl.Utf8)
+        .alias(SUBJECT_PREFIX))
+    nodes = pl.concat([_subject_prefixes(data, subjects), referenced]).filter(~iri_polars.is_iri("ID")).collect()
+    return dict(zip((nodes[SUBJECT_PREFIX] + nodes["ID"]).to_list(), nodes["ID"].to_list()))
 
 
 def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS_NS):
@@ -30,7 +60,10 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
         plain_literal = pl.when(tag.is_not_null()).then(pl.format('"{}"@{}', escaped, tag)).otherwise(plain_literal)
 
     kind, payload = iri_polars.absolute_value("KEY", "VALUE", undefined_namespace=undefined_namespace, **maps)
-    subject = pl.format("<{}>", iri_polars.absolute_id("ID"))
+    # an ID of a class with a subject prefix (the SUBJECT_PREFIX column) is prefix + ID
+    prefix = (pl.col(SUBJECT_PREFIX).fill_null(UUID_PREFIX) if SUBJECT_PREFIX in data.collect_schema().names()
+              else pl.lit(UUID_PREFIX))
+    subject = pl.format("<{}>", iri_polars.absolute_id("ID", prefix))
     predicate = pl.format("<{}>", iri_polars.absolute_key("KEY", maps["namespaces"], undefined_namespace))
     objects = (pl.when(pl.col("_kind") == "iri").then(pl.format("<{}>", pl.col("_payload")))
                .when(pl.col("_payload").is_not_null())
@@ -61,12 +94,12 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
 
 
 def _maps(rdf_map):
-    """The flat schema maps the term rules take, and the language tags the literal
-    quoting takes, built once per export."""
+    """The flat schema maps the term rules take, the language tags the literal quoting
+    takes and the class subject prefixes, built once per export."""
     rdf_map = load_rdf_map(rdf_map)
     return (dict(namespaces=namespaces(rdf_map), value_types=value_types(rdf_map), datatypes=datatypes(rdf_map),
                  value_prefixes=value_prefixes(rdf_map)),
-            languages(rdf_map))
+            languages(rdf_map), subject_prefixes(rdf_map))
 
 
 def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, export_undefined=True,
@@ -90,7 +123,11 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     undefined_namespace : str, default "http://triplets#"
         Namespace those names are written in.
     """
-    quads = _quads(data, *_maps(rdf_map), export_undefined, undefined_namespace)
+    maps, tags, prefixes = _maps(rdf_map)
+    if prefixes:
+        data = data.lazy().with_columns(pl.col("ID").cast(pl.Utf8)).join(
+            _subject_prefixes(data, prefixes), on="ID", how="left", maintain_order="left")
+    quads = _quads(data, maps, tags, export_undefined, undefined_namespace)
 
     # write straight from Rust with a space separator — the CSV writer joins
     # the columns into "<s> <p> <o> <g> ." per row. No Python string
@@ -113,8 +150,16 @@ def write_nquads_batches(reader, handle, rdf_map=None, export_undefined=True, un
     One batch is formatted and written at a time, so memory stays bounded by
     a single batch regardless of the total size — the out-of-core export
     counterpart of ``parse_batches``. The schema metadata is resolved once.
+    A subject's prefix comes from its ID's ``Type`` row, which any batch may hold:
+    for a schema with :func:`~triplets.iri.subject_prefixes` the reader carries it
+    per row in a :data:`SUBJECT_PREFIX` column (the DuckDB connection export joins
+    it in its query), else the export raises ValueError.
     """
-    maps, tags = _maps(rdf_map)
+    maps, tags, prefixes = _maps(rdf_map)
+    if prefixes and SUBJECT_PREFIX not in reader.schema.names:
+        raise ValueError(f"the schema gives classes a subject prefix (attrib value_prefix http://…): a streamed "
+                         f"N-Quads export needs the {SUBJECT_PREFIX} column of each row's ID — export a table or "
+                         f"a DuckDB connection")
     for batch in reader:
         _quads(pl.from_arrow(batch), maps, tags, export_undefined, undefined_namespace).write_csv(
             handle, include_header=False, quote_style="never", separator=" ")

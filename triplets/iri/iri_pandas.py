@@ -39,6 +39,15 @@ def local_id(series):
     return series.str.replace(ID_PREFIX_RE.pattern, ID_REPLACEMENT, regex=True)
 
 
+def _local_node(series, nodes):
+    """*nodes*: IRI → the bare ID the export prefixed (exact); every other value :func:`local_id`."""
+    node = local_id(series)
+    if not nodes:
+        return node
+    mapped = series.map(nodes)
+    return node.mask(mapped.notna().to_numpy(), mapped)
+
+
 def local_key(series, type_key=TYPE_KEY):
     return _local(series).mask(_eq(series, RDF_TYPE), type_key)
 
@@ -94,9 +103,10 @@ def decode_iri(series):
 # encode_iri runs on the input, not the joined IRI: prefixes and namespaces are
 # IRI-safe, and the input keeps its arrow string dtype (the join is object).
 
-def absolute_id(series):
+def absolute_id(series, prefix=UUID_PREFIX):
+    """*prefix*: one for every row, or a Series of them (no nulls)."""
     encoded = encode_iri(series)
-    return encoded.where(is_iri(series), UUID_PREFIX + encoded)
+    return encoded.where(is_iri(series), prefix + encoded)
 
 
 def absolute_name(series, namespaces=None, undefined_namespace=TRIPLETS_NS):

@@ -23,6 +23,7 @@ import functools
 import pandas
 
 from . import tools, export
+from .iri import TYPE_KEY, load_rdf_map, subject_prefixes
 from .tools import _engine_functions, pandas_engine
 
 logger = logging.getLogger(__name__)
@@ -149,6 +150,20 @@ if duckdb:
 
     _STREAM_BATCH_ROWS = 1_000_000
 
+    def _stream_sql(cursor, ref, rdf_map):
+        """The streamed N-Quads rows. A schema with class subject prefixes adds each row's
+        ``SUBJECT_PREFIX``, joined by duckdb: ``nquads_polars._subject_prefixes`` of the Type
+        rows naming such a class, read first — one row per prefixed ID in memory."""
+        prefixes = subject_prefixes(load_rdf_map(rdf_map))
+        if not prefixes:
+            return f"SELECT ID, KEY, VALUE, INSTANCE_ID FROM {ref}"
+        from .export.nquads_polars import SUBJECT_PREFIX, _subject_prefixes
+        types = cursor.sql(f"SELECT ID, KEY, VALUE FROM {ref} WHERE KEY = ? AND list_contains(?, VALUE)",
+                           params=[TYPE_KEY, list(prefixes)]).pl()
+        cursor.register("_triplets_subject_prefixes", _subject_prefixes(types, prefixes).collect())
+        return (f"SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, s.{SUBJECT_PREFIX} FROM {ref} t "
+                f"LEFT JOIN _triplets_subject_prefixes s ON t.ID = s.ID")
+
     def _duckdb_export_fn(name):
         """A connection-first export callable: fetch the triplets table, run the export.
 
@@ -160,10 +175,12 @@ if duckdb:
         (~4x cheaper than materialising pandas), whole-table in memory.
         """
         function = getattr(export, name)
+        signature = inspect.signature(function)
         streams = name == "export_to_nquads"
 
         def fn(connection, *args, table=None, schema=None, table_name=None, **kwargs):
-            if streams and export._NQUADS.get(kwargs.get("engine", "auto"))[0] == "polars":
+            arguments = signature.bind(None, *args, **kwargs).arguments
+            if streams and export._NQUADS.get(arguments.get("engine", "auto"))[0] == "polars":
                 ref = duckdb_engine._resolve_table(connection, table=table, schema=schema,
                                                    table_name=table_name)
                 cursor = connection.cursor()   # streaming pins a connection; isolate it
@@ -171,9 +188,8 @@ if duckdb:
                     # no ORDER BY: every N-Quads line is row-local, so duckdb
                     # streams straight off the table scan (an ORDER BY would
                     # buffer the sort; it is only needed for grouped formats)
-                    reader = cursor.sql(
-                        f"SELECT ID, KEY, VALUE, INSTANCE_ID FROM {ref}"
-                    ).to_arrow_reader(_STREAM_BATCH_ROWS)
+                    reader = cursor.sql(_stream_sql(cursor, ref, arguments.get("rdf_map"))).to_arrow_reader(
+                        _STREAM_BATCH_ROWS)
                     return function(reader, *args, **kwargs)
                 finally:
                     cursor.close()

@@ -5,7 +5,7 @@ takes, what is a literal) live in ``triplets.iri``; this module only wraps the
 results in ``<>`` / ``"..."^^<datatype>`` / ``"..."@tag``. ``nquads_pandas`` / ``nquads_polars``
 do the same vectorized through ``iri_pandas`` / ``iri_polars``.
 """
-from ..iri import absolute_id, absolute_value, rdf_map_entries
+from ..iri import UUID_PREFIX, absolute_id, absolute_value, rdf_map_entries
 
 
 def escape_literal(text):
@@ -13,9 +13,10 @@ def escape_literal(text):
     return text.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n').replace('\r', '\\r')
 
 
-def make_subject(id_val):
-    """ID → ``<urn:uuid:…>`` (an absolute IRI passes through)."""
-    return f"<{absolute_id(id_val)}>"
+def make_subject(id_val, prefix=UUID_PREFIX):
+    """ID → ``<prefix + ID>`` (``urn:uuid:`` unless its class has a
+    :func:`~triplets.iri.subject_prefixes` prefix); an absolute IRI passes through."""
+    return f"<{absolute_id(id_val, prefix)}>"
 
 
 def make_object(key, value, namespaces=None, value_types=None, datatypes=None, languages=None, value_prefixes=None):
