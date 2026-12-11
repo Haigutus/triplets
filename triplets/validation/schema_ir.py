@@ -97,8 +97,9 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
     A reference conforms when ANY type of the referenced object (RDF types are
     cumulative — issue #100) is the range class or, with *inheritance*, a class
     whose :func:`~triplets.validation.schema_scope.class_ancestors` over the source
-    and target profiles reach it. A range class none of those profiles defines
-    cannot be decided: the association is listed in ``skipped_shapes``.
+    and target profiles reach it. A class none of those profiles defines cannot be
+    decided: as the range, the association is listed in ``skipped_shapes``; as the
+    only types of a referenced object (``known_classes``), that reference is not judged.
 
     report_missing_targets : bool, default True
         Also report references whose object is not in the validated data
@@ -141,7 +142,7 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
     ir["message"] = ir["message"].astype(object).where(ir["message"].notna(), None)
     ir["severity"] = severity
     compiled = CompiledShapes(
-        graph=None, ir=ir, hash=content, sources=(source,), language="rdfs",
+        graph=None, ir=ir, hash=content, sources=(source,), language="rdfs", known_classes=frozenset(ancestors),
         stats={"node_shapes": int(ir["target_on"].nunique()), "constraints": len(ir),
                # no cardinality or enumeration rows here: nothing the merge relaxes is checked
                "skipped_shapes": skipped, "relaxed_constraints": [], "unknown_components": []})

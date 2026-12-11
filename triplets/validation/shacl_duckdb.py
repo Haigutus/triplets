@@ -224,14 +224,14 @@ def _class(rule, table, context):
 
 def _schema_range(rule, table, context):
     """triplets:range — ANY of the target's types in the allowed set conforms
-    (issue #100); a target without a Type row is left to triplets:missing."""
+    (issue #100); a target without a Type row is left to triplets:missing, one
+    typed with no known class (``known_classes``) is not judged."""
     rows, rows_params = _rows_sql(rule, table, context)
-    placeholders = ", ".join("?" for _ in rule.params)
-    condition = (f"EXISTS (SELECT 1 FROM {table} x WHERE x.ID = PV AND x.KEY = '{TYPE_KEY}') "
-                 f"AND PV NOT IN (SELECT ID FROM {table} x "
-                 f"WHERE x.KEY = '{TYPE_KEY}' AND x.VALUE IN ({placeholders}))")
+    def typed(classes):
+        return f"SELECT ID FROM {table} x WHERE x.KEY = '{TYPE_KEY}' AND x.VALUE IN ({', '.join(['?'] * len(classes))})"
+    condition = f"PV IN ({typed(context.known_classes)}) AND PV NOT IN ({typed(rule.params)})"
     return _wrap(rule, f"reference target is not one of {rule.params}",
-                 rows, rows_params, condition, list(rule.params))
+                 rows, rows_params, condition, [*context.known_classes, *rule.params])
 
 
 def _schema_missing(rule, table, context):
@@ -355,8 +355,10 @@ class _Context:
     operands' types resolve from, and the lexical flag (shared with the other
     vectorized engines)."""
 
-    def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False):
+    def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False,
+                 known_classes=frozenset()):
         self.rdf_map = rdf_map
+        self.known_classes = sorted(known_classes)   # triplets:range: the classes the run defines
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
         # cardinality: every element (XSD), else distinct value nodes; a null VALUE is none
         self.count = "COUNT(PV)" if count_elements else "COUNT(DISTINCT PV)"
@@ -478,7 +480,7 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
         targets, notes = shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,
                                                      undefined_namespace=undefined_namespace)
         _create_targets_table(connection, targets)
-    context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements)
+    context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements, compiled.known_classes)
     _create_names_table(connection, table, vectorized, context)
     built = [statement for rule in vectorized
              if (statement := SQL_BUILDERS[rule.component](rule, table, context)) is not None]

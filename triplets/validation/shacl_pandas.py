@@ -78,12 +78,13 @@ class _Context:
     """
 
     def __init__(self, data, rdf_map=None, undefined_namespace=CIM_NS, ancestors=(), lexical=True,
-                 count_elements=False):
+                 count_elements=False, known_classes=frozenset()):
         self.data = data
         self.rdf_map = rdf_map
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
         self.count_elements = count_elements   # cardinality: every element (XSD), else distinct value nodes
         self.ancestors = ancestors   # (Type, ancestor) pairs — see schema_scope.ancestor_pairs
+        self.known_classes = known_classes   # triplets:range: the classes the run defines (CompiledShapes)
         self.undefined_namespace = undefined_namespace
         self.value_types = value_types(rdf_map)   # sh:nodeKind: schema-driven IRI/literal decision
         self.value_prefixes = value_prefixes(rdf_map)   # an enumeration's own value namespace
@@ -94,6 +95,7 @@ class _Context:
         self._class_ids = None
         self._all_ids = None
         self._typed_ids = None
+        self._known_ids = None
         self._dataset = None
         self._dataset_lock = threading.Lock()   # sh:sparql threads share one rdflib fallback load
         # The data and rdf_map cannot change between the constraint queries
@@ -105,6 +107,7 @@ class _Context:
         # object per rule; _sparql reports it once instead of once per rule.
         self.sparql_engine_error = None
         self.targets = {}   # SPARQL target query → focus IDs (_sparql_targets)
+        self.nested_notes = []   # triplets:invalidSparql rows of nested sh:sparql (_run_nested)
 
     def dataset(self):
         """rdflib dataset for the sh:sparql constraints — loaded once, reused per query."""
@@ -146,6 +149,14 @@ class _Context:
         if self._typed_ids is None:
             self._typed_ids = self.key_rows(TYPE_KEY)["ID"].astype(object).unique()
         return self._typed_ids
+
+    @property
+    def known_ids(self):
+        """Every ID with a Type row of a ``known_classes`` class — the references triplets:range judges."""
+        if self._known_ids is None:
+            types = self.key_rows(TYPE_KEY)
+            self._known_ids = types.loc[types["VALUE"].isin(self.known_classes), "ID"].astype(object).unique()
+        return self._known_ids
 
     def nodes(self, key, values):
         """The VALUEs under *key* as focus nodes: a class or enumeration value is
@@ -382,10 +393,11 @@ def _class(context, rule):
 def _schema_range(context, rule):
     """triplets:range — the referenced object conforms when ANY of its types
     is in the allowed set (RDF types are cumulative, issue #100); a target
-    without a Type row is left to triplets:missing."""
+    without a Type row is left to triplets:missing, one typed with no known
+    class (``known_classes``) is not judged."""
     rows = context.path_rows(rule)
     allowed = numpy.concatenate([_NO_IDS, *(context.class_ids(cls) for cls in rule.params)])
-    bad = _isin(rows["PATH_VALUE"], context.typed_ids) & ~_isin(rows["PATH_VALUE"], allowed)
+    bad = _isin(rows["PATH_VALUE"], context.known_ids) & ~_isin(rows["PATH_VALUE"], allowed)
     return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
                   f"reference target is not one of {rule.params}")
 
@@ -628,9 +640,13 @@ def _not_evaluated(rule, error):
     target = rule.target_on if rule.target_by != "SPARQL" else "sh:target"
     where = f"{target}/{rule.path}" if rule.path else target
     return (f"sh:sparql constraint of shape {split_iri(str(rule.shape_id))[1]} ({where}) was "
-            f"NOT evaluated — the query is defective on every engine "
-            f"(rdflib: {str(error).splitlines()[0]}). "
+            f"NOT evaluated — {_defective(error)}. "
             f"A shapes bug, not a data finding; this constraint went unchecked.")
+
+
+def _defective(error):
+    """Why a query no engine can run went unchecked: rdflib's error, its first line."""
+    return f"the query is defective on every engine (rdflib: {str(error).splitlines()[0]})"
 
 
 def _invalid_sparql(shape_id, path, message, severity="Warning"):
@@ -664,8 +680,7 @@ def _sparql_targets(context, rules):
         try:
             result, rejection = _select(context, query_text)
         except Exception as error:                        # noqa: BLE001 — defective authored query
-            notes.append(_unchecked_target(
-                shape_ids, f"the query is defective on every engine (rdflib: {str(error).splitlines()[0]})"))
+            notes.append(_unchecked_target(shape_ids, _defective(error)))
             continue
         if "this" not in result.columns:
             notes.append(_unchecked_target(shape_ids, "the query projects no ?this"))
@@ -750,11 +765,16 @@ def _run_nested(context, row_dicts, focus_ids=None, lexical=False):
 
     The operators and sh:node judge conformance on the lexical space: the
     triplets:lexicalForm Warnings are left out unless *lexical* (sh:property,
-    which reports the nested findings as its own)."""
+    which reports the nested findings as its own). A nested sh:sparql's
+    ``triplets:invalidSparql`` row is no finding on a node: it goes to the run's
+    report (``context.nested_notes``), and a query no engine runs judges nothing."""
     rules = [SimpleNamespace(focus_ids=focus_ids, **row) for row in row_dicts]
     frames = [CONSTRAINT_VALIDATORS[rule.component](context, rule)
               for rule in rules if rule.component in CONSTRAINT_VALIDATORS]
     nested = pandas.concat(frames, ignore_index=True) if frames else _empty()
+    notes = nested["VIOLATION_TYPE"] == "triplets:invalidSparql"
+    context.nested_notes.append(nested[notes])
+    nested = nested[~notes]
     return nested if lexical else nested[nested["VIOLATION_TYPE"] != "triplets:lexicalForm"]
 
 
@@ -946,7 +966,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     if skipped:
         logger.debug("pandas engine skips components: %s (pyshacl covers them)", ", ".join(sorted(skipped)))
 
-    context = _Context(data, rdf_map, undefined_namespace, ancestor_pairs(ancestors), lexical, compiled.count_elements)
+    context = _Context(data, rdf_map, undefined_namespace, ancestor_pairs(ancestors), lexical, compiled.count_elements,
+                       compiled.known_classes)
     selected = [rule for rule in rules.itertuples() if rule.component in CONSTRAINT_VALIDATORS]
     sparql_rules = [rule for rule in selected if rule.component == "sh:sparql"]
     context.targets, notes = _sparql_targets(context, [rule for rule in selected if rule.target_by == "SPARQL"])
@@ -963,7 +984,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         else:
             frames += [_sparql(context, rule) for rule in sparql_rules]
 
-    violations = pandas.concat(frames, ignore_index=True)
+    violations = pandas.concat([*frames, *context.nested_notes], ignore_index=True)
     # a defective shape fans out to one rule per sh:targetClass — flag it once
     invalid = violations["VIOLATION_TYPE"] == "triplets:invalidSparql"
     if invalid.any():
