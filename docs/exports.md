@@ -77,19 +77,26 @@ the `value_prefix` names it: an absolute namespace (`"value_prefix": "http://…
 enumeration whose values the schema does not list) prefixes every VALUE, and `""` on a
 reference key makes its VALUE a schema name, as on an enumeration. An absolute `value_prefix`
 on a class entry (`"attrib": {"attribute": "{…rdf…}about", "value_prefix": "http://example.org/"}`)
-is the subject IRI of every bare ID of the class (`triplets.iri.subject_prefixes`; the class is
-the first `Type` row of the ID that names such a class), so a reference key with the same prefix
-points at it. The ID forms (`urn:uuid:`, `#_`, `_`) belong to CIM XML only: N-Quads writes every
-other subject and reference as `urn:uuid:<ID>` in either 552 edition. The qlever Arrow ingest
-takes such an ID as prefix + ID too, and the pandas, polars and duckdb SHACL engines bind it so
-for `sh:sparql`, so every SPARQL engine holds the same subjects. The pyshacl reports, the
-`sh:sparql` results and targets and the SPARQL CONSTRUCT / DESCRIBE results read exactly the IRIs
-the export prefixed back as the bare IDs (an IRI → ID map built from the data); an ID that is an
-absolute IRI in the data stays whole. `read_nquads` reads without a schema and keeps such an IRI
-whole, as the CIM XML parsers keep `rdf:about="http://example.org/…"`. The streamed N-Quads
-export of a DuckDB connection reads its `Type` rows in a first pass, since a subject's prefix
-comes from its ID's `Type` row, which any batch may hold; a plain `RecordBatchReader` with such a
-schema raises `ValueError`.
+is the subject IRI of every bare ID of the class (`triplets.iri.subject_prefixes`), so a reference
+key with the same prefix points at it. An ID takes one subject in every instance: the prefix of
+its first `Type` row, in row order, that names a class with such a prefix (a `Type` row of a
+class without one does not count; an ID without such a row is `urn:uuid:<ID>`). CIM XML writes
+`rdf:about` per element, so an ID typed by two prefixed classes in two instances has a different
+`rdf:about` in each file but one N-Quads subject. The ID forms (`urn:uuid:`, `#_`, `_`) belong
+to CIM XML only: N-Quads writes every other subject and reference as `urn:uuid:<ID>` in either
+552 edition. The qlever Arrow ingest takes such an ID as prefix + ID too, and the pandas, polars
+and duckdb SHACL engines bind it so for `sh:sparql`, so every SPARQL engine holds the same
+subjects. The pyshacl reports, the `sh:sparql` results and targets, the SPARQL CONSTRUCT /
+DESCRIBE results, and a shape's `sh:targetNode` and `sh:in` / `sh:hasValue` IRIs on the
+pandas, polars and duckdb SHACL engines read exactly the IRIs the export prefixed as the bare
+IDs (an IRI → ID map built from the data); an ID that is an absolute IRI in the data stays
+whole. An ID the data holds both bare (`Scheme` of a prefixed class) and absolute
+(`http://example.org/Scheme`) is one node in these graphs, read back as the bare ID.
+`read_nquads` reads without a schema and keeps such an IRI whole, as the CIM XML parsers keep
+`rdf:about="http://example.org/…"`. The streamed N-Quads export of a DuckDB connection joins
+each row's subject prefix in its query (from the `Type` rows of the prefixed classes); a plain
+`RecordBatchReader` for such a schema carries it in a `SUBJECT_PREFIX` column, else the export
+raises `ValueError`.
 
 A schema `language` ([export_schemas.md](export_schemas.md#fixed-language-tag-language))
 writes `xml:lang="<tag>"` on the literal element in both engines, with or without
