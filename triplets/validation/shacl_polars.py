@@ -27,7 +27,7 @@ import pandas
 import polars
 
 from .._header import without_metadata
-from ..export.nquads_polars import _node_ids
+from ..export.nquads_polars import _node_ids, _subject_ids
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from .shacl_ir import (datatype_spec, has_value_message, holds_names, rule_members, split_rules, target_node,
@@ -56,6 +56,7 @@ class _Context:
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self.undefined_namespace = undefined_namespace
         self.node_ids = _node_ids(frame, rdf_map)   # IRI → bare ID of the nodes the export writes under a schema prefix
+        self.subject_ids = _subject_ids(frame, rdf_map)   # the subject IRIs among them
         # a set: an ID typed in several instances repeats its Type row, and every
         # join on these rows (batch path rows, via_type) would count its values again
         type_rows = frame.filter(polars.col("KEY") == TYPE_KEY).select("VALUE", "ID").unique()
@@ -124,7 +125,7 @@ class _Context:
         if by == "VALUE":
             return self._ids_of(rule.target_on, "VALUE")
         if by == "ID":
-            ids = polars.Series("ID", [target_node(rule, self.node_ids)], dtype=polars.Utf8)
+            ids = polars.Series("ID", [target_node(rule, self.subject_ids)], dtype=polars.Utf8)
             return ids, ids.implode()
         return self.class_ids(rule.target_on), self.class_ids_in(rule.target_on)
 

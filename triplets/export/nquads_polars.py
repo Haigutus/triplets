@@ -26,19 +26,30 @@ def _subject_prefixes(data, prefixes):
             .drop_nulls(SUBJECT_PREFIX).unique("ID", keep="first", maintain_order=True))
 
 
+def _first_ids(nodes):
+    """IRI (SUBJECT_PREFIX + ID) → ID of the bare IDs of the lazy [ID, SUBJECT_PREFIX] *nodes*:
+    of several IDs that concatenate to one IRI, the first row's."""
+    nodes = nodes.filter(~iri_polars.is_iri("ID")).collect()
+    return dict(zip((nodes[SUBJECT_PREFIX] + nodes["ID"]).to_list()[::-1], nodes["ID"].to_list()[::-1]))
+
+
+def _subject_ids(data, rdf_map):
+    """IRI → bare ID of the subjects the export writes under a class prefix — the polars
+    ``nquads_pandas._subject_ids``."""
+    prefixes = subject_prefixes(load_rdf_map(rdf_map))
+    return _first_ids(_subject_prefixes(data, prefixes)) if prefixes else {}
+
+
 def _node_ids(data, rdf_map):
-    """IRI → bare ID of every node the export writes under a schema prefix — the polars
-    ``nquads_pandas._node_ids``."""
+    """IRI → bare ID of every node the export writes under a schema prefix, a subject ID over a
+    reference VALUE — the polars ``nquads_pandas._node_ids``."""
     rdf_map = load_rdf_map(rdf_map)
-    subjects, references = subject_prefixes(rdf_map), _reference_prefixes(rdf_map)
-    if not subjects and not references:
-        return {}
-    data = data.lazy().select(pl.col("ID", "KEY", "VALUE").cast(pl.Utf8))
-    referenced = data.filter(pl.col("KEY").is_in(list(references)) & pl.col("VALUE").is_not_null()).select(
+    references = _reference_prefixes(rdf_map)
+    referenced = data.lazy().select(pl.col("KEY", "VALUE").cast(pl.Utf8)).filter(
+        pl.col("KEY").is_in(list(references)) & pl.col("VALUE").is_not_null()).select(
         pl.col("VALUE").alias("ID"), pl.col("KEY").replace_strict(references, default=None, return_dtype=pl.Utf8)
         .alias(SUBJECT_PREFIX))
-    nodes = pl.concat([_subject_prefixes(data, subjects), referenced]).filter(~iri_polars.is_iri("ID")).collect()
-    return dict(zip((nodes[SUBJECT_PREFIX] + nodes["ID"]).to_list(), nodes["ID"].to_list()))
+    return {**(_first_ids(referenced) if references else {}), **_subject_ids(data, rdf_map)}
 
 
 def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS_NS):

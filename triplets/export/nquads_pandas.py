@@ -27,25 +27,42 @@ def _subject_prefixes(data, prefixes):
     return by_id[~by_id.index.duplicated()]
 
 
+def _first_ids(prefixes, ids):
+    """IRI (prefix + ID) → ID of the bare *ids*: of several IDs that concatenate to one IRI,
+    the first row's."""
+    bare = ~iri_pandas.is_iri(ids)
+    return dict(zip((prefixes + ids)[bare][::-1], ids[bare][::-1]))
+
+
+def _subject_ids(data, rdf_map):
+    """IRI → bare ID of the subjects the export writes under a class prefix
+    (:func:`~triplets.iri.subject_prefixes`, prefix + ID as the readers decode it). The
+    subject IRIs only — what a SHACL value node or ``sh:targetNode`` that is a subject is
+    looked up in. Of distinct IDs that concatenate to one IRI (one node), the first row's."""
+    prefixes = subject_prefixes(load_rdf_map(rdf_map))
+    if not prefixes:
+        return {}
+    typed = _subject_prefixes(to_pandas(data), prefixes)
+    return _first_ids(pandas.Series(typed.to_numpy()), pandas.Series(typed.index))
+
+
 def _node_ids(data, rdf_map):
     """IRI → bare ID for every node the export writes under a schema prefix: an ID of a class in
-    :func:`~triplets.iri.subject_prefixes` and a VALUE of an Association with an absolute
-    ``value_prefix``, the IRI as the readers decode it (prefix + ID). The exact inverse the
-    SHACL engines and the SHACL report and SPARQL result readers look up: an ID or VALUE that
-    is an absolute IRI in the data is not in it, so it reads back as it is. Empty when the
-    schema has no such prefix — no bundled schema has one."""
+    :func:`~triplets.iri.subject_prefixes` (:func:`_subject_ids`) and a VALUE of an Association
+    with an absolute ``value_prefix``, the IRI as the readers decode it (prefix + ID). The
+    inverse the SHACL report and SPARQL result readers and the SHACL path values look up: an
+    ID or VALUE that is an absolute IRI in the data is not in it, so it reads back as it is.
+    Distinct IDs that concatenate to one IRI are one node, read back as one ID: a subject ID
+    over a reference VALUE, the first row's within each. Empty when the schema has no such
+    prefix — no bundled schema has one."""
     rdf_map = load_rdf_map(rdf_map)
-    subjects, references = subject_prefixes(rdf_map), _reference_prefixes(rdf_map)
-    if not subjects and not references:
+    references = _reference_prefixes(rdf_map)
+    if not references and not subject_prefixes(rdf_map):
         return {}
     data = to_pandas(data)
-    typed = _subject_prefixes(data, subjects)
     referenced = data.loc[(data["KEY"].astype(str).isin(list(references)) & data["VALUE"].notna()).to_numpy()]
-    nodes = pandas.concat([pandas.Series(typed.index), referenced["VALUE"].astype(str)], ignore_index=True)
-    prefixes = pandas.concat([pandas.Series(typed.to_numpy()), referenced["KEY"].astype(str).map(references)],
-                             ignore_index=True)
-    bare = ~iri_pandas.is_iri(nodes)
-    return dict(zip((prefixes + nodes)[bare], nodes[bare]))
+    nodes = _first_ids(referenced["KEY"].astype(str).map(references), referenced["VALUE"].astype(str))
+    return {**nodes, **_subject_ids(data, rdf_map)}
 
 
 def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, export_undefined=True,

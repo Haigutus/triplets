@@ -49,7 +49,7 @@ import numpy
 import pandas
 
 from .._header import without_metadata
-from ..export.nquads_pandas import _node_ids, _subject_prefixes
+from ..export.nquads_pandas import _node_ids, _subject_ids, _subject_prefixes
 from ..export.nquads_utils import make_subject
 from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_PREFIX, iri_pandas, name_kind, namespaces,
@@ -93,6 +93,7 @@ class _Context:
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self.subject_prefixes = subject_prefixes(rdf_map)   # sh:sparql: the focus node IRIs the loaded graph holds
         self.node_ids = _node_ids(data, rdf_map)   # IRI → bare ID of the nodes the export writes under a schema prefix
+        self.subject_ids = _subject_ids(data, rdf_map)   # the subject IRIs among them
         self._subjects = None
         self._by_key = None
         self._class_ids = None
@@ -185,7 +186,7 @@ class _Context:
         if by == "VALUE":
             return self.nodes(rule.target_on, self.key_rows(rule.target_on)["VALUE"].dropna()).unique()   # no VALUE, no node
         if by == "ID":
-            return numpy.array([target_node(rule, self.node_ids)], dtype=object)
+            return numpy.array([target_node(rule, self.subject_ids)], dtype=object)
         return self.class_ids(rule.target_on)
 
     def path_rows(self, rule):

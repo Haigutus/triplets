@@ -965,9 +965,11 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
     (:func:`path_prefix`): a namespace stands for its values; ``""`` means the values
     are schema names, so an IRI member is its local name, whatever its namespace (the
     NC ``PropertyReference`` lists spell one property in several CIM namespaces). *nodes*
-    (IRI → bare ID, ``nquads_pandas._node_ids`` of the data): a reference IRI member the
-    export writes under a schema prefix is that ID — as it is where the value nodes are
-    *subjects*, on a path when the path KEY's own prefix spells it."""
+    (IRI → bare ID): a reference IRI member the export writes under a schema prefix is that
+    ID — where the value nodes are *subjects*, *nodes* holds the subject IRIs only
+    (``nquads_pandas._subject_ids``), so a reference IRI that is not the ID's subject IRI is
+    another node; on a path (``nquads_pandas._node_ids``) when the path KEY's own prefix
+    spells it."""
     kind = value_kind(kind, value_prefix)
     nodes = nodes or {}
 
@@ -994,15 +996,17 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
 def rule_members(rule, members, context):
     """(path kind, *members* as the VALUE texts they are on *rule*'s path) — :func:`member_values`
     with an engine context's maps (``value_types``, ``value_prefixes``, ``namespaces``,
-    ``undefined_namespace``, ``node_ids``). The value nodes are subjects without a path (unless
-    the focus is a ``sh:targetObjectsOf`` VALUE) and on an inverse path."""
+    ``undefined_namespace``, ``node_ids``, ``subject_ids``). The value nodes are subjects without
+    a path (unless the focus is a ``sh:targetObjectsOf`` VALUE) and on an inverse path."""
     kind = path_kind(rule, context.value_types)
     subjects = getattr(rule, "inverse", False) or (rule.path is None and getattr(rule, "target_by", "Type") != "VALUE")
     return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
-                               path_prefix(rule, context.value_prefixes), context.node_ids, subjects)
+                               path_prefix(rule, context.value_prefixes),
+                               context.subject_ids if subjects else context.node_ids, subjects)
 
 
 def target_node(rule, nodes):
-    """*rule*'s ``sh:targetNode`` as the data spells it: an IRI the export writes under a
-    schema prefix (*nodes*, IRI → bare ID, ``nquads_pandas._node_ids``) is that ID."""
+    """*rule*'s ``sh:targetNode`` as the data spells it: the subject IRI the export writes for
+    an ID under a class prefix (*nodes*, IRI → bare ID, ``nquads_pandas._subject_ids``) is
+    that ID; any other IRI is a node of its own."""
     return nodes.get(decode_iri(rule.target_on), rule.target_on)
