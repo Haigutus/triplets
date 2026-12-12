@@ -992,6 +992,35 @@ def test_node_ids_exact_inverse_from_the_data():
     assert _node_ids(subject_frame(), None) == {}
 
 
+# ID a/b of a class under EXAMPLE, ID b of a class and a reference VALUE b under EXAMPLE + "a/": one IRI
+ONE_NODE_MAP = {**SUBJECT_MAP,
+                "Part": {"type": "Class", "namespace": SKOS, "attrib": {"attribute": ABOUT, "value_prefix": EXAMPLE + "a/"}},
+                "part": {"type": "Association", "namespace": SKOS,
+                         "attrib": {"attribute": RESOURCE, "value_prefix": EXAMPLE + "a/"}}}
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars"])
+def test_node_ids_one_node_for_ids_spelling_one_iri(flavor):
+    """Distinct IDs that concatenate to one IRI are one node, read back as one ID: a subject ID
+    over a reference VALUE in either row order, the first row's of two subject IDs."""
+    if flavor == "polars":
+        polars = pytest.importorskip("polars")
+        from triplets.export.nquads_polars import _node_ids
+        convert = polars.from_pandas
+    else:
+        from triplets.export.nquads_pandas import _node_ids
+        convert = lambda frame: frame  # noqa: E731
+
+    def node_ids(rows):
+        return _node_ids(convert(pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])), ONE_NODE_MAP)
+
+    referenced = [("x", "part", "b", "i1"), ("a/b", "Type", "Concept", "i1")]
+    assert node_ids(referenced) == node_ids(referenced[::-1]) == {EXAMPLE + "a/b": "a/b"}
+    typed = [("b", "Type", "Part", "i1"), ("a/b", "Type", "Concept", "i1")]
+    assert node_ids(typed) == {EXAMPLE + "a/b": "b"}
+    assert node_ids(typed[::-1]) == {EXAMPLE + "a/b": "a/b"}
+
+
 @ID_FORMS
 @pytest.mark.parametrize("engine", ["pandas", "polars"])
 def test_nquads_subject_prefix_matches_cimxml(engine, absolute):
@@ -1181,6 +1210,35 @@ def test_shape_iri_on_unprefixed_reference_matches_pyshacl(engine):
     assert found(reference) == [("Scheme/b", "", "sh:hasValue"), ("Scheme/b", "Scheme/a", "sh:in")]
     data = pytest.importorskip("polars").from_pandas(frame) if engine == "polars" else frame
     assert found(triplets.validation.shacl.validate(data, shapes, rdf_map=rdf_map, engine=engine)) == found(reference)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_shape_iri_under_a_reference_prefix_is_not_the_subject(engine):
+    """A reference KEY with its own value_prefix writes OTHER + VALUE, a node apart from the
+    subject EXAMPLE + ID: a shape's OTHER IRI names no subject, for sh:in and sh:hasValue on
+    the focus node and for sh:targetNode, on the engines as in pyshacl. The pyshacl report
+    reads that sh:targetNode focus back as the reference VALUE Scheme/b; the engines keep
+    its IRI, which no data ID spells."""
+    rdflib = pytest.importorskip("rdflib")
+    pytest.importorskip("pyshacl")
+    pytest.importorskip(engine)
+    rdf_map = {**SUBJECT_MAP, "related": {"type": "Association", "namespace": SKOS,
+                                          "attrib": {"attribute": RESOURCE, "value_prefix": OTHER}}}
+    frame = pandas.concat([subject_frame(), pandas.DataFrame([("Scheme/a", "related", "Scheme/b", "i1"),
+                                                             ("Scheme/b", "related", "Scheme/a", "i1")],
+                                                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])])
+    shapes = rdflib.Graph().parse(data=f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .
+        <http://shapes.example/In> a sh:NodeShape ; sh:targetClass skos:Concept ; sh:in ( <{OTHER}Scheme/b> ) .
+        <http://shapes.example/Has> a sh:NodeShape ; sh:targetClass skos:Concept ; sh:hasValue <{OTHER}Scheme/b> .
+        <http://shapes.example/Node> a sh:NodeShape ; sh:targetNode <{OTHER}Scheme/b> ;
+            sh:property [ sh:path skos:related ; sh:minCount 1 ] .""", format="turtle")
+    on_focus = [("Scheme/a", "", "sh:hasValue"), ("Scheme/a", "", "sh:in"), ("Scheme/b", "", "sh:hasValue"),
+                ("Scheme/b", "", "sh:in")]
+    reference = triplets.validation.shacl.validate(frame, shapes, rdf_map=rdf_map, engine="pyshacl")
+    assert found(reference) == sorted([*on_focus, ("Scheme/b", "", "sh:minCount")])
+    data = pytest.importorskip("polars").from_pandas(frame) if engine == "polars" else frame
+    assert (found(triplets.validation.shacl.validate(data, shapes, rdf_map=rdf_map, engine=engine))
+            == sorted([*on_focus, (OTHER + "Scheme/b", "", "sh:minCount")]))
 
 
 @pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
