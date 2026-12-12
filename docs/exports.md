@@ -90,8 +90,13 @@ subjects. The pyshacl reports, the `sh:sparql` results and targets, the SPARQL C
 DESCRIBE results, and a shape's `sh:targetNode` and `sh:in` / `sh:hasValue` IRIs on the
 pandas, polars and duckdb SHACL engines read exactly the IRIs the export prefixed as the bare
 IDs (an IRI → ID map built from the data); an ID that is an absolute IRI in the data stays
-whole. An ID the data holds both bare (`Scheme` of a prefixed class) and absolute
-(`http://example.org/Scheme`) is one node in these graphs, read back as the bare ID.
+whole. Where the shape's IRI names a subject (`sh:targetNode`, and `sh:in` / `sh:hasValue` on
+the focus node or an inverse path), only an ID's own subject IRI is that ID: a reference IRI in
+another Association `value_prefix` is another node. An ID the data holds both bare (`Scheme` of
+a prefixed class) and absolute (`http://example.org/Scheme`) is one node in these graphs, read
+back as the bare ID. Distinct IDs that concatenate to one IRI (`a/b` under
+`http://example.org/`, `b` under `http://example.org/a/`) are one node too, read back as one
+ID: a subject ID over a reference VALUE, the first row's within each.
 `read_nquads` reads without a schema and keeps such an IRI whole, as the CIM XML parsers keep
 `rdf:about="http://example.org/…"`. The streamed N-Quads export of a DuckDB connection joins
 each row's subject prefix in its query (from the `Type` rows of the prefixed classes); a plain
