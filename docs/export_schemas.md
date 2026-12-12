@@ -49,8 +49,9 @@ reference and graph as an absolute `urn:uuid:` IRI from the bare ID
 (`triplets.iri.absolute_id`), so a bundle's ED1 and ED2 produce byte-identical
 `.nq` output — both valid input for any SPARQL engine. Only an absolute
 `value_prefix` (`http://…`), which no bundle has, replaces `urn:uuid:`: on a class
-`attrib` it is the subject of every object of the class, on a reference key its
-values — the IRIs CIM XML writes ([exports.md](exports.md#cim-xml-engines)). The
+`attrib` it is the subject of every object of the class, as CIM XML writes `rdf:about`, and of
+every reference to one that would be `urn:uuid:`; on a reference key it prefixes its values, as
+CIM XML writes them ([exports.md](exports.md#cim-xml-engines)). The
 `#uuid` fragment-reference pitfall that makes ED1 unsafe to load into a
 triplestore is specific to RDF/XML (`rdf:resource="#uuid"` resolves against
 the document `xml:base`, often the filename); it does not arise here because

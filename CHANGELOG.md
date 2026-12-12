@@ -676,8 +676,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   engines' `sh:targetNode`, `sh:in` and `sh:hasValue` IRIs map them to the bare IDs. An ID with
   several `Type` rows takes the prefix of the first one naming such a class; an ID that is
   already an absolute IRI is unchanged, and one the data holds both bare and absolute is one
-  node. A streamed `RecordBatchReader` for such a schema needs a `SUBJECT_PREFIX` column (the
-  DuckDB connection export joins it). `to_shacl_report` writes a reference VALUE in its KEY's
+  node. A reference of an Association without `value_prefix` to such an ID is written as its
+  subject IRI. A streamed `RecordBatchReader` for such a schema needs `SUBJECT_PREFIX` and
+  `REFERENCE_PREFIX` columns (the DuckDB connection export joins them). `to_shacl_report` writes a reference VALUE in its KEY's
   `value_prefix` as the export does (an NC `PropertyReference` as its schema name IRI, was
   `urn:uuid:`). New flat map `triplets.iri.subject_prefixes`. No bundled schema has such a prefix.
 - **Value constraints on a node shape (`sh:in`, `sh:class`, `sh:datatype`, …) judge its focus
