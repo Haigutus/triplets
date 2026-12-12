@@ -258,7 +258,7 @@ def test_single_instance_queries_its_graph_without_projection(svedala):
     from triplets.sparql import sparql_oxigraph
     instance = svedala["INSTANCE_ID"].astype(str).iloc[0]
     single = svedala[svedala["INSTANCE_ID"].astype(str) == instance].reset_index(drop=True)
-    store, default_graph = sparql_oxigraph._store_for(single, None)
+    _key, store, default_graph = sparql_oxigraph._store_for(single, None)
     assert [graph.value for graph in default_graph] == [f"urn:uuid:{instance}"]
     assert len(store) == len(single.drop_duplicates())        # named-graph quads only
 
@@ -304,7 +304,7 @@ def test_multi_instance_projects_union():
     """Several named graphs → the deduplicated union is projected into the
     store's default graph; a triple present in two instances counts once."""
     from triplets.sparql import sparql_oxigraph
-    _store, default_graph = sparql_oxigraph._store_for(DUPLICATED, None)
+    _key, _store, default_graph = sparql_oxigraph._store_for(DUPLICATED, None)
     assert default_graph is None
     count = PREFIXES + "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }"
     assert (triplets.sparql.query(DUPLICATED, count, engine="oxigraph")["n"].tolist()
@@ -318,7 +318,7 @@ def test_default_graph_rows_keep_the_projection():
     from triplets.sparql import sparql_oxigraph
     mixed = DUPLICATED[DUPLICATED["INSTANCE_ID"] == "g1"].copy()
     mixed.loc[len(mixed)] = ["22222222-2222-3333-4444-555555555555", "Type", "Substation", None]
-    _store, default_graph = sparql_oxigraph._store_for(mixed, None)
+    _key, _store, default_graph = sparql_oxigraph._store_for(mixed, None)
     assert default_graph is None
     q = PREFIXES + "SELECT ?s ?t WHERE { ?s rdf:type ?t }"
     oxigraph = triplets.sparql.query(mixed, q, engine="oxigraph")
@@ -374,7 +374,7 @@ def test_shacl_sparql_scoped_validation_uses_single_graph(no_qlever, svedala, mo
     graph = shape_graph("SELECT $this ?value WHERE { $this $PATH ?value }")
     violations = triplets.validation.shacl.validate(svedala, graph, engine="pandas", data_scope=[instance])
     assert (violations["VIOLATION_TYPE"] == "sh:sparql").sum() > 0
-    assert seen and all(default_graph == [NamedNode(absolute_id(instance))] for _store, default_graph in seen)
+    assert seen and all(default_graph == [NamedNode(absolute_id(instance))] for _key, _store, default_graph in seen)
 
 def test_shacl_sparql_positive_violations_parity(no_qlever, svedala):
     """A rule that *finds* rows: the oxigraph CSV path produces the same
