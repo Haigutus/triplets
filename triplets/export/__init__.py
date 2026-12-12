@@ -38,7 +38,8 @@ logger = logging.getLogger(__name__)
 
 
 from .._abi import check_pyarrow as _check_pyarrow
-from .._engine_detect import flavor as _flavor, to_arrow as _to_arrow, to_pandas as _to_pandas
+from .._caches import register_cache
+from .._engine_detect import _duckdb_ref, flavor as _flavor, to_arrow as _to_arrow, to_pandas as _to_pandas
 from .._registry import EngineRegistry
 
 # ── per-format engine registries ─────────────────────────────────────────────
@@ -177,6 +178,70 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
         data = to_polars(data) if engine_name == "polars" else _to_pandas(data)
     return engine_module.export_to_nquads(data, path, rdf_map=rdf_map, export_to_memory=export_to_memory,
                                           export_undefined=export_undefined, undefined_namespace=undefined_namespace)
+
+
+_IRI_IDS = register_cache({})   # engine state cache key → iri_ids of the data loaded under it
+
+
+def iri_ids(data, rdf_map, relation=None):
+    """(subjects, nodes) — IRI → the data's ID, for the IRIs ``export_to_nquads`` writes under a
+    schema prefix: the exact inverse the readers of a graph loaded from *data* look up (no prefix
+    is cut). *subjects*: the subject IRI of each bare ID of a class with a
+    :func:`~triplets.iri.subject_prefixes` prefix (:func:`id_prefixes`) — also the IRI of every
+    reference to it — and ``urn:uuid:`` + such an ID, which is another node, to itself whole.
+    *nodes*: these and the VALUEs of Associations with an absolute ``value_prefix``; a term in
+    subject position is looked up in *subjects*, a value on a forward path in *nodes*. Distinct
+    IDs that concatenate to one IRI are one node, read back as one ID: a subject ID over a
+    reference VALUE, the first row's within each. An ID or VALUE absolute in the data is in
+    neither, so it reads back as it is. Both empty, without reading *data*, when the schema has
+    no such prefix — no bundled schema has one. *data*: any flavor (a LazyFrame too);
+    *relation*: the SQL relation of a DuckDB connection, its triplets table by default."""
+    rdf_map = load_rdf_map(rdf_map)
+    classes, references = iri.subject_prefixes(rdf_map), iri._reference_prefixes(rdf_map)
+    if not classes and not references:
+        return {}, {}
+    if _flavor(data) == "polars":
+        from .nquads_polars import _iri_ids
+        return _iri_ids(data, rdf_map)
+    from .nquads_pandas import _iri_ids
+    return _iri_ids(_prefix_rows(data, relation, classes, references), rdf_map)
+
+
+def id_prefixes(data, rdf_map, relation=None):
+    """ID → the :func:`~triplets.iri.subject_prefixes` prefix ``export_to_nquads`` writes it
+    under, as subject and as reference VALUE: that of its first ``Type`` row naming a class with
+    one. Empty, without reading *data*, when no class has one; *data* and *relation* as
+    :func:`iri_ids`."""
+    classes = iri.subject_prefixes(load_rdf_map(rdf_map))
+    if not classes:
+        return {}
+    if _flavor(data) == "polars":
+        from .nquads_polars import SUBJECT_PREFIX, _subject_prefixes
+        rows = _subject_prefixes(data, classes).collect()
+        return dict(zip(rows["ID"].to_list(), rows[SUBJECT_PREFIX].to_list()))
+    from .nquads_pandas import _subject_prefixes
+    return _subject_prefixes(_prefix_rows(data, relation, classes), classes).to_dict()
+
+
+def _prefix_rows(data, relation, classes, references=()):
+    """*data* as pandas; of a DuckDB connection only the rows the prefix maps are built from —
+    the ``Type`` rows naming *classes* and the rows of the *references* KEYs, in table order."""
+    if _flavor(data) != "duckdb":
+        return _to_pandas(data)
+    return data.execute(f"SELECT ID, KEY, VALUE FROM {relation or _duckdb_ref(data)} "
+                        f"WHERE (KEY = ? AND list_contains(?::VARCHAR[], VALUE)) OR list_contains(?::VARCHAR[], KEY)",
+                        [TYPE_KEY, list(classes), list(references)]).df()
+
+
+def loaded_iri_ids(key, data, rdf_map):
+    """:func:`iri_ids` of the *data* an engine loaded under its state cache *key*, built once
+    per key: a warm query (``data_unchanged=True``) neither reads the schema nor the data. No
+    *key* (*data* an rdflib graph, loaded as it is): no maps."""
+    if key is None:
+        return {}, {}
+    if key not in _IRI_IDS:
+        _IRI_IDS[key] = iri_ids(data, rdf_map)
+    return _IRI_IDS[key]
 
 
 def get_cimxml_engine(name="auto"):

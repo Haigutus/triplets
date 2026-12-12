@@ -39,12 +39,18 @@ def local_id(series):
     return series.str.replace(ID_PREFIX_RE.pattern, ID_REPLACEMENT, regex=True)
 
 
+def _nodes_of(series, nodes):
+    """*nodes* (IRI → ID) looked up per text, None where absent — one dict lookup per row; a
+    ``Series.map`` of the dict would index the whole map on every call."""
+    return pandas.Series([nodes.get(text) for text in series.tolist()], index=series.index, dtype=object)
+
+
 def _local_node(series, nodes):
-    """*nodes*: IRI → the bare ID the export prefixed (exact); every other value :func:`local_id`."""
+    """*nodes*: IRI → the ID the export wrote it for (exact); every other value :func:`local_id`."""
     node = local_id(series)
     if not nodes:
         return node
-    mapped = series.map(nodes)
+    mapped = _nodes_of(series, nodes)
     return node.mask(mapped.notna().to_numpy(), mapped)
 
 
@@ -138,11 +144,12 @@ def defined(key, value, namespaces=None, value_types=None, value_prefixes=None):
 
 
 def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None, undefined_namespace=TRIPLETS_NS,
-                   value_prefixes=None):
+                   value_prefixes=None, reference_prefix=UUID_PREFIX):
     """→ ``(kind, payload)`` Series: kind ∈ {"iri", "literal"}; payload is the
     IRI, or the xsd datatype IRI / null for literals. Same precedence as the
     scalar rule, applied as masks from lowest to highest — stays in the
-    string dtype (no object arrays)."""
+    string dtype (no object arrays). *reference_prefix*: one, or a Series of them
+    (no nulls), the scalar rule's per row."""
     schema, prefix = _kinds(key, value_types, value_prefixes)
     present = value.notna().astype(bool)                 # a null VALUE is no term: ("literal", null)
     is_type = _eq(key, TYPE_KEY) & present
@@ -155,7 +162,7 @@ def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None
                else pandas.Series(None, index=key.index, dtype=value.dtype)).where(typed)
     references, names = reference | undefined_ref, is_type | enum
     # IRI rules on their own rows only: a literal with a space must not reach encode_iri
-    payload = payload.mask(references, absolute_id(value.where(references)))
+    payload = payload.mask(references, absolute_id(value.where(references), reference_prefix))
     payload = payload.mask(names, by_distinct(value.where(names), lambda distinct: absolute_name(
         distinct, namespaces, undefined_namespace)))
     if prefixed.any():                                   # namespace + value, an absolute value as is

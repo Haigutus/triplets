@@ -46,8 +46,8 @@ from .._caches import register_cache
 from .._content_key import content_key
 from .._engine_detect import as_frame, flavor, to_pandas, to_return_type
 from ..export import export_to_nquads
-from ..export.nquads_pandas import _node_ids
-from ..iri import CIM_NS, absolute_id
+from ..export import loaded_iri_ids
+from ..iri import CIM_NS, absolute_id, load_rdf_map
 from ..parser.nquads import _nquads_to_triplets
 from . import json_terms
 
@@ -72,7 +72,7 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     FROM; other stores run against the projected default graph. *terms*: SELECT
     values as N-Triples terms, from the JSON results.
     """
-    store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace)
+    key, store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace)
     graphs = [NamedNode(absolute_id(instance)) for instance in data_scope] if data_scope is not None else default_graph
     if return_type == "auto":
         return_type = "polars" if flavor(data) == "polars" else "pandas"
@@ -81,8 +81,9 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     if isinstance(result, pyoxigraph.QueryBoolean):
         return bool(result)
     if isinstance(result, pyoxigraph.QueryTriples):
-        return to_return_type(_nquads_to_triplets(result.serialize(format=RdfFormat.N_QUADS),
-                                                  nodes=_node_ids(data, rdf_map)), return_type)
+        subjects, nodes = loaded_iri_ids(key, data, rdf_map)
+        return to_return_type(_nquads_to_triplets(result.serialize(format=RdfFormat.N_QUADS), subjects=subjects,
+                                                  nodes=nodes), return_type)
     if terms:
         return json_terms(result.serialize(format=QueryResultsFormat.JSON), return_type)
     return _select_frame(result.serialize(format=QueryResultsFormat.CSV), return_type)
@@ -98,7 +99,7 @@ def _run(store, query_string, default_graph):
 
 def _store_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
     """Load (or build) the engine state for this exact data + schema →
-    (store, default_graph): the protocol default graph for unscoped queries
+    (cache key, store, default_graph): the protocol default graph for unscoped queries
     — ``[the one named graph]`` for a single-graph store, None (the store's
     own default graph, holding the projected union) otherwise.
 
@@ -113,8 +114,9 @@ def _store_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
         cached = _STORES[key]
         if isinstance(cached, Exception):   # this exact data+schema already failed to load
             raise cached
-        return cached
+        return key, *cached
 
+    rdf_map = load_rdf_map(rdf_map)   # one read for the export and the IRI maps
     buffer = export_to_nquads(as_frame(data), rdf_map=rdf_map, export_to_memory=True,
                               undefined_namespace=undefined_namespace)
     buffer.seek(0)
@@ -135,8 +137,9 @@ def _store_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
         store.update("INSERT { ?s ?p ?o } WHERE { GRAPH ?g { ?s ?p ?o } }")
         default_graph = None
     logger.debug("loaded oxigraph store: %d quads", len(store))
+    loaded_iri_ids(key, data, rdf_map)   # built with the store, under its key
     _STORES[key] = store, default_graph
-    return store, default_graph
+    return key, store, default_graph
 
 
 def _default_graph_empty(store):

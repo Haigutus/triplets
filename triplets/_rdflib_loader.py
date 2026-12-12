@@ -15,7 +15,7 @@ import logging
 from ._caches import register_cache
 from ._content_key import content_key
 from ._engine_detect import as_frame, to_pandas
-from .iri import CIM_NS, absolute_id
+from .iri import CIM_NS, absolute_id, load_rdf_map
 
 logger = logging.getLogger(__name__)
 
@@ -56,18 +56,23 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undef
         single-graph store). Treat as read-only (cached,
         shared — the oxigraph store is also the SPARQL engine's).
     """
+    return _load_dataset(data, rdf_map, data_unchanged, store, undefined_namespace)[1]
+
+
+def _load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undefined_namespace=CIM_NS):
+    """:func:`load_dataset` → (its cache key, the dataset); key None for an rdflib graph."""
     import rdflib
-    from .export import export_to_nquads
+    from .export import export_to_nquads, loaded_iri_ids
 
     if isinstance(data, rdflib.Graph):  # incl. Dataset — already loaded, reuse as-is
-        return data
+        return None, data
 
     if not hasattr(data, "content_hash"):  # pyarrow — no registered methods
         data = to_pandas(data)
     backend = _resolve_store(store)
     key = backend + ":" + content_key(data, rdf_map, b"triplets-rdflib-2" + undefined_namespace.encode(), data_unchanged)
     if key in _DATASETS:
-        return _DATASETS[key]
+        return key, _DATASETS[key]
 
     if backend == "oxigraph":
         from oxrdflib import OxigraphStore
@@ -79,18 +84,20 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undef
         # default_union=False exposes exactly the projected union, with the
         # named graphs still reachable for scoped_graph. A single-graph store
         # has no projection (empty default graph): its union is that graph.
-        ox_store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace)
+        _, ox_store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace)
         dataset = rdflib.Dataset(store=OxigraphStore(store=ox_store), default_union=default_graph is not None)
     else:
         # nquads accepts pandas/polars; materialize arrow/duckdb only
+        rdf_map = load_rdf_map(rdf_map)   # one read for the export and the IRI maps
         buffer = export_to_nquads(as_frame(data), rdf_map=rdf_map, export_to_memory=True,
                                   undefined_namespace=undefined_namespace)
         buffer.seek(0)
         dataset = rdflib.Dataset(default_union=True)
         dataset.parse(source=buffer, format="nquads")
     logger.debug("loaded rdflib Dataset (%s): %d quads", backend, len(dataset))
+    loaded_iri_ids(key, data, rdf_map)   # built with the dataset, under its key
     _DATASETS[key] = dataset
-    return dataset
+    return key, dataset
 
 
 def _resolve_store(store):

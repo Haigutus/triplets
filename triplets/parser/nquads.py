@@ -53,14 +53,14 @@ def read_nquads(source, return_type="pandas", type_key=TYPE_KEY):
     return to_return_type(_nquads_to_triplets(source, type_key), return_type)
 
 
-def _nquads_to_triplets(source, type_key=TYPE_KEY, nodes=None):
-    """:func:`read_nquads` as a pandas frame, an IRI in *nodes* read as its bare ID
-    (:func:`terms_to_triplets`) — the decode of a SPARQL engine that loaded the data with a schema."""
+def _nquads_to_triplets(source, type_key=TYPE_KEY, subjects=None, nodes=None):
+    """:func:`read_nquads` as a pandas frame, with :func:`terms_to_triplets`' *subjects* / *nodes*
+    — the decode of a SPARQL engine that loaded the data with a schema."""
     import pyarrow
     import pyarrow.compute as pc
     lines = pc.utf8_trim_whitespace(pyarrow.array(_read_text(source).splitlines(), type=pyarrow.string()))
     lines = lines.filter(pc.and_(pc.not_equal(lines, ""), pc.invert(pc.starts_with(lines, "#"))))
-    return terms_to_triplets(_split_terms(lines), type_key, nodes)
+    return terms_to_triplets(_split_terms(lines), type_key, subjects, nodes)
 
 
 def _split_terms(lines):
@@ -112,7 +112,7 @@ def _split_terms(lines):
     })
 
 
-def terms_to_triplets(frame, type_key=TYPE_KEY, nodes=None):
+def terms_to_triplets(frame, type_key=TYPE_KEY, subjects=None, nodes=None):
     """N-Triples-form term columns → triplet values, converted in place.
 
     frame carries columns [ID, KEY, VALUE] and optionally INSTANCE_ID (the
@@ -125,13 +125,13 @@ def terms_to_triplets(frame, type_key=TYPE_KEY, nodes=None):
     ``local_key`` for KEY (``rdf:type`` → *type_key*), ``local_value`` for VALUE —
     kind ``class`` on type rows, else guessed. No schema: the export applies it. A
     guessed http#… VALUE that is a subject of the same frame shortens like its ID, so
-    the reference still joins it. *nodes*: IRI → bare ID of the nodes the export wrote
-    under a schema prefix (``nquads_pandas._node_ids`` of the loaded data) — such an ID or
-    reference is that ID, exactly.
+    the reference still joins it. *subjects* / *nodes* (``triplets.export.iri_ids`` of the
+    loaded data: IRI → the ID the export wrote it for): an ID in *subjects*, a VALUE in *nodes*
+    is that ID, exactly.
     """
     nodes = nodes or {}
-    subjects = iri_pandas.decode_iri(_term(frame["ID"]))
-    frame["ID"] = iri_pandas._local_node(subjects, nodes)
+    ids = iri_pandas.decode_iri(_term(frame["ID"]))
+    frame["ID"] = iri_pandas._local_node(ids, subjects or {})
     frame["KEY"] = iri_pandas.by_distinct(frame["KEY"], lambda keys: iri_pandas.local_key(
         iri_pandas.decode_iri(_term(keys)), type_key))
     value = frame["VALUE"]
@@ -141,9 +141,9 @@ def terms_to_triplets(frame, type_key=TYPE_KEY, nodes=None):
     kind = pandas.Series(None, index=frame.index, dtype=object).where(frame["KEY"] != type_key, CLASS)
     local = iri_pandas.local_value(objects, kind)
     # the guess cannot tell an enum from a reference to an http#… object
-    local = local.mask(_subject_references(objects, subjects, kind), iri_pandas.local_id(objects))
+    local = local.mask(_subject_references(objects, ids, kind), iri_pandas.local_id(objects))
     if nodes:
-        mapped = objects.map(nodes)
+        mapped = iri_pandas._nodes_of(objects, nodes)
         local = local.mask((kind.isna() & mapped.notna()).to_numpy(), mapped)
     frame["VALUE"] = unquoted.where(quoted, local)
     graphs = iri_pandas.by_distinct(frame["INSTANCE_ID"], lambda graphs: iri_pandas.local_id(

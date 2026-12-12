@@ -151,18 +151,20 @@ if duckdb:
     _STREAM_BATCH_ROWS = 1_000_000
 
     def _stream_sql(cursor, ref, rdf_map):
-        """The streamed N-Quads rows. A schema with class subject prefixes adds each row's
-        ``SUBJECT_PREFIX``, joined by duckdb: ``nquads_polars._subject_prefixes`` of the Type
-        rows naming such a class, read first — one row per prefixed ID in memory."""
+        """The streamed N-Quads rows. A schema with class subject prefixes adds the
+        ``SUBJECT_PREFIX`` of each row's ID and the ``REFERENCE_PREFIX`` of its VALUE, joined by
+        duckdb: ``nquads_polars._subject_prefixes`` of the Type rows naming such a class, read
+        first — one row per prefixed ID in memory."""
         prefixes = subject_prefixes(load_rdf_map(rdf_map))
         if not prefixes:
             return f"SELECT ID, KEY, VALUE, INSTANCE_ID FROM {ref}"
-        from .export.nquads_polars import SUBJECT_PREFIX, _subject_prefixes
+        from .export.nquads_polars import REFERENCE_PREFIX, SUBJECT_PREFIX, _subject_prefixes
         types = cursor.sql(f"SELECT ID, KEY, VALUE FROM {ref} WHERE KEY = ? AND list_contains(?, VALUE)",
                            params=[TYPE_KEY, list(prefixes)]).pl()
         cursor.register("_triplets_subject_prefixes", _subject_prefixes(types, prefixes).collect())
-        return (f"SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, s.{SUBJECT_PREFIX} FROM {ref} t "
-                f"LEFT JOIN _triplets_subject_prefixes s ON t.ID = s.ID")
+        return (f"SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, s.{SUBJECT_PREFIX}, r.{SUBJECT_PREFIX} AS "
+                f"{REFERENCE_PREFIX} FROM {ref} t LEFT JOIN _triplets_subject_prefixes s ON t.ID = s.ID "
+                f"LEFT JOIN _triplets_subject_prefixes r ON t.VALUE = r.ID")
 
     def _duckdb_export_fn(name):
         """A connection-first export callable: fetch the triplets table, run the export.

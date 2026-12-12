@@ -102,8 +102,9 @@ def defined(key, value, namespaces=None, value_types=None, value_prefixes=None):
 
 
 def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None, undefined_namespace=TRIPLETS_NS,
-                   value_prefixes=None):
-    """→ ``(kind, payload)`` Exprs; same branch order as the scalar rule."""
+                   value_prefixes=None, reference_prefix=UUID_PREFIX):
+    """→ ``(kind, payload)`` Exprs; same branch order as the scalar rule. *reference_prefix*:
+    one, or an Expr of them (no nulls)."""
     key, value = _col(key), _col(value)
     schema, prefix = _kinds(key, value_types, value_prefixes)
     present = value.is_not_null()                        # a null VALUE is no term: ("literal", null)
@@ -118,7 +119,7 @@ def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None
             .otherwise(polars.lit(LITERAL)))
     payload = (polars.when(prefixed).then(encode_iri(polars.when(is_iri(value)).then(value).otherwise(prefix + value)))
                .when(is_type | enum).then(absolute_name(value, namespaces, undefined_namespace))
-               .when(reference | undefined_ref).then(absolute_id(value))
+               .when(reference | undefined_ref).then(absolute_id(value, reference_prefix))
                .when(typed).then(datatype)
                .otherwise(polars.lit(None, dtype=polars.Utf8)))
     return kind, payload

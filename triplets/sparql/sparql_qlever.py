@@ -53,9 +53,9 @@ from . import _qlever  # ImportError here → the registry falls back to rdflib
 from .._caches import register_cache
 from .._content_key import content_key
 from .._engine_detect import flavor, to_pandas, to_return_type
-from ..export.nquads_pandas import _node_ids
-from ..iri import (CIM_NS, TYPE_KEY, URI_PREFIX_RE, absolute_id, datatypes, load_rdf_map, namespaces, subject_prefixes,
-                   value_prefixes, value_types)
+from ..export import loaded_iri_ids
+from ..iri import (CIM_NS, REFERENCE, TYPE_KEY, URI_PREFIX_RE, UUID_RE, absolute_id, datatypes, load_rdf_map, namespaces,
+                   subject_prefixes, value_prefixes, value_types)
 from ..parser.nquads import terms_to_triplets
 from . import json_terms
 
@@ -89,7 +89,7 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     protocol these take precedence over any FROM inside the query. *terms*:
     SELECT values as N-Triples terms, from the JSON results.
     """
-    index = _index_for(data, rdf_map, data_unchanged, undefined_namespace)
+    key, index = _index_for(data, rdf_map, data_unchanged, undefined_namespace)
     graphs = [absolute_id(instance) for instance in data_scope] if data_scope is not None else None
     form = _query_form(query_string)
     if return_type == "auto":
@@ -99,7 +99,7 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
         return bool(json.loads(_run(index.query, query_string, "sparqljson", graphs))["boolean"])
     if form in ("construct", "describe"):
         return _finalize(_terms_to_triplets(_run(index.construct_arrow, query_string, graphs),
-                                            _node_ids(data, rdf_map)), return_type)
+                                            *loaded_iri_ids(key, data, rdf_map)), return_type)
     if terms:   # the Arrow decode keeps lexical forms only; the JSON results keep the term kinds
         return json_terms(_run(index.query, query_string, "sparqljson", graphs), return_type)
     return _finalize(_run(index.select_arrow, query_string, graphs), return_type)
@@ -128,7 +128,7 @@ def _finalize(result, return_type):
 
 
 def _index_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
-    """Load (or build) the engine state for this exact data + schema.
+    """Load (or build) the engine state for this exact data + schema → (cache key, index).
 
     Everything goes through the flavor-registered methods: identity via
     content_hash, index input via export_to_arrow — executed only on a
@@ -137,13 +137,15 @@ def _index_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
     """
     if not hasattr(data, "content_hash"):  # pyarrow — no registered methods
         data = to_pandas(data)
-    key = content_key(data, rdf_map, b"triplets-qlever-6" + undefined_namespace.encode(), data_unchanged)
+    key = content_key(data, rdf_map, b"triplets-qlever-7" + undefined_namespace.encode(), data_unchanged)
 
     if key in _INDEXES:
         cached = _INDEXES[key]
         if isinstance(cached, Exception):   # this exact data+schema already failed to build
             raise cached
-        return cached
+        return key, cached
+
+    rdf_map = load_rdf_map(rdf_map)   # one read for the build and the IRI maps
 
     index_dir = Path(os.environ.get("TRIPLETS_QLEVER_DIR", tempfile.gettempdir())) \
         / "triplets-qlever" / key
@@ -171,8 +173,9 @@ def _index_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
             else:                                            # a concurrent build won — use its index
                 shutil.rmtree(build_dir)
 
+    loaded_iri_ids(key, data, rdf_map)   # built with the index handle, under its key
     _INDEXES[key] = _qlever.QleverIndex(str(index_dir / "index"))
-    return _INDEXES[key]
+    return key, _INDEXES[key]
 
 
 def _build_index(table, rdf_map, basename, undefined_namespace=CIM_NS):
@@ -183,28 +186,40 @@ def _build_index(table, rdf_map, basename, undefined_namespace=CIM_NS):
     interpretation; the C++ mirrors absolute_name / absolute_value / is_iri / UUID_RE)."""
     rdf_map = load_rdf_map(rdf_map)
     logger.debug("building qlever index from %d arrow rows", table.num_rows)
-    table = _prefixed_ids(table, subject_prefixes(rdf_map))
+    table = _prefixed_ids(table, rdf_map)
     _qlever.build_index_from_arrow(table.to_batches(), basename, value_types(rdf_map),
                                    namespaces(rdf_map), datatypes(rdf_map), value_prefixes(rdf_map),
                                    undefined_namespace)
 
 
-def _prefixed_ids(table, prefixes):
-    """The ID column with each ID of a class in *prefixes* (:func:`~triplets.iri.subject_prefixes`;
-    the first ``Type`` row naming one) as prefix + ID — an absolute IRI, which the C++ ingest
-    writes as it is, so the subjects are the ones the N-Quads export writes."""
+def _prefixed_ids(table, rdf_map):
+    """The table with each ID of a class with a :func:`~triplets.iri.subject_prefixes` prefix (the
+    first ``Type`` row naming one) as prefix + ID — an absolute IRI, which the C++ ingest writes as
+    it is — in the ID column and in the VALUE of every row the ingest writes as a reference
+    ``urn:uuid:`` + VALUE (an Association without ``value_prefix``, a canonical UUID of a KEY the
+    schema lacks), so the subjects and references are the ones the N-Quads export writes."""
+    prefixes = subject_prefixes(rdf_map)
     if not prefixes:
         return table
-    ids, keys, values = (pyarrow.compute.cast(table[name].combine_chunks(), pyarrow.string())
-                         for name in ("ID", "KEY", "VALUE"))
-    prefix = pyarrow.compute.take(pyarrow.array(list(prefixes.values())),
-                                  pyarrow.compute.index_in(values, pyarrow.array(list(prefixes))))
-    named = pyarrow.compute.and_(pyarrow.compute.equal(keys, TYPE_KEY), pyarrow.compute.is_valid(prefix))
-    by_id = pyarrow.compute.take(prefix.filter(named), pyarrow.compute.index_in(ids, ids.filter(named)))  # first match
-    absolute = pyarrow.compute.match_substring_regex(ids, URI_PREFIX_RE.pattern)
-    prefixed = pyarrow.compute.binary_join_element_wise(by_id, ids, "")
-    column = pyarrow.compute.if_else(pyarrow.compute.or_kleene(absolute, pyarrow.compute.is_null(by_id)), ids, prefixed)
-    return table.set_column(table.schema.get_field_index("ID"), "ID", column)
+    compute = pyarrow.compute
+    ids, keys, values = (compute.cast(table[name].combine_chunks(), pyarrow.string()) for name in ("ID", "KEY", "VALUE"))
+    prefix = compute.take(pyarrow.array(list(prefixes.values())), compute.index_in(values, pyarrow.array(list(prefixes))))
+    named = compute.and_(compute.equal(keys, TYPE_KEY), compute.is_valid(prefix))
+    typed_ids, typed_prefixes = ids.filter(named), prefix.filter(named)
+
+    def prefixed(texts, rows):   # prefix + text on *rows* where the text is a bare prefixed ID (first match)
+        by_id = compute.take(typed_prefixes, compute.index_in(texts, typed_ids))
+        keep = compute.or_kleene(compute.invert(rows), compute.or_kleene(
+            compute.match_substring_regex(texts, URI_PREFIX_RE.pattern), compute.is_null(by_id)))
+        return compute.if_else(keep, texts, compute.binary_join_element_wise(by_id, texts, ""))
+
+    kinds, value_prefix_keys = value_types(rdf_map), list(value_prefixes(rdf_map))
+    references = [key for key, kind in kinds.items() if kind == REFERENCE and key not in value_prefix_keys]
+    undefined = compute.and_(compute.invert(compute.is_in(keys, pyarrow.array([*kinds, TYPE_KEY], pyarrow.string()))),
+                             compute.match_substring_regex(values, UUID_RE.pattern))
+    reference_rows = compute.or_kleene(compute.is_in(keys, pyarrow.array(references, pyarrow.string())), undefined)
+    table = table.set_column(table.schema.get_field_index("ID"), "ID", prefixed(ids, pyarrow.scalar(True)))
+    return table.set_column(table.schema.get_field_index("VALUE"), "VALUE", prefixed(values, reference_rows))
 
 
 def _query_form(query_string):
@@ -212,11 +227,11 @@ def _query_form(query_string):
     return match.group(1).lower() if match else "select"
 
 
-def _terms_to_triplets(batch, nodes=None):
+def _terms_to_triplets(batch, subjects=None, nodes=None):
     """CONSTRUCT/DESCRIBE term columns (N-Triples-form, decoded on the C++
     side) → triplet DataFrame via the shared term conversion (the inverse of
-    the N-Quads export conventions, see parser.nquads.terms_to_triplets;
-    an IRI in *nodes* — IRI → bare ID — read as that ID)."""
+    the N-Quads export conventions, see parser.nquads.terms_to_triplets,
+    *subjects* / *nodes* included)."""
     frame = batch.to_pandas(types_mapper=pandas.ArrowDtype)
     frame.columns = ["ID", "KEY", "VALUE"]
-    return terms_to_triplets(frame, nodes=nodes)
+    return terms_to_triplets(frame, subjects=subjects, nodes=nodes)

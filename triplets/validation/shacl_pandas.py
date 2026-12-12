@@ -49,7 +49,8 @@ import numpy
 import pandas
 
 from .._header import without_metadata
-from ..export.nquads_pandas import _node_ids, _subject_ids, _subject_prefixes
+from ..export import iri_ids
+from ..export.nquads_pandas import _subject_prefixes
 from ..export.nquads_utils import make_subject
 from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_PREFIX, iri_pandas, name_kind, namespaces,
@@ -92,8 +93,8 @@ class _Context:
         self.prefixes = prefixes(rdf_map)
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self.subject_prefixes = subject_prefixes(rdf_map)   # sh:sparql: the focus node IRIs the loaded graph holds
-        self.node_ids = _node_ids(data, rdf_map)   # IRI → bare ID of the nodes the export writes under a schema prefix
-        self.subject_ids = _subject_ids(data, rdf_map)   # the subject IRIs among them
+        # IRI → the ID the export writes it for: subject IRIs, and with them the prefixed reference VALUEs
+        self.subject_ids, self.node_ids = iri_ids(data, rdf_map)
         self._subjects = None
         self._by_key = None
         self._class_ids = None
@@ -512,23 +513,24 @@ def _sparql_query_text(rule, focus_ids, subjects=None):
     return rule.params["prefixes"] + f"{select[:opening]} VALUES ?this {{ {values} }} {select[opening:]}"
 
 
-def _sparql_violations(rule, result, nodes=None):
+def _sparql_violations(rule, result, subjects=None, nodes=None):
     """Each SELECT result row (N-Triples terms, ``sparql.query(terms=True)``) is one
     violation: $this = focus node, ?value = value, the sh:message with the row's
     variables filled in (``_solution_messages``). VALUE_KIND keeps the term kind of
     ?value (``iri.TERM_KINDS``), which no schema entry gives: ``reference`` (a node IRI,
     its ``local_id``), ``class`` / ``enum`` (an IRI shortened to its local name,
-    ``iri.name_kind``) or ``literal`` (its full text, whatever it looks like). An IRI under
-    *nodes* (IRI → the bare ID the export prefixed, ``_Context.node_ids``) is that ID."""
+    ``iri.name_kind``) or ``literal`` (its full text, whatever it looks like). A focus IRI in
+    *subjects*, a value IRI in *nodes* (``_Context.subject_ids`` / ``node_ids``: IRI → the ID
+    the export wrote it for) is that ID."""
     if result is None or len(result) == 0 or "this" not in result.columns:
         return _empty()
     result = result[result["this"].notna()]   # a row without a focus node is no violation
     if len(result) == 0:                      # (rdflib serializes a spurious empty binding
         return _empty()                       #  for some aggregate queries)
     terms, result = result, result.apply(term_text)
-    nodes = nodes or {}
+    subjects, nodes = subjects or {}, nodes or {}
     local_node = lambda texts: iri_pandas._local_node(texts, nodes)   # noqa: E731
-    focus = _shorten(result["this"], local_node, is_node(terms["this"]))
+    focus = _shorten(result["this"], lambda texts: iri_pandas._local_node(texts, subjects), is_node(terms["this"]))
     values = None
     if "value" in result.columns:
         node = is_node(terms["value"])
@@ -548,7 +550,7 @@ def _node_value(texts, nodes):
     value = iri_pandas.local_value(texts)
     if not nodes:
         return value
-    mapped = texts.map(nodes)
+    mapped = iri_pandas._nodes_of(texts, nodes)
     return value.mask(mapped.notna().to_numpy(), mapped)
 
 
@@ -635,7 +637,7 @@ def _sparql(context, rule):
     except Exception as error:                            # noqa: BLE001 — defective authored query
         logger.error("sh:sparql constraint %s fails on every engine: %s", rule.shape_id, error)
         return _invalid_sparql(rule.shape_id, rule.path, _not_evaluated(rule, error), severity="Violation")
-    violations = _sparql_violations(rule, result, context.node_ids)
+    violations = _sparql_violations(rule, result, context.subject_ids, context.node_ids)
     if rejection is None:
         return violations
     note = _rejected(context, [rule.shape_id], rule.path, "constraint", rejection)
@@ -692,7 +694,7 @@ def _sparql_targets(context, rules):
             notes.append(_unchecked_target(shape_ids, "the query projects no ?this"))
             continue
         this = result["this"].dropna().astype(str)   # lexical: a focus node is always a node
-        targets[query_text] = _shorten(this, lambda texts: iri_pandas._local_node(texts, context.node_ids),
+        targets[query_text] = _shorten(this, lambda texts: iri_pandas._local_node(texts, context.subject_ids),
                                        iri_pandas.is_iri(this)).unique()
         if rejection is not None:
             notes.append(_rejected(context, shape_ids, None, "SPARQL target", rejection))
@@ -761,7 +763,8 @@ def _sparql_parallel(context, rules, max_workers):
         return [_sparql(context, rule) for rule in rules]
     finally:
         _FORK_DATASET = None
-    return [_sparql_violations(rule, result, context.node_ids) for rule, result in zip(tasks, results)]
+    return [_sparql_violations(rule, result, context.subject_ids, context.node_ids)
+            for rule, result in zip(tasks, results)]
 
 
 # ── logical operators (params: nested IR row-dict lists) ────────────────────

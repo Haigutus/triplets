@@ -4,7 +4,6 @@ from io import BytesIO
 
 import pandas
 
-from .._engine_detect import to_pandas
 from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, _reference_prefixes, datatypes, iri_pandas,
                    languages, load_rdf_map, namespaces, subject_prefixes, value_prefixes, value_types)
 
@@ -34,35 +33,17 @@ def _first_ids(prefixes, ids):
     return dict(zip((prefixes + ids)[bare][::-1], ids[bare][::-1]))
 
 
-def _subject_ids(data, rdf_map):
-    """IRI → bare ID of the subjects the export writes under a class prefix
-    (:func:`~triplets.iri.subject_prefixes`, prefix + ID as the readers decode it). The
-    subject IRIs only — what a SHACL value node or ``sh:targetNode`` that is a subject is
-    looked up in. Of distinct IDs that concatenate to one IRI (one node), the first row's."""
-    prefixes = subject_prefixes(load_rdf_map(rdf_map))
-    if not prefixes:
-        return {}
-    typed = _subject_prefixes(to_pandas(data), prefixes)
-    return _first_ids(pandas.Series(typed.to_numpy()), pandas.Series(typed.index))
-
-
-def _node_ids(data, rdf_map):
-    """IRI → bare ID for every node the export writes under a schema prefix: an ID of a class in
-    :func:`~triplets.iri.subject_prefixes` (:func:`_subject_ids`) and a VALUE of an Association
-    with an absolute ``value_prefix``, the IRI as the readers decode it (prefix + ID). The
-    inverse the SHACL report and SPARQL result readers and the SHACL path values look up: an
-    ID or VALUE that is an absolute IRI in the data is not in it, so it reads back as it is.
-    Distinct IDs that concatenate to one IRI are one node, read back as one ID: a subject ID
-    over a reference VALUE, the first row's within each. Empty when the schema has no such
-    prefix — no bundled schema has one."""
-    rdf_map = load_rdf_map(rdf_map)
-    references = _reference_prefixes(rdf_map)
-    if not references and not subject_prefixes(rdf_map):
-        return {}
-    data = to_pandas(data)
+def _iri_ids(data, rdf_map):
+    """``triplets.export.iri_ids`` of a pandas frame (*rdf_map* a dict)."""
+    classes, references = subject_prefixes(rdf_map), _reference_prefixes(rdf_map)
+    typed = _subject_prefixes(data, classes) if classes else pandas.Series(dtype=object)
+    ids = pandas.Series(typed.index, dtype=object)
+    bare = ids[~iri_pandas.is_iri(ids).to_numpy()]
+    subjects = {**dict(zip(UUID_PREFIX + bare, UUID_PREFIX + bare)),
+                **_first_ids(pandas.Series(typed.to_numpy(), dtype=object), ids)}
     referenced = data.loc[(data["KEY"].astype(str).isin(list(references)) & data["VALUE"].notna()).to_numpy()]
     nodes = _first_ids(referenced["KEY"].astype(str).map(references), referenced["VALUE"].astype(str))
-    return {**nodes, **_subject_ids(data, rdf_map)}
+    return subjects, {**nodes, **subjects}
 
 
 def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, export_undefined=True,
@@ -105,10 +86,14 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     values = data["VALUE"].astype(str)
     instances = data["INSTANCE_ID"].astype(str).where(data["INSTANCE_ID"].notna(), None)
     prefixes = subject_prefixes(rdf_map)
-    subjects = iri_pandas.absolute_id(ids, ids.map(_subject_prefixes(unfiltered, prefixes)).fillna(UUID_PREFIX).astype(object)
-                                      if prefixes else UUID_PREFIX)
+    id_prefix = value_prefix = UUID_PREFIX
+    if prefixes:   # an ID of a class with a subject prefix is prefix + ID, as subject and as reference VALUE
+        by_id = _subject_prefixes(unfiltered, prefixes)
+        id_prefix, value_prefix = (texts.map(by_id).fillna(UUID_PREFIX).astype(object) for texts in (ids, values))
+    subjects = iri_pandas.absolute_id(ids, id_prefix)
 
-    kind, payload = iri_pandas.absolute_value(keys, values, undefined_namespace=undefined_namespace, **maps)
+    kind, payload = iri_pandas.absolute_value(keys, values, undefined_namespace=undefined_namespace,
+                                              reference_prefix=value_prefix, **maps)
     is_iri = (kind == "iri").to_numpy()
     typed = payload.notna().to_numpy() & ~is_iri
     objects = '"' + _escape(values) + '"'                     # plain literal by default

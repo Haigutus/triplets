@@ -13,8 +13,8 @@ from importlib.util import find_spec
 
 from ..iri import CIM_NS
 from .._header import without_metadata
-from .._rdflib_loader import load_dataset
-from ..export.nquads_pandas import _node_ids
+from .._rdflib_loader import _load_dataset
+from ..export import loaded_iri_ids
 from ._core import _table_ref
 from .context import _scoped
 from .shacl_ir import _mark_switched_off
@@ -77,7 +77,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
     # filter before the export — data outside the scope and the objects the parsers
     # add to every file are never loaded
     data = without_metadata(_scoped(data, data_scope, _table_ref(data, **kwargs)))
-    data_graph = load_dataset(data, rdf_map=rdf_map, store=store, undefined_namespace=undefined_namespace)
+    key, data_graph = _load_dataset(data, rdf_map, store=store, undefined_namespace=undefined_namespace)
     ont_graph = _ontology_graph(ancestors, rdf_map, undefined_namespace) if ancestors else None
 
     shapes_graph = _shapes_graph(compiled)
@@ -91,8 +91,9 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
         return _not_validated(report_graph)
     # with the schema an IRI sh:value is read exactly (a reference or a class of another
     # namespace stays whole, as the other engines report it); without one the form is guessed
-    # a node the export wrote under a schema prefix reads back as the bare ID the data holds
-    return _report_to_violations(report_graph, shapes_graph, rdf_map, undefined_namespace, _node_ids(data, rdf_map))
+    # a node the export wrote under a schema prefix reads back as the ID the data holds
+    return _report_to_violations(report_graph, shapes_graph, rdf_map, undefined_namespace,
+                                 *loaded_iri_ids(key, data, rdf_map))
 
 
 def _not_validated(failure):

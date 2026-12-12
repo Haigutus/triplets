@@ -385,9 +385,8 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
     targets = ((SH.targetClass, "Type", lambda node: local_value(node, CLASS)),
                (SH.targetSubjectsOf, "KEY", local_key),
                (SH.targetObjectsOf, "VALUE", local_key),
-               # the ID as the data spells it (urn:uuid: stripped); any other IRI
-               # verbatim — a targetNode need not occur in the data at all
-               (SH.targetNode, "ID", local_id))
+               # the term as written: the engines read it as the data's ID (target_node)
+               (SH.targetNode, "ID", str))
     rows = []
     for shape in graph.subjects(rdflib.RDF.type, SH.NodeShape):
         for term, target_by, name in targets:
@@ -949,7 +948,7 @@ def datatype_spec(rule, value_types, lexical=True):
     return datatype_patterns(rule.params, lexical)
 
 
-def member_values(members, kind, namespaces, undefined_namespace, value_prefix=None, nodes=None, subjects=False):
+def member_values(members, kind, namespaces, undefined_namespace, value_prefix=None, subjects=None, nodes=None):
     """sh:in / sh:hasValue members → the VALUE texts they are on a path of *kind*
     (``path_kind``): an IRI member on a class path is its name, whatever its namespace,
     as ``sh:targetClass`` / ``sh:class`` match classes (a deliberate divergence from
@@ -960,31 +959,30 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
     namespace, a ``urn:uuid:`` node), else the whole IRI, which only a VALUE holding
     the IRI matches; a literal member (:func:`is_literal`, also when its text reads as
     an IRI), and every member on a literal path, is its text.
-    Without a kind (an undefined KEY) an IRI member is its guessed local VALUE
-    and the engines compare the values' local forms. *value_prefix* is the path KEY's
+    Without a kind (an undefined KEY) an IRI member is its guessed local VALUE — a subject
+    IRI the ID it names (*subjects*) — and the engines compare the values' local forms. *value_prefix* is the path KEY's
     (:func:`path_prefix`): a namespace stands for its values; ``""`` means the values
     are schema names, so an IRI member is its local name, whatever its namespace (the
-    NC ``PropertyReference`` lists spell one property in several CIM namespaces). *nodes*
-    (IRI → bare ID): a reference IRI member the export writes under a schema prefix is that
-    ID — where the value nodes are *subjects*, *nodes* holds the subject IRIs only
-    (``nquads_pandas._subject_ids``), so a reference IRI that is not the ID's subject IRI is
-    another node; on a path (``nquads_pandas._node_ids``) when the path KEY's own prefix
-    spells it."""
+    NC ``PropertyReference`` lists spell one property in several CIM namespaces).
+    *subjects* / *nodes* (``triplets.export.iri_ids`` of the data: IRI → the ID the export
+    wrote it for): a reference IRI member is the ID it is the subject IRI of (*subjects*) —
+    the value nodes of a KEY without its own absolute *value_prefix* are subject IRIs, so
+    ``urn:uuid:`` + an ID with a subject prefix is another node — and on a KEY with one the
+    VALUE that prefix spells (*nodes*)."""
     kind = value_kind(kind, value_prefix)
-    nodes = nodes or {}
+    subjects, nodes = subjects or {}, nodes or {}
 
     def value(member):
         iri = str(member)
         if is_literal(member) or not is_iri(iri) or kind == LITERAL:
             return iri
-        if kind is None:
-            return local_value(iri)
+        if kind is None:                           # guessed; a subject IRI is the ID a UUID VALUE names
+            return subjects.get(decode_iri(iri)) or local_value(iri)
         if kind == CLASS or value_prefix == "":    # a name, whatever its namespace
             return local_value(iri, kind)
-        node = nodes.get(decode_iri(iri)) if kind == REFERENCE else None
-        if node is not None and subjects:
-            return node
-        text = node or local_value(iri, kind)
+        if kind == REFERENCE and not value_prefix and decode_iri(iri) in subjects:
+            return subjects[decode_iri(iri)]
+        text = (nodes.get(decode_iri(iri)) if kind == REFERENCE else None) or local_value(iri, kind)
         if value_prefix and kind in (ENUM, REFERENCE):
             same = absolute_name(text, undefined_namespace=value_prefix) == iri
         else:
@@ -996,17 +994,15 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
 def rule_members(rule, members, context):
     """(path kind, *members* as the VALUE texts they are on *rule*'s path) — :func:`member_values`
     with an engine context's maps (``value_types``, ``value_prefixes``, ``namespaces``,
-    ``undefined_namespace``, ``node_ids``, ``subject_ids``). The value nodes are subjects without
-    a path (unless the focus is a ``sh:targetObjectsOf`` VALUE) and on an inverse path."""
+    ``undefined_namespace``, ``subject_ids``, ``node_ids``)."""
     kind = path_kind(rule, context.value_types)
-    subjects = getattr(rule, "inverse", False) or (rule.path is None and getattr(rule, "target_by", "Type") != "VALUE")
     return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
-                               path_prefix(rule, context.value_prefixes),
-                               context.subject_ids if subjects else context.node_ids, subjects)
+                               path_prefix(rule, context.value_prefixes), context.subject_ids, context.node_ids)
 
 
-def target_node(rule, nodes):
-    """*rule*'s ``sh:targetNode`` as the data spells it: the subject IRI the export writes for
-    an ID under a class prefix (*nodes*, IRI → bare ID, ``nquads_pandas._subject_ids``) is
-    that ID; any other IRI is a node of its own."""
-    return nodes.get(decode_iri(rule.target_on), rule.target_on)
+def target_node(rule, subjects):
+    """*rule*'s ``sh:targetNode`` as the data spells it: the ID it is the subject IRI of
+    (*subjects*, ``triplets.export.iri_ids`` of the data — ``urn:uuid:`` + an ID with a subject
+    prefix is another node, kept whole), else its :func:`~triplets.iri.local_id` — any other
+    IRI is a node of its own."""
+    return subjects.get(decode_iri(rule.target_on)) or local_id(rule.target_on)
