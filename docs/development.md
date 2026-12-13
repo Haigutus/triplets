@@ -60,7 +60,8 @@ because it is the explicit larger-than-memory choice).
 
 Short triplet names ↔ absolute IRIs is defined once, in `triplets/iri/`. Never
 split on `#`, strip `urn:uuid:` or prepend `CIM100#` at a call site — pick the
-function for the column:
+function for the column ([terminology.md](terminology.md) maps the column, prefix and
+SHACL words; code names use the triplets terms):
 
 | column / context | local | absolute |
 |---|---|---|
@@ -87,10 +88,10 @@ a node or an external URL; the export puts the schema on. SHACL terms use the ru
   `reference` / `enum`, by entry type only), `value_prefixes` (Association /
   Enumeration KEY → its `attrib.value_prefix` when that is an absolute namespace,
   or `""` on an Association; `value_kind` turns such a reference into names; the
-  CIM XML ID forms are left out), `subject_prefixes` (Class → its absolute
-  `rdf:about` `value_prefix`: `absolute_id(id, prefix)` for its bare IDs and the
-  references to them; the readers invert it with exact IRI → ID maps built from
-  the data, `triplets.export.iri_ids`, never by cutting the prefix), `datatypes` (Attribute KEY →
+  CIM XML ID forms are left out), `class_id_prefixes` (Class → its ID prefix, the
+  absolute `rdf:about` `value_prefix`: `absolute_id(id, prefix)` for its bare IDs and
+  the references to them; the readers invert it with exact IRI → ID maps built from
+  the data, never by cutting the prefix), `datatypes` (Attribute KEY →
   datatype IRI, `None` = `xsd:string` / `rdf:langString` / a tagged KEY; anyURI
   included), `languages` (Attribute KEY → fixed language tag, written `"text"@tag` /
   `xml:lang`), and `prefixes` (prefix → namespace; the one map read from the

@@ -17,6 +17,7 @@ exports.
    :maxdepth: 1
    :caption: Guides
 
+   guides/terminology
    guides/parsers
    guides/exports
    guides/export_schemas
