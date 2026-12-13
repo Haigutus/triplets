@@ -4,8 +4,9 @@ from io import BytesIO
 
 import pandas
 
-from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, _reference_prefixes, datatypes, iri_pandas,
-                   languages, load_rdf_map, namespaces, subject_prefixes, value_prefixes, value_types)
+from .. import iri
+from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, datatypes, iri_pandas, languages, load_rdf_map,
+                   namespaces, value_prefixes, value_types)
 
 
 def _escape(series):
@@ -15,13 +16,13 @@ def _escape(series):
             .str.replace("\r", "\\r", regex=False))
 
 
-def _subject_prefixes(data, prefixes):
-    """ID → subject prefix, a Series indexed by the IDs: the prefix of the first ``Type`` row
-    of the ID in *data* that names a class in *prefixes* (:func:`~triplets.iri.subject_prefixes`)
-    — one class per ID across instances, as the references to it are written. An ID
-    without such a row is left out."""
+def _id_prefixes(data, class_id_prefixes):
+    """ID → ID prefix, a Series indexed by the IDs: the prefix of the first ``Type`` row of the
+    ID in *data* that names a class in *class_id_prefixes*
+    (:func:`~triplets.iri.class_id_prefixes`) — one class per ID across instances, as the
+    references to it are written. An ID without such a row is left out."""
     types = data[(data["KEY"] == TYPE_KEY).fillna(False).astype(bool).to_numpy()]
-    by_id = pandas.Series(types["VALUE"].astype(str).map(prefixes).to_numpy(), index=types["ID"].astype(str).to_numpy())
+    by_id = pandas.Series(types["VALUE"].astype(str).map(class_id_prefixes).to_numpy(), index=types["ID"].astype(str).to_numpy())
     by_id = by_id[by_id.notna()]
     return by_id[~by_id.index.duplicated()]
 
@@ -33,17 +34,20 @@ def _first_ids(prefixes, ids):
     return dict(zip((prefixes + ids)[bare][::-1], ids[bare][::-1]))
 
 
-def _iri_ids(data, rdf_map):
-    """``triplets.export.iri_ids`` of a pandas frame (*rdf_map* a dict)."""
-    classes, references = subject_prefixes(rdf_map), _reference_prefixes(rdf_map)
-    typed = _subject_prefixes(data, classes) if classes else pandas.Series(dtype=object)
-    ids = pandas.Series(typed.index, dtype=object)
+def _iri_maps(data, rdf_map):
+    """``triplets.export._iri_maps`` of a pandas frame (*rdf_map* a dict)."""
+    class_id_prefixes = iri.class_id_prefixes(rdf_map)
+    reference_value_prefixes = iri._reference_value_prefixes(rdf_map)
+    id_prefixes = _id_prefixes(data, class_id_prefixes) if class_id_prefixes else pandas.Series(dtype=object)
+    ids = pandas.Series(id_prefixes.index, dtype=object)
     bare = ids[~iri_pandas.is_iri(ids).to_numpy()]
-    subjects = {**dict(zip(UUID_PREFIX + bare, UUID_PREFIX + bare)),
-                **_first_ids(pandas.Series(typed.to_numpy(), dtype=object), ids)}
-    referenced = data.loc[(data["KEY"].astype(str).isin(list(references)) & data["VALUE"].notna()).to_numpy()]
-    nodes = _first_ids(referenced["KEY"].astype(str).map(references), referenced["VALUE"].astype(str))
-    return subjects, {**nodes, **subjects}
+    iri_to_id = {**dict(zip(UUID_PREFIX + bare, UUID_PREFIX + bare)),
+                 **_first_ids(pandas.Series(id_prefixes.to_numpy(), dtype=object), ids)}
+    reference_rows = data.loc[(data["KEY"].astype(str).isin(list(reference_value_prefixes))
+                               & data["VALUE"].notna()).to_numpy()]
+    references = _first_ids(reference_rows["KEY"].astype(str).map(reference_value_prefixes),
+                            reference_rows["VALUE"].astype(str))
+    return iri_to_id, {**references, **iri_to_id}
 
 
 def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, export_undefined=True,
@@ -73,7 +77,7 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
                 value_prefixes=value_prefixes(rdf_map))
     tags = languages(rdf_map)
 
-    unfiltered = data                   # its Type rows decide the subject prefixes
+    unfiltered = data                   # its Type rows decide the ID prefixes
     data = data[data["VALUE"].notna()]  # no object to state (parity with the polars engine)
     # Type "Description" is an rdf:Description element — not a class, so no rdf:type
     data = data[~((data["KEY"] == TYPE_KEY) & (data["VALUE"] == DESCRIPTION_TYPE)).fillna(False).astype(bool)]
@@ -85,15 +89,15 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     keys = data["KEY"].astype(str)
     values = data["VALUE"].astype(str)
     instances = data["INSTANCE_ID"].astype(str).where(data["INSTANCE_ID"].notna(), None)
-    prefixes = subject_prefixes(rdf_map)
-    id_prefix = value_prefix = UUID_PREFIX
-    if prefixes:   # an ID of a class with a subject prefix is prefix + ID, as subject and as reference VALUE
-        by_id = _subject_prefixes(unfiltered, prefixes)
-        id_prefix, value_prefix = (texts.map(by_id).fillna(UUID_PREFIX).astype(object) for texts in (ids, values))
-    subjects = iri_pandas.absolute_id(ids, id_prefix)
+    class_id_prefixes = iri.class_id_prefixes(rdf_map)
+    id_prefix = value_id_prefix = UUID_PREFIX
+    if class_id_prefixes:   # an ID of a class with an ID prefix is prefix + ID, as ID and as reference VALUE
+        by_id = _id_prefixes(unfiltered, class_id_prefixes)
+        id_prefix, value_id_prefix = (texts.map(by_id).fillna(UUID_PREFIX).astype(object) for texts in (ids, values))
+    id_iris = iri_pandas.absolute_id(ids, id_prefix)
 
     kind, payload = iri_pandas.absolute_value(keys, values, undefined_namespace=undefined_namespace,
-                                              reference_prefix=value_prefix, **maps)
+                                              value_id_prefix=value_id_prefix, **maps)
     is_iri = (kind == "iri").to_numpy()
     typed = payload.notna().to_numpy() & ~is_iri
     objects = '"' + _escape(values) + '"'                     # plain literal by default
@@ -105,7 +109,7 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     objects[is_iri] = "<" + payload[is_iri] + ">"
 
     graphs = ("<" + iri_pandas.by_distinct(instances, iri_pandas.absolute_id) + ">").where(instances.notna(), ".")
-    content = _lines("<" + subjects + ">",
+    content = _lines("<" + id_iris + ">",
                      "<" + iri_pandas.by_distinct(keys, lambda distinct: iri_pandas.absolute_key(
                          distinct, maps["namespaces"], undefined_namespace)) + ">",
                      objects,

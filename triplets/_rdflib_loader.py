@@ -62,7 +62,7 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undef
 def _load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undefined_namespace=CIM_NS):
     """:func:`load_dataset` → (its cache key, the dataset); key None for an rdflib graph."""
     import rdflib
-    from .export import export_to_nquads, loaded_iri_ids
+    from .export import _loaded_iri_maps, export_to_nquads
 
     if isinstance(data, rdflib.Graph):  # incl. Dataset — already loaded, reuse as-is
         return None, data
@@ -95,7 +95,7 @@ def _load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", unde
         dataset = rdflib.Dataset(default_union=True)
         dataset.parse(source=buffer, format="nquads")
     logger.debug("loaded rdflib Dataset (%s): %d quads", backend, len(dataset))
-    loaded_iri_ids(key, data, rdf_map)   # built with the dataset, under its key
+    _loaded_iri_maps(key, data, rdf_map)   # built with the dataset, under its key
     _DATASETS[key] = dataset
     return key, dataset
 

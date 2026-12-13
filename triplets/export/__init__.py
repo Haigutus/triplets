@@ -180,68 +180,72 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
                                           export_undefined=export_undefined, undefined_namespace=undefined_namespace)
 
 
-_IRI_IDS = register_cache({})   # engine state cache key → iri_ids of the data loaded under it
+_IRI_MAPS = register_cache({})   # engine state cache key → _iri_maps of the data loaded under it
 
 
-def iri_ids(data, rdf_map, relation=None):
-    """(subjects, nodes) — IRI → the data's ID, for the IRIs ``export_to_nquads`` writes under a
-    schema prefix: the exact inverse the readers of a graph loaded from *data* look up (no prefix
-    is cut). *subjects*: the subject IRI of each bare ID of a class with a
-    :func:`~triplets.iri.subject_prefixes` prefix (:func:`id_prefixes`) — also the IRI of every
-    reference to it — and ``urn:uuid:`` + such an ID, which is another node, to itself whole.
-    *nodes*: these and the VALUEs of Associations with an absolute ``value_prefix``; a term in
-    subject position is looked up in *subjects*, a value on a forward path in *nodes*. Distinct
-    IDs that concatenate to one IRI are one node, read back as one ID: a subject ID over a
-    reference VALUE, the first row's within each. An ID or VALUE absolute in the data is in
-    neither, so it reads back as it is. Both empty, without reading *data*, when the schema has
-    no such prefix — no bundled schema has one. *data*: any flavor (a LazyFrame too);
-    *relation*: the SQL relation of a DuckDB connection, its triplets table by default."""
+def _iri_maps(data, rdf_map, relation=None):
+    """(iri_to_id, iri_to_value) — IRI → the data's ID or VALUE, for the IRIs ``export_to_nquads``
+    writes under a schema prefix: the exact inverse the readers of a graph loaded from *data*
+    look up (no prefix is cut). *iri_to_id*: the ID IRI of each bare ID of a class with a
+    :func:`~triplets.iri.class_id_prefixes` ID prefix (:func:`_id_prefixes`) — also the IRI of
+    every reference to it — and ``urn:uuid:`` + such an ID, which is not that ID's IRI, to itself
+    whole. *iri_to_value*: every entry of *iri_to_id* and the VALUEs of Associations with an
+    absolute ``value_prefix``. An ID is looked up in *iri_to_id*, and so is a VALUE that names an
+    ID (an inverse path's value, the VALUE of a KEY the schema lacks, a reference without its own
+    ``value_prefix``); any other VALUE in *iri_to_value*. Distinct IDs that concatenate to one IRI
+    read back as one ID: an ID over a reference VALUE, the first row's within each. An ID or
+    VALUE absolute in the data is in neither, so it reads back as it is. Both empty, without
+    reading *data*, when the schema has no such prefix — no bundled schema has one. *data*: any
+    flavor (a LazyFrame too); *relation*: the SQL relation of a DuckDB connection, its triplets
+    table by default."""
     rdf_map = load_rdf_map(rdf_map)
-    classes, references = iri.subject_prefixes(rdf_map), iri._reference_prefixes(rdf_map)
-    if not classes and not references:
+    class_id_prefixes = iri.class_id_prefixes(rdf_map)
+    reference_value_prefixes = iri._reference_value_prefixes(rdf_map)
+    if not class_id_prefixes and not reference_value_prefixes:
         return {}, {}
     if _flavor(data) == "polars":
-        from .nquads_polars import _iri_ids
-        return _iri_ids(data, rdf_map)
-    from .nquads_pandas import _iri_ids
-    return _iri_ids(_prefix_rows(data, relation, classes, references), rdf_map)
+        from . import nquads_polars
+        return nquads_polars._iri_maps(data, rdf_map)
+    from . import nquads_pandas
+    return nquads_pandas._iri_maps(_prefix_rows(data, relation, class_id_prefixes, reference_value_prefixes), rdf_map)
 
 
-def id_prefixes(data, rdf_map, relation=None):
-    """ID → the :func:`~triplets.iri.subject_prefixes` prefix ``export_to_nquads`` writes it
-    under, as subject and as reference VALUE: that of its first ``Type`` row naming a class with
-    one. Empty, without reading *data*, when no class has one; *data* and *relation* as
-    :func:`iri_ids`."""
-    classes = iri.subject_prefixes(load_rdf_map(rdf_map))
-    if not classes:
+def _id_prefixes(data, rdf_map, relation=None):
+    """ID → the ID prefix (:func:`~triplets.iri.class_id_prefixes`) ``export_to_nquads`` writes it
+    under, as ID and as reference VALUE: that of its first ``Type`` row naming a class with one.
+    Empty, without reading *data*, when no class has one; *data* and *relation* as
+    :func:`_iri_maps`."""
+    class_id_prefixes = iri.class_id_prefixes(load_rdf_map(rdf_map))
+    if not class_id_prefixes:
         return {}
     if _flavor(data) == "polars":
-        from .nquads_polars import SUBJECT_PREFIX, _subject_prefixes
-        rows = _subject_prefixes(data, classes).collect()
-        return dict(zip(rows["ID"].to_list(), rows[SUBJECT_PREFIX].to_list()))
-    from .nquads_pandas import _subject_prefixes
-    return _subject_prefixes(_prefix_rows(data, relation, classes), classes).to_dict()
+        from . import nquads_polars
+        rows = nquads_polars._id_prefixes(data, class_id_prefixes).collect()
+        return dict(zip(rows["ID"].to_list(), rows[nquads_polars.ID_PREFIX].to_list()))
+    from . import nquads_pandas
+    return nquads_pandas._id_prefixes(_prefix_rows(data, relation, class_id_prefixes), class_id_prefixes).to_dict()
 
 
-def _prefix_rows(data, relation, classes, references=()):
+def _prefix_rows(data, relation, class_id_prefixes, reference_value_prefixes=()):
     """*data* as pandas; of a DuckDB connection only the rows the prefix maps are built from —
-    the ``Type`` rows naming *classes* and the rows of the *references* KEYs, in table order."""
+    the ``Type`` rows naming the classes of *class_id_prefixes* and the rows of the
+    *reference_value_prefixes* KEYs, in table order."""
     if _flavor(data) != "duckdb":
         return _to_pandas(data)
     return data.execute(f"SELECT ID, KEY, VALUE FROM {relation or _duckdb_ref(data)} "
                         f"WHERE (KEY = ? AND list_contains(?::VARCHAR[], VALUE)) OR list_contains(?::VARCHAR[], KEY)",
-                        [TYPE_KEY, list(classes), list(references)]).df()
+                        [TYPE_KEY, list(class_id_prefixes), list(reference_value_prefixes)]).df()
 
 
-def loaded_iri_ids(key, data, rdf_map):
-    """:func:`iri_ids` of the *data* an engine loaded under its state cache *key*, built once
+def _loaded_iri_maps(key, data, rdf_map):
+    """:func:`_iri_maps` of the *data* an engine loaded under its state cache *key*, built once
     per key: a warm query (``data_unchanged=True``) neither reads the schema nor the data. No
     *key* (*data* an rdflib graph, loaded as it is): no maps."""
     if key is None:
         return {}, {}
-    if key not in _IRI_IDS:
-        _IRI_IDS[key] = iri_ids(data, rdf_map)
-    return _IRI_IDS[key]
+    if key not in _IRI_MAPS:
+        _IRI_MAPS[key] = _iri_maps(data, rdf_map)
+    return _IRI_MAPS[key]
 
 
 def get_cimxml_engine(name="auto"):

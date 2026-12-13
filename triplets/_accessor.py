@@ -23,7 +23,8 @@ import functools
 import pandas
 
 from . import tools, export
-from .iri import TYPE_KEY, load_rdf_map, subject_prefixes
+from . import iri
+from .iri import TYPE_KEY, load_rdf_map
 from .tools import _engine_functions, pandas_engine
 
 logger = logging.getLogger(__name__)
@@ -151,20 +152,20 @@ if duckdb:
     _STREAM_BATCH_ROWS = 1_000_000
 
     def _stream_sql(cursor, ref, rdf_map):
-        """The streamed N-Quads rows. A schema with class subject prefixes adds the
-        ``SUBJECT_PREFIX`` of each row's ID and the ``REFERENCE_PREFIX`` of its VALUE, joined by
-        duckdb: ``nquads_polars._subject_prefixes`` of the Type rows naming such a class, read
-        first — one row per prefixed ID in memory."""
-        prefixes = subject_prefixes(load_rdf_map(rdf_map))
-        if not prefixes:
+        """The streamed N-Quads rows. A schema with class ID prefixes adds the ``ID_PREFIX`` of
+        each row's ID and the ``VALUE_ID_PREFIX`` of its VALUE, joined by duckdb:
+        ``nquads_polars._id_prefixes`` of the Type rows naming such a class, read first — one
+        row per prefixed ID in memory."""
+        class_id_prefixes = iri.class_id_prefixes(load_rdf_map(rdf_map))
+        if not class_id_prefixes:
             return f"SELECT ID, KEY, VALUE, INSTANCE_ID FROM {ref}"
-        from .export.nquads_polars import REFERENCE_PREFIX, SUBJECT_PREFIX, _subject_prefixes
+        from .export.nquads_polars import ID_PREFIX, VALUE_ID_PREFIX, _id_prefixes
         types = cursor.sql(f"SELECT ID, KEY, VALUE FROM {ref} WHERE KEY = ? AND list_contains(?, VALUE)",
-                           params=[TYPE_KEY, list(prefixes)]).pl()
-        cursor.register("_triplets_subject_prefixes", _subject_prefixes(types, prefixes).collect())
-        return (f"SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, s.{SUBJECT_PREFIX}, r.{SUBJECT_PREFIX} AS "
-                f"{REFERENCE_PREFIX} FROM {ref} t LEFT JOIN _triplets_subject_prefixes s ON t.ID = s.ID "
-                f"LEFT JOIN _triplets_subject_prefixes r ON t.VALUE = r.ID")
+                           params=[TYPE_KEY, list(class_id_prefixes)]).pl()
+        cursor.register("_triplets_id_prefixes", _id_prefixes(types, class_id_prefixes).collect())
+        return (f"SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, s.{ID_PREFIX}, r.{ID_PREFIX} AS "
+                f"{VALUE_ID_PREFIX} FROM {ref} t LEFT JOIN _triplets_id_prefixes s ON t.ID = s.ID "
+                f"LEFT JOIN _triplets_id_prefixes r ON t.VALUE = r.ID")
 
     def _duckdb_export_fn(name):
         """A connection-first export callable: fetch the triplets table, run the export.

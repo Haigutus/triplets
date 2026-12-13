@@ -23,7 +23,7 @@ does not fit.
 import pandas
 
 from .._engine_detect import flavor
-from ..export import iri_ids
+from ..export import _iri_maps
 from .shacl_ir import (datatype_spec, has_value_message, holds_names, rule_members, split_rules, target_node,
                        value_node_kind, FALLBACK_COMPONENTS)
 from .schema_scope import ancestor_pairs
@@ -349,11 +349,11 @@ class _Context:
     operands' types resolve from, and the lexical flag (shared with the other
     vectorized engines)."""
 
-    def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False, subject_ids=None,
-                 node_ids=None):
+    def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False, iri_to_id=None,
+                 iri_to_value=None):
         self.rdf_map = rdf_map
-        self.subject_ids = subject_ids or {}   # IRI → the ID the export writes it for: subject IRIs
-        self.node_ids = node_ids or {}   # and with them the prefixed reference VALUEs
+        self.iri_to_id = iri_to_id or {}   # IRI → the ID the export writes it for: ID IRIs
+        self.iri_to_value = iri_to_value or {}   # and with them the prefixed reference VALUEs
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
         # cardinality: every element (XSD), else distinct value nodes; a null VALUE is none
         self.count = "COUNT(PV)" if count_elements else "COUNT(DISTINCT PV)"
@@ -466,8 +466,8 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
         vectorized = [rule for rule in vectorized if rule.component in components]
         fallback = [rule for rule in fallback if rule.component in components]
 
-    subject_ids, node_ids = iri_ids(connection, rdf_map, table)   # IRI → the ID the export writes it for
-    vectorized = [rule._replace(target_on=target_node(rule, subject_ids)) if rule.target_by == "ID" else rule
+    iri_to_id, iri_to_value = _iri_maps(connection, rdf_map, table)   # IRI → the ID / VALUE the export writes it for
+    vectorized = [rule._replace(target_on=target_node(rule, iri_to_id)) if rule.target_by == "ID" else rule
                   for rule in vectorized]
     _create_types_table(connection, table, ancestor_pairs(ancestors))
     # SPARQL targets and the pandas fallback both read the (scoped) table as a frame
@@ -478,7 +478,7 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
         targets, notes = shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,
                                                      undefined_namespace=undefined_namespace)
         _create_targets_table(connection, targets)
-    context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements, subject_ids, node_ids)
+    context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements, iri_to_id, iri_to_value)
     _create_names_table(connection, table, vectorized, context)
     built = [statement for rule in vectorized
              if (statement := SQL_BUILDERS[rule.component](rule, table, context)) is not None]

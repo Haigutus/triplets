@@ -14,8 +14,8 @@ def escape_literal(text):
 
 
 def make_subject(id_val, prefix=UUID_PREFIX):
-    """ID → ``<prefix + ID>`` (``urn:uuid:`` unless its class has a
-    :func:`~triplets.iri.subject_prefixes` prefix); an absolute IRI passes through."""
+    """ID → ``<prefix + ID>`` (*prefix* the ID prefix: ``urn:uuid:`` unless its class has a
+    :func:`~triplets.iri.class_id_prefixes` one); an absolute IRI passes through."""
     return f"<{absolute_id(id_val, prefix)}>"
 
 

@@ -11,7 +11,7 @@ Which function for which column
 column / context                       local                           absolute
 =====================================  ==============================  ==================
 ``ID``, ``INSTANCE_ID``, focus, graph  ``local_id``                    ``absolute_id``
-``ID`` of a class subject prefix       (exact map from the data)       ``absolute_id(id, prefix)``
+``ID`` of a class with an ID prefix    (exact map from the data)       ``absolute_id(id, prefix)``
 ``KEY``                                ``local_key``                   ``absolute_key``
 ``VALUE``                              ``local_value(iri, kind)``      ``absolute_value``
 namespace + local name of any IRI      ``split_iri``                   —
@@ -26,13 +26,16 @@ working on imported data; where local names collide (``type`` is both
 
 Local rules are schema-free (a parse has no schema). Absolute rules take the
 flat maps built from the export schema — :func:`namespaces`, :func:`value_types`,
-:func:`value_prefixes`, :func:`subject_prefixes`, :func:`datatypes`, :func:`languages`,
+:func:`value_prefixes`, :func:`class_id_prefixes`, :func:`datatypes`, :func:`languages`,
 :func:`prefixes`, one dict each, only the ones a call site needs. The schema entry type decides the serialisation form (Attribute → literal,
 Association → reference, Enumeration → enum IRI); ``xsd:type`` only annotates literals —
 any prefixed name or IRI, expanded by the schema's ``ProfileNamespaceMap`` — and
 ``language`` tags them instead (a tagged literal has no datatype annotation). A name
 the schema does not declare — every name without a schema — takes
 ``undefined_namespace`` (``http://triplets#`` unless the caller says otherwise).
+
+:doc:`/guides/terminology` maps these words (ID, KEY, VALUE, ID prefix, ``value_prefix``) to the
+RDF and SHACL ones.
 
 Flavors: :mod:`triplets.iri.iri_pandas`, :mod:`triplets.iri.iri_polars` and
 :mod:`triplets.iri.iri_duckdb` implement the same names over Series / Expr /
@@ -178,12 +181,12 @@ def local_value(iri, kind=None):
     return iri
 
 
-def _local_node(text, nodes):
-    """Node IRI → ID: *nodes* (IRI → the bare ID the export wrote under a schema prefix, built
+def _mapped_local_id(text, iri_to_id):
+    """IRI → ID: *iri_to_id* (IRI → the bare ID the export wrote under a schema prefix, built
     from the data) exactly, else :func:`local_id`. None → None."""
     if text is None:
         return None
-    return nodes.get(str(text)) or local_id(text)
+    return iri_to_id.get(str(text)) or local_id(text)
 
 
 def is_iri(text):
@@ -392,21 +395,23 @@ def value_prefixes(rdf_map):
             and ((is_iri(prefix) and prefix != UUID_PREFIX) or (prefix == "" and kind == "Association"))}
 
 
-def subject_prefixes(rdf_map):
-    """Class → the ``attrib.value_prefix`` of its ``rdf:about`` IRIs when it is an absolute
-    namespace (``http://example.org/``): an object of the class is the IRI prefix + ID, in
-    CIM XML and N-Quads alike. Left out: the CIM XML ID forms (``urn:uuid:``, ``#_``, ``_``) —
-    such a subject is :func:`absolute_id` in every serialization."""
+def class_id_prefixes(rdf_map):
+    """Class → the ID prefix of its IDs: the keys are the ``Class`` entries whose
+    ``attrib.value_prefix`` (of their ``rdf:about`` IRIs) is an absolute namespace
+    (``http://example.org/``). An ID of the class is the IRI prefix + ID, in CIM XML and
+    N-Quads alike. Left out: the CIM XML ID forms (``urn:uuid:``, ``#_``, ``_``) — such an ID
+    is :func:`absolute_id` in every serialization."""
     return {name: prefix for name, entry in rdf_map_entries(rdf_map)
             if entry.get("type") == "Class" and isinstance(attrib := entry.get("attrib"), dict)
             and is_iri(prefix := attrib.get("value_prefix")) and prefix != UUID_PREFIX}
 
 
-def _reference_prefixes(rdf_map):
+def _reference_value_prefixes(rdf_map):
     """Association → its absolute :func:`value_prefixes` namespace, the one its reference
     VALUEs are written in."""
     kinds = value_types(rdf_map)
     return {key: prefix for key, prefix in value_prefixes(rdf_map).items() if prefix and kinds.get(key) == REFERENCE}
+
 
 def value_kind(kind, prefix):
     """The term rule of a KEY of *kind* with *prefix* from :func:`value_prefixes`: an Association
@@ -417,8 +422,8 @@ def value_kind(kind, prefix):
 # ── absolute (schema-driven) ───────────────────────────────────────────────────
 
 def absolute_id(text, prefix=UUID_PREFIX):
-    """Bare ID / INSTANCE_ID → *prefix* + ID (``urn:uuid:…``; an object of a class in
-    :func:`subject_prefixes` takes that prefix); an absolute IRI passes through; then
+    """Bare ID / INSTANCE_ID → *prefix* + ID (``urn:uuid:…``; an ID of a class in
+    :func:`class_id_prefixes` takes that ID prefix); an absolute IRI passes through; then
     :func:`encode_iri`. None → None."""
     if text is None:
         return None
@@ -451,19 +456,20 @@ def defined(key, value, namespaces=None, value_types=None, value_prefixes=None):
 
 
 def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None, undefined_namespace=TRIPLETS_NS,
-                   kind=None, value_prefixes=None, reference_prefix=UUID_PREFIX):
+                   kind=None, value_prefixes=None, value_id_prefix=UUID_PREFIX):
     """VALUE → ``("iri", iri)`` or ``("literal", datatype_iri_or_None)``.
 
     The term kind (:data:`TERM_KINDS`) is *kind* when given, else the KEY's: Type →
     class, otherwise the schema entry type of the KEY, never the shape of the text.
     class / enum → the name's IRI, reference → :func:`absolute_id` of the value
-    (absolute passes through, else *reference_prefix*: the :func:`subject_prefixes`
-    prefix of the ID the value names, ``urn:uuid:`` by default), literal → datatype annotation
+    (absolute passes through, else *value_id_prefix*: the :func:`absolute_id` prefix of the
+    ID the value names — the :func:`class_id_prefixes` prefix of its class, ``urn:uuid:`` by
+    default; not an entry of *value_prefixes*), literal → datatype annotation
     (an Attribute stays a literal even when its text looks like an IRI or a UUID).
     A KEY in *value_prefixes* writes its values in that namespace, or — prefix ``""``
     on an Association — as names (:func:`value_kind`).
     An undefined KEY falls to the shape heuristic: absolute IRI or canonical UUID →
-    reference (*reference_prefix* too), else plain literal. Quoting and escaping belong to the serializer,
+    reference (*value_id_prefix* too), else plain literal. Quoting and escaping belong to the serializer,
     not here.
     """
     if value is None:                    # no term — same answer as the flavors' null rows
@@ -476,11 +482,11 @@ def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None
     if kind in (CLASS, ENUM):
         return "iri", absolute_name(value, namespaces, undefined_namespace)
     if kind == REFERENCE:
-        return "iri", absolute_id(value, reference_prefix)
+        return "iri", absolute_id(value, value_id_prefix)
     if kind == LITERAL:
         return LITERAL, (datatypes or {}).get(key)
     if is_iri(value) or UUID_RE.match(str(value)):
-        return "iri", absolute_id(str(value), reference_prefix)
+        return "iri", absolute_id(str(value), value_id_prefix)
     return LITERAL, None
 
 

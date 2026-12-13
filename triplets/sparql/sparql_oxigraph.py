@@ -31,7 +31,7 @@ lexical strings (triplets are all-string; consumers cast):
   pandas/polars, no per-term Python loop.
 - CONSTRUCT/DESCRIBE serializes to N-Quads (Rust-side) and comes back
   through the read_nquads decode — the same round-trip that loaded the data,
-  with the nodes the export wrote under a schema prefix read back as bare IDs.
+  with the IRIs the export wrote under a schema prefix read back as bare IDs.
 - ASK stays a bool.
 """
 import io
@@ -46,7 +46,7 @@ from .._caches import register_cache
 from .._content_key import content_key
 from .._engine_detect import as_frame, flavor, to_pandas, to_return_type
 from ..export import export_to_nquads
-from ..export import loaded_iri_ids
+from ..export import _loaded_iri_maps
 from ..iri import CIM_NS, absolute_id, load_rdf_map
 from ..parser.nquads import _nquads_to_triplets
 from . import json_terms
@@ -81,9 +81,9 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     if isinstance(result, pyoxigraph.QueryBoolean):
         return bool(result)
     if isinstance(result, pyoxigraph.QueryTriples):
-        subjects, nodes = loaded_iri_ids(key, data, rdf_map)
-        return to_return_type(_nquads_to_triplets(result.serialize(format=RdfFormat.N_QUADS), subjects=subjects,
-                                                  nodes=nodes), return_type)
+        iri_to_id, iri_to_value = _loaded_iri_maps(key, data, rdf_map)
+        return to_return_type(_nquads_to_triplets(result.serialize(format=RdfFormat.N_QUADS), iri_to_id=iri_to_id,
+                                                  iri_to_value=iri_to_value), return_type)
     if terms:
         return json_terms(result.serialize(format=QueryResultsFormat.JSON), return_type)
     return _select_frame(result.serialize(format=QueryResultsFormat.CSV), return_type)
@@ -137,7 +137,7 @@ def _store_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
         store.update("INSERT { ?s ?p ?o } WHERE { GRAPH ?g { ?s ?p ?o } }")
         default_graph = None
     logger.debug("loaded oxigraph store: %d quads", len(store))
-    loaded_iri_ids(key, data, rdf_map)   # built with the store, under its key
+    _loaded_iri_maps(key, data, rdf_map)   # built with the store, under its key
     _STORES[key] = store, default_graph
     return key, store, default_graph
 

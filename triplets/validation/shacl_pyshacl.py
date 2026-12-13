@@ -14,7 +14,7 @@ from importlib.util import find_spec
 from ..iri import CIM_NS
 from .._header import without_metadata
 from .._rdflib_loader import _load_dataset
-from ..export import loaded_iri_ids
+from ..export import _loaded_iri_maps
 from ._core import _table_ref
 from .context import _scoped
 from .shacl_ir import _mark_switched_off
@@ -91,9 +91,9 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
         return _not_validated(report_graph)
     # with the schema an IRI sh:value is read exactly (a reference or a class of another
     # namespace stays whole, as the other engines report it); without one the form is guessed
-    # a node the export wrote under a schema prefix reads back as the ID the data holds
+    # an IRI the export wrote under a schema prefix reads back as the ID / VALUE the data holds
     return _report_to_violations(report_graph, shapes_graph, rdf_map, undefined_namespace,
-                                 *loaded_iri_ids(key, data, rdf_map))
+                                 *_loaded_iri_maps(key, data, rdf_map))
 
 
 def _not_validated(failure):
