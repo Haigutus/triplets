@@ -90,11 +90,12 @@ writes:
   classes in two instances has a different `rdf:about` in each file but one N-Quads IRI.
 - A reference VALUE takes its KEY's own absolute `value_prefix`, else `urn:uuid:` — the IRI
   CIM XML's `#_` and `urn:uuid:` reference forms stand for.
-- **Limit:** a reference written as `urn:uuid:<ID>`, or under a KEY whose own `value_prefix`
-  differs, to an ID that has an ID prefix, is a node apart from that ID for pyshacl and SPARQL.
+- **Limit:** a reference is a node apart from the ID it names for pyshacl and SPARQL when it is
+  written as `urn:uuid:<ID>`, or under a KEY whose own `value_prefix` differs, to an ID that has
+  an ID prefix, or under a KEY with an absolute `value_prefix` to an ID without that ID prefix.
   The pandas, polars and duckdb engines and the readers still join or read it as the ID. A
-  schema that wants the join in RDF declares the class's ID prefix as the Association's
-  `value_prefix`.
+  schema that wants the join in RDF declares one prefix as both the class's ID prefix and the
+  Association's `value_prefix`.
 - The readers map exactly the IRIs the export prefixed back to the bare IDs and VALUEs, with
   maps built from the data: pyshacl reports, `sh:sparql` results and targets, SPARQL
   CONSTRUCT / DESCRIBE results, and a shape's `sh:targetNode`, `sh:in` and `sh:hasValue` IRIs
@@ -105,9 +106,12 @@ writes:
   (`local_id`), any other IRI stays whole. A VALUE reads an IRI in its own KEY's `value_prefix`
   only; under another KEY that IRI stays whole.
 - An ID the data holds both bare (`Scheme`) and absolute (`http://example.org/Scheme`) is one
-  IRI, read back as the bare ID. Distinct IDs that concatenate to one IRI (`a/b` under
-  `http://example.org/`, `b` under `http://example.org/a/`) read back as the smallest ID in
-  text order; a reference VALUE that spells an ID's IRI reads back as itself under its KEY.
+  IRI for pyshacl and SPARQL, read back as the bare ID, but two IDs for the pandas, polars and
+  duckdb engines. An ID the data holds as `urn:uuid:X`, of a class with an ID prefix, reads back
+  as `X` and re-exports as ID prefix + `X`: ambiguous data, not round-tripped. Distinct IDs that
+  concatenate to one IRI (`a/b` under `http://example.org/`, `b` under `http://example.org/a/`)
+  read back as the smallest ID in text order; a reference VALUE that spells an ID's IRI reads
+  back as itself under its KEY.
 - `read_nquads` reads without a schema and keeps such an IRI whole, as the CIM XML parsers
   keep `rdf:about="http://example.org/…"`.
 - A streamed export needs each row's ID prefix: the DuckDB connection export joins it in its
