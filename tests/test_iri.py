@@ -930,10 +930,11 @@ ID_PREFIX_CASES = [
     ("x", "urn:uuid:", "urn:uuid:x"),
 ]
 
-IRI_TO_ID = {EXAMPLE + "Scheme/a": "Scheme/a"}
+IRI_TO_ID = {EXAMPLE + "Scheme/a": "Scheme/a", EXAMPLE: ""}
 # (IRI, ID): exact lookup in IRI_TO_ID, else local_id
 MAPPED_ID_CASES = [
     (EXAMPLE + "Scheme/a", "Scheme/a"),
+    (EXAMPLE, ""),                                            # an empty ID the export prefixed
     (EXAMPLE + "Scheme/b", EXAMPLE + "Scheme/b"),             # under the prefix, not prefixed by the export
     ("urn:uuid:x", "x"),
     (None, None),
@@ -1578,18 +1579,86 @@ def test_iri_maps_built_once_per_validate(engine, monkeypatch):
     assert len(built) == 1
 
 
+# ── null and empty IDs and VALUEs, percent-encoded sh:targetNode ─────────────
+
+CONSTRUCT_ALL = "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }"
+VALIDATE_AND_SPARQL_ENGINES = ["pandas", "polars", "duckdb", "rdflib", "oxigraph", "qlever"]
+
+
+def construct(frame, engine, rdf_map):
+    """*frame* read back by a CONSTRUCT of every triple on the SPARQL *engine*."""
+    try:
+        triplets.sparql.get_engine(engine)
+    except ImportError as error:
+        pytest.skip(str(error))
+    return triplets.sparql.query(frame, CONSTRUCT_ALL, rdf_map=rdf_map, engine=engine, return_type="pandas")
+
+
+@pytest.mark.parametrize("engine", [engine for engine in VALIDATE_AND_SPARQL_ENGINES if engine != "qlever"])
+def test_null_id_of_a_prefixed_class_has_no_id_prefix(engine):
+    """A ``Type`` row naming a class with an ID prefix whose ID is null builds no ID IRI: validate
+    reports the other IDs as pyshacl does, a CONSTRUCT gives back the other rows. (The qlever
+    ingest refuses a null ID.)"""
+    frame = pandas.concat([id_prefix_frame(), triplets_frame([(None, "Type", "Concept", "i1")])], ignore_index=True)
+    if engine in ("rdflib", "oxigraph"):
+        assert set(triplet_rows(id_prefix_frame())) <= set(triplet_rows(construct(frame, engine, ID_PREFIX_MAP)))
+        return
+    shacl_parity(engine, frame, f"""<http://shapes.example/T> a sh:NodeShape ; sh:targetNode <{EXAMPLE}Scheme/a> ;
+                                        sh:property [ sh:path skos:inScheme ; sh:maxCount 0 ] .""",
+                 ID_PREFIX_MAP, [("Scheme/a", "", "sh:maxCount")])
+
+
+@pytest.mark.parametrize("engine", VALIDATE_AND_SPARQL_ENGINES)
+def test_empty_id_and_value_read_back_empty(engine):
+    """An empty ID of a class with an ID prefix is the IRI ID prefix + "", an empty VALUE under a
+    KEY with an absolute ``value_prefix`` that prefix: both read back as "", not as the IRI —
+    a CONSTRUCT on every SPARQL engine, and ``sh:targetNode`` of that IRI on the engines as in
+    pyshacl."""
+    frame = triplets_frame([("", "Type", "Concept", "i1"), ("Scheme/a", "Type", "Concept", "i1"),
+                            ("Scheme/a", "inScheme", "", "i1")])
+    if engine in ("rdflib", "oxigraph", "qlever"):
+        assert triplet_rows(construct(frame, engine, ID_PREFIX_MAP)) == triplet_rows(frame)
+        return
+    rdflib = pytest.importorskip("rdflib")
+    pytest.importorskip("pyshacl")
+    shapes = rdflib.Graph().parse(data=f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .
+        <http://shapes.example/T> a sh:NodeShape ; sh:targetNode <{EXAMPLE}> ;
+            sh:property [ sh:path skos:inScheme ; sh:minCount 1 ] .""", format="turtle")
+    data = pytest.importorskip("polars").from_pandas(frame) if engine == "polars" else frame
+    for checked in ("pyshacl", engine):
+        violations = triplets.validation.shacl.validate(data if checked == engine else frame, shapes,
+                                                        rdf_map=ID_PREFIX_MAP, engine=checked)
+        assert violations["ID"].tolist() == [""], checked
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_percent_encoded_target_node_is_its_id(engine):
+    """A percent-encoded ``sh:targetNode`` names the ID it decodes to: an absolute ID with a space,
+    and ``urn:uuid:`` + a bare ID with a space, on the engines as in pyshacl."""
+    shacl_parity(engine, triplets_frame([(EXAMPLE + "a b", "inScheme", "Scheme", "i1"),
+                                         ("c d", "inScheme", "Scheme", "i1")]), f"""
+        <http://shapes.example/Absolute> a sh:NodeShape ; sh:targetNode <{EXAMPLE}a%20b> ;
+            sh:property [ sh:path skos:inScheme ; sh:maxCount 0 ] .
+        <http://shapes.example/Uuid> a sh:NodeShape ; sh:targetNode <urn:uuid:c%20d> ;
+            sh:property [ sh:path skos:inScheme ; sh:maxCount 0 ] .""",
+                 ID_PREFIX_MAP, [(EXAMPLE + "a b", "", "sh:maxCount"), ("c d", "", "sh:maxCount")])
+
+
 # ── invariants: row order, round trip ────────────────────────────────────────
 
 INVARIANT_MAP = {**MULTI_TYPE_MAP, **{key: CROSS_KEY_MAP[key] for key in ("other", "related")},
                  "part": ONE_IRI_MAP["part"], "prefLabel": {"type": "Attribute", "namespace": SKOS}}
 # x: two Type rows naming classes with two ID prefixes; an ID absolute in the data; bare and
-# absolute VALUEs under KEYs in different value_prefixes (inScheme, other, part) and without one
+# absolute VALUEs under KEYs in different value_prefixes (inScheme, other, part) and without one;
+# an empty VALUE under a value_prefix. A null ID is left out: the pandas N-Quads export and the
+# qlever ingest refuse it, and a CONSTRUCT does not give its row back.
 INVARIANT_ROWS = [("x", "Type", "Other", "i1"), ("x", "Type", "Concept", "i1"), ("S", "Type", "ConceptScheme", "i1"),
                   ("a/b", "Type", "Concept", "i1"), (EXAMPLE + "Abs", "Type", "Concept", "i1"),
                   ("x", "inScheme", "S", "i1"), ("x", "inScheme", EXAMPLE + "S2", "i1"),
                   ("x", "other", "Y", "i1"), ("x", "other", OTHER + "Z", "i1"),
                   ("x", "related", "S", "i1"), ("x", "related", OTHER + "Y", "i1"), ("x", "related", EXAMPLE + "x", "i1"),
-                  ("x", "part", "b", "i1"), ("x", "prefLabel", "label", "i1"), (EXAMPLE + "Abs", "inScheme", "S", "i1")]
+                  ("x", "part", "b", "i1"), ("x", "prefLabel", "label", "i1"), (EXAMPLE + "Abs", "inScheme", "S", "i1"),
+                  ("a/b", "inScheme", "", "i1")]
 INVARIANT_SHAPES = SPARQL_TARGET_NODE_SHAPES + f"""
 <http://shapes.example/Typed> a sh:NodeShape ; sh:targetClass skos:Concept ;
     sh:sparql [ sh:select "SELECT $this WHERE {{ $this a skos:Concept }}" ; sh:prefixes <http://shapes.example/p> ] .
