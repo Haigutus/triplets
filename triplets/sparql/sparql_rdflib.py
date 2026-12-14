@@ -90,7 +90,9 @@ def _graph_to_triplets(graph, iri_to_id=None, iri_to_value=None):
             value = local_value(decode_iri(str(obj)), CLASS)
         else:
             iri = decode_iri(str(obj))
-            value = iri_to_value.get(key, {}).get(iri) or (local_id if str(obj) in subjects else local_value)(iri)
+            value = iri_to_value.get(key, {}).get(iri)
+            if value is None:
+                value = (local_id if str(obj) in subjects else local_value)(iri)
         # Tuples are faster than dicts to convert to dataframe
         rows.append((_mapped_local_id(decode_iri(str(subject)), iri_to_id),  # ID
                      key,                                       # KEY

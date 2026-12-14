@@ -23,11 +23,12 @@ absolute ID prefix, not one of the CIM XML forms in ``iri.ID_PREFIXES``."""
 def _id_prefixes(data, class_id_prefixes):
     """[ID, ID_PREFIX] (lazy) of the IDs with a ``Type`` row naming a class in *class_id_prefixes*
     (:func:`~triplets.iri.class_id_prefixes`): of the classes the ID's ``Type`` rows name, the
-    smallest prefix in text order — one per ID in every instance, whatever the row order."""
+    smallest prefix in text order — one per ID in every instance, whatever the row order. A null
+    ID is left out."""
     return (data.lazy().filter(pl.col("KEY").cast(pl.Utf8) == TYPE_KEY)
             .select(pl.col("ID").cast(pl.Utf8), pl.col("VALUE").cast(pl.Utf8).replace_strict(
                 class_id_prefixes, default=None, return_dtype=pl.Utf8).alias(ID_PREFIX))
-            .drop_nulls(ID_PREFIX).group_by("ID").agg(pl.col(ID_PREFIX).min()))
+            .drop_nulls().group_by("ID").agg(pl.col(ID_PREFIX).min()))
 
 
 def _iri_maps(data, rdf_map):

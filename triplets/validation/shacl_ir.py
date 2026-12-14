@@ -1013,4 +1013,5 @@ def target_node(rule, iri_to_id):
     """*rule*'s ``sh:targetNode`` as the data spells it: the ID whose ID IRI it is (*iri_to_id*,
     IRI → ID built from the data), else its :func:`~triplets.iri.local_id` — any other IRI is a
     focus node of its own."""
-    return iri_to_id.get(decode_iri(rule.target_on)) or local_id(rule.target_on)
+    target = decode_iri(rule.target_on)
+    return iri_to_id[target] if target in iri_to_id else local_id(target)

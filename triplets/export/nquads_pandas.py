@@ -20,8 +20,8 @@ def _id_prefixes(data, class_id_prefixes):
     """ID → ID prefix, a Series indexed by the IDs: of the classes in *class_id_prefixes*
     (:func:`~triplets.iri.class_id_prefixes`) the ID's ``Type`` rows name, the smallest prefix
     in text order — one per ID in every instance, whatever the row order. An ID without
-    such a row is left out."""
-    types = data[(data["KEY"] == TYPE_KEY).fillna(False).astype(bool).to_numpy()]
+    such a row, and a null ID, is left out."""
+    types = data[((data["KEY"] == TYPE_KEY).fillna(False).astype(bool) & data["ID"].notna()).to_numpy()]
     prefixes = pandas.Series(types["VALUE"].astype(str).map(class_id_prefixes).to_numpy(),
                              index=types["ID"].astype(str).to_numpy(), dtype=object)
     prefixes = prefixes.dropna().sort_values(kind="stable")

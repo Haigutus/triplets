@@ -186,7 +186,8 @@ def _mapped_local_id(text, iri_to_id):
     from the data) exactly, else :func:`local_id`. None → None."""
     if text is None:
         return None
-    return iri_to_id.get(str(text)) or local_id(text)
+    mapped = iri_to_id.get(str(text))
+    return local_id(text) if mapped is None else mapped
 
 
 def is_iri(text):
