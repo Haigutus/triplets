@@ -47,7 +47,7 @@ from .._content_key import content_key
 from .._engine_detect import as_frame, flavor, to_pandas, to_return_type
 from ..export import export_to_nquads
 from ..export import _loaded_iri_maps
-from ..iri import CIM_NS, absolute_id, load_rdf_map
+from ..iri import CIM_NS, absolute_id
 from ..parser.nquads import _nquads_to_triplets
 from . import json_terms
 
@@ -116,7 +116,6 @@ def _store_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
             raise cached
         return key, *cached
 
-    rdf_map = load_rdf_map(rdf_map)   # one read for the export and the IRI maps
     buffer = export_to_nquads(as_frame(data), rdf_map=rdf_map, export_to_memory=True,
                               undefined_namespace=undefined_namespace)
     buffer.seek(0)
@@ -137,7 +136,6 @@ def _store_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
         store.update("INSERT { ?s ?p ?o } WHERE { GRAPH ?g { ?s ?p ?o } }")
         default_graph = None
     logger.debug("loaded oxigraph store: %d quads", len(store))
-    _loaded_iri_maps(key, data, rdf_map)   # built with the store, under its key
     _STORES[key] = store, default_graph
     return key, store, default_graph
 

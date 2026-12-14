@@ -71,8 +71,8 @@ def _graph_to_triplets(graph, iri_to_id=None, iri_to_value=None):
     decoded once, then local_id on subjects, local_key on predicates (rdf:type →
     'Type'), local_value on IRI objects (kind ``class`` on type rows; a guessed
     value that is a subject shortens like its ID), literals verbatim. A subject in
-    *iri_to_id*, an object in *iri_to_value* (IRI → the ID / VALUE the export wrote it for
-    under a schema prefix, built from the data) is that ID / VALUE.
+    *iri_to_id*, an object in the entries of its KEY in *iri_to_value*
+    (``triplets.export._iri_maps`` of the data) is that ID / VALUE.
     INSTANCE_ID is None (a constructed graph has no source instance).
 
     Measured: serialize(format="nt") + read_nquads loses to this loop (~9%
@@ -83,16 +83,17 @@ def _graph_to_triplets(graph, iri_to_id=None, iri_to_value=None):
     subjects = {str(subject) for subject in graph.subjects()}
     rows = []
     for subject, predicate, obj in graph:
+        key = local_key(decode_iri(str(predicate)))
         if type(obj).__name__ == "Literal":
             value = str(obj)
         elif str(predicate) == RDF_TYPE:
             value = local_value(decode_iri(str(obj)), CLASS)
         else:
             iri = decode_iri(str(obj))
-            value = iri_to_value.get(iri) or (local_id if str(obj) in subjects else local_value)(iri)
+            value = iri_to_value.get(key, {}).get(iri) or (local_id if str(obj) in subjects else local_value)(iri)
         # Tuples are faster than dicts to convert to dataframe
         rows.append((_mapped_local_id(decode_iri(str(subject)), iri_to_id),  # ID
-                     local_key(decode_iri(str(predicate))),     # KEY
+                     key,                                       # KEY
                      value,                                     # VALUE
                      None))                                     # INSTANCE_ID — constructed graph has no source instance
 

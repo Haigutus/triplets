@@ -17,37 +17,35 @@ def _escape(series):
 
 
 def _id_prefixes(data, class_id_prefixes):
-    """ID → ID prefix, a Series indexed by the IDs: the prefix of the first ``Type`` row of the
-    ID in *data* that names a class in *class_id_prefixes*
-    (:func:`~triplets.iri.class_id_prefixes`) — one class per ID across instances, as the
-    references to it are written. An ID without such a row is left out."""
+    """ID → ID prefix, a Series indexed by the IDs: of the classes in *class_id_prefixes*
+    (:func:`~triplets.iri.class_id_prefixes`) the ID's ``Type`` rows name, the smallest prefix
+    in text order — one per ID in every instance, whatever the row order. An ID without
+    such a row is left out."""
     types = data[(data["KEY"] == TYPE_KEY).fillna(False).astype(bool).to_numpy()]
-    by_id = pandas.Series(types["VALUE"].astype(str).map(class_id_prefixes).to_numpy(), index=types["ID"].astype(str).to_numpy())
-    by_id = by_id[by_id.notna()]
-    return by_id[~by_id.index.duplicated()]
-
-
-def _first_ids(prefixes, ids):
-    """IRI (prefix + ID) → ID of the bare *ids*: of several IDs that concatenate to one IRI,
-    the first row's."""
-    bare = ~iri_pandas.is_iri(ids)
-    return dict(zip((prefixes + ids)[bare][::-1], ids[bare][::-1]))
+    prefixes = pandas.Series(types["VALUE"].astype(str).map(class_id_prefixes).to_numpy(),
+                             index=types["ID"].astype(str).to_numpy(), dtype=object)
+    prefixes = prefixes.dropna().sort_values(kind="stable")
+    return prefixes[~prefixes.index.duplicated()]   # the smallest of each ID
 
 
 def _iri_maps(data, rdf_map):
     """``triplets.export._iri_maps`` of a pandas frame (*rdf_map* a dict)."""
     class_id_prefixes = iri.class_id_prefixes(rdf_map)
     reference_value_prefixes = iri._reference_value_prefixes(rdf_map)
-    id_prefixes = _id_prefixes(data, class_id_prefixes) if class_id_prefixes else pandas.Series(dtype=object)
-    ids = pandas.Series(id_prefixes.index, dtype=object)
-    bare = ids[~iri_pandas.is_iri(ids).to_numpy()]
-    iri_to_id = {**dict(zip(UUID_PREFIX + bare, UUID_PREFIX + bare)),
-                 **_first_ids(pandas.Series(id_prefixes.to_numpy(), dtype=object), ids)}
-    reference_rows = data.loc[(data["KEY"].astype(str).isin(list(reference_value_prefixes))
-                               & data["VALUE"].notna()).to_numpy()]
-    references = _first_ids(reference_rows["KEY"].astype(str).map(reference_value_prefixes),
-                            reference_rows["VALUE"].astype(str))
-    return iri_to_id, {**references, **iri_to_id}
+    iri_to_id = {}
+    if class_id_prefixes:
+        by_id = _id_prefixes(data, class_id_prefixes)
+        ids = pandas.DataFrame({"IRI": by_id.to_numpy() + by_id.index.to_numpy(), "ID": by_id.index.to_numpy()})
+        ids = ids[~iri_pandas.is_iri(ids["ID"]).to_numpy()].sort_values("ID", ascending=False)
+        iri_to_id = dict(zip(ids["IRI"].tolist(), ids["ID"].tolist()))   # of IDs spelling one IRI, the smallest
+    iri_to_value = {}
+    if reference_value_prefixes:
+        rows = data.loc[data["KEY"].isin(list(reference_value_prefixes)).fillna(False).astype(bool).to_numpy()
+                        & data["VALUE"].notna().to_numpy(), ["KEY", "VALUE"]].astype(str).drop_duplicates()
+        rows = rows[~iri_pandas.is_iri(rows["VALUE"]).to_numpy()]
+        iri_to_value = {key: dict(zip((reference_value_prefixes[key] + values["VALUE"]).tolist(),
+                                      values["VALUE"].tolist())) for key, values in rows.groupby("KEY")}
+    return iri_to_id, iri_to_value
 
 
 def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, export_undefined=True,
@@ -90,14 +88,12 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     values = data["VALUE"].astype(str)
     instances = data["INSTANCE_ID"].astype(str).where(data["INSTANCE_ID"].notna(), None)
     class_id_prefixes = iri.class_id_prefixes(rdf_map)
-    id_prefix = value_id_prefix = UUID_PREFIX
-    if class_id_prefixes:   # an ID of a class with an ID prefix is prefix + ID, as ID and as reference VALUE
-        by_id = _id_prefixes(unfiltered, class_id_prefixes)
-        id_prefix, value_id_prefix = (texts.map(by_id).fillna(UUID_PREFIX).astype(object) for texts in (ids, values))
+    id_prefix = UUID_PREFIX
+    if class_id_prefixes:   # an ID of a class with an ID prefix is prefix + ID
+        id_prefix = ids.map(_id_prefixes(unfiltered, class_id_prefixes)).fillna(UUID_PREFIX).astype(object)
     id_iris = iri_pandas.absolute_id(ids, id_prefix)
 
-    kind, payload = iri_pandas.absolute_value(keys, values, undefined_namespace=undefined_namespace,
-                                              value_id_prefix=value_id_prefix, **maps)
+    kind, payload = iri_pandas.absolute_value(keys, values, undefined_namespace=undefined_namespace, **maps)
     is_iri = (kind == "iri").to_numpy()
     typed = payload.notna().to_numpy() & ~is_iri
     objects = '"' + _escape(values) + '"'                     # plain literal by default

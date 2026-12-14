@@ -168,9 +168,8 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
             buffer.name = "export.nq"
             buffer.seek(0)
             return buffer
-        with open(path, "wb") as handle:
-            engine_module.write_nquads_batches(data, handle, rdf_map=rdf_map, export_undefined=export_undefined,
-                                               undefined_namespace=undefined_namespace)
+        engine_module.write_nquads_batches(data, path, rdf_map=rdf_map, export_undefined=export_undefined,
+                                           undefined_namespace=undefined_namespace)
         return None
 
     if engine_name != _flavor(data):
@@ -184,20 +183,19 @@ _IRI_MAPS = register_cache({})   # engine state cache key → _iri_maps of the d
 
 
 def _iri_maps(data, rdf_map, relation=None):
-    """(iri_to_id, iri_to_value) — IRI → the data's ID or VALUE, for the IRIs ``export_to_nquads``
-    writes under a schema prefix: the exact inverse the readers of a graph loaded from *data*
-    look up (no prefix is cut). *iri_to_id*: the ID IRI of each bare ID of a class with a
-    :func:`~triplets.iri.class_id_prefixes` ID prefix (:func:`_id_prefixes`) — also the IRI of
-    every reference to it — and ``urn:uuid:`` + such an ID, which is not that ID's IRI, to itself
-    whole. *iri_to_value*: every entry of *iri_to_id* and the VALUEs of Associations with an
-    absolute ``value_prefix``. An ID is looked up in *iri_to_id*, and so is a VALUE that names an
-    ID (an inverse path's value, the VALUE of a KEY the schema lacks, a reference without its own
-    ``value_prefix``); any other VALUE in *iri_to_value*. Distinct IDs that concatenate to one IRI
-    read back as one ID: an ID over a reference VALUE, the first row's within each. An ID or
-    VALUE absolute in the data is in neither, so it reads back as it is. Both empty, without
-    reading *data*, when the schema has no such prefix — no bundled schema has one. *data*: any
-    flavor (a LazyFrame too); *relation*: the SQL relation of a DuckDB connection, its triplets
-    table by default."""
+    """(iri_to_id, iri_to_value): the IRIs ``export_to_nquads`` writes under a schema prefix,
+    mapped back to the bare text the data holds — the exact inverse the readers of a graph
+    loaded from *data* look up (no prefix is cut). *iri_to_id*: IRI → ID, the ID IRI of each
+    bare ID of a class with a :func:`~triplets.iri.class_id_prefixes` ID prefix
+    (:func:`_id_prefixes`); of distinct IDs that concatenate to one IRI, the smallest in text
+    order. *iri_to_value*: KEY → {IRI → VALUE}, for each Association with an absolute
+    ``value_prefix``, its bare VALUEs under that prefix; a VALUE of another KEY is in none.
+    A term read as an ID (a focus node, an inverse path's value, a SPARQL target, a
+    CONSTRUCT subject) is looked up in *iri_to_id*; a VALUE in the entries of its own KEY. An
+    ID or VALUE absolute in the data is in neither, so it reads back as it is. Both empty,
+    without reading *data*, when the schema has no such prefix — no bundled schema has one.
+    *data*: any flavor (a LazyFrame too); *relation*: the SQL relation of a DuckDB connection,
+    its triplets table by default."""
     rdf_map = load_rdf_map(rdf_map)
     class_id_prefixes = iri.class_id_prefixes(rdf_map)
     reference_value_prefixes = iri._reference_value_prefixes(rdf_map)
@@ -212,9 +210,8 @@ def _iri_maps(data, rdf_map, relation=None):
 
 def _id_prefixes(data, rdf_map, relation=None):
     """ID → the ID prefix (:func:`~triplets.iri.class_id_prefixes`) ``export_to_nquads`` writes it
-    under, as ID and as reference VALUE: that of its first ``Type`` row naming a class with one.
-    Empty, without reading *data*, when no class has one; *data* and *relation* as
-    :func:`_iri_maps`."""
+    under: the smallest of those of the classes its ``Type`` rows name. Empty, without reading
+    *data*, when no class has one; *data* and *relation* as :func:`_iri_maps`."""
     class_id_prefixes = iri.class_id_prefixes(load_rdf_map(rdf_map))
     if not class_id_prefixes:
         return {}
@@ -229,7 +226,7 @@ def _id_prefixes(data, rdf_map, relation=None):
 def _prefix_rows(data, relation, class_id_prefixes, reference_value_prefixes=()):
     """*data* as pandas; of a DuckDB connection only the rows the prefix maps are built from —
     the ``Type`` rows naming the classes of *class_id_prefixes* and the rows of the
-    *reference_value_prefixes* KEYs, in table order."""
+    *reference_value_prefixes* KEYs."""
     if _flavor(data) != "duckdb":
         return _to_pandas(data)
     return data.execute(f"SELECT ID, KEY, VALUE FROM {relation or _duckdb_ref(data)} "
@@ -238,9 +235,9 @@ def _prefix_rows(data, relation, class_id_prefixes, reference_value_prefixes=())
 
 
 def _loaded_iri_maps(key, data, rdf_map):
-    """:func:`_iri_maps` of the *data* an engine loaded under its state cache *key*, built once
-    per key: a warm query (``data_unchanged=True``) neither reads the schema nor the data. No
-    *key* (*data* an rdflib graph, loaded as it is): no maps."""
+    """:func:`_iri_maps` of the *data* an engine loaded under its state cache *key*, built on
+    the first read-back under that key and kept until ``clear_caches``. No *key* (*data* an
+    rdflib graph, loaded as it is): no maps."""
     if key is None:
         return {}, {}
     if key not in _IRI_MAPS:

@@ -55,8 +55,8 @@ from .._content_key import content_key
 from .._engine_detect import flavor, to_pandas, to_return_type
 from .. import iri
 from ..export import _loaded_iri_maps
-from ..iri import (CIM_NS, REFERENCE, TYPE_KEY, URI_PREFIX_RE, UUID_RE, absolute_id, datatypes, load_rdf_map, namespaces,
-                   value_prefixes, value_types)
+from ..iri import (CIM_NS, TYPE_KEY, URI_PREFIX_RE, absolute_id, datatypes, load_rdf_map, namespaces, value_prefixes,
+                   value_types)
 from ..parser.nquads import terms_to_triplets
 from . import json_terms
 
@@ -138,15 +138,13 @@ def _index_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
     """
     if not hasattr(data, "content_hash"):  # pyarrow — no registered methods
         data = to_pandas(data)
-    key = content_key(data, rdf_map, b"triplets-qlever-7" + undefined_namespace.encode(), data_unchanged)
+    key = content_key(data, rdf_map, b"triplets-qlever-8" + undefined_namespace.encode(), data_unchanged)
 
     if key in _INDEXES:
         cached = _INDEXES[key]
         if isinstance(cached, Exception):   # this exact data+schema already failed to build
             raise cached
         return key, cached
-
-    rdf_map = load_rdf_map(rdf_map)   # one read for the build and the IRI maps
 
     index_dir = Path(os.environ.get("TRIPLETS_QLEVER_DIR", tempfile.gettempdir())) \
         / "triplets-qlever" / key
@@ -174,7 +172,6 @@ def _index_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
             else:                                            # a concurrent build won — use its index
                 shutil.rmtree(build_dir)
 
-    _loaded_iri_maps(key, data, rdf_map)   # built with the index handle, under its key
     _INDEXES[key] = _qlever.QleverIndex(str(index_dir / "index"))
     return key, _INDEXES[key]
 
@@ -194,11 +191,10 @@ def _build_index(table, rdf_map, basename, undefined_namespace=CIM_NS):
 
 
 def _prefixed_ids(table, rdf_map):
-    """The table with each ID of a class with a :func:`~triplets.iri.class_id_prefixes` ID prefix
-    (the first ``Type`` row naming one) as prefix + ID — an absolute IRI, which the C++ ingest
-    writes as it is — in the ID column and in the VALUE of every row the ingest writes as a
-    reference ``urn:uuid:`` + VALUE (an Association without ``value_prefix``, a canonical UUID of a
-    KEY the schema lacks), so the IDs and references are the ones the N-Quads export writes."""
+    """The table with each bare ID of a class with a :func:`~triplets.iri.class_id_prefixes` ID
+    prefix (the smallest of those its ``Type`` rows name) as prefix + ID in the ID column — an
+    absolute IRI, which the C++ ingest writes as it is — so the IDs are the ones the N-Quads
+    export writes."""
     class_id_prefixes = iri.class_id_prefixes(rdf_map)
     if not class_id_prefixes:
         return table
@@ -207,21 +203,12 @@ def _prefixed_ids(table, rdf_map):
     prefix = compute.take(pyarrow.array(list(class_id_prefixes.values())),
                           compute.index_in(values, pyarrow.array(list(class_id_prefixes))))
     named = compute.and_(compute.equal(keys, TYPE_KEY), compute.is_valid(prefix))
-    typed_ids, typed_prefixes = ids.filter(named), prefix.filter(named)
-
-    def prefixed(texts, rows):   # prefix + text on *rows* where the text is a bare prefixed ID (first match)
-        by_id = compute.take(typed_prefixes, compute.index_in(texts, typed_ids))
-        keep = compute.or_kleene(compute.invert(rows), compute.or_kleene(
-            compute.match_substring_regex(texts, URI_PREFIX_RE.pattern), compute.is_null(by_id)))
-        return compute.if_else(keep, texts, compute.binary_join_element_wise(by_id, texts, ""))
-
-    kinds, value_prefix_keys = value_types(rdf_map), list(value_prefixes(rdf_map))
-    references = [key for key, kind in kinds.items() if kind == REFERENCE and key not in value_prefix_keys]
-    undefined = compute.and_(compute.invert(compute.is_in(keys, pyarrow.array([*kinds, TYPE_KEY], pyarrow.string()))),
-                             compute.match_substring_regex(values, UUID_RE.pattern))
-    reference_rows = compute.or_kleene(compute.is_in(keys, pyarrow.array(references, pyarrow.string())), undefined)
-    table = table.set_column(table.schema.get_field_index("ID"), "ID", prefixed(ids, pyarrow.scalar(True)))
-    return table.set_column(table.schema.get_field_index("VALUE"), "VALUE", prefixed(values, reference_rows))
+    by_id = pyarrow.table({"ID": ids.filter(named), "prefix": prefix.filter(named)}).group_by("ID").aggregate(
+        [("prefix", "min")])
+    id_prefix = compute.take(by_id["prefix_min"], compute.index_in(ids, by_id["ID"].combine_chunks()))
+    keep = compute.or_kleene(compute.match_substring_regex(ids, URI_PREFIX_RE.pattern), compute.is_null(id_prefix))
+    return table.set_column(table.schema.get_field_index("ID"), "ID",
+                            compute.if_else(keep, ids, compute.binary_join_element_wise(id_prefix, ids, "")))
 
 
 def _query_form(query_string):

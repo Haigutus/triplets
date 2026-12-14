@@ -352,8 +352,8 @@ class _Context:
     def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False, iri_to_id=None,
                  iri_to_value=None):
         self.rdf_map = rdf_map
-        self.iri_to_id = iri_to_id or {}   # IRI → the ID the export writes it for: ID IRIs
-        self.iri_to_value = iri_to_value or {}   # and with them the prefixed reference VALUEs
+        self.iri_to_id = iri_to_id or {}   # triplets.export._iri_maps of the data
+        self.iri_to_value = iri_to_value or {}
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
         # cardinality: every element (XSD), else distinct value nodes; a null VALUE is none
         self.count = "COUNT(PV)" if count_elements else "COUNT(DISTINCT PV)"
@@ -439,7 +439,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     connection, table = _connection(data, table=table, schema=schema, table_name=table_name)
     try:
         return _validate(connection, table, compiled, rdf_map, data_scope, components, max_workers,
-                         undefined_namespace, ancestors, lexical, abort_on_first, **kwargs)
+                         undefined_namespace, ancestors, lexical, abort_on_first)
     finally:   # nothing of the run stays on the caller's connection, also when a statement raised
         connection.execute("DROP VIEW IF EXISTS _shacl_scoped")
         for name in ("_shacl_types", "_shacl_targets", "_shacl_names", "_shacl_metadata"):
@@ -447,7 +447,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
 
 
 def _validate(connection, table, compiled, rdf_map, data_scope, components, max_workers, undefined_namespace,
-              ancestors, lexical, abort_on_first, **kwargs):
+              ancestors, lexical, abort_on_first):
     """The run of ``validate`` on *connection*; its temp objects are dropped by the caller."""
     # the validated rows: the scoped instances, without the objects the parsers add to every file
     scoped = "TRUE"
@@ -466,7 +466,8 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
         vectorized = [rule for rule in vectorized if rule.component in components]
         fallback = [rule for rule in fallback if rule.component in components]
 
-    iri_to_id, iri_to_value = _iri_maps(connection, rdf_map, table)   # IRI → the ID / VALUE the export writes it for
+    # IRI → the ID / VALUE the export writes it for, one pair for this run and its pandas fallback
+    iri_maps = iri_to_id, iri_to_value = _iri_maps(connection, rdf_map, table)
     vectorized = [rule._replace(target_on=target_node(rule, iri_to_id)) if rule.target_by == "ID" else rule
                   for rule in vectorized]
     _create_types_table(connection, table, ancestor_pairs(ancestors))
@@ -476,7 +477,7 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     notes = pandas.DataFrame(columns=VIOLATION_COLUMNS)
     if sparql_rules:
         targets, notes = shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,
-                                                     undefined_namespace=undefined_namespace)
+                                                     undefined_namespace=undefined_namespace, iri_maps=iri_maps)
         _create_targets_table(connection, targets)
     context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements, iri_to_id, iri_to_value)
     _create_names_table(connection, table, vectorized, context)
@@ -503,11 +504,11 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     if fallback and not (abort_on_first and has_violation(violations)):
         # nested/query components run on the materialized (already scoped) table —
         # a handful of rows even in real profiles, and sh:sparql needs rdflib anyway
-        supplement = shacl_pandas.validate(frame, compiled, rdf_map=rdf_map,
-                                           components={rule.component for rule in fallback},
-                                           max_workers=max_workers, undefined_namespace=undefined_namespace,
-                                           ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
-                                           **kwargs)
+        supplement = shacl_pandas.run_rules(frame, compiled, rdf_map=rdf_map,
+                                            components={rule.component for rule in fallback},
+                                            max_workers=max_workers, undefined_namespace=undefined_namespace,
+                                            ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
+                                            iri_maps=iri_maps)
         violations = pandas.concat([violations, supplement], ignore_index=True)
     return violations
 

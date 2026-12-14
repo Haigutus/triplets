@@ -456,20 +456,18 @@ def defined(key, value, namespaces=None, value_types=None, value_prefixes=None):
 
 
 def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None, undefined_namespace=TRIPLETS_NS,
-                   kind=None, value_prefixes=None, value_id_prefix=UUID_PREFIX):
+                   kind=None, value_prefixes=None):
     """VALUE → ``("iri", iri)`` or ``("literal", datatype_iri_or_None)``.
 
     The term kind (:data:`TERM_KINDS`) is *kind* when given, else the KEY's: Type →
     class, otherwise the schema entry type of the KEY, never the shape of the text.
     class / enum → the name's IRI, reference → :func:`absolute_id` of the value
-    (absolute passes through, else *value_id_prefix*: the :func:`absolute_id` prefix of the
-    ID the value names — the :func:`class_id_prefixes` prefix of its class, ``urn:uuid:`` by
-    default; not an entry of *value_prefixes*), literal → datatype annotation
+    (absolute passes through, else ``urn:uuid:``), literal → datatype annotation
     (an Attribute stays a literal even when its text looks like an IRI or a UUID).
     A KEY in *value_prefixes* writes its values in that namespace, or — prefix ``""``
     on an Association — as names (:func:`value_kind`).
     An undefined KEY falls to the shape heuristic: absolute IRI or canonical UUID →
-    reference (*value_id_prefix* too), else plain literal. Quoting and escaping belong to the serializer,
+    reference, else plain literal. Quoting and escaping belong to the serializer,
     not here.
     """
     if value is None:                    # no term — same answer as the flavors' null rows
@@ -482,11 +480,11 @@ def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None
     if kind in (CLASS, ENUM):
         return "iri", absolute_name(value, namespaces, undefined_namespace)
     if kind == REFERENCE:
-        return "iri", absolute_id(value, value_id_prefix)
+        return "iri", absolute_id(value)
     if kind == LITERAL:
         return LITERAL, (datatypes or {}).get(key)
     if is_iri(value) or UUID_RE.match(str(value)):
-        return "iri", absolute_id(str(value), value_id_prefix)
+        return "iri", absolute_id(str(value))
     return LITERAL, None
 
 

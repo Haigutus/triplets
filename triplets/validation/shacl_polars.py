@@ -44,7 +44,7 @@ class _Context:
     """Lazy base + eagerly materialized shared indices (built once per validate)."""
 
     def __init__(self, frame, rdf_map=None, ancestors=(), targets=None, lexical=True, undefined_namespace=CIM_NS,
-                 count_elements=False):
+                 count_elements=False, iri_maps=({}, {})):
         self.base = frame.lazy()
         self.rdf_map = rdf_map
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
@@ -55,8 +55,7 @@ class _Context:
         self.prefixes = prefixes(rdf_map)
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self.undefined_namespace = undefined_namespace
-        # IRI → the ID / VALUE the export writes it for: ID IRIs, and with them the prefixed reference VALUEs
-        self.iri_to_id, self.iri_to_value = _iri_maps(frame, rdf_map)
+        self.iri_to_id, self.iri_to_value = iri_maps   # triplets.export._iri_maps of the frame
         # a set: an ID typed in several instances repeats its Type row, and every
         # join on these rows (batch path rows, via_type) would count its values again
         type_rows = frame.filter(polars.col("KEY") == TYPE_KEY).select("VALUE", "ID").unique()
@@ -623,13 +622,15 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         vectorized = [rule for rule in vectorized if rule.component in components]
         fallback = [rule for rule in fallback if rule.component in components]
 
+    # IRI → the ID / VALUE the export writes it for, one pair for this run and its pandas fallback
+    iri_maps = _iri_maps(frame, rdf_map)
     # the pandas fallback resolves the targets of its own rules
     sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]
     targets, notes = (shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,
-                                                  undefined_namespace=undefined_namespace)
+                                                  undefined_namespace=undefined_namespace, iri_maps=iri_maps)
                       if sparql_rules else ({}, pandas.DataFrame(columns=VIOLATION_COLUMNS)))
     context = _Context(frame, rdf_map, ancestor_pairs(ancestors), targets, lexical, undefined_namespace,
-                       compiled.count_elements)
+                       compiled.count_elements, iri_maps)
     batched, plans = {}, []
     for rule in vectorized:
         # batching joins on class membership and KEY — the other targets take the per-rule
@@ -654,13 +655,13 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     violations = pandas.concat([violations, notes], ignore_index=True)
 
     if fallback and not (abort_on_first and has_violation(violations)):
-        # pass the already-converted-and-scoped frame — the pandas engine
-        # would otherwise redo both from the original input
-        supplement = shacl_pandas.validate(frame, compiled, rdf_map=rdf_map,
-                                           components={rule.component for rule in fallback},
-                                           max_workers=max_workers, undefined_namespace=undefined_namespace,
-                                           ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
-                                           **kwargs)
+        # the already-converted-and-scoped frame — the pandas engine would otherwise
+        # redo both from the original input
+        supplement = shacl_pandas.run_rules(shacl_pandas._to_pandas(frame), compiled, rdf_map=rdf_map,
+                                            components={rule.component for rule in fallback},
+                                            max_workers=max_workers, undefined_namespace=undefined_namespace,
+                                            ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
+                                            iri_maps=iri_maps)
         violations = pandas.concat([violations, supplement], ignore_index=True)
     return violations
 

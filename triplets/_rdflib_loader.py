@@ -15,7 +15,7 @@ import logging
 from ._caches import register_cache
 from ._content_key import content_key
 from ._engine_detect import as_frame, to_pandas
-from .iri import CIM_NS, absolute_id, load_rdf_map
+from .iri import CIM_NS, absolute_id
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undef
 def _load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undefined_namespace=CIM_NS):
     """:func:`load_dataset` → (its cache key, the dataset); key None for an rdflib graph."""
     import rdflib
-    from .export import _loaded_iri_maps, export_to_nquads
+    from .export import export_to_nquads
 
     if isinstance(data, rdflib.Graph):  # incl. Dataset — already loaded, reuse as-is
         return None, data
@@ -88,14 +88,12 @@ def _load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", unde
         dataset = rdflib.Dataset(store=OxigraphStore(store=ox_store), default_union=default_graph is not None)
     else:
         # nquads accepts pandas/polars; materialize arrow/duckdb only
-        rdf_map = load_rdf_map(rdf_map)   # one read for the export and the IRI maps
         buffer = export_to_nquads(as_frame(data), rdf_map=rdf_map, export_to_memory=True,
                                   undefined_namespace=undefined_namespace)
         buffer.seek(0)
         dataset = rdflib.Dataset(default_union=True)
         dataset.parse(source=buffer, format="nquads")
     logger.debug("loaded rdflib Dataset (%s): %d quads", backend, len(dataset))
-    _loaded_iri_maps(key, data, rdf_map)   # built with the dataset, under its key
     _DATASETS[key] = dataset
     return key, dataset
 

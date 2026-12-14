@@ -125,11 +125,10 @@ def terms_to_triplets(frame, type_key=TYPE_KEY, iri_to_id=None, iri_to_value=Non
     ``local_key`` for KEY (``rdf:type`` → *type_key*), ``local_value`` for VALUE —
     kind ``class`` on type rows, else guessed. No schema: the export applies it. A
     guessed http#… VALUE that is a subject of the same frame shortens like its ID, so
-    the reference still joins it. *iri_to_id* / *iri_to_value* (IRI → the ID / VALUE the
-    export wrote it for under a schema prefix, built from the loaded data): an ID in
-    *iri_to_id*, a VALUE in *iri_to_value* is that ID / VALUE, exactly.
+    the reference still joins it. *iri_to_id* / *iri_to_value* (``triplets.export._iri_maps``
+    of the loaded data: IRI → ID, KEY → {IRI → VALUE}): an ID in *iri_to_id*, a VALUE in the
+    entries of its own KEY in *iri_to_value* is that ID / VALUE, exactly.
     """
-    iri_to_value = iri_to_value or {}
     ids = iri_pandas.decode_iri(_term(frame["ID"]))
     frame["ID"] = iri_pandas._mapped_local_id(ids, iri_to_id or {})
     frame["KEY"] = iri_pandas.by_distinct(frame["KEY"], lambda keys: iri_pandas.local_key(
@@ -143,8 +142,8 @@ def terms_to_triplets(frame, type_key=TYPE_KEY, iri_to_id=None, iri_to_value=Non
     # the guess cannot tell an enum from a reference to an http#… object
     local = local.mask(_subject_references(objects, ids, kind), iri_pandas.local_id(objects))
     if iri_to_value:
-        mapped = iri_pandas._mapped(objects, iri_to_value)
-        local = local.mask((kind.isna() & mapped.notna()).to_numpy(), mapped)
+        mapped = iri_pandas._mapped_values(frame["KEY"], objects, iri_to_value)
+        local = local.mask(mapped.notna().to_numpy(), mapped)
     frame["VALUE"] = unquoted.where(quoted, local)
     graphs = iri_pandas.by_distinct(frame["INSTANCE_ID"], lambda graphs: iri_pandas.local_id(
         iri_pandas.decode_iri(_term(graphs)))) if "INSTANCE_ID" in frame.columns else None

@@ -1,6 +1,8 @@
 """N-Quads export using polars — lazy expression plan, fully vectorized."""
 
+import contextlib
 import logging
+import os
 from io import BytesIO
 
 import polars as pl
@@ -16,25 +18,16 @@ ID_PREFIX = "ID_PREFIX"
 """Column a streamed reader carries for a schema with :func:`~triplets.iri.class_id_prefixes`:
 the ID prefix of the row's ID (:func:`_id_prefixes`), null for ``urn:uuid:`` — the class's
 absolute ID prefix, not one of the CIM XML forms in ``iri.ID_PREFIXES``."""
-VALUE_ID_PREFIX = "VALUE_ID_PREFIX"
-"""Its twin for the row's VALUE: the ID prefix of the ID a reference VALUE names, null for
-``urn:uuid:``."""
 
 
 def _id_prefixes(data, class_id_prefixes):
     """[ID, ID_PREFIX] (lazy) of the IDs with a ``Type`` row naming a class in *class_id_prefixes*
-    (:func:`~triplets.iri.class_id_prefixes`): the prefix of the first such row of the ID — one
-    class per ID across instances, as the references to it are written."""
+    (:func:`~triplets.iri.class_id_prefixes`): of the classes the ID's ``Type`` rows name, the
+    smallest prefix in text order — one per ID in every instance, whatever the row order."""
     return (data.lazy().filter(pl.col("KEY").cast(pl.Utf8) == TYPE_KEY)
             .select(pl.col("ID").cast(pl.Utf8), pl.col("VALUE").cast(pl.Utf8).replace_strict(
                 class_id_prefixes, default=None, return_dtype=pl.Utf8).alias(ID_PREFIX))
-            .drop_nulls(ID_PREFIX).unique("ID", keep="first", maintain_order=True))
-
-
-def _first_ids(rows):
-    """IRI (ID_PREFIX + ID) → ID of the bare IDs of the collected [ID, ID_PREFIX] *rows*: of
-    several IDs that concatenate to one IRI, the first row's."""
-    return dict(zip((rows[ID_PREFIX] + rows["ID"]).to_list()[::-1], rows["ID"].to_list()[::-1]))
+            .drop_nulls(ID_PREFIX).group_by("ID").agg(pl.col(ID_PREFIX).min()))
 
 
 def _iri_maps(data, rdf_map):
@@ -42,16 +35,16 @@ def _iri_maps(data, rdf_map):
     class_id_prefixes = iri.class_id_prefixes(rdf_map)
     reference_value_prefixes = iri._reference_value_prefixes(rdf_map)
     id_prefixes = (_id_prefixes(data, class_id_prefixes) if class_id_prefixes else pl.LazyFrame(
-        schema={"ID": pl.Utf8, ID_PREFIX: pl.Utf8})).filter(~iri_polars.is_iri("ID"))
+        schema={"ID": pl.Utf8, ID_PREFIX: pl.Utf8})).filter(~iri_polars.is_iri("ID")).sort("ID", descending=True)
     reference_rows = data.lazy().select(pl.col("KEY", "VALUE").cast(pl.Utf8)).filter(
         pl.col("KEY").is_in(list(reference_value_prefixes)) & pl.col("VALUE").is_not_null()
-        & ~iri_polars.is_iri("VALUE")).select(
-        pl.col("VALUE").alias("ID"),
-        pl.col("KEY").replace_strict(reference_value_prefixes, default=None, return_dtype=pl.Utf8).alias(ID_PREFIX))
+        & ~iri_polars.is_iri("VALUE")).unique()
     id_prefixes, reference_rows = pl.collect_all([id_prefixes, reference_rows])
-    bare = (UUID_PREFIX + id_prefixes["ID"]).to_list()
-    iri_to_id = {**dict(zip(bare, bare)), **_first_ids(id_prefixes)}
-    return iri_to_id, {**_first_ids(reference_rows), **iri_to_id}
+    # of IDs that concatenate to one IRI, the smallest: set last
+    iri_to_id = dict(zip((id_prefixes[ID_PREFIX] + id_prefixes["ID"]).to_list(), id_prefixes["ID"].to_list()))
+    iri_to_value = {key: dict(zip((reference_value_prefixes[key] + rows["VALUE"]).to_list(), rows["VALUE"].to_list()))
+                    for (key,), rows in reference_rows.group_by("KEY")}
+    return iri_to_id, iri_to_value
 
 
 def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS_NS):
@@ -72,13 +65,9 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
         tag = pl.col("KEY").replace_strict(tags, default=None, return_dtype=pl.Utf8)
         plain_literal = pl.when(tag.is_not_null()).then(pl.format('"{}"@{}', escaped, tag)).otherwise(plain_literal)
 
-    # an ID of a class with an ID prefix (the ID_PREFIX / VALUE_ID_PREFIX column) is prefix + ID,
-    # as ID and as reference VALUE
-    columns = data.collect_schema().names()
-    id_prefix, value_id_prefix = (pl.col(column).fill_null(UUID_PREFIX) if column in columns else UUID_PREFIX
-                                  for column in (ID_PREFIX, VALUE_ID_PREFIX))
-    kind, payload = iri_polars.absolute_value("KEY", "VALUE", undefined_namespace=undefined_namespace,
-                                              value_id_prefix=value_id_prefix, **maps)
+    # an ID of a class with an ID prefix (the ID_PREFIX column) is prefix + ID
+    id_prefix = pl.col(ID_PREFIX).fill_null(UUID_PREFIX) if ID_PREFIX in data.collect_schema().names() else UUID_PREFIX
+    kind, payload = iri_polars.absolute_value("KEY", "VALUE", undefined_namespace=undefined_namespace, **maps)
     subject = pl.format("<{}>", iri_polars.absolute_id("ID", id_prefix))
     predicate = pl.format("<{}>", iri_polars.absolute_key("KEY", maps["namespaces"], undefined_namespace))
     objects = (pl.when(pl.col("_kind") == "iri").then(pl.format("<{}>", pl.col("_payload")))
@@ -141,11 +130,8 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     """
     maps, tags, class_id_prefixes = _maps(rdf_map)
     if class_id_prefixes:
-        by_id = _id_prefixes(data, class_id_prefixes)
-        data = (data.lazy().with_columns(pl.col("ID", "VALUE").cast(pl.Utf8))
-                .join(by_id, on="ID", how="left", maintain_order="left")
-                .join(by_id.rename({"ID": "VALUE", ID_PREFIX: VALUE_ID_PREFIX}), on="VALUE", how="left",
-                      maintain_order="left"))
+        data = (data.lazy().with_columns(pl.col("ID").cast(pl.Utf8))
+                .join(_id_prefixes(data, class_id_prefixes), on="ID", how="left", maintain_order="left"))
     quads = _quads(data, maps, tags, export_undefined, undefined_namespace)
 
     # write straight from Rust with a space separator — the CSV writer joins
@@ -164,23 +150,24 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
 
 
 def write_nquads_batches(reader, handle, rdf_map=None, export_undefined=True, undefined_namespace=TRIPLETS_NS):
-    """Stream a ``pyarrow.RecordBatchReader`` into an open binary handle.
+    """Stream a ``pyarrow.RecordBatchReader`` into an open binary handle, or into a file
+    path, opened (truncated) only once the schema checks pass.
 
     One batch is formatted and written at a time, so memory stays bounded by
     a single batch regardless of the total size — the out-of-core export
     counterpart of ``parse_batches``. The schema metadata is resolved once.
     An ID's prefix comes from its ``Type`` row, which any batch may hold: for a
     schema with :func:`~triplets.iri.class_id_prefixes` the reader carries it per
-    row, of the ID in an :data:`ID_PREFIX` column and of the VALUE in a
-    :data:`VALUE_ID_PREFIX` column (the DuckDB connection export joins both in its
+    row in an :data:`ID_PREFIX` column (the DuckDB connection export joins it in its
     query), else the export raises ValueError.
     """
     maps, tags, class_id_prefixes = _maps(rdf_map)
-    missing = [column for column in (ID_PREFIX, VALUE_ID_PREFIX) if column not in reader.schema.names]
-    if class_id_prefixes and missing:
+    if class_id_prefixes and ID_PREFIX not in reader.schema.names:
         raise ValueError(f"the schema gives classes an ID prefix (attrib value_prefix http://…): a streamed "
-                         f"N-Quads export needs the {ID_PREFIX} and {VALUE_ID_PREFIX} columns of each row's "
-                         f"ID and VALUE, missing {missing} — export a table or a DuckDB connection")
-    for batch in reader:
-        _quads(pl.from_arrow(batch), maps, tags, export_undefined, undefined_namespace).write_csv(
-            handle, include_header=False, quote_style="never", separator=" ")
+                         f"N-Quads export needs the {ID_PREFIX} column of each row's ID — export a table or a "
+                         f"DuckDB connection")
+    opened = open(handle, "wb") if isinstance(handle, (str, os.PathLike)) else contextlib.nullcontext(handle)
+    with opened as target:
+        for batch in reader:
+            _quads(pl.from_arrow(batch), maps, tags, export_undefined, undefined_namespace).write_csv(
+                target, include_header=False, quote_style="never", separator=" ")
