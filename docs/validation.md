@@ -1031,8 +1031,8 @@ violations.validation.report.to_shacl_report(path="report.xml")  # RDF/XML via .
 # them back as the VALUEs they were (without rdf_map it guesses: an http IRI
 # with a "#" loses its namespace). With a class ID prefix in the schema
 # (triplets.iri.class_id_prefixes, see terminology.md), data= (the validated
-# triplets; a DuckDB table by table_name=) puts a focus node and a reference to
-# it under that prefix, as export_to_nquads writes them
+# triplets; a DuckDB table by table_name=) puts a focus node and an inverse
+# path's ID under that prefix, as export_to_nquads writes them
 violations.validation.report.to_shacl_report(path="report.ttl", rdf_map=rdf_map)
 violations.validation.report.to_shacl_report(path="report.ttl", rdf_map=rdf_map, data=data)
 

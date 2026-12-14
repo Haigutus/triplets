@@ -49,8 +49,8 @@ reference and named graph as an absolute `urn:uuid:` IRI from the bare ID
 (`triplets.iri.absolute_id`), so a bundle's ED1 and ED2 produce byte-identical
 `.nq` output — both valid input for any SPARQL engine. Only an absolute
 `value_prefix` (`http://…`), which no bundle has, replaces `urn:uuid:`: on a class
-`attrib` it is the ID prefix of every ID of the class, as CIM XML writes `rdf:about`, and of
-every reference to one that would be `urn:uuid:`; on a reference key it prefixes its values, as
+`attrib` it is the ID prefix of every ID of the class, as CIM XML writes `rdf:about`; on a
+reference key it prefixes its values, as
 CIM XML writes them ([exports.md](exports.md#cim-xml-engines),
 [terminology.md](terminology.md#prefixes)). The
 `#uuid` fragment-reference pitfall that makes ED1 unsafe to load into a

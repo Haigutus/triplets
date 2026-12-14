@@ -61,12 +61,12 @@ Three prefixes build IRIs. Each belongs to a different thing:
 | `value_prefix` | the VALUEs of a KEY | `attrib.value_prefix` of an Association or Enumeration entry (`triplets.iri.value_prefixes`) | none: the VALUE kind decides |
 | ID prefix | the IDs of a class | an absolute `attrib.value_prefix` of a Class entry (`triplets.iri.class_id_prefixes`) | `urn:uuid:` |
 
-A reference VALUE takes the first of these that applies:
+An ID takes the ID prefix of its class, else `urn:uuid:`; of several classes its `Type` rows
+name, the smallest ID prefix in text order. A reference VALUE takes the first of these that
+applies:
 
 1. the KEY's own absolute `value_prefix`;
-2. the ID prefix of the ID the VALUE names (from that ID's first `Type` row naming a class
-   with one);
-3. `urn:uuid:`.
+2. `urn:uuid:`.
 
 `triplets.iri.ID_PREFIXES` is a different thing: the CIM XML ID forms (`urn:uuid:`, `#_`, `#`,
 `_`) that `local_id` strips when it reads an IRI.

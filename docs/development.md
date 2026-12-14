@@ -89,9 +89,9 @@ a node or an external URL; the export puts the schema on. SHACL terms use the ru
   Enumeration KEY → its `attrib.value_prefix` when that is an absolute namespace,
   or `""` on an Association; `value_kind` turns such a reference into names; the
   CIM XML ID forms are left out), `class_id_prefixes` (Class → its ID prefix, the
-  absolute `rdf:about` `value_prefix`: `absolute_id(id, prefix)` for its bare IDs and
-  the references to them; the readers invert it with exact IRI → ID maps built from
-  the data, never by cutting the prefix), `datatypes` (Attribute KEY →
+  absolute `rdf:about` `value_prefix`: `absolute_id(id, prefix)` for its bare IDs; the
+  readers invert it with exact IRI → ID maps built from the data, never by cutting the
+  prefix), `datatypes` (Attribute KEY →
   datatype IRI, `None` = `xsd:string` / `rdf:langString` / a tagged KEY; anyURI
   included), `languages` (Attribute KEY → fixed language tag, written `"text"@tag` /
   `xml:lang`), and `prefixes` (prefix → namespace; the one map read from the

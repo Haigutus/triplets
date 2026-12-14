@@ -674,11 +674,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   graphs, the `sh:sparql` focus bindings and `to_shacl_report(data=)` use the same ID IRIs (the
   qlever index cache key changed); reports, query results and the pandas / polars / duckdb
   engines' `sh:targetNode`, `sh:in` and `sh:hasValue` IRIs map them to the bare IDs. An ID with
-  several `Type` rows takes the prefix of the first one naming such a class; an ID that is
-  already an absolute IRI is unchanged, and one the data holds both bare and absolute is one
-  IRI. A reference of an Association without `value_prefix` to such an ID is written as its
-  ID IRI. A streamed `RecordBatchReader` for such a schema needs `ID_PREFIX` and
-  `VALUE_ID_PREFIX` columns (the DuckDB connection export joins them). `to_shacl_report` writes a
+  several `Type` rows takes the smallest prefix of the classes they name, whatever the row
+  order; an ID that is already an absolute IRI is unchanged, and one the data holds both bare
+  and absolute is one IRI. A reference without the class's ID prefix as its own `value_prefix`
+  stays `urn:uuid:<ID>`, as in CIM XML, and is a node apart from the ID for pyshacl and SPARQL.
+  A streamed `RecordBatchReader` for such a schema needs an `ID_PREFIX` column (the DuckDB
+  connection export joins it). `to_shacl_report` writes a
   reference VALUE in its KEY's `value_prefix` as the export does (an NC `PropertyReference` as
   its schema name IRI, was `urn:uuid:`). New flat map `triplets.iri.class_id_prefixes`. No
   bundled schema has such a prefix.

@@ -84,34 +84,35 @@ class's ID prefix ([terminology.md](terminology.md#prefixes)). N-Quads, the SPAR
 writes:
 
 - A bare ID of the class is ID prefix + ID; an absolute ID is written as it is.
-- An ID takes the prefix of its first `Type` row, in row order, that names a class with an ID
-  prefix, in every instance; without such a row it is `urn:uuid:<ID>`. CIM XML writes
-  `rdf:about` per element, so an ID typed by two prefixed classes in two instances has a
-  different `rdf:about` in each file but one N-Quads IRI.
-- A reference VALUE takes its KEY's own absolute `value_prefix`, else the ID prefix of the ID
-  it names, else `urn:uuid:`. So a reference without its own prefix joins its object in RDF,
-  as the pandas, polars and duckdb engines join it by ID. Where the KEY's own prefix differs, the
-  reference is another resource for pyshacl and SPARQL, while the pandas, polars and duckdb
-  engines still join it by ID.
+- An ID whose `Type` rows name classes with different ID prefixes takes the smallest of those
+  prefixes in text order, in every instance and whatever the row order; without such a row it
+  is `urn:uuid:<ID>`. CIM XML writes `rdf:about` per element, so an ID typed by two prefixed
+  classes in two instances has a different `rdf:about` in each file but one N-Quads IRI.
+- A reference VALUE takes its KEY's own absolute `value_prefix`, else `urn:uuid:` — the IRI
+  CIM XML's `#_` and `urn:uuid:` reference forms stand for.
+- **Limit:** a reference written as `urn:uuid:<ID>`, or under a KEY whose own `value_prefix`
+  differs, to an ID that has an ID prefix, is a node apart from that ID for pyshacl and SPARQL.
+  The pandas, polars and duckdb engines and the readers still join or read it as the ID. A
+  schema that wants the join in RDF declares the class's ID prefix as the Association's
+  `value_prefix`.
 - The readers map exactly the IRIs the export prefixed back to the bare IDs and VALUEs, with
   maps built from the data: pyshacl reports, `sh:sparql` results and targets, SPARQL
   CONSTRUCT / DESCRIBE results, and a shape's `sh:targetNode`, `sh:in` and `sh:hasValue` IRIs
   on the pandas, polars and duckdb engines.
-- An IRI read as an ID is that ID only as its ID IRI. A reference IRI in another
-  `value_prefix` stays whole, and so does `urn:uuid:<ID>` of a prefixed ID. Read as IDs are a
-  focus node, a SPARQL target, a CONSTRUCT / DESCRIBE subject, an inverse path's value,
-  `sh:targetNode`, and an `sh:in` / `sh:hasValue` member on the focus node, on an inverse path
-  or on a key without its own absolute `value_prefix`.
-- A VALUE on a forward path also reads an IRI in its KEY's own `value_prefix`.
+- Read as IDs are a focus node, a SPARQL target, a CONSTRUCT / DESCRIBE subject, an inverse
+  path's value, a `sh:sparql` value, `sh:targetNode`, and an `sh:in` / `sh:hasValue` member on
+  the focus node or on an inverse path: an ID IRI is its ID, `urn:uuid:<ID>` is the ID
+  (`local_id`), any other IRI stays whole. A VALUE reads an IRI in its own KEY's `value_prefix`
+  only; under another KEY that IRI stays whole.
 - An ID the data holds both bare (`Scheme`) and absolute (`http://example.org/Scheme`) is one
   IRI, read back as the bare ID. Distinct IDs that concatenate to one IRI (`a/b` under
-  `http://example.org/`, `b` under `http://example.org/a/`) read back as one ID: an ID over a
-  reference VALUE, the first row's within each.
+  `http://example.org/`, `b` under `http://example.org/a/`) read back as the smallest ID in
+  text order; a reference VALUE that spells an ID's IRI reads back as itself under its KEY.
 - `read_nquads` reads without a schema and keeps such an IRI whole, as the CIM XML parsers
   keep `rdf:about="http://example.org/…"`.
-- A streamed export needs each row's prefixes: the DuckDB connection export joins them in its
-  query; a plain `RecordBatchReader` carries them in `ID_PREFIX` and `VALUE_ID_PREFIX` columns,
-  else the export raises `ValueError`.
+- A streamed export needs each row's ID prefix: the DuckDB connection export joins it in its
+  query; a plain `RecordBatchReader` carries it in an `ID_PREFIX` column, else the export raises
+  `ValueError` before it opens `path`.
 
 The ID forms (`urn:uuid:`, `#_`, `_`) belong to CIM XML only: N-Quads writes every other ID and
 reference as `urn:uuid:<ID>` in either 552 edition.
