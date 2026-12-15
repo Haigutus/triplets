@@ -211,6 +211,7 @@ cdef extern from "pugixml.hpp" namespace "pugi":
     const unsigned int parse_embed_pcdata
     const unsigned int parse_escapes
     const unsigned int parse_ws_pcdata_single
+    const unsigned int parse_eol
 
     cdef cppclass xml_parse_result:
         bool operator bool() const
@@ -294,9 +295,10 @@ cdef extern from *:
 
 
 # parse_escapes: decode &gt; &amp; &#xNN; entities — parity with the lxml engines
+# parse_eol: CRLF / CR in text → LF, the XML end-of-line rule the lxml engines follow
 # parse_ws_pcdata_single: whitespace-only text that is an element's only content is kept
 # (a literal, as in the lxml engines); whitespace between child elements is still dropped
-cdef unsigned int PARSE_FLAGS = parse_minimal | parse_embed_pcdata | parse_escapes | parse_ws_pcdata_single
+cdef unsigned int PARSE_FLAGS = parse_minimal | parse_embed_pcdata | parse_escapes | parse_eol | parse_ws_pcdata_single
 
 
 _STRING_TYPE_LAYOUTS = {"utf8": 0, "large_utf8": 1, "string_view": 2}
