@@ -658,7 +658,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
-- **`cython_pugixml_arrow` keeps whitespace-only element text** (`'\n      '`, not `''`), as the lxml engines and rdflib do, and in every parser an `rdf:resource` / `rdf:nodeID` reference is the value even when the element has text (the lxml engines gave its whitespace) ([#254](https://github.com/Haigutus/triplets/issues/254)).
+- **`cython_pugixml_arrow` keeps whitespace-only element text** (`'\n      '`, not `''`) and turns CRLF / CR in text into LF, as the lxml engines and rdflib do, and in every parser an `rdf:resource` / `rdf:nodeID` reference is the value even when the element has text (the lxml engines gave its whitespace) ([#254](https://github.com/Haigutus/triplets/issues/254)).
 - **Excel and CSV files are named by the instance's `Distribution` label, as CIM XML files
   are.** `export_to_excel` took the file name from any `label` row, so an `rdfs:label` of the
   data wrote an extra workbook holding the whole instance. Both cut the label at its first
