@@ -337,8 +337,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   pandas and polars (`get_metadata_from_FullModel`, `get_loaded_model_parts`,
   `get_loaded_profiles`, `get_loaded_models`): `get_loaded_models` keys its model `None`,
   and a part that depends on its header depends on it.
-- **The `polars` and `dev` extras require `polars>=1.24`** (was `>=1.0`): the null-safe
-  joins use `join(nulls_equal=True)`, which older polars names `join_nulls`.
+- **The `polars` and `dev` extras require `polars>=1.28`** (was `>=1.0`): the null-safe
+  joins use `join(nulls_equal=True)`, which older polars names `join_nulls`, and
+  `is_in(series.implode())` raises `ComputeError` before 1.28
+  ([#265](https://github.com/Haigutus/triplets/issues/265)).
 - **`shacl.validate` defaults to `inheritance=False`** — `sh:targetClass` and `sh:class`
   match the exact `rdf:type`, as plain SHACL does on a data graph without
   `rdfs:subClassOf` (CIM files carry none, and the ENTSO-E shapes list concrete classes).
