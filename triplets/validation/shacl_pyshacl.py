@@ -126,6 +126,14 @@ def _defective_queries(compiled, namespaces):
             if graph.value(target, SH.select) is not None and (error := _query_error(graph, SH, target, namespaces)):
                 drops.add(target)
                 notes.append(_unchecked_target([shape], _defective(error)))
+            errors[target] = None
+    # pyshacl runs every query of the shapes graph, also those no compiled row holds (a shape
+    # the compile skips, a SPARQL target of a shape without constraints): the other engines
+    # judge nothing with them, so they go without a note
+    for predicate in (SH.sparql, SH.target):
+        for node in set(graph.objects(None, predicate)) - errors.keys():
+            if graph.value(node, SH.select) is not None and _query_error(graph, SH, node, namespaces):
+                drops.add(node)
     return drops, pandas.concat(notes, ignore_index=True).drop_duplicates(ignore_index=True)
 
 
