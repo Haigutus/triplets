@@ -679,7 +679,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `shacl.validate` and `sparql.query` run it, so their results hold the full IRIs (`enrich`
   too, for `shacl.validate` findings); a
   plain `RecordBatchReader` is written as given. The qlever index cache key changed. New flat
-  map `triplets.iri.class_id_prefixes`. No bundled schema has such a prefix: there nothing
+  map `triplets.iri.class_id_prefixes`; it and `value_prefixes` read the first entry of a name
+  in a schema of several profiles, as the profile merge of a validation scope does (a later
+  profile's prefix is not borrowed). No bundled schema has such a prefix: there nothing
   changes. Also: `sh:targetNode` is percent-decoded before it is read as an ID, and
   `to_shacl_report` writes a VALUE of a KEY with a `value_prefix` in that namespace as the
   export does (an NC `PropertyReference` as its schema name IRI, was `urn:uuid:`) and reads it

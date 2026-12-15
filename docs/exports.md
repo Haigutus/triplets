@@ -93,7 +93,8 @@ exported to CIM XML and parsed back equals `absolute_ids` of it (each ID typed i
 instance, by at most one class with an ID prefix: CIM XML writes `rdf:about` per element).
 `shacl.validate` (every engine, before `data_scope`) and `sparql.query` (rdflib, oxigraph,
 qlever) run the same step, so their results hold the full IRIs, not the bare IDs; `enrich`
-(and `to_sarif` with `data=`) runs it to match `shacl.validate` findings when given `rdf_map`. To compare them with a table built by hand, run
+(and `to_sarif` with `data=`) runs it to match `shacl.validate` findings when given `rdf_map`,
+with the profiles the run merged (its `rdf_map_scope`, else the run's own). To compare them with a table built by hand, run
 `absolute_ids` on that table. No bundled schema has such a prefix: there the step returns the
 table unread.
 
