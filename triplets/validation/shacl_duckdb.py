@@ -23,8 +23,7 @@ does not fit.
 import pandas
 
 from .._engine_detect import flavor
-from ..export import _iri_maps
-from .shacl_ir import (datatype_spec, has_value_message, holds_names, rule_members, split_rules, target_node,
+from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values, path_kind, path_prefix, split_rules,
                        value_node_kind, FALLBACK_COMPONENTS)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
@@ -190,11 +189,18 @@ def _range(operator, description):
     return builder
 
 
+def _members(rule, context, members):
+    """(path kind, the members as the VALUE texts they are on the path) — ``shacl_ir.member_values``."""
+    kind = path_kind(rule, context.value_types)
+    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
+                               path_prefix(rule, context.value_prefixes))
+
+
 def _in(rule, table, context):
     """Each value against the members as the VALUEs they stand for on the path; on a KEY
     the schema lacks, the value's local form (an IRI's local id); the datatype is ignored."""
     rows, rows_params = _rows_sql(rule, table, context)
-    kind, allowed = rule_members(rule, rule.params, context)
+    kind, allowed = _members(rule, context, rule.params)
     value = (f"CASE WHEN {iri_duckdb.is_iri('PV')} THEN {iri_duckdb.local_value('PV')} ELSE PV END"
              if kind is None else "PV")
     return _wrap(rule, f"value is not one of {sorted(allowed)}",
@@ -206,7 +212,7 @@ def _has_value(rule, table, context):
     from_sql = (f"SELECT f.ID AS FOCUS FROM ({_focus_sql(rule, table, context)}) f "
                 f"WHERE f.ID NOT IN (SELECT FOCUS FROM ({rows}) WHERE PV = ?)")
     return _wrap(rule, has_value_message(rule),
-                 from_sql, [rule.target_on, *rows_params, rule_members(rule, [rule.params], context)[1][0]], "TRUE", [],
+                 from_sql, [rule.target_on, *rows_params, _members(rule, context, [rule.params])[1][0]], "TRUE", [],
                  value_expr=_NULL_VALUE)
 
 
@@ -349,11 +355,8 @@ class _Context:
     operands' types resolve from, and the lexical flag (shared with the other
     vectorized engines)."""
 
-    def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False, iri_to_id=None,
-                 iri_to_value=None):
+    def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False):
         self.rdf_map = rdf_map
-        self.iri_to_id = iri_to_id or {}   # triplets.export._iri_maps of the data
-        self.iri_to_value = iri_to_value or {}
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
         # cardinality: every element (XSD), else distinct value nodes; a null VALUE is none
         self.count = "COUNT(PV)" if count_elements else "COUNT(DISTINCT PV)"
@@ -439,7 +442,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     connection, table = _connection(data, table=table, schema=schema, table_name=table_name)
     try:
         return _validate(connection, table, compiled, rdf_map, data_scope, components, max_workers,
-                         undefined_namespace, ancestors, lexical, abort_on_first)
+                         undefined_namespace, ancestors, lexical, abort_on_first, **kwargs)
     finally:   # nothing of the run stays on the caller's connection, also when a statement raised
         connection.execute("DROP VIEW IF EXISTS _shacl_scoped")
         for name in ("_shacl_types", "_shacl_targets", "_shacl_names", "_shacl_metadata"):
@@ -447,7 +450,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
 
 
 def _validate(connection, table, compiled, rdf_map, data_scope, components, max_workers, undefined_namespace,
-              ancestors, lexical, abort_on_first):
+              ancestors, lexical, abort_on_first, **kwargs):
     """The run of ``validate`` on *connection*; its temp objects are dropped by the caller."""
     # the validated rows: the scoped instances, without the objects the parsers add to every file
     scoped = "TRUE"
@@ -466,10 +469,6 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
         vectorized = [rule for rule in vectorized if rule.component in components]
         fallback = [rule for rule in fallback if rule.component in components]
 
-    # IRI → the ID / VALUE the export writes it for, one pair for this run and its pandas fallback
-    iri_maps = iri_to_id, iri_to_value = _iri_maps(connection, rdf_map, table)
-    vectorized = [rule._replace(target_on=target_node(rule, iri_to_id)) if rule.target_by == "ID" else rule
-                  for rule in vectorized]
     _create_types_table(connection, table, ancestor_pairs(ancestors))
     # SPARQL targets and the pandas fallback both read the (scoped) table as a frame
     sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]   # fallback resolves its own
@@ -477,9 +476,9 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     notes = pandas.DataFrame(columns=VIOLATION_COLUMNS)
     if sparql_rules:
         targets, notes = shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,
-                                                     undefined_namespace=undefined_namespace, iri_maps=iri_maps)
+                                                     undefined_namespace=undefined_namespace)
         _create_targets_table(connection, targets)
-    context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements, iri_to_id, iri_to_value)
+    context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements)
     _create_names_table(connection, table, vectorized, context)
     built = [statement for rule in vectorized
              if (statement := SQL_BUILDERS[rule.component](rule, table, context)) is not None]
@@ -504,11 +503,11 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     if fallback and not (abort_on_first and has_violation(violations)):
         # nested/query components run on the materialized (already scoped) table —
         # a handful of rows even in real profiles, and sh:sparql needs rdflib anyway
-        supplement = shacl_pandas.run_rules(frame, compiled, rdf_map=rdf_map,
-                                            components={rule.component for rule in fallback},
-                                            max_workers=max_workers, undefined_namespace=undefined_namespace,
-                                            ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
-                                            iri_maps=iri_maps)
+        supplement = shacl_pandas.validate(frame, compiled, rdf_map=rdf_map,
+                                           components={rule.component for rule in fallback},
+                                           max_workers=max_workers, undefined_namespace=undefined_namespace,
+                                           ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
+                                           **kwargs)
         violations = pandas.concat([violations, supplement], ignore_index=True)
     return violations
 

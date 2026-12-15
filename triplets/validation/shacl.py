@@ -10,8 +10,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from ..iri import CIM_NS, load_rdf_map, value_types
-from ._core import (_TO_ENGINE, _focus_kinds, _present, _report_metadata, _run, _subjects, _table_ref,
-                    get_engine)
+from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _present, _report_metadata, _run, _subjects,
+                    _table_ref, get_engine)
 from .schema_scope import SCOPE_KEY, _class_ancestors, require_entries, scoped_rdf_map
 from .shacl_ir import CompiledShapes, compile  # noqa: A001 — public API name
 from .shacl_report import VALIDATION_FAILURE, has_violation
@@ -112,11 +112,14 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         require_entries(scoped[SCOPE_KEY], rdf_map_scope)
     ancestors = _class_ancestors(scoped[SCOPE_KEY]) if rdf_map and inheritance else None
     table_ref = _table_ref(data, **kwargs)
-    violations = _run(data, compiled, engine_name, engine_mod, scoped, data_scope, lexical,
-                      undefined_namespace=undefined_namespace, ancestors=ancestors,
-                      abort_on_first=abort_on_first, **kwargs)
-    violations = _focus_kinds(violations, compiled.ir, value_types(scoped[SCOPE_KEY]) if rdf_map else {},
-                              lambda ids: _subjects(data, ids, data_scope, table_ref))
+    # one step before the engines, which filter the instances: every engine reads the same IDs
+    with _absolute_ids(data, scoped, **kwargs) as (stepped, tables):
+        kwargs = {**kwargs, **tables}
+        violations = _run(stepped, compiled, engine_name, engine_mod, scoped, data_scope, lexical,
+                          undefined_namespace=undefined_namespace, ancestors=ancestors,
+                          abort_on_first=abort_on_first, **kwargs)
+        violations = _focus_kinds(violations, compiled.ir, value_types(scoped[SCOPE_KEY]) if rdf_map else {},
+                                  lambda ids: _subjects(stepped, ids, data_scope, _table_ref(stepped, **kwargs)))
     violations = _present(violations, compiled.ir, compiled.language)
     violations.attrs["validation"] = _report_metadata(
         violations, data, compiled, engine_name, started, table_name=table_ref, notes=notes)

@@ -56,23 +56,18 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undef
         single-graph store). Treat as read-only (cached,
         shared — the oxigraph store is also the SPARQL engine's).
     """
-    return _load_dataset(data, rdf_map, data_unchanged, store, undefined_namespace)[1]
-
-
-def _load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undefined_namespace=CIM_NS):
-    """:func:`load_dataset` → (its cache key, the dataset); key None for an rdflib graph."""
     import rdflib
     from .export import export_to_nquads
 
     if isinstance(data, rdflib.Graph):  # incl. Dataset — already loaded, reuse as-is
-        return None, data
+        return data
 
     if not hasattr(data, "content_hash"):  # pyarrow — no registered methods
         data = to_pandas(data)
     backend = _resolve_store(store)
     key = backend + ":" + content_key(data, rdf_map, b"triplets-rdflib-2" + undefined_namespace.encode(), data_unchanged)
     if key in _DATASETS:
-        return key, _DATASETS[key]
+        return _DATASETS[key]
 
     if backend == "oxigraph":
         from oxrdflib import OxigraphStore
@@ -84,7 +79,7 @@ def _load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", unde
         # default_union=False exposes exactly the projected union, with the
         # named graphs still reachable for scoped_graph. A single-graph store
         # has no projection (empty default graph): its union is that graph.
-        _, ox_store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace)
+        ox_store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace)
         dataset = rdflib.Dataset(store=OxigraphStore(store=ox_store), default_union=default_graph is not None)
     else:
         # nquads accepts pandas/polars; materialize arrow/duckdb only
@@ -95,7 +90,7 @@ def _load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", unde
         dataset.parse(source=buffer, format="nquads")
     logger.debug("loaded rdflib Dataset (%s): %d quads", backend, len(dataset))
     _DATASETS[key] = dataset
-    return key, dataset
+    return dataset
 
 
 def _resolve_store(store):

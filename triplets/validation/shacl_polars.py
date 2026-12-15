@@ -27,11 +27,10 @@ import pandas
 import polars
 
 from .._header import without_metadata
-from ..export import _iri_maps
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
-from .shacl_ir import (datatype_spec, has_value_message, holds_names, rule_members, split_rules, target_node,
-                       value_node_kind, FALLBACK_COMPONENTS)
+from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values,  # noqa: F401 — re-exported
+                       path_kind, path_prefix, split_rules, value_node_kind, FALLBACK_COMPONENTS)
 from ..iri import (CIM_NS, REFERENCE_LIKE, TYPE_KEY, iri_polars, namespaces, prefixes, rdf_map_entries, value_prefixes,
                    value_types)
 from . import shacl_pandas, value_space
@@ -44,7 +43,7 @@ class _Context:
     """Lazy base + eagerly materialized shared indices (built once per validate)."""
 
     def __init__(self, frame, rdf_map=None, ancestors=(), targets=None, lexical=True, undefined_namespace=CIM_NS,
-                 count_elements=False, iri_maps=({}, {})):
+                 count_elements=False):
         self.base = frame.lazy()
         self.rdf_map = rdf_map
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
@@ -55,7 +54,6 @@ class _Context:
         self.prefixes = prefixes(rdf_map)
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self.undefined_namespace = undefined_namespace
-        self.iri_to_id, self.iri_to_value = iri_maps   # triplets.export._iri_maps of the frame
         # a set: an ID typed in several instances repeats its Type row, and every
         # join on these rows (batch path rows, via_type) would count its values again
         type_rows = frame.filter(polars.col("KEY") == TYPE_KEY).select("VALUE", "ID").unique()
@@ -124,7 +122,7 @@ class _Context:
         if by == "VALUE":
             return self._ids_of(rule.target_on, "VALUE")
         if by == "ID":
-            ids = polars.Series("ID", [target_node(rule, self.iri_to_id)], dtype=polars.Utf8)
+            ids = polars.Series("ID", [rule.target_on], dtype=polars.Utf8)
             return ids, ids.implode()
         return self.class_ids(rule.target_on), self.class_ids_in(rule.target_on)
 
@@ -283,10 +281,17 @@ def _in_form(column):
     return polars.when(iri_polars.is_iri(column)).then(iri_polars.local_value(column)).otherwise(polars.col(column))
 
 
+def _members(context, rule, members):
+    """(path kind, the members as the VALUE texts they are on the path) — ``shacl_ir.member_values``."""
+    kind = path_kind(rule, context.value_types)
+    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
+                               path_prefix(rule, context.value_prefixes))
+
+
 def _in(context, rule):
     """Each value against the members as the VALUEs they stand for on the path; on a KEY
     the schema lacks, the value's local form (an IRI's local id); the datatype is ignored."""
-    kind, allowed = rule_members(rule, rule.params, context)
+    kind, allowed = _members(context, rule, rule.params)
     values = _in_form("PATH_VALUE") if kind is None else polars.col("PATH_VALUE")
     plan = context.path_rows(rule).filter(~values.is_in(allowed))
     return _emit(plan, rule, f"value is not one of {sorted(allowed)}")
@@ -294,7 +299,7 @@ def _in(context, rule):
 
 def _has_value(context, rule):
     having = (context.path_rows(rule)
-              .filter(polars.col("PATH_VALUE") == rule_members(rule, [rule.params], context)[1][0])
+              .filter(polars.col("PATH_VALUE") == _members(context, rule, [rule.params])[1][0])
               .select("FOCUS"))
     plan = context.focus_frame(rule).join(having, on="FOCUS", how="anti")
     return _emit(plan, rule, has_value_message(rule), value=False)
@@ -574,7 +579,7 @@ def _batch_node_kind(context, rules):
 def _batch_in(context, rules):
     """Anti-join against the exploded allowed values: a path row with no
     (rule, allowed-value) match is a violation."""
-    members = {id(rule): rule_members(rule, rule.params, context) for rule in rules}
+    members = {id(rule): _members(context, rule, rule.params) for rule in rules}
     rules_frame = _rules_frame(rules, lambda r: f"value is not one of {sorted(members[id(r)][1])}",
                                LOCAL=lambda r: members[id(r)][0] is None)
     allowed = polars.LazyFrame({
@@ -622,15 +627,13 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         vectorized = [rule for rule in vectorized if rule.component in components]
         fallback = [rule for rule in fallback if rule.component in components]
 
-    # IRI → the ID / VALUE the export writes it for, one pair for this run and its pandas fallback
-    iri_maps = _iri_maps(frame, rdf_map)
     # the pandas fallback resolves the targets of its own rules
     sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]
     targets, notes = (shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,
-                                                  undefined_namespace=undefined_namespace, iri_maps=iri_maps)
+                                                  undefined_namespace=undefined_namespace)
                       if sparql_rules else ({}, pandas.DataFrame(columns=VIOLATION_COLUMNS)))
     context = _Context(frame, rdf_map, ancestor_pairs(ancestors), targets, lexical, undefined_namespace,
-                       compiled.count_elements, iri_maps)
+                       compiled.count_elements)
     batched, plans = {}, []
     for rule in vectorized:
         # batching joins on class membership and KEY — the other targets take the per-rule
@@ -655,13 +658,13 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     violations = pandas.concat([violations, notes], ignore_index=True)
 
     if fallback and not (abort_on_first and has_violation(violations)):
-        # the already-converted-and-scoped frame — the pandas engine would otherwise
-        # redo both from the original input
-        supplement = shacl_pandas.run_rules(shacl_pandas._to_pandas(frame), compiled, rdf_map=rdf_map,
-                                            components={rule.component for rule in fallback},
-                                            max_workers=max_workers, undefined_namespace=undefined_namespace,
-                                            ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
-                                            iri_maps=iri_maps)
+        # pass the already-converted-and-scoped frame — the pandas engine
+        # would otherwise redo both from the original input
+        supplement = shacl_pandas.validate(frame, compiled, rdf_map=rdf_map,
+                                           components={rule.component for rule in fallback},
+                                           max_workers=max_workers, undefined_namespace=undefined_namespace,
+                                           ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
+                                           **kwargs)
         violations = pandas.concat([violations, supplement], ignore_index=True)
     return violations
 

@@ -1,11 +1,11 @@
 """duckdb flavor of :mod:`triplets.iri` — SQL expression text in, SQL expression text out, same names.
 
-Only the names the duckdb SHACL engine uses; each is held to ``tests/test_iri.py``
+Only the names the duckdb SHACL engine and :func:`triplets.iri.absolute_ids` use; each is held to ``tests/test_iri.py``
 like the other flavors.
 """
 
 
-from . import CLASS, ENUM, REFERENCE, GUESS_NAME_RE, ID_PREFIX_RE, ID_REPLACEMENT, SPLIT_RE, URI_PREFIX_RE
+from . import CLASS, ENUM, REFERENCE, GUESS_NAME_RE, ID_PREFIX_RE, ID_REPLACEMENT, SPLIT_RE, TYPE_KEY, URI_PREFIX_RE
 
 
 def _local(column):
@@ -24,3 +24,27 @@ def local_value(column, kind=None):
 def is_iri(column):
     """Absolute IRI already; NULL → false, as the scalar."""
     return f"COALESCE(regexp_matches({column}, '{URI_PREFIX_RE.pattern}'), false)"
+
+
+def _text(text):
+    return "'" + text.replace("'", "''") + "'"
+
+
+def _lookup(column, mapping):
+    """*mapping* of *column* as a CASE; NULL where absent."""
+    if not mapping:
+        return "NULL"
+    return f"CASE {column} " + " ".join(f"WHEN {_text(name)} THEN {_text(value)}" for name, value in mapping.items()) + " END"
+
+
+def absolute_ids(relation, class_id_prefixes, reference_value_prefixes):
+    """:func:`triplets.iri.absolute_ids` of the SQL *relation*, with its flat maps: a SELECT over
+    it, every other column as it is. The smallest ID prefix of each ID is joined from a
+    GROUP BY of the Type rows — a small aggregate, nothing registered or written."""
+    value_prefix = _lookup("t.KEY", reference_value_prefixes)
+    return (f"SELECT t.* REPLACE ("
+            f"CASE WHEN p.prefix IS NULL OR {is_iri('t.ID')} THEN t.ID ELSE p.prefix || t.ID END AS ID, "
+            f"CASE WHEN {value_prefix} IS NULL OR t.VALUE IS NULL OR {is_iri('t.VALUE')} THEN t.VALUE "
+            f"ELSE {value_prefix} || t.VALUE END AS VALUE) "
+            f"FROM {relation} t LEFT JOIN (SELECT ID, min({_lookup('VALUE', class_id_prefixes)}) AS prefix "
+            f"FROM {relation} WHERE KEY = {_text(TYPE_KEY)} GROUP BY ID) p ON t.ID = p.ID")

@@ -385,8 +385,10 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
     targets = ((SH.targetClass, "Type", lambda node: local_value(node, CLASS)),
                (SH.targetSubjectsOf, "KEY", local_key),
                (SH.targetObjectsOf, "VALUE", local_key),
-               # the term as written: the engines read it as the data's ID (target_node)
-               (SH.targetNode, "ID", str))
+               # the ID as the data spells it (decoded as the report reader decodes a focus
+               # node, urn:uuid: stripped); any other IRI verbatim — a targetNode need not
+               # occur in the data at all
+               (SH.targetNode, "ID", lambda node: local_id(decode_iri(str(node)))))
     rows = []
     for shape in graph.subjects(rdflib.RDF.type, SH.NodeShape):
         for term, target_by, name in targets:
@@ -948,7 +950,7 @@ def datatype_spec(rule, value_types, lexical=True):
     return datatype_patterns(rule.params, lexical)
 
 
-def member_values(members, kind, namespaces, undefined_namespace, value_prefix=None, iri_map=None):
+def member_values(members, kind, namespaces, undefined_namespace, value_prefix=None):
     """sh:in / sh:hasValue members → the VALUE texts they are on a path of *kind*
     (``path_kind``): an IRI member on a class path is its name, whatever its namespace,
     as ``sh:targetClass`` / ``sh:class`` match classes (a deliberate divergence from
@@ -963,10 +965,8 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
     and the engines compare the values' local forms. *value_prefix* is the path KEY's
     (:func:`path_prefix`): a namespace stands for its values; ``""`` means the values
     are schema names, so an IRI member is its local name, whatever its namespace (the
-    NC ``PropertyReference`` lists spell one property in several CIM namespaces).
-    *iri_map* (:func:`value_iri_map`): IRI → the ID or VALUE a reference member is, exactly."""
+    NC ``PropertyReference`` lists spell one property in several CIM namespaces)."""
     kind = value_kind(kind, value_prefix)
-    iri_map = iri_map or {}
 
     def value(member):
         iri = str(member)
@@ -976,8 +976,6 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
             return local_value(iri)
         if kind == CLASS or value_prefix == "":    # a name, whatever its namespace
             return local_value(iri, kind)
-        if kind == REFERENCE and (mapped := iri_map.get(decode_iri(iri))) is not None:
-            return mapped
         text = local_value(iri, kind)
         if value_prefix and kind in (ENUM, REFERENCE):
             same = absolute_name(text, undefined_namespace=value_prefix) == iri
@@ -985,33 +983,3 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
             same = absolute_value(None, text, namespaces, kind=kind, undefined_namespace=undefined_namespace)[1] == iri
         return text if same else iri
     return [value(member) for member in members]
-
-
-def value_iri_map(rule, iri_to_id, iri_to_value):
-    """IRI → the ID or VALUE a value node IRI of *rule* reads back as (``triplets.export._iri_maps``):
-    *iri_to_id* when the value nodes are IDs — the focus node of a rule without a path (unless
-    a ``sh:targetObjectsOf`` KEY gives it), an inverse path's value — else the entries of
-    their KEY in *iri_to_value*."""
-    if rule.path is None:
-        key = rule.target_on if rule.target_by == "VALUE" else None
-    else:
-        key = None if rule.inverse else rule.path
-    return iri_to_id if key is None else iri_to_value.get(key, {})
-
-
-def rule_members(rule, members, context):
-    """(path kind, *members* as the VALUE texts they are on *rule*'s path) — :func:`member_values`
-    with an engine context's maps (``value_types``, ``value_prefixes``, ``namespaces``,
-    ``undefined_namespace``, ``iri_to_id``, ``iri_to_value``)."""
-    kind = path_kind(rule, context.value_types)
-    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
-                               path_prefix(rule, context.value_prefixes),
-                               value_iri_map(rule, context.iri_to_id, context.iri_to_value))
-
-
-def target_node(rule, iri_to_id):
-    """*rule*'s ``sh:targetNode`` as the data spells it: the ID whose ID IRI it is (*iri_to_id*,
-    IRI → ID built from the data), else its :func:`~triplets.iri.local_id` — any other IRI is a
-    focus node of its own."""
-    target = decode_iri(rule.target_on)
-    return iri_to_id[target] if target in iri_to_id else local_id(target)

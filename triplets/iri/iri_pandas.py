@@ -39,28 +39,6 @@ def local_id(series):
     return series.str.replace(ID_PREFIX_RE.pattern, ID_REPLACEMENT, regex=True)
 
 
-def _mapped(series, iri_map):
-    """*iri_map* (IRI → ID or VALUE) looked up per text, None where absent — one dict lookup per
-    row; a ``Series.map`` of the dict would index the whole map on every call."""
-    return pandas.Series([iri_map.get(text) for text in series.tolist()], index=series.index, dtype=object)
-
-
-def _mapped_values(keys, series, iri_to_value):
-    """*iri_to_value* (KEY → {IRI → VALUE}) looked up per row in the entries of the row's own
-    KEY, None where absent."""
-    return pandas.Series([iri_to_value.get(key, {}).get(text) for key, text in zip(keys.tolist(), series.tolist())],
-                         index=series.index, dtype=object)
-
-
-def _mapped_local_id(series, iri_to_id):
-    """*iri_to_id*: IRI → the ID the export wrote it for (exact); every other value :func:`local_id`."""
-    ids = local_id(series)
-    if not iri_to_id:
-        return ids
-    mapped = _mapped(series, iri_to_id)
-    return ids.mask(mapped.notna().to_numpy(), mapped)
-
-
 def local_key(series, type_key=TYPE_KEY):
     return _local(series).mask(_eq(series, RDF_TYPE), type_key)
 
@@ -116,10 +94,9 @@ def decode_iri(series):
 # encode_iri runs on the input, not the joined IRI: prefixes and namespaces are
 # IRI-safe, and the input keeps its arrow string dtype (the join is object).
 
-def absolute_id(series, prefix=UUID_PREFIX):
-    """*prefix*: one for every row, or a Series of them (no nulls)."""
+def absolute_id(series):
     encoded = encode_iri(series)
-    return encoded.where(is_iri(series), prefix + encoded)
+    return encoded.where(is_iri(series), UUID_PREFIX + encoded)
 
 
 def absolute_name(series, namespaces=None, undefined_namespace=TRIPLETS_NS):
@@ -176,3 +153,29 @@ def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None
         payload = payload.mask(prefixed, encoded.where(is_iri(value), prefix.astype(value.dtype) + encoded))
     kind = numpy.where(references | names | prefixed, "iri", LITERAL)
     return pandas.Series(kind, index=key.index, dtype=value.dtype), payload
+
+
+def absolute_ids(data, class_id_prefixes, reference_value_prefixes):
+    """:func:`triplets.iri.absolute_ids` of a frame, with its flat maps; *data* itself when no
+    row changes."""
+    ids, keys, values = data["ID"], data["KEY"], data["VALUE"]
+    typed = (_eq(keys, TYPE_KEY) & ids.notna()).to_numpy()   # a null ID has no prefix ("map" matches NaN)
+    smallest = values[typed].map(class_id_prefixes).groupby(ids[typed].to_numpy()).min().dropna()
+    id_prefix = ids.map(smallest)
+    value_prefix = keys.map(reference_value_prefixes)
+    id_rows = id_prefix.notna().to_numpy() & ~is_iri(ids).to_numpy()
+    value_rows = value_prefix.notna().to_numpy() & values.notna().to_numpy() & ~is_iri(values).to_numpy()
+    if not id_rows.any() and not value_rows.any():
+        return data
+    return data.assign(ID=_prefixed(ids, id_prefix, id_rows), VALUE=_prefixed(values, value_prefix, value_rows))
+
+
+def _prefixed(series, prefix, rows):
+    """*series* with *prefix* + text on *rows*, in its own dtype (the join runs in it: an arrow
+    string join, not a Python loop)."""
+    if not rows.any():
+        return series
+    categorical = isinstance(series.dtype, pandas.CategoricalDtype)   # its categories lack the IRIs
+    texts = series.astype(object) if categorical else series
+    joined = texts.mask(rows, prefix.where(rows, "").astype(texts.dtype) + texts.where(rows, ""))
+    return joined.astype("category") if categorical else joined

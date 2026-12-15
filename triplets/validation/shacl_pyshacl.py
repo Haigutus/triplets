@@ -13,12 +13,11 @@ from importlib.util import find_spec
 
 from ..iri import CIM_NS
 from .._header import without_metadata
-from .._rdflib_loader import _load_dataset
-from ..export import _loaded_iri_maps
+from .._rdflib_loader import load_dataset
 from ._core import _table_ref
 from .context import _scoped
 from .shacl_ir import _mark_switched_off
-from .shacl_report import VALIDATION_FAILURE, VIOLATION_COLUMNS, _report_to_violations
+from .shacl_report import VALIDATION_FAILURE, VIOLATION_COLUMNS, report_to_violations
 
 if find_spec("pyshacl") is None:  # registry contract: an unavailable engine fails at import
     raise ImportError("pyshacl is not installed")
@@ -77,7 +76,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
     # filter before the export — data outside the scope and the objects the parsers
     # add to every file are never loaded
     data = without_metadata(_scoped(data, data_scope, _table_ref(data, **kwargs)))
-    key, data_graph = _load_dataset(data, rdf_map, store=store, undefined_namespace=undefined_namespace)
+    data_graph = load_dataset(data, rdf_map=rdf_map, store=store, undefined_namespace=undefined_namespace)
     ont_graph = _ontology_graph(ancestors, rdf_map, undefined_namespace) if ancestors else None
 
     shapes_graph = _shapes_graph(compiled)
@@ -91,9 +90,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
         return _not_validated(report_graph)
     # with the schema an IRI sh:value is read exactly (a reference or a class of another
     # namespace stays whole, as the other engines report it); without one the form is guessed
-    # an IRI the export wrote under a schema prefix reads back as the ID / VALUE the data holds
-    return _report_to_violations(report_graph, shapes_graph, rdf_map, undefined_namespace,
-                                 *_loaded_iri_maps(key, data, rdf_map))
+    return report_to_violations(report_graph, shapes_graph=shapes_graph, rdf_map=rdf_map,
+                                undefined_namespace=undefined_namespace)
 
 
 def _not_validated(failure):

@@ -11,7 +11,6 @@ Which function for which column
 column / context                       local                           absolute
 =====================================  ==============================  ==================
 ``ID``, ``INSTANCE_ID``, focus, graph  ``local_id``                    ``absolute_id``
-``ID`` of a class with an ID prefix    (exact map from the data)       ``absolute_id(id, prefix)``
 ``KEY``                                ``local_key``                   ``absolute_key``
 ``VALUE``                              ``local_value(iri, kind)``      ``absolute_value``
 namespace + local name of any IRI      ``split_iri``                   —
@@ -39,7 +38,7 @@ RDF and SHACL ones.
 
 Flavors: :mod:`triplets.iri.iri_pandas`, :mod:`triplets.iri.iri_polars` and
 :mod:`triplets.iri.iri_duckdb` implement the same names over Series / Expr /
-SQL text. The cython parser and the qlever C++ ingest mirror the same rules
+SQL text (:func:`absolute_ids` also over a pyarrow Table, :mod:`triplets.iri.iri_arrow`). The cython parser and the qlever C++ ingest mirror the same rules
 natively. All of them are held to one case
 table in ``tests/test_iri.py`` — the scalar functions here are the readable
 definition, the table is the contract.
@@ -47,6 +46,7 @@ definition, the table is the contract.
 This module imports only the standard library: the parser imports it on
 every file.
 """
+import importlib
 import json
 import re
 from urllib.parse import urljoin
@@ -179,15 +179,6 @@ def local_value(iri, kind=None):
     if kind is None and iri.startswith("http") and "#" in iri:
         return split_iri(iri)[1] or iri
     return iri
-
-
-def _mapped_local_id(text, iri_to_id):
-    """IRI → ID: *iri_to_id* (IRI → the bare ID the export wrote under a schema prefix, built
-    from the data) exactly, else :func:`local_id`. None → None."""
-    if text is None:
-        return None
-    mapped = iri_to_id.get(str(text))
-    return local_id(text) if mapped is None else mapped
 
 
 def is_iri(text):
@@ -409,9 +400,11 @@ def class_id_prefixes(rdf_map):
 
 def _reference_value_prefixes(rdf_map):
     """Association → its absolute :func:`value_prefixes` namespace, the one its reference
-    VALUEs are written in."""
-    kinds = value_types(rdf_map)
-    return {key: prefix for key, prefix in value_prefixes(rdf_map).items() if prefix and kinds.get(key) == REFERENCE}
+    VALUEs are written in. The entry types are read only when a namespace is found: no
+    bundled schema has one."""
+    absolute = {key: prefix for key, prefix in value_prefixes(rdf_map).items() if prefix}
+    kinds = value_types(rdf_map) if absolute else {}
+    return {key: prefix for key, prefix in absolute.items() if kinds.get(key) == REFERENCE}
 
 
 def value_kind(kind, prefix):
@@ -422,13 +415,12 @@ def value_kind(kind, prefix):
 
 # ── absolute (schema-driven) ───────────────────────────────────────────────────
 
-def absolute_id(text, prefix=UUID_PREFIX):
-    """Bare ID / INSTANCE_ID → *prefix* + ID (``urn:uuid:…``; an ID of a class in
-    :func:`class_id_prefixes` takes that ID prefix); an absolute IRI passes through; then
+def absolute_id(text):
+    """Bare ID / INSTANCE_ID → ``urn:uuid:…``; an absolute IRI passes through; then
     :func:`encode_iri`. None → None."""
     if text is None:
         return None
-    return encode_iri(text if is_iri(text) else prefix + text)
+    return encode_iri(text if is_iri(text) else UUID_PREFIX + text)
 
 
 def absolute_name(name, namespaces=None, undefined_namespace=TRIPLETS_NS):
@@ -494,3 +486,45 @@ def node_kind(key, value_types):
     Enumeration → ``"iri"``, Attribute → ``"literal"``; ``None`` (undefined KEY) → check the
     value form."""
     return {REFERENCE: "iri", ENUM: "iri", LITERAL: LITERAL}.get(value_types.get(key))
+
+
+_ABSOLUTE_IDS = {"pandas": "iri_pandas", "polars": "iri_polars", "pyarrow": "iri_arrow"}
+"""Input flavor → the module of its :func:`absolute_ids`; a DuckDB connection gets the SQL of
+:mod:`triplets.iri.iri_duckdb`."""
+
+
+def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None):
+    """The triplets with each ID of a class with an ID prefix and each reference VALUE of a KEY
+    with an absolute ``value_prefix`` written as the full IRI — the IRIs a parsed file of the
+    schema holds, and the ones the N-Quads export writes for the bare text.
+
+    - An ID (not :func:`is_iri`) whose ``Type`` rows name a class in :func:`class_id_prefixes`
+      becomes ID prefix + ID in every row of the ID; of several such classes, the smallest
+      prefix in text order, so the row order decides nothing. The ID → prefix map is built
+      over the whole input, so run the step before any instance filter.
+    - A VALUE (not :func:`is_iri`) of an Association with an absolute :func:`value_prefixes`
+      namespace becomes ``value_prefix`` + VALUE.
+
+    That is :func:`absolute_id` / :func:`absolute_value`'s prefix without the escaping, which
+    the serializers add. Nothing else changes: ``Type`` VALUEs, INSTANCE_ID, nulls, literals,
+    a text already absolute, and a reference under a KEY without ``value_prefix`` (it stays
+    bare: ``urn:uuid:`` in N-Quads, another node than the prefixed ID). Idempotent; the input
+    is never changed.
+
+    *data*: pandas, polars (a LazyFrame stays lazy), pyarrow → the same flavor; a DuckDB
+    connection → a DuckDB relation over its triplets table (``table`` / ``schema`` /
+    ``table_name`` as for the duckdb engine), nothing written. A schema without such a prefix
+    — every bundled one — returns *data* itself, unread.
+    """
+    rdf_map = load_rdf_map(rdf_map)
+    id_prefixes, reference_prefixes = class_id_prefixes(rdf_map), _reference_value_prefixes(rdf_map)
+    if not id_prefixes and not reference_prefixes:
+        return data
+    from .._engine_detect import _duckdb_ref, flavor
+    kind = flavor(data)
+    if kind == "duckdb":
+        from . import iri_duckdb
+        return data.sql(iri_duckdb.absolute_ids(_duckdb_ref(data, table, schema, table_name), id_prefixes,
+                                                reference_prefixes))
+    module = importlib.import_module(f".{_ABSOLUTE_IDS[kind]}", __name__)
+    return module.absolute_ids(data, id_prefixes, reference_prefixes)

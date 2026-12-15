@@ -49,14 +49,12 @@ import numpy
 import pandas
 
 from .._header import without_metadata
-from ..export import _iri_maps
-from ..export.nquads_pandas import _id_prefixes
 from ..export.nquads_utils import make_subject
 from ..parser.nquads import is_node, term_text
-from ..iri import (CIM_NS, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_PREFIX, class_id_prefixes, iri_pandas,
-                   name_kind, namespaces, prefixes, rdf_map_entries, split_iri, value_prefixes, value_types)
+from ..iri import (CIM_NS, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, iri_pandas, name_kind, namespaces, prefixes,
+                   rdf_map_entries, split_iri, value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
-from .shacl_ir import MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, rule_members, target_node, value_node_kind
+from .shacl_ir import MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, member_values, path_kind, path_prefix, value_node_kind
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from . import value_space
 
@@ -80,7 +78,7 @@ class _Context:
     """
 
     def __init__(self, data, rdf_map=None, undefined_namespace=CIM_NS, ancestors=(), lexical=True,
-                 count_elements=False, iri_maps=None):
+                 count_elements=False):
         self.data = data
         self.rdf_map = rdf_map
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
@@ -92,9 +90,6 @@ class _Context:
         self.entries = dict(rdf_map_entries(rdf_map))   # sh:lessThan*: the operands' schema types
         self.prefixes = prefixes(rdf_map)
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
-        self.class_id_prefixes = class_id_prefixes(rdf_map)   # sh:sparql: the focus node IRIs the loaded graph holds
-        self._iri_maps = iri_maps   # triplets.export._iri_maps of the data, built on first use
-        self._id_prefixes = None
         self._by_key = None
         self._class_ids = None
         self._all_ids = None
@@ -118,29 +113,6 @@ class _Context:
                 from .._rdflib_loader import load_dataset
                 self._dataset = load_dataset(self.data, rdf_map=self.rdf_map, undefined_namespace=self.undefined_namespace)
         return self._dataset
-
-    @property
-    def iri_to_id(self):
-        """IRI → the ID the export writes it for (``triplets.export._iri_maps``)."""
-        return self.iri_maps()[0]
-
-    @property
-    def iri_to_value(self):
-        """KEY → {IRI → the VALUE the export writes it for} (``triplets.export._iri_maps``)."""
-        return self.iri_maps()[1]
-
-    def iri_maps(self):
-        if self._iri_maps is None:
-            self._iri_maps = _iri_maps(self.data, self.rdf_map)
-        return self._iri_maps
-
-    def id_prefixes(self):
-        """ID → its class's ID prefix (``nquads_pandas._id_prefixes``), as the N-Quads export
-        writes the ID; empty without such a class."""
-        if self._id_prefixes is None:
-            self._id_prefixes = (_id_prefixes(self.key_rows(TYPE_KEY), self.class_id_prefixes).to_dict()
-                                 if self.class_id_prefixes else {})
-        return self._id_prefixes
 
     def key_rows(self, key):
         """All rows at *key* — the data is grouped by KEY once, not per rule."""
@@ -201,7 +173,7 @@ class _Context:
         if by == "VALUE":
             return self.nodes(rule.target_on, self.key_rows(rule.target_on)["VALUE"].dropna()).unique()   # no VALUE, no node
         if by == "ID":
-            return numpy.array([target_node(rule, self.iri_to_id)], dtype=object)
+            return numpy.array([rule.target_on], dtype=object)
         return self.class_ids(rule.target_on)
 
     def path_rows(self, rule):
@@ -371,11 +343,18 @@ def _range(comparison, description):
     return validator
 
 
+def _members(context, rule, members):
+    """The members as the VALUE texts they are on the rule's path (``shacl_ir.member_values``)."""
+    kind = path_kind(rule, context.value_types)
+    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
+                               path_prefix(rule, context.value_prefixes))
+
+
 def _in(context, rule):
     """Each value against the members as the VALUEs they stand for on the path; on a KEY
     the schema lacks, the value's local form (an IRI's local id); the datatype is ignored."""
     rows = context.path_rows(rule)
-    kind, allowed = rule_members(rule, rule.params, context)
+    kind, allowed = _members(context, rule, rule.params)
     values = rows["PATH_VALUE"].astype(str)
     if kind is None:
         values = values.mask(iri_pandas.is_iri(values), iri_pandas.local_value(values))
@@ -386,7 +365,7 @@ def _in(context, rule):
 
 def _has_value(context, rule):
     rows = context.path_rows(rule)
-    value = rule_members(rule, [rule.params], context)[1][0]
+    value = _members(context, rule, [rule.params])[1][0]
     having = rows.loc[rows["PATH_VALUE"].astype(str) == value, "FOCUS"]
     missing = pandas.Index(context.focus(rule)).difference(having)
     return _frame(rule, missing, None, has_value_message(rule))
@@ -509,63 +488,47 @@ def _closed(context, rule):
 
 # ── sh:sparql: delegated to triplets.sparql ──────────────────────────────────
 
-def _sparql_query_text(rule, focus_ids, id_prefixes=None):
+def _sparql_query_text(rule, focus_ids):
     """Final executable query: prefixes + SELECT with $PATH substituted and the
     focus nodes bound via VALUES ($this is the SPARQL variable ?this).
 
     The VALUES block opens the WHERE group: the group joins left to right, so
-    the authored pattern starts from the focus nodes (SHACL's pre-bound $this). A focus
-    node is the ID IRI the loaded graph holds: *id_prefixes* (``_Context.id_prefixes``)
-    maps an ID of a class with an ID prefix to that prefix."""
+    the authored pattern starts from the focus nodes (SHACL's pre-bound $this)."""
     select = rule.params["select"]
     if rule.params["path"]:
         select = select.replace("$PATH", f"<{rule.params['path']}>")
-    id_prefixes = id_prefixes or {}
-    values = " ".join(make_subject(focus, id_prefixes.get(focus, UUID_PREFIX)) for focus in focus_ids)
+    values = " ".join(make_subject(focus) for focus in focus_ids)
     where = re.search(r"\bWHERE\s*\{", select, re.IGNORECASE)
     opening = where.end() if where else select.find("{") + 1   # the WHERE keyword is optional
     return rule.params["prefixes"] + f"{select[:opening]} VALUES ?this {{ {values} }} {select[opening:]}"
 
 
-def _sparql_violations(rule, result, iri_to_id=None):
+def _sparql_violations(rule, result):
     """Each SELECT result row (N-Triples terms, ``sparql.query(terms=True)``) is one
     violation: $this = focus node, ?value = value, the sh:message with the row's
     variables filled in (``_solution_messages``). VALUE_KIND keeps the term kind of
     ?value (``iri.TERM_KINDS``), which no schema entry gives: ``reference`` (a node IRI,
     its ``local_id``), ``class`` / ``enum`` (an IRI shortened to its local name,
-    ``iri.name_kind``) or ``literal`` (its full text, whatever it looks like). A focus or value
-    IRI in *iri_to_id* (``_Context.iri_to_id``: IRI → the ID the export wrote it for) is that ID:
-    a solution term has no KEY, so it reads as an ID."""
+    ``iri.name_kind``) or ``literal`` (its full text, whatever it looks like)."""
     if result is None or len(result) == 0 or "this" not in result.columns:
         return _empty()
     result = result[result["this"].notna()]   # a row without a focus node is no violation
     if len(result) == 0:                      # (rdflib serializes a spurious empty binding
         return _empty()                       #  for some aggregate queries)
     terms, result = result, result.apply(term_text)
-    iri_to_id = iri_to_id or {}
-    as_reference = lambda texts: iri_pandas._mapped_local_id(texts, iri_to_id)   # noqa: E731
-    focus = _shorten(result["this"], as_reference, is_node(terms["this"]))
+    focus = _shorten(result["this"], iri_pandas.local_id, is_node(terms["this"]))
     values = None
     if "value" in result.columns:
         node = is_node(terms["value"])
-        values = _shorten(result["value"], lambda texts: _mapped_local_value(texts, iri_to_id), node)
+        values = _shorten(result["value"], iri_pandas.local_value, node)
     violations = _frame(rule, focus, values, "sparql constraint violated")
     if values is not None:
         names = values.map(name_kind, na_action="ignore")
-        kinds = names.where(values != _shorten(result["value"], as_reference, node), REFERENCE)
+        kinds = names.where(values != _shorten(result["value"], iri_pandas.local_id, node), REFERENCE)
         violations["VALUE_KIND"] = kinds.where(node, LITERAL).where(values.notna()).to_numpy()
     if rule.message and MESSAGE_VARIABLE.search(rule.message):
         violations["MESSAGE"] = _solution_messages(rule.message, result, node_level=rule.path is None)
     return violations
-
-
-def _mapped_local_value(texts, iri_to_id):
-    """``local_value`` of IRI texts, an IRI in *iri_to_id* (IRI → bare ID) read as that ID."""
-    value = iri_pandas.local_value(texts)
-    if not iri_to_id:
-        return value
-    mapped = iri_pandas._mapped(texts, iri_to_id)
-    return value.mask(mapped.notna().to_numpy(), mapped)
 
 
 def _solution_messages(message, result, node_level=False):
@@ -647,11 +610,11 @@ def _sparql(context, rule):
     if not len(focus_ids):
         return _empty()
     try:
-        result, rejection = _select(context, _sparql_query_text(rule, focus_ids, context.id_prefixes()), terms=True)
+        result, rejection = _select(context, _sparql_query_text(rule, focus_ids), terms=True)
     except Exception as error:                            # noqa: BLE001 — defective authored query
         logger.error("sh:sparql constraint %s fails on every engine: %s", rule.shape_id, error)
         return _invalid_sparql(rule.shape_id, rule.path, _not_evaluated(rule, error), severity="Violation")
-    violations = _sparql_violations(rule, result, context.iri_to_id)
+    violations = _sparql_violations(rule, result)
     if rejection is None:
         return violations
     note = _rejected(context, [rule.shape_id], rule.path, "constraint", rejection)
@@ -708,8 +671,7 @@ def _sparql_targets(context, rules):
             notes.append(_unchecked_target(shape_ids, "the query projects no ?this"))
             continue
         this = result["this"].dropna().astype(str)   # lexical: a focus node is always a node
-        targets[query_text] = _shorten(this, lambda texts: iri_pandas._mapped_local_id(texts, context.iri_to_id),
-                                       iri_pandas.is_iri(this)).unique()
+        targets[query_text] = _shorten(this, iri_pandas.local_id, iri_pandas.is_iri(this)).unique()
         if rejection is not None:
             notes.append(_rejected(context, shape_ids, None, "SPARQL target", rejection))
     return targets, pandas.concat(notes, ignore_index=True)
@@ -724,11 +686,10 @@ def _unchecked_target(shape_ids, reason):
         for shape_id in shape_ids], ignore_index=True)
 
 
-def sparql_targets(data, rules, rdf_map=None, undefined_namespace=CIM_NS, iri_maps=None):
+def sparql_targets(data, rules, rdf_map=None, undefined_namespace=CIM_NS):
     """Focus IDs of the SPARQL targets among *rules* over *data* (any flavor
-    triplets.sparql accepts) and the note rows — see ``_sparql_targets``; *iri_maps* as
-    :func:`run_rules`."""
-    return _sparql_targets(_Context(data, rdf_map, undefined_namespace, iri_maps=iri_maps), rules)
+    triplets.sparql accepts) and the note rows — see ``_sparql_targets``."""
+    return _sparql_targets(_Context(data, rdf_map, undefined_namespace), rules)
 
 
 # fork inherits this by copy-on-write — the dataset is never pickled per task
@@ -769,7 +730,7 @@ def _sparql_parallel(context, rules, max_workers):
     try:
         with ProcessPoolExecutor(max_workers=max_workers,
                                  mp_context=multiprocessing.get_context("fork")) as pool:
-            results = list(pool.map(_sparql_worker, [_sparql_query_text(rule, context.focus(rule), context.id_prefixes())
+            results = list(pool.map(_sparql_worker, [_sparql_query_text(rule, context.focus(rule))
                                                      for rule in tasks]))
     except (BrokenProcessPool, OSError) as error:
         # fork from a thread-heavy process (polars/duckdb pools, pytest) can kill
@@ -778,7 +739,7 @@ def _sparql_parallel(context, rules, max_workers):
         return [_sparql(context, rule) for rule in rules]
     finally:
         _FORK_DATASET = None
-    return [_sparql_violations(rule, result, context.iri_to_id) for rule, result in zip(tasks, results)]
+    return [_sparql_violations(rule, result) for rule, result in zip(tasks, results)]
 
 
 # ── logical operators (params: nested IR row-dict lists) ────────────────────
@@ -976,15 +937,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                       table_name=kwargs.get("table_name"))
     if data_scope is not None:
         data = data[data["INSTANCE_ID"].isin(list(data_scope))]
-    return run_rules(without_metadata(data), compiled, rdf_map, components, max_workers, undefined_namespace,
-                     ancestors, lexical, abort_on_first)
+    data = without_metadata(data)
 
-
-def run_rules(data, compiled, rdf_map=None, components=None, max_workers=None, undefined_namespace=CIM_NS,
-              ancestors=None, lexical=True, abort_on_first=False, iri_maps=None):
-    """:func:`validate` of a pandas frame already scoped and without the metadata objects — the
-    fallback of the polars and duckdb engines. *iri_maps*: ``triplets.export._iri_maps`` of
-    *data* when the caller has them; else built on the first rule that reads one."""
     rules = compiled.ir
     if components is not None:
         rules = rules[rules["component"].isin(components)]
@@ -992,8 +946,7 @@ def run_rules(data, compiled, rdf_map=None, components=None, max_workers=None, u
     if skipped:
         logger.debug("pandas engine skips components: %s (pyshacl covers them)", ", ".join(sorted(skipped)))
 
-    context = _Context(data, rdf_map, undefined_namespace, ancestor_pairs(ancestors), lexical, compiled.count_elements,
-                       iri_maps)
+    context = _Context(data, rdf_map, undefined_namespace, ancestor_pairs(ancestors), lexical, compiled.count_elements)
     selected = [rule for rule in rules.itertuples() if rule.component in CONSTRAINT_VALIDATORS]
     sparql_rules = [rule for rule in selected if rule.component == "sh:sparql"]
     context.targets, notes = _sparql_targets(context, [rule for rule in selected if rule.target_by == "SPARQL"])
