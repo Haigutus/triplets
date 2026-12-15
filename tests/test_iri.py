@@ -1090,7 +1090,7 @@ def test_absolute_ids_pyarrow_chunks_kept(text):
 
 def test_absolute_ids_duckdb_keeps_the_table_order():
     """The relation keeps the table's row order (the join alone does not, on a table of some
-    size); ordered=False drops the sort, for the N-Quads stream."""
+    size); the N-Quads stream builds it with ordered=False, which drops the sort."""
     duckdb = pytest.importorskip("duckdb")
     rows = 200_000
     frame = triplets_frame({"ID": [f"id{row % (rows // 2)}" for row in range(rows)], "KEY": ["Type", "inScheme"] * (rows // 2),
@@ -1100,7 +1100,8 @@ def test_absolute_ids_duckdb_keeps_the_table_order():
     connection.execute("CREATE TABLE triplets AS SELECT * FROM rows")
     assert iri.absolute_ids(connection, ID_PREFIX_MAP).df()["INSTANCE_ID"].tolist() == frame["INSTANCE_ID"].tolist()
     assert "ORDER" not in connection.execute(
-        "EXPLAIN " + iri.absolute_ids(connection, ID_PREFIX_MAP, ordered=False).sql_query()).fetchall()[0][1].upper()
+        "EXPLAIN " + iri_duckdb.absolute_ids("triplets", iri.class_id_prefixes(ID_PREFIX_MAP),
+                                             iri._reference_value_prefixes(ID_PREFIX_MAP), ordered=False)).fetchall()[0][1].upper()
 
 
 @pytest.mark.parametrize("dtype", ["pandas-object", "pandas-arrow", "pandas-category"])

@@ -173,10 +173,12 @@ if duckdb:
                                                    table_name=table_name)
                 # a batch may lack the Type row of its IDs: absolute_ids runs in the query; each
                 # line is row-local, so no sort keeps the table's order
-                rows = iri.absolute_ids(connection, arguments.get("rdf_map"), table=table, schema=schema,
-                                        table_name=table_name, ordered=False)
-                if rows is not connection:
-                    ref = f"({rows.sql_query()})"
+                rdf_map = arguments.get("rdf_map")
+                id_prefixes = iri.class_id_prefixes(rdf_map) if rdf_map is not None else {}
+                reference_prefixes = iri._reference_value_prefixes(rdf_map) if rdf_map is not None else {}
+                if id_prefixes or reference_prefixes:
+                    from .iri import iri_duckdb
+                    ref = f"({iri_duckdb.absolute_ids(ref, id_prefixes, reference_prefixes, ordered=False)})"
                 cursor = connection.cursor()   # streaming pins a connection; isolate it
                 try:
                     # no ORDER BY: every N-Quads line is row-local, so duckdb

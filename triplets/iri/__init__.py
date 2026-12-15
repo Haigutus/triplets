@@ -495,7 +495,7 @@ _ABSOLUTE_IDS = {"pandas": "iri_pandas", "polars": "iri_polars", "pyarrow": "iri
 :mod:`triplets.iri.iri_duckdb`."""
 
 
-def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None, ordered=True):
+def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None):
     """The triplets with each ID of a class with an ID prefix and each reference VALUE of a KEY
     with an absolute ``value_prefix`` written as the full IRI — the IRIs a parsed file of the
     schema holds, and the ones the N-Quads export writes for the bare text.
@@ -517,8 +517,7 @@ def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None, ord
     categories lack the IRIs), pyarrow → the same flavor, in the input row order; a DuckDB
     connection → a DuckDB relation over its triplets table (``table`` / ``schema`` /
     ``table_name`` as for the duckdb engine), nothing written, in the table's row order
-    through a sort — ``ordered=False`` drops the sort, for a reader of single rows (the
-    N-Quads stream). A schema without such a prefix — every bundled one — returns *data*
+    through a sort. A schema without such a prefix — every bundled one — returns *data*
     itself, unread.
     """
     rdf_map = load_rdf_map(rdf_map)
@@ -530,6 +529,6 @@ def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None, ord
     if kind == "duckdb":
         from . import iri_duckdb
         return data.sql(iri_duckdb.absolute_ids(_duckdb_ref(data, table, schema, table_name), id_prefixes,
-                                                reference_prefixes, ordered))
+                                                reference_prefixes))
     module = importlib.import_module(f".{_ABSOLUTE_IDS[kind]}", __name__)
     return module.absolute_ids(data, id_prefixes, reference_prefixes)
