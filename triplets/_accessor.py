@@ -164,13 +164,17 @@ if duckdb:
         streams = name == "export_to_nquads"
 
         def fn(connection, *args, table=None, schema=None, table_name=None, **kwargs):
-            arguments = signature.bind(None, *args, **kwargs).arguments
+            bound = signature.bind(None, *args, **kwargs)
+            arguments = bound.arguments
             if streams and export._NQUADS.get(arguments.get("engine", "auto"))[0] == "polars":
+                if arguments.get("rdf_map") is not None:     # a path read once: the step and the export
+                    arguments["rdf_map"] = iri.load_rdf_map(arguments["rdf_map"])
                 ref = duckdb_engine._resolve_table(connection, table=table, schema=schema,
                                                    table_name=table_name)
-                # a batch may lack the Type row of its IDs: absolute_ids runs in the query
+                # a batch may lack the Type row of its IDs: absolute_ids runs in the query; each
+                # line is row-local, so no sort keeps the table's order
                 rows = iri.absolute_ids(connection, arguments.get("rdf_map"), table=table, schema=schema,
-                                        table_name=table_name)
+                                        table_name=table_name, ordered=False)
                 if rows is not connection:
                     ref = f"({rows.sql_query()})"
                 cursor = connection.cursor()   # streaming pins a connection; isolate it
@@ -181,7 +185,7 @@ if duckdb:
                     reader = cursor.sql(
                         f"SELECT ID, KEY, VALUE, INSTANCE_ID FROM {ref}"
                     ).to_arrow_reader(_STREAM_BATCH_ROWS)
-                    return function(reader, *args, **kwargs)
+                    return function(reader, *bound.args[1:], **bound.kwargs)
                 finally:
                     cursor.close()
             data = _to_arrow(connection, table=table, schema=schema, table_name=table_name)

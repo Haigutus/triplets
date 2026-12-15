@@ -128,7 +128,9 @@ def absolute_ids(data, class_id_prefixes, reference_value_prefixes):
     ids, keys, values = (polars.col(name).cast(polars.Utf8) for name in ("ID", "KEY", "VALUE"))
     id_prefix = polars.when(keys == TYPE_KEY).then(_lookup(values, class_id_prefixes)).min().over("ID")
     value_prefix = _lookup(keys, reference_value_prefixes)
-    dtypes = data.collect_schema()
+    # an Enum cannot hold the new IRIs: its column becomes String
+    dtypes = {name: polars.String if isinstance(dtype, polars.Enum) else dtype
+              for name, dtype in data.collect_schema().items()}
     return data.with_columns(
         polars.when(id_prefix.is_null() | is_iri(ids)).then(ids).otherwise(id_prefix + ids).cast(dtypes["ID"]).alias("ID"),
         polars.when(value_prefix.is_null() | is_iri(values)).then(values).otherwise(value_prefix + values)

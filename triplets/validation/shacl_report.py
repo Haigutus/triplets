@@ -224,8 +224,9 @@ def _term_value(term, key=None, names=None):
     name = split_iri(iri)[1]
     prefix = schema_value_prefixes.get(key)
     enum = value_kind(schema_value_types.get(key), prefix) == ENUM
-    if enum and prefix:                             # the enumeration's own value namespace
-        return name if absolute_name(name, undefined_namespace=prefix) == str(term) else local_id(iri)
+    if enum and prefix:              # the enumeration's own value namespace: the rest is the name, "/" too
+        own = iri[len(prefix):] if iri.startswith(prefix) else None
+        return own if own is not None and absolute_name(own, undefined_namespace=prefix) == str(term) else local_id(iri)
     named = key == TYPE_KEY or enum or name in schema_namespaces
     return name if named and absolute_name(name, schema_namespaces, undefined_namespace) == str(term) else local_id(iri)
 

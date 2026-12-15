@@ -379,8 +379,9 @@ def value_prefixes(rdf_map):
     value), or ``""`` on an Association (the value is a schema name, resolved like an
     enumeration value). Left out: the CIM XML ID forms (``urn:uuid:``, ``#_``, ``_``) — a
     reference is :func:`absolute_id` in every serialization — and an Enumeration's ``""``,
-    which is the enumeration rule already; an entry without ``value_prefix`` as well."""
-    return {name: prefix for name, entry in rdf_map_entries(rdf_map)
+    which is the enumeration rule already; an entry without ``value_prefix`` as well. Read from
+    the first entry of each name, as the profile merge of a validation scope takes it."""
+    return {name: prefix for name, entry in dict(rdf_map_entries(rdf_map)).items()
             if (kind := entry.get("type")) in ("Association", "Enumeration")
             and isinstance(attrib := entry.get("attrib"), dict)
             and (prefix := attrib.get("value_prefix")) is not None
@@ -392,8 +393,9 @@ def class_id_prefixes(rdf_map):
     ``attrib.value_prefix`` (of their ``rdf:about`` IRIs) is an absolute namespace
     (``http://example.org/``). An ID of the class is the IRI prefix + ID, in CIM XML and
     N-Quads alike. Left out: the CIM XML ID forms (``urn:uuid:``, ``#_``, ``_``) — such an ID
-    is :func:`absolute_id` in every serialization."""
-    return {name: prefix for name, entry in rdf_map_entries(rdf_map)
+    is :func:`absolute_id` in every serialization. Read from the first entry of each name, as
+    the profile merge of a validation scope takes it."""
+    return {name: prefix for name, entry in dict(rdf_map_entries(rdf_map)).items()
             if entry.get("type") == "Class" and isinstance(attrib := entry.get("attrib"), dict)
             and is_iri(prefix := attrib.get("value_prefix")) and prefix != UUID_PREFIX}
 
@@ -493,7 +495,7 @@ _ABSOLUTE_IDS = {"pandas": "iri_pandas", "polars": "iri_polars", "pyarrow": "iri
 :mod:`triplets.iri.iri_duckdb`."""
 
 
-def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None):
+def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None, ordered=True):
     """The triplets with each ID of a class with an ID prefix and each reference VALUE of a KEY
     with an absolute ``value_prefix`` written as the full IRI — the IRIs a parsed file of the
     schema holds, and the ones the N-Quads export writes for the bare text.
@@ -511,10 +513,13 @@ def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None):
     bare: ``urn:uuid:`` in N-Quads, another node than the prefixed ID). Idempotent; the input
     is never changed.
 
-    *data*: pandas, polars (a LazyFrame stays lazy), pyarrow → the same flavor; a DuckDB
+    *data*: pandas, polars (a LazyFrame stays lazy; an Enum ID / VALUE becomes String, its
+    categories lack the IRIs), pyarrow → the same flavor, in the input row order; a DuckDB
     connection → a DuckDB relation over its triplets table (``table`` / ``schema`` /
-    ``table_name`` as for the duckdb engine), nothing written. A schema without such a prefix
-    — every bundled one — returns *data* itself, unread.
+    ``table_name`` as for the duckdb engine), nothing written, in the table's row order
+    through a sort — ``ordered=False`` drops the sort, for a reader of single rows (the
+    N-Quads stream). A schema without such a prefix — every bundled one — returns *data*
+    itself, unread.
     """
     rdf_map = load_rdf_map(rdf_map)
     id_prefixes, reference_prefixes = class_id_prefixes(rdf_map), _reference_value_prefixes(rdf_map)
@@ -525,6 +530,6 @@ def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None):
     if kind == "duckdb":
         from . import iri_duckdb
         return data.sql(iri_duckdb.absolute_ids(_duckdb_ref(data, table, schema, table_name), id_prefixes,
-                                                reference_prefixes))
+                                                reference_prefixes, ordered))
     module = importlib.import_module(f".{_ABSOLUTE_IDS[kind]}", __name__)
     return module.absolute_ids(data, id_prefixes, reference_prefixes)
