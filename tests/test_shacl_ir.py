@@ -176,23 +176,24 @@ def test_ir_real_cgmes_eq_shapes():
 
 
 def test_target_node_and_objects_of_compile(tmp_path):
-    """sh:targetNode → target_by="ID" (the term as the shape writes it; each engine reads it
-    as the data's ID per run, ``shacl_ir.target_node``), sh:targetObjectsOf → target_by="VALUE"
-    (the KEY); one row per target."""
+    """sh:targetNode → target_by="ID" (the ID as the data spells it: decoded, as the report
+    reader decodes a focus node), sh:targetObjectsOf → target_by="VALUE" (the KEY); one row
+    per target."""
     path = tmp_path / "targets.ttl"
     path.write_text("""
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix cim: <http://iec.ch/TC57/CIM100#> .
 
 cim:Picked a sh:NodeShape ;
-    sh:targetNode <urn:uuid:11111111-2222-3333-4444-555555555555>, cim:IDuniqueness ;
+    sh:targetNode <urn:uuid:11111111-2222-3333-4444-555555555555>, cim:IDuniqueness, <urn:uuid:a%20b>,
+        <http://example.org/c%20d> ;
     sh:targetObjectsOf cim:Equipment.EquipmentContainer ;
     sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] .
 """)
     compiled = compile_shapes(str(path))
     assert set(zip(compiled.ir["target_by"], compiled.ir["target_on"])) == {
-        ("ID", "urn:uuid:11111111-2222-3333-4444-555555555555"), ("ID", "http://iec.ch/TC57/CIM100#IDuniqueness"),
-        ("VALUE", "Equipment.EquipmentContainer")}
+        ("ID", "11111111-2222-3333-4444-555555555555"), ("ID", "http://iec.ch/TC57/CIM100#IDuniqueness"),
+        ("ID", "a b"), ("ID", "http://example.org/c d"), ("VALUE", "Equipment.EquipmentContainer")}
     assert compiled.stats["skipped_shapes"] == []
 
 

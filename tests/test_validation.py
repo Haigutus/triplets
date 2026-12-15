@@ -104,9 +104,9 @@ def test_pyshacl_scope_equals_prefiltered_and_loads_only_the_scope(shape_file, m
         data.register("_rows", frame)
         data.execute("CREATE TABLE triplets AS SELECT * FROM _rows")
     loaded = []
-    load_dataset = shacl_pyshacl._load_dataset
-    monkeypatch.setattr(shacl_pyshacl, "_load_dataset", lambda rows, *args, **kwargs:
-                        loaded.append(set(rows["INSTANCE_ID"])) or load_dataset(rows, *args, **kwargs))
+    load_dataset = shacl_pyshacl.load_dataset
+    monkeypatch.setattr(shacl_pyshacl, "load_dataset",
+                        lambda rows, **kwargs: loaded.append(set(rows["INSTANCE_ID"])) or load_dataset(rows, **kwargs))
 
     key = ["ID", "KEY", "VALUE", "VIOLATION_TYPE", "SOURCE_SHAPE", "SEVERITY"]
     scoped = triplets.validation.shacl.validate(data, shape_file, engine="pyshacl", data_scope=["a"])
