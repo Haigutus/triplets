@@ -5,6 +5,7 @@ the pandas (object + arrow strings), polars and duckdb flavors are run over the
 same rows through one adapter each. The cython parser is checked on a parse
 fixture; the qlever C++ ingest in ``test_sparql_qlever_ingest.py``.
 """
+import json
 import math
 import re
 from pathlib import Path
@@ -1028,6 +1029,114 @@ def test_absolute_ids_row_order(flavor):
         triplet_rows(ABSOLUTE)
 
 
+@pytest.mark.parametrize("rows", [[("a", "Type", "Concept", "i1"), ("o", "Type", "Other", "i1")], []],
+                         ids=["every-class-prefixed", "no-rows"])
+def test_absolute_ids_pandas_category_mapped_one_to_one(rows):
+    """A category VALUE whose classes all have an ID prefix maps to a Categorical, which has no min."""
+    frame = triplets_frame(rows)
+    result = iri.absolute_ids(frame.astype("category"), ID_PREFIX_MAP)
+    assert triplet_rows(result) == triplet_rows(iri.absolute_ids(frame.astype(object), ID_PREFIX_MAP))
+    assert (result.dtypes == "category").all()
+
+
+def test_absolute_ids_pandas_non_string_cells_join_as_text():
+    """An int ID column and an int VALUE in an object column take the prefix as their text, and
+    export as the same text would."""
+    frame = triplets_frame([(1, "Type", "Concept", "i1"), (1, "inScheme", 7, "i1"), (1, "prefLabel", 8, "i1")])
+    assert triplet_rows(iri.absolute_ids(frame, ID_PREFIX_MAP)) == sorted(
+        [(EXAMPLE + "1", "Type", "Concept"), (EXAMPLE + "1", "inScheme", EXAMPLE + "7"),
+         (EXAMPLE + "1", "prefLabel", 8)], key=str)
+    assert export_nquads(frame, "pandas") == export_nquads(frame.astype(str), "pandas")
+
+
+def test_absolute_ids_polars_enum_becomes_string():
+    """An Enum cannot hold the new IRIs: a rewritten Enum column is a String; a Categorical keeps its dtype."""
+    polars = pytest.importorskip("polars")
+    data = polars.from_pandas(BARE).with_columns(
+        *(polars.col(name).cast(polars.Enum(sorted(set(BARE[name])))) for name in ("ID", "VALUE")),
+        polars.col("KEY").cast(polars.Categorical))
+    result = iri.absolute_ids(data, ID_PREFIX_MAP)
+    assert triplet_rows(result.to_pandas()) == triplet_rows(ABSOLUTE)
+    assert (result.schema["ID"], result.schema["VALUE"], result.schema["KEY"]) == (
+        polars.String, polars.String, polars.Categorical)
+
+
+def test_absolute_ids_pyarrow_null_columns_unchanged():
+    """A table without a prefixed row (no rows, a null-typed column) is the input itself: a null
+    column cannot take strings back; the export and qlever's ingest run the step on it."""
+    pyarrow = pytest.importorskip("pyarrow")
+    empty = pyarrow.Table.from_pandas(triplets_frame([]), preserve_index=False)
+    nulls = pyarrow.table({"ID": ["x", "x"], "KEY": ["Type", "inScheme"], "VALUE": pyarrow.nulls(2),
+                           "INSTANCE_ID": ["i1", "i1"]})
+    assert pyarrow.types.is_null(empty.schema.field("ID").type)
+    assert iri.absolute_ids(empty, ID_PREFIX_MAP) is empty
+    assert iri.absolute_ids(nulls, ID_PREFIX_MAP) is nulls
+    assert triplets.export.export_to_nquads(empty, rdf_map=ID_PREFIX_MAP, export_to_memory=True).getvalue() == b""
+
+
+@pytest.mark.parametrize("text", ["string", "large_string"])
+def test_absolute_ids_pyarrow_chunks_kept(text):
+    """Chunk by chunk in the column's own string type: chunks are never combined, so a column over
+    2 GiB in several chunks has no 32-bit offset overflow."""
+    pyarrow = pytest.importorskip("pyarrow")
+    schema = pyarrow.schema([(name, getattr(pyarrow, text)()) for name in BARE.columns])
+    chunk = pyarrow.Table.from_pandas(BARE, preserve_index=False).cast(schema)
+    table = pyarrow.concat_tables([chunk, chunk])
+    result = iri.absolute_ids(table, ID_PREFIX_MAP)
+    assert result.schema == schema
+    assert result["ID"].num_chunks == result["VALUE"].num_chunks == 2
+    assert triplet_rows(result.to_pandas()) == triplet_rows(pandas.concat([ABSOLUTE, ABSOLUTE]))
+
+
+def test_absolute_ids_duckdb_keeps_the_table_order():
+    """The relation keeps the table's row order (the join alone does not, on a table of some
+    size); ordered=False drops the sort, for the N-Quads stream."""
+    duckdb = pytest.importorskip("duckdb")
+    rows = 200_000
+    frame = triplets_frame({"ID": [f"id{row % (rows // 2)}" for row in range(rows)], "KEY": ["Type", "inScheme"] * (rows // 2),
+                            "VALUE": ["Concept", "S"] * (rows // 2), "INSTANCE_ID": [f"i{row}" for row in range(rows)]})
+    connection = duckdb.connect(config={"threads": 4})
+    connection.register("rows", frame)
+    connection.execute("CREATE TABLE triplets AS SELECT * FROM rows")
+    assert iri.absolute_ids(connection, ID_PREFIX_MAP).df()["INSTANCE_ID"].tolist() == frame["INSTANCE_ID"].tolist()
+    assert "ORDER" not in connection.execute(
+        "EXPLAIN " + iri.absolute_ids(connection, ID_PREFIX_MAP, ordered=False).sql_query()).fetchall()[0][1].upper()
+
+
+@pytest.mark.parametrize("dtype", ["pandas-object", "pandas-arrow", "pandas-category"])
+def test_absolute_ids_pandas_repeated_index(dtype):
+    """Rows are rewritten by position: an index that repeats labels (a concat) changes nothing."""
+    result = iri.absolute_ids(as_flavor(pandas.concat([BARE, BARE]), dtype), ID_PREFIX_MAP)
+    assert triplet_rows(result) == triplet_rows(pandas.concat([ABSOLUTE, ABSOLUTE]))
+    assert result.index.tolist() == [*BARE.index, *BARE.index]
+
+
+@pytest.mark.parametrize("positional", [False, True], ids=["keyword", "positional"])
+def test_duckdb_stream_export_reads_a_path_rdf_map_once(positional, tmp_path, monkeypatch):
+    """The DuckDB N-Quads stream reads an rdf_map path once, for the step and the export alike."""
+    pytest.importorskip("polars")
+    path = tmp_path / "rdf_map.json"
+    path.write_text(json.dumps(ID_PREFIX_MAP))
+    connection = as_flavor(BARE, "duckdb")
+    loads = []
+    monkeypatch.setattr(json, "load", lambda file, load=json.load: loads.append(file.name) or load(file))
+    arguments = ((None, str(path), "polars", True), {}) if positional else (
+        (), {"rdf_map": str(path), "engine": "polars", "export_to_memory": True})
+    written = connection.triplets.export_to_nquads(*arguments[0], **arguments[1]).getvalue().decode()
+    assert sorted(written.splitlines()) == export_nquads(BARE, "duckdb-stream")
+    assert loads == [str(path)]
+
+
+def test_class_and_value_prefixes_first_entry_of_a_name():
+    """The first section's entry of a name decides, as the profile merge of a validation scope
+    takes it: a later section's prefix is not borrowed."""
+    rdf_map = {"P2": {"Concept": {"type": "Class", "namespace": SKOS},
+                      "inScheme": {"type": "Association", "namespace": SKOS}},
+               "P1": ID_PREFIX_MAP}
+    assert iri.class_id_prefixes(rdf_map) == {"ConceptScheme": EXAMPLE, "Other": OTHER}
+    assert "inScheme" not in iri.value_prefixes(rdf_map) and iri.value_prefixes(rdf_map)["other"] == OTHER
+
+
 NQUADS_INPUTS = ["pandas", "polars", "polars-lazy", "pyarrow", "duckdb-stream", "duckdb-pandas"]
 
 
@@ -1272,6 +1381,50 @@ def test_enrich_schema_findings_read_the_table_as_it_is():
     assert set(zip(enriched["ID"], enriched["OBJECT_TYPE"])) >= {("a b", "Concept"), ("", "Concept")}
 
 
+
+def test_enrich_steps_with_the_run_profiles():
+    """enrich (and to_sarif with data=, which passes no rdf_map_scope) steps the data with the
+    profiles the run merged — its rdf_map_scope, else the run's own — so a finding finds its object."""
+    rdflib = pytest.importorskip("rdflib")
+    concept = {"type": "Class", "namespace": SKOS, "attrib": {"attribute": ABOUT}}
+    rdf_map = {"EQ": {"Concept": {**concept, "attrib": {**concept["attrib"], "value_prefix": EXAMPLE}},
+                      "prefLabel": ID_PREFIX_MAP["prefLabel"]},
+               "SK": {"Concept": {**concept, "attrib": {**concept["attrib"], "value_prefix": OTHER}},
+                      "prefLabel": ID_PREFIX_MAP["prefLabel"]},
+               "NO": {"Concept": concept, "prefLabel": ID_PREFIX_MAP["prefLabel"]}}
+    frame = triplets_frame([("b1", "Type", "Concept", "i1")])
+    shapes = rdflib.Graph().parse(data=f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .
+        <http://shapes.example/Label> a sh:NodeShape ; sh:targetClass skos:Concept ;
+            sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ] .""", format="turtle")
+    for scope, expected in (("SK", OTHER + "b1"), (["NO", "EQ"], "b1"), ("*", EXAMPLE + "b1")):
+        violations = triplets.validation.shacl.validate(frame, shapes, rdf_map=rdf_map, rdf_map_scope=scope,
+                                                        engine="pandas")
+        assert violations["ID"].tolist() == [expected]
+        for given in (scope, None):
+            enriched = triplets.validation.context.enrich(violations, frame, rdf_map=rdf_map, rdf_map_scope=given)
+            assert enriched[["OBJECT_TYPE", "INSTANCE_ID"]].values.tolist() == [["Concept", "i1"]]
+
+
+def test_enrich_duckdb_first_instance_as_pandas():
+    """A DuckDB connection attributes a finding to the first instance in the table's order, as
+    pandas does: the step keeps the row order."""
+    duckdb = pytest.importorskip("duckdb")
+    rdflib = pytest.importorskip("rdflib")
+    ids = 70_000
+    frame = pandas.concat([triplets_frame({"ID": [f"id{row}" for row in range(ids)], "KEY": "Type", "VALUE": "Concept",
+                                           "INSTANCE_ID": instance}) for instance in ("i1", "i2", "i3")])
+    frame = frame.sample(frac=1, random_state=1).reset_index(drop=True)
+    shapes = rdflib.Graph().parse(data=f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix skos: <{SKOS}> .
+        <http://shapes.example/Label> a sh:NodeShape ; sh:targetClass skos:Concept ;
+            sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ] .""", format="turtle")
+    violations = triplets.validation.shacl.validate(frame, shapes, rdf_map=ID_PREFIX_MAP, engine="pandas")
+    connection = duckdb.connect(config={"threads": 4})
+    connection.register("rows", frame)
+    connection.execute("CREATE TABLE triplets AS SELECT * FROM rows")
+    enriched = [triplets.validation.context.enrich(violations, data, rdf_map=ID_PREFIX_MAP)["INSTANCE_ID"].tolist()
+                for data in (frame, connection)]
+    assert enriched[0] == enriched[1]
+    assert len(set(enriched[0])) == 3
 
 # ── RDF/XML reference resolution (local_resources=False) ─────────────────────
 

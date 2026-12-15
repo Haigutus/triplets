@@ -524,9 +524,11 @@ RESOURCE = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource"
       "attrib": {"attribute": RESOURCE, "value_prefix": ""}}, "Breaker"),                # a schema name
     ({"type": "Enumeration", "namespace": "http://example.org/ns#",
       "attrib": {"attribute": RESOURCE, "value_prefix": "http://enum.example/"}}, "open"),  # its own value namespace
+    ({"type": "Enumeration", "namespace": "http://example.org/ns#",
+      "attrib": {"attribute": RESOURCE, "value_prefix": "http://enum.example/k#"}}, "x/y"),  # the rest of the IRI, "/" too
     ({"type": "Association", "namespace": "http://example.org/ns#",
       "attrib": {"attribute": RESOURCE, "value_prefix": "http://example.org/"}}, "s1"),    # a reference namespace
-], ids=["names", "enum-prefix", "reference-prefix"])
+], ids=["names", "enum-prefix", "enum-prefix-slash", "reference-prefix"])
 def test_report_value_in_key_value_prefix_as_nquads(entry, value):
     """sh:value of a KEY with a value_prefix is the IRI export_to_nquads writes; a name reads
     back as the VALUE, a prefixed reference IRI stays whole (as read_nquads keeps it)."""
