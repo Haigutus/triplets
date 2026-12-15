@@ -125,6 +125,11 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
                      export_undefined=True, undefined_namespace=TRIPLETS_NS):
     """Export triplet DataFrame to N-Quads file.
 
+    A table runs :func:`~triplets.iri.absolute_ids` first: an ID of a class with an ID
+    prefix and a reference of a KEY with an absolute ``value_prefix`` are written as the
+    IRIs CIM XML writes. A ``pyarrow.RecordBatchReader`` is written as it is — the
+    ``Type`` row of an ID may sit in another batch.
+
     Parameters
     ----------
     path : str or Path, optional
@@ -147,11 +152,6 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
     undefined_namespace : str, default "http://triplets#"
         Namespace those names are written in. ``sparql.query`` / ``validate``
         load with CIM100 here so schema-less data answers ``cim:`` queries.
-
-    A table runs :func:`~triplets.iri.absolute_ids` first: an ID of a class with an ID
-    prefix and a reference of a KEY with an absolute ``value_prefix`` are written as the
-    IRIs CIM XML writes. A ``pyarrow.RecordBatchReader`` is written as it is — the
-    ``Type`` row of an ID may sit in another batch.
     """
     _check_columns(data)
     if not export_to_memory:
