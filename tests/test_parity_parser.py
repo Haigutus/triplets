@@ -137,6 +137,8 @@ TEXT_CASES = {
                           'text</cim:Terminal.ConductingEquipment></cim:Terminal>',
     "empty_elements": '<cim:Breaker rdf:ID="_e"><cim:IdentifiedObject.name/>'
                       '<cim:IdentifiedObject.description></cim:IdentifiedObject.description></cim:Breaker>',
+    "crlf_text": '<cim:Breaker rdf:ID="_r">\r\n  <cim:IdentifiedObject.name>\r\n      </cim:IdentifiedObject.name>\r\n'
+                 '  <cim:IdentifiedObject.description>a\r\nb\rc</cim:IdentifiedObject.description>\r\n</cim:Breaker>',
 }
 
 
@@ -161,6 +163,12 @@ def test_element_text_parity(case, engine, return_type):
         assert ref[1:] == [("t2", "Terminal.ConductingEquipment", "b1")]
     if case == "empty_elements":
         assert ref[1:] == [("e", "IdentifiedObject.name", ""), ("e", "IdentifiedObject.description", "")]
+    if case == "whitespace_node":                     # no child element: only the Type row
+        assert ref == [("x", "Type", "Breaker")]
+    if case == "whitespace_between_children":
+        assert ref[1:] == [("c", "IdentifiedObject.name", "n"), ("c", "Switch.open", "false")]
+    if case == "crlf_text":                           # XML end-of-line handling: CRLF / CR → LF
+        assert ref[1:] == [("r", "IdentifiedObject.name", "\n      "), ("r", "IdentifiedObject.description", "a\nb\nc")]
 
 
 # ── string_type: every layout carries the same content, in the right schema ───
