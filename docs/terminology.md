@@ -31,8 +31,9 @@ The same row as the N-Quad `export_to_nquads` writes with a CGMES 3 schema:
 
 The table holds *local* forms: a bare ID, a KEY local name, a VALUE local name. RDF
 serializations (N-Quads, SPARQL stores, SHACL reports) hold *absolute* IRIs. The export
-makes a bare ID an ID IRI (ID prefix + ID) and a KEY its predicate IRI (namespace + local
-name); the readers do the reverse. `triplets.iri` defines both directions once, one function
+makes a bare ID an ID IRI (`urn:uuid:` + ID) and a KEY its predicate IRI (namespace + local
+name); the readers do the reverse. An ID or VALUE that is an absolute IRI in the table stays
+whole both ways. `triplets.iri` defines both directions once, one function
 per column: see the function table in [development.md](development.md#iri-contract-tripletsiri).
 
 ## Type, classes and VALUE kinds
@@ -61,12 +62,13 @@ Three prefixes build IRIs. Each belongs to a different thing:
 | `value_prefix` | the VALUEs of a KEY | `attrib.value_prefix` of an Association or Enumeration entry (`triplets.iri.value_prefixes`) | none: the VALUE kind decides |
 | ID prefix | the IDs of a class | an absolute `attrib.value_prefix` of a Class entry (`triplets.iri.class_id_prefixes`) | `urn:uuid:` |
 
-An ID takes the ID prefix of its class, else `urn:uuid:`; of several classes its `Type` rows
-name, the smallest ID prefix in text order. A reference VALUE takes the first of these that
-applies:
-
-1. the KEY's own absolute `value_prefix`;
-2. `urn:uuid:`.
+An ID prefix and an absolute `value_prefix` stay in the table: a parsed file holds
+`http://example.org/Scheme`, not `Scheme`. `triplets.iri.absolute_ids(data, rdf_map)` gives a
+table with bare IDs the same IRIs: an ID of a class with an ID prefix becomes ID prefix + ID
+(of several such classes its `Type` rows name, the smallest prefix in text order), a reference
+VALUE under a KEY with an absolute `value_prefix` becomes `value_prefix` + VALUE. The N-Quads
+export, `shacl.validate` and `sparql.query` run it, and their results hold those IRIs;
+`enrich` runs it for `shacl.validate` findings. Any other bare ID or reference is `urn:uuid:` + text in N-Quads.
 
 `triplets.iri.ID_PREFIXES` is a different thing: the CIM XML ID forms (`urn:uuid:`, `#_`, `#`,
 `_`) that `local_id` strips when it reads an IRI.

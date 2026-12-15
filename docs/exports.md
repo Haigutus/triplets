@@ -79,44 +79,32 @@ reference key makes its VALUE a schema name, as on an enumeration.
 
 **ID prefix.** An absolute `value_prefix` on a class entry
 (`"attrib": {"attribute": "{…rdf…}about", "value_prefix": "http://example.org/"}`) is the
-class's ID prefix ([terminology.md](terminology.md#prefixes)). N-Quads, the SPARQL engines
-(the qlever Arrow ingest too) and the `sh:sparql` focus bindings then write the IRIs CIM XML
-writes:
+class's ID prefix ([terminology.md](terminology.md#prefixes)). CIM XML writes ID prefix + ID
+as `rdf:about`, and its parsers keep that IRI whole as the ID. `export_to_nquads` writes the
+same IRI: a table runs `triplets.iri.absolute_ids(data, rdf_map)` first, where
 
-- A bare ID of the class is ID prefix + ID; an absolute ID is written as it is.
-- An ID whose `Type` rows name classes with different ID prefixes takes the smallest of those
-  prefixes in text order, in every instance and whatever the row order; without such a row it
-  is `urn:uuid:<ID>`. CIM XML writes `rdf:about` per element, so an ID typed by two prefixed
-  classes in two instances has a different `rdf:about` in each file but one N-Quads IRI.
-- A reference VALUE takes its KEY's own absolute `value_prefix`, else `urn:uuid:` — the IRI
-  CIM XML's `#_` and `urn:uuid:` reference forms stand for.
-- **Limit:** a reference is a node apart from the ID it names for pyshacl and SPARQL when it is
-  written as `urn:uuid:<ID>`, or under a KEY whose own `value_prefix` differs, to an ID that has
-  an ID prefix, or under a KEY with an absolute `value_prefix` to an ID without that ID prefix.
-  The pandas, polars and duckdb engines and the readers still join or read it as the ID. A
-  schema that wants the join in RDF declares one prefix as both the class's ID prefix and the
-  Association's `value_prefix`.
-- The readers map exactly the IRIs the export prefixed back to the bare IDs and VALUEs, with
-  maps built from the data: pyshacl reports, `sh:sparql` results and targets, SPARQL
-  CONSTRUCT / DESCRIBE results, and a shape's `sh:targetNode`, `sh:in` and `sh:hasValue` IRIs
-  on the pandas, polars and duckdb engines.
-- Read as IDs are a focus node, a SPARQL target, a CONSTRUCT / DESCRIBE subject, an inverse
-  path's value, a `sh:sparql` value, `sh:targetNode`, and an `sh:in` / `sh:hasValue` member on
-  the focus node or on an inverse path: an ID IRI is its ID, `urn:uuid:<ID>` is the ID
-  (`local_id`), any other IRI stays whole. A VALUE reads an IRI in its own KEY's `value_prefix`
-  only; under another KEY that IRI stays whole.
-- An ID the data holds both bare (`Scheme`) and absolute (`http://example.org/Scheme`) is one
-  IRI for pyshacl and SPARQL, read back as the bare ID, but two IDs for the pandas, polars and
-  duckdb engines. An ID the data holds as `urn:uuid:X`, of a class with an ID prefix, reads back
-  as `X` and re-exports as ID prefix + `X`: ambiguous data, not round-tripped. Distinct IDs that
-  concatenate to one IRI (`a/b` under `http://example.org/`, `b` under `http://example.org/a/`)
-  read back as the smallest ID in text order; a reference VALUE that spells an ID's IRI reads
-  back as itself under its KEY.
-- `read_nquads` reads without a schema and keeps such an IRI whole, as the CIM XML parsers
-  keep `rdf:about="http://example.org/…"`.
-- A streamed export needs each row's ID prefix: the DuckDB connection export joins it in its
-  query; a plain `RecordBatchReader` carries it in an `ID_PREFIX` column, else the export raises
-  `ValueError` before it opens `path`.
+- a bare ID whose `Type` rows name a class with an ID prefix becomes ID prefix + ID in all its
+  rows (of several such classes, the smallest prefix in text order, whatever the row order);
+- a bare reference VALUE under a KEY with an absolute `value_prefix` becomes
+  `value_prefix` + VALUE.
+
+A bare table and the same table after `absolute_ids` export the same N-Quads, and a bare table
+exported to CIM XML and parsed back equals `absolute_ids` of it (each ID typed in its own
+instance, by at most one class with an ID prefix: CIM XML writes `rdf:about` per element).
+`shacl.validate` (every engine, before `data_scope`) and `sparql.query` (rdflib, oxigraph,
+qlever) run the same step, so their results hold the full IRIs, not the bare IDs; `enrich`
+(and `to_sarif` with `data=`) runs it to match `shacl.validate` findings when given `rdf_map`. To compare them with a table built by hand, run
+`absolute_ids` on that table. No bundled schema has such a prefix: there the step returns the
+table unread.
+
+Limits:
+
+- A reference under a KEY without that `value_prefix` stays `urn:uuid:<VALUE>`, as CIM XML
+  writes it: for pyshacl and SPARQL it is another node than the prefixed ID it names.
+- An ID whose `Type` row is not in the table passed stays bare (`urn:uuid:<ID>`): run the
+  step, or pass the table, before any instance filter.
+- A plain `pyarrow.RecordBatchReader` is written as given: an ID's `Type` row may sit in
+  another batch. The DuckDB connection export runs the step in its query.
 
 The ID forms (`urn:uuid:`, `#_`, `_`) belong to CIM XML only: N-Quads writes every other ID and
 reference as `urn:uuid:<ID>` in either 552 edition.

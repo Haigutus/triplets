@@ -50,9 +50,8 @@ reference and named graph as an absolute `urn:uuid:` IRI from the bare ID
 `.nq` output — both valid input for any SPARQL engine. Only an absolute
 `value_prefix` (`http://…`), which no bundle has, replaces `urn:uuid:`: on a class
 `attrib` it is the ID prefix of every ID of the class, as CIM XML writes `rdf:about`; on a
-reference key it prefixes its values, as
-CIM XML writes them ([exports.md](exports.md#cim-xml-engines),
-[terminology.md](terminology.md#prefixes)). The
+reference key it prefixes its values, as CIM XML writes them
+([exports.md](exports.md#cim-xml-engines), [terminology.md](terminology.md#prefixes)). The
 `#uuid` fragment-reference pitfall that makes ED1 unsafe to load into a
 triplestore is specific to RDF/XML (`rdf:resource="#uuid"` resolves against
 the document `xml:base`, often the filename); it does not arise here because
