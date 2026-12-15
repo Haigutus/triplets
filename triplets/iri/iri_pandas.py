@@ -153,3 +153,41 @@ def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None
         payload = payload.mask(prefixed, encoded.where(is_iri(value), prefix.astype(value.dtype) + encoded))
     kind = numpy.where(references | names | prefixed, "iri", LITERAL)
     return pandas.Series(kind, index=key.index, dtype=value.dtype), payload
+
+
+def absolute_ids(data, class_id_prefixes, reference_value_prefixes):
+    """:func:`triplets.iri.absolute_ids` of a frame, with its flat maps; *data* itself when no
+    row changes."""
+    ids, keys, values = data["ID"], data["KEY"], data["VALUE"]
+    typed = (_eq(keys, TYPE_KEY) & ids.notna()).to_numpy()   # a null ID has no prefix ("map" matches NaN)
+    # object first: a category mapped one to one stays a Categorical, which has no min
+    smallest = values[typed].astype(object).map(class_id_prefixes).groupby(ids[typed].to_numpy()).min().dropna()
+    prefixed_ids = _prefixed(ids, ids.map(smallest))
+    prefixed_values = _prefixed(values, keys.map(reference_value_prefixes))
+    if prefixed_ids is ids and prefixed_values is values:
+        return data
+    return data.assign(ID=prefixed_ids, VALUE=prefixed_values)
+
+
+def _prefixed(series, prefix):
+    """*series* with *prefix* + text where both are set and the text is not an absolute IRI,
+    in its own dtype; *series* itself when no row changes. The join runs in the column's
+    string dtype (an arrow string join, not a Python loop); a non-string cell or column (an
+    int) joins as its text, as the export writes it."""
+    rows = (prefix.notna() & series.notna()).to_numpy(copy=True)
+    if not rows.any():
+        return series
+    categorical = isinstance(series.dtype, pandas.CategoricalDtype)   # its categories lack the IRIs
+    texts = series[rows]
+    if texts.dtype == object or not pandas.api.types.is_string_dtype(texts.dtype):
+        texts = texts.astype(str)
+    bare = ~is_iri(texts).to_numpy()
+    if not bare.any():
+        return series
+    texts = texts[bare]
+    rows[rows] = bare
+    joined = (prefix[rows].astype(texts.dtype) + texts).set_axis(numpy.flatnonzero(rows))
+    # by position: the index may repeat labels
+    result = (series.astype(object) if categorical else series).set_axis(range(len(series)))
+    result = result.mask(rows, joined).set_axis(series.index)
+    return result.astype("category") if categorical else result

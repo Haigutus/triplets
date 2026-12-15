@@ -18,7 +18,8 @@ import pandas
 from .locations import check_source_root, locate_missing, relative_sources
 from ..iri import (DCTERMS_NS, PROV_NS, RDFS_NS, RDF_TYPE, SCHEMA_ORG_NS, SH_NS, TRIPLETS_NS, TYPE_KEY,
                    XSD_NS, CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, absolute_key, absolute_name, absolute_value, decode_iri,
-                   is_iri, load_rdf_map, local_id, local_key, local_value, name_kind, namespaces, split_iri, value_types)
+                   is_iri, load_rdf_map, local_id, local_key, local_value, name_kind, namespaces, split_iri, value_kind,
+                   value_prefixes, value_types)
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +139,7 @@ def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefine
     from .shacl_ir import _resolve_path
 
     sh = rdflib.Namespace(SH_NS)
-    names = (namespaces(rdf_map), value_types(rdf_map), undefined_namespace) if rdf_map else None
+    names = (namespaces(rdf_map), value_types(rdf_map), value_prefixes(rdf_map), undefined_namespace) if rdf_map else None
     details = set(report_graph.objects(None, sh.detail))
     # collect into per-column lists, build the DataFrame once (no per-row concat)
     columns = {name: [] for name in [*VIOLATION_COLUMNS, "VALUE_KIND", "ID_KIND"]}
@@ -206,10 +207,12 @@ def _constraint_message(messages):
 def _term_value(term, key=None, names=None):
     """sh:value → triplet VALUE: literals verbatim, IRIs decoded. Without *names*
     ``local_value`` guesses (a class on a type path). With the schema's
-    *names* (namespaces, value types, undefined namespace) the inverse of the
-    writer: the local name when the IRI is the one the name stands for under
-    *key* (a class, an enumeration value) or a declared schema name (the class a
-    ``( association rdf:type )`` path reports), else ``local_id``."""
+    *names* (namespaces, value types, value prefixes, undefined namespace) the inverse
+    of the writer: the local name when the IRI is the one the name stands for under
+    *key* (a class, an enumeration value — in the KEY's own ``value_prefix`` namespace
+    when it has one — a schema name of an Association with ``value_prefix`` ``""``) or a
+    declared schema name (the class a ``( association rdf:type )`` path reports), else
+    ``local_id``."""
     if term is None:
         return None
     if type(term).__name__ == "Literal":
@@ -217,9 +220,14 @@ def _term_value(term, key=None, names=None):
     iri = decode_iri(term)
     if names is None:
         return local_value(iri, CLASS if key == TYPE_KEY else None)
-    schema_namespaces, schema_value_types, undefined_namespace = names
+    schema_namespaces, schema_value_types, schema_value_prefixes, undefined_namespace = names
     name = split_iri(iri)[1]
-    named = key == TYPE_KEY or schema_value_types.get(key) == ENUM or name in schema_namespaces
+    prefix = schema_value_prefixes.get(key)
+    enum = value_kind(schema_value_types.get(key), prefix) == ENUM
+    if enum and prefix:              # the enumeration's own value namespace: the rest is the name, "/" too
+        own = iri[len(prefix):] if iri.startswith(prefix) else None
+        return own if own is not None and absolute_name(own, undefined_namespace=prefix) == str(term) else local_id(iri)
+    named = key == TYPE_KEY or enum or name in schema_namespaces
     return name if named and absolute_name(name, schema_namespaces, undefined_namespace) == str(term) else local_id(iri)
 
 
@@ -269,8 +277,9 @@ def violations_to_report_graph(violations, report_source=None, report_references
     default — for a class the schema lacks and for every class without ``rdf_map``,
     whatever the data's CIM version), a plain literal with the VALUE text
     for an Attribute and for a KEY the schema does not define — the same terms
-    ``export_to_nquads`` writes for the row: a reference VALUE is
-    :func:`~triplets.iri.absolute_id` of its text (``urn:uuid:…``, an absolute
+    ``export_to_nquads`` writes for the row: a VALUE of a KEY with a ``value_prefix``
+    (:func:`~triplets.iri.value_prefixes`) is in that namespace, any other reference VALUE
+    is :func:`~triplets.iri.absolute_id` of its text (``urn:uuid:…``, an absolute
     IRI whole), whatever the text reads like. The shape's path decides first: the
     VALUE of a ``( association rdf:type )`` path is the object's class, written as
     the class IRI, and the VALUE of an inverse path is a node (the subject),
@@ -311,6 +320,7 @@ def violations_to_report_graph(violations, report_source=None, report_references
 
     schema_namespaces = namespaces(rdf_map)
     schema_value_types = value_types(rdf_map)
+    schema_value_prefixes = value_prefixes(rdf_map)
     expand = lambda value: _expand(value, schema_namespaces, undefined_namespace)  # noqa: E731
 
     paths = {}   # SOURCE_SHAPE → (its sh:path node, (KEY, inverse, via_type)) in the embedded definitions
@@ -332,7 +342,7 @@ def violations_to_report_graph(violations, report_source=None, report_references
         own = path is not None and key in (None, local_key(row.KEY))
         return (path, inverse, via_type) if own else (None, False, False)
 
-    def value_kind(row):
+    def row_kind(row):
         """What the shape's own path (``own_path``) and the schema entry of the KEY give
         (``literal`` for a KEY the schema lacks)."""
         key = local_key(row.KEY)                      # a KEY given as an IRI has the entry of its name
@@ -343,9 +353,17 @@ def violations_to_report_graph(violations, report_source=None, report_references
             return CLASS
         return schema_value_types.get(key, LITERAL)
 
-    def term(value, kind):
-        form, iri = absolute_value(None, str(value), schema_namespaces, schema_value_types,
-                                   undefined_namespace=undefined_namespace, kind=kind)
+    def value_key(row):
+        """The KEY whose ``value_prefix`` spells the VALUE: None for an inverse path's VALUE (an
+        ID), the class of a ``( association rdf:type )`` path and a ``sh:sparql`` term."""
+        _, inverse, via_type = own_path(row)
+        none = inverse or via_type or kind(row, "VALUE_KIND") or pandas.isna(row.KEY)
+        return None if none else local_key(row.KEY)
+
+    def term(value, kind, key=None):
+        form, iri = absolute_value(key, str(value), schema_namespaces, schema_value_types,
+                                   undefined_namespace=undefined_namespace, kind=kind,
+                                   value_prefixes=schema_value_prefixes)
         return rdflib.URIRef(iri) if form == "iri" else rdflib.Literal(value)
 
     sh = rdflib.Namespace(SH_NS)
@@ -388,7 +406,7 @@ def violations_to_report_graph(violations, report_source=None, report_references
             path = own_path(row)[0]                   # else sh:closed: the predicate found
             graph.add((result, sh.resultPath, path if path is not None else rdflib.URIRef(expand(row.KEY))))
         if pandas.notna(row.VALUE):
-            graph.add((result, sh.value, term(row.VALUE, kind(row, "VALUE_KIND") or value_kind(row))))
+            graph.add((result, sh.value, term(row.VALUE, kind(row, "VALUE_KIND") or row_kind(row), value_key(row))))
         if pandas.notna(row.VIOLATION_TYPE):
             graph.add((result, sh.sourceConstraintComponent, rdflib.URIRef(expand(row.VIOLATION_TYPE))))
         for message in _messages(row, language):

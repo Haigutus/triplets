@@ -22,7 +22,7 @@ import functools
 
 import pandas
 
-from . import tools, export
+from . import iri, tools, export
 from .tools import _engine_functions, pandas_engine
 
 logger = logging.getLogger(__name__)
@@ -160,12 +160,25 @@ if duckdb:
         (~4x cheaper than materialising pandas), whole-table in memory.
         """
         function = getattr(export, name)
+        signature = inspect.signature(function)
         streams = name == "export_to_nquads"
 
         def fn(connection, *args, table=None, schema=None, table_name=None, **kwargs):
-            if streams and export._NQUADS.get(kwargs.get("engine", "auto"))[0] == "polars":
+            bound = signature.bind(None, *args, **kwargs)
+            arguments = bound.arguments
+            if streams and export._NQUADS.get(arguments.get("engine", "auto"))[0] == "polars":
+                if arguments.get("rdf_map") is not None:     # a path read once: the step and the export
+                    arguments["rdf_map"] = iri.load_rdf_map(arguments["rdf_map"])
                 ref = duckdb_engine._resolve_table(connection, table=table, schema=schema,
                                                    table_name=table_name)
+                # a batch may lack the Type row of its IDs: absolute_ids runs in the query; each
+                # line is row-local, so no sort keeps the table's order
+                rdf_map = arguments.get("rdf_map")
+                id_prefixes = iri.class_id_prefixes(rdf_map) if rdf_map is not None else {}
+                reference_prefixes = iri._reference_value_prefixes(rdf_map) if rdf_map is not None else {}
+                if id_prefixes or reference_prefixes:
+                    from .iri import iri_duckdb
+                    ref = f"({iri_duckdb.absolute_ids(ref, id_prefixes, reference_prefixes, ordered=False)})"
                 cursor = connection.cursor()   # streaming pins a connection; isolate it
                 try:
                     # no ORDER BY: every N-Quads line is row-local, so duckdb
@@ -174,7 +187,7 @@ if duckdb:
                     reader = cursor.sql(
                         f"SELECT ID, KEY, VALUE, INSTANCE_ID FROM {ref}"
                     ).to_arrow_reader(_STREAM_BATCH_ROWS)
-                    return function(reader, *args, **kwargs)
+                    return function(reader, *bound.args[1:], **bound.kwargs)
                 finally:
                     cursor.close()
             data = _to_arrow(connection, table=table, schema=schema, table_name=table_name)

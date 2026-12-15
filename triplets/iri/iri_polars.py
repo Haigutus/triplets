@@ -120,3 +120,18 @@ def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None
                .when(typed).then(datatype)
                .otherwise(polars.lit(None, dtype=polars.Utf8)))
     return kind, payload
+
+
+def absolute_ids(data, class_id_prefixes, reference_value_prefixes):
+    """:func:`triplets.iri.absolute_ids` of a DataFrame or LazyFrame (kept lazy), with its flat maps.
+    The smallest ID prefix of an ID is a window over its rows: no join, no added column."""
+    ids, keys, values = (polars.col(name).cast(polars.Utf8) for name in ("ID", "KEY", "VALUE"))
+    id_prefix = polars.when(keys == TYPE_KEY).then(_lookup(values, class_id_prefixes)).min().over("ID")
+    value_prefix = _lookup(keys, reference_value_prefixes)
+    # an Enum cannot hold the new IRIs: its column becomes String
+    dtypes = {name: polars.String if isinstance(dtype, polars.Enum) else dtype
+              for name, dtype in data.collect_schema().items()}
+    return data.with_columns(
+        polars.when(id_prefix.is_null() | is_iri(ids)).then(ids).otherwise(id_prefix + ids).cast(dtypes["ID"]).alias("ID"),
+        polars.when(value_prefix.is_null() | is_iri(values)).then(values).otherwise(value_prefix + values)
+        .cast(dtypes["VALUE"]).alias("VALUE"))

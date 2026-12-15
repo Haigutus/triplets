@@ -22,3 +22,9 @@ triplets.iri.iri\_duckdb
 
 .. automodule:: triplets.iri.iri_duckdb
    :members:
+
+triplets.iri.iri\_arrow
+-----------------------
+
+.. automodule:: triplets.iri.iri_arrow
+   :members:

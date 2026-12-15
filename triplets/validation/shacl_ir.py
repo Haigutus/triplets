@@ -33,8 +33,8 @@ from dataclasses import dataclass, field
 import pandas
 
 from .._caches import register_cache
-from ..iri import (CLASS, ENUM, LITERAL, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value, is_iri, local_id,
-                   local_key, local_value, node_kind, split_iri, value_kind)
+from ..iri import (CLASS, ENUM, LITERAL, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value, decode_iri, is_iri,
+                   local_id, local_key, local_value, node_kind, split_iri, value_kind)
 from .value_space import bound_space, datatype_patterns, pair_params
 
 logger = logging.getLogger(__name__)
@@ -385,9 +385,10 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
     targets = ((SH.targetClass, "Type", lambda node: local_value(node, CLASS)),
                (SH.targetSubjectsOf, "KEY", local_key),
                (SH.targetObjectsOf, "VALUE", local_key),
-               # the ID as the data spells it (urn:uuid: stripped); any other IRI
-               # verbatim — a targetNode need not occur in the data at all
-               (SH.targetNode, "ID", local_id))
+               # the ID as the data spells it (decoded as the report reader decodes a focus
+               # node, urn:uuid: stripped); any other IRI verbatim — a targetNode need not
+               # occur in the data at all
+               (SH.targetNode, "ID", lambda node: local_id(decode_iri(str(node)))))
     rows = []
     for shape in graph.subjects(rdflib.RDF.type, SH.NodeShape):
         for term, target_by, name in targets:

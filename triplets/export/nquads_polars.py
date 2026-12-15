@@ -113,6 +113,9 @@ def write_nquads_batches(reader, handle, rdf_map=None, export_undefined=True, un
     One batch is formatted and written at a time, so memory stays bounded by
     a single batch regardless of the total size — the out-of-core export
     counterpart of ``parse_batches``. The schema metadata is resolved once.
+    The rows are written as given: no :func:`~triplets.iri.absolute_ids` (the ``Type``
+    row naming an ID's class may sit in another batch) — the DuckDB connection export
+    runs it in its query.
     """
     maps, tags = _maps(rdf_map)
     for batch in reader:

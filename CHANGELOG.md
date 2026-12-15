@@ -666,6 +666,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   kept, and missing directories are created, as `export_to_cimxml` does. An instance without
   a `Distribution` label, which both left out, is written under a new UUID, as CIM XML writes
   `<uuid>.xml`.
+- **A bare ID of a class with an absolute `rdf:about` prefix (its ID prefix) gets that prefix
+  in N-Quads, validation and SPARQL, so references to it join**
+  (https://github.com/Haigutus/triplets/issues/253). With a Class `attrib`
+  `"value_prefix": "http://example.org/"`, CIM XML wrote `rdf:about="http://example.org/Scheme"`
+  but N-Quads wrote `<urn:uuid:Scheme>`, while references wrote `<http://example.org/Scheme>`:
+  references dangled and pyshacl reported a false `sh:class`. New
+  `triplets.iri.absolute_ids(data, rdf_map)` gives a table the IRIs a parsed file holds: a bare
+  ID typed by such a class becomes ID prefix + ID (the smallest prefix of several, whatever the
+  row order), a bare reference VALUE under a KEY with an absolute `value_prefix` becomes
+  `value_prefix` + VALUE. `export_to_nquads` (the DuckDB connection stream too),
+  `shacl.validate` and `sparql.query` run it, so their results hold the full IRIs (`enrich`
+  too, for `shacl.validate` findings); a
+  plain `RecordBatchReader` is written as given. The qlever index cache key changed. New flat
+  map `triplets.iri.class_id_prefixes`; it and `value_prefixes` read the first entry of a name
+  in a schema of several profiles, as the profile merge of a validation scope does (a later
+  profile's prefix is not borrowed). No bundled schema has such a prefix: there nothing
+  changes. Also: `sh:targetNode` is percent-decoded before it is read as an ID, and
+  `to_shacl_report` writes a VALUE of a KEY with a `value_prefix` in that namespace as the
+  export does (an NC `PropertyReference` as its schema name IRI, was `urn:uuid:`) and reads it
+  back as the VALUE.
 - **Value constraints on a node shape (`sh:in`, `sh:class`, `sh:datatype`, …) judge its focus
   nodes on the pandas, polars and duckdb engines**, as pyshacl does: they were skipped, so
   `sh:targetObjectsOf cim:Switch.kind ; sh:in ( … )` reported nothing. The blank-node

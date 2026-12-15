@@ -3,8 +3,10 @@ the presentation and metadata passes every entry point (``shacl.validate``,
 ``schema.validate_structure``, ``schema.validate_associations``) runs."""
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
+import uuid
 from datetime import datetime, timezone
 from typing import Any
 
@@ -13,7 +15,7 @@ import pandas
 from .._engine_detect import flavor
 from .._keywords import forwards
 from .._registry import EngineRegistry
-from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_value, is_iri, local_value, split_iri
+from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_iri, local_value, split_iri
 from .shacl_ir import MESSAGE_VARIABLE, _is_iri, _mark_switched_off, _term, is_literal
 from .schema_ir import PRESENTED as _PRESENTED, schema_name
 from .shacl_report import VIOLATION_COLUMNS, has_violation
@@ -77,9 +79,10 @@ def _run(data, compiled, engine_name, engine_mod, rdf_map, data_scope, lexical=T
                                      abort_on_first=abort_on_first, **kwargs)
     if lexical and engine_name not in _LEXICAL_BUILTIN and not (abort_on_first and has_violation(violations)):
         from . import shacl_pandas
+        tables = {name: kwargs[name] for name in ("table", "schema", "table_name") if name in kwargs}
         supplement = shacl_pandas.validate(data, compiled, rdf_map=rdf_map, data_scope=data_scope,
                                            components=("sh:datatype",), undefined_namespace=undefined_namespace,
-                                           ancestors=ancestors)
+                                           ancestors=ancestors, **tables)
         violations = pandas.concat([violations, supplement], ignore_index=True)
     # a value node without a path that is the focus node is held in ID alone, as the
     # report reader takes pyshacl's echo of it (shacl_report); a sh:sparql literal or name
@@ -172,6 +175,25 @@ def _present(violations, ir, language):
         violations["VIOLATION_TYPE"] = (violations["VIOLATION_TYPE"].map(_PRESENTED)
                                         .fillna(violations["VIOLATION_TYPE"]))
     return violations
+
+
+@contextlib.contextmanager
+def _absolute_ids(data, rdf_map, table=None, schema=None, table_name=None, **_other):
+    """(*data* after :func:`~triplets.iri.absolute_ids`, the table keywords that read it) for one
+    run — the validated IDs are the IRIs the N-Quads export writes, as in a parsed file. A DuckDB
+    connection reads the step through a temporary view of the session (nothing is written to
+    its database), dropped on exit; the keywords name the view. Without a step: *data* and no
+    keywords."""
+    stepped = absolute_ids(data, rdf_map, table=table, schema=schema, table_name=table_name)
+    if stepped is data or flavor(data) != "duckdb":
+        yield stepped, {}
+        return
+    view = f"triplets_absolute_ids_{uuid.uuid4().hex}"
+    data.execute(f'CREATE TEMP VIEW "{view}" AS {stepped.sql_query()}')
+    try:
+        yield data, {"table": view, "schema": "temp"}
+    finally:
+        data.execute(f'DROP VIEW IF EXISTS temp."{view}"')
 
 
 def _table_ref(data, table=None, schema=None, table_name=None, **_other):

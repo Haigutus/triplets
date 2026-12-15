@@ -1029,7 +1029,9 @@ violations.validation.report.to_shacl_report(path="report.xml")  # RDF/XML via .
 # or an enumeration KEY as an IRI (a plain literal without it), the terms
 # export_to_nquads writes; report_to_violations(graph, rdf_map=rdf_map) reads
 # them back as the VALUEs they were (without rdf_map it guesses: an http IRI
-# with a "#" loses its namespace)
+# with a "#" loses its namespace). With an ID prefix in the schema
+# (terminology.md#prefixes) the findings hold the IDs as full IRIs, as validate
+# read them after triplets.iri.absolute_ids, and round-trip as such
 violations.validation.report.to_shacl_report(path="report.ttl", rdf_map=rdf_map)
 
 # tabular exports with the same metadata: CSV writes a report_meta.csv

@@ -25,17 +25,20 @@ working on imported data; where local names collide (``type`` is both
 
 Local rules are schema-free (a parse has no schema). Absolute rules take the
 flat maps built from the export schema — :func:`namespaces`, :func:`value_types`,
-:func:`value_prefixes`, :func:`datatypes`, :func:`languages`, :func:`prefixes`, one dict each,
-only the ones a call site needs. The schema entry type decides the serialisation form (Attribute → literal,
+:func:`value_prefixes`, :func:`class_id_prefixes`, :func:`datatypes`, :func:`languages`,
+:func:`prefixes`, one dict each, only the ones a call site needs. The schema entry type decides the serialisation form (Attribute → literal,
 Association → reference, Enumeration → enum IRI); ``xsd:type`` only annotates literals —
 any prefixed name or IRI, expanded by the schema's ``ProfileNamespaceMap`` — and
 ``language`` tags them instead (a tagged literal has no datatype annotation). A name
 the schema does not declare — every name without a schema — takes
 ``undefined_namespace`` (``http://triplets#`` unless the caller says otherwise).
 
+:doc:`/guides/terminology` maps these words (ID, KEY, VALUE, ID prefix, ``value_prefix``) to the
+RDF and SHACL ones.
+
 Flavors: :mod:`triplets.iri.iri_pandas`, :mod:`triplets.iri.iri_polars` and
 :mod:`triplets.iri.iri_duckdb` implement the same names over Series / Expr /
-SQL text. The cython parser and the qlever C++ ingest mirror the same rules
+SQL text (:func:`absolute_ids` also over a pyarrow Table, :mod:`triplets.iri.iri_arrow`). The cython parser and the qlever C++ ingest mirror the same rules
 natively. All of them are held to one case
 table in ``tests/test_iri.py`` — the scalar functions here are the readable
 definition, the table is the contract.
@@ -43,6 +46,7 @@ definition, the table is the contract.
 This module imports only the standard library: the parser imports it on
 every file.
 """
+import importlib
 import json
 import re
 from urllib.parse import urljoin
@@ -375,12 +379,34 @@ def value_prefixes(rdf_map):
     value), or ``""`` on an Association (the value is a schema name, resolved like an
     enumeration value). Left out: the CIM XML ID forms (``urn:uuid:``, ``#_``, ``_``) — a
     reference is :func:`absolute_id` in every serialization — and an Enumeration's ``""``,
-    which is the enumeration rule already; an entry without ``value_prefix`` as well."""
-    return {name: prefix for name, entry in rdf_map_entries(rdf_map)
+    which is the enumeration rule already; an entry without ``value_prefix`` as well. Read from
+    the first entry of each name, as the profile merge of a validation scope takes it."""
+    return {name: prefix for name, entry in dict(rdf_map_entries(rdf_map)).items()
             if (kind := entry.get("type")) in ("Association", "Enumeration")
             and isinstance(attrib := entry.get("attrib"), dict)
             and (prefix := attrib.get("value_prefix")) is not None
             and ((is_iri(prefix) and prefix != UUID_PREFIX) or (prefix == "" and kind == "Association"))}
+
+
+def class_id_prefixes(rdf_map):
+    """Class → the ID prefix of its IDs: the keys are the ``Class`` entries whose
+    ``attrib.value_prefix`` (of their ``rdf:about`` IRIs) is an absolute namespace
+    (``http://example.org/``). An ID of the class is the IRI prefix + ID, in CIM XML and
+    N-Quads alike. Left out: the CIM XML ID forms (``urn:uuid:``, ``#_``, ``_``) — such an ID
+    is :func:`absolute_id` in every serialization. Read from the first entry of each name, as
+    the profile merge of a validation scope takes it."""
+    return {name: prefix for name, entry in dict(rdf_map_entries(rdf_map)).items()
+            if entry.get("type") == "Class" and isinstance(attrib := entry.get("attrib"), dict)
+            and is_iri(prefix := attrib.get("value_prefix")) and prefix != UUID_PREFIX}
+
+
+def _reference_value_prefixes(rdf_map):
+    """Association → its absolute :func:`value_prefixes` namespace, the one its reference
+    VALUEs are written in. The entry types are read only when a namespace is found: no
+    bundled schema has one."""
+    absolute = {key: prefix for key, prefix in value_prefixes(rdf_map).items() if prefix}
+    kinds = value_types(rdf_map) if absolute else {}
+    return {key: prefix for key, prefix in absolute.items() if kinds.get(key) == REFERENCE}
 
 
 def value_kind(kind, prefix):
@@ -462,3 +488,47 @@ def node_kind(key, value_types):
     Enumeration → ``"iri"``, Attribute → ``"literal"``; ``None`` (undefined KEY) → check the
     value form."""
     return {REFERENCE: "iri", ENUM: "iri", LITERAL: LITERAL}.get(value_types.get(key))
+
+
+_ABSOLUTE_IDS = {"pandas": "iri_pandas", "polars": "iri_polars", "pyarrow": "iri_arrow"}
+"""Input flavor → the module of its :func:`absolute_ids`; a DuckDB connection gets the SQL of
+:mod:`triplets.iri.iri_duckdb`."""
+
+
+def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None):
+    """The triplets with each ID of a class with an ID prefix and each reference VALUE of a KEY
+    with an absolute ``value_prefix`` written as the full IRI — the IRIs a parsed file of the
+    schema holds, and the ones the N-Quads export writes for the bare text.
+
+    - An ID (not :func:`is_iri`) whose ``Type`` rows name a class in :func:`class_id_prefixes`
+      becomes ID prefix + ID in every row of the ID; of several such classes, the smallest
+      prefix in text order, so the row order decides nothing. The ID → prefix map is built
+      over the whole input, so run the step before any instance filter.
+    - A VALUE (not :func:`is_iri`) of an Association with an absolute :func:`value_prefixes`
+      namespace becomes ``value_prefix`` + VALUE.
+
+    That is :func:`absolute_id` / :func:`absolute_value`'s prefix without the escaping, which
+    the serializers add. Nothing else changes: ``Type`` VALUEs, INSTANCE_ID, nulls, literals,
+    a text already absolute, and a reference under a KEY without ``value_prefix`` (it stays
+    bare: ``urn:uuid:`` in N-Quads, another node than the prefixed ID). Idempotent; the input
+    is never changed.
+
+    *data*: pandas, polars (a LazyFrame stays lazy; an Enum ID / VALUE becomes String, its
+    categories lack the IRIs), pyarrow → the same flavor, in the input row order; a DuckDB
+    connection → a DuckDB relation over its triplets table (``table`` / ``schema`` /
+    ``table_name`` as for the duckdb engine), nothing written, in the table's row order
+    through a sort. A schema without such a prefix — every bundled one — returns *data*
+    itself, unread.
+    """
+    rdf_map = load_rdf_map(rdf_map)
+    id_prefixes, reference_prefixes = class_id_prefixes(rdf_map), _reference_value_prefixes(rdf_map)
+    if not id_prefixes and not reference_prefixes:
+        return data
+    from .._engine_detect import _duckdb_ref, flavor
+    kind = flavor(data)
+    if kind == "duckdb":
+        from . import iri_duckdb
+        return data.sql(iri_duckdb.absolute_ids(_duckdb_ref(data, table, schema, table_name), id_prefixes,
+                                                reference_prefixes))
+    module = importlib.import_module(f".{_ABSOLUTE_IDS[kind]}", __name__)
+    return module.absolute_ids(data, id_prefixes, reference_prefixes)

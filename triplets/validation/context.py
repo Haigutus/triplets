@@ -16,7 +16,7 @@ import pandas
 
 from .._engine_detect import flavor
 from ..iri import REFERENCE, TYPE_KEY, load_rdf_map, value_types
-from .schema_scope import _merged_entries
+from .schema_scope import SCOPE_KEY, _merged_entries
 from .shacl_ir import CompiledShapes, IR_COLUMNS, compile as compile_shapes
 from .locations import ABSENT_KEY_TYPES, member_name
 from .shacl_report import VIOLATION_COLUMNS, run_language
@@ -61,7 +61,9 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         absent property (``sh:minCount``) to the first holding its ID but not its KEY, in
         either direction — else its ID, and its duplicate values are those of every instance. OBJECT_TYPE / OBJECT_NAME
         are the row's instance's, else the first instance's stating them. DuckDB: ``table`` / ``schema`` / ``table_name`` keywords as
-        for the duckdb engine.
+        for the duckdb engine. With *rdf_map*, the findings of ``shacl.validate`` are matched to
+        the data after :func:`~triplets.iri.absolute_ids` with the run's profiles (*rdf_map_scope*,
+        else the run's own), as the run read it.
     shapes : CompiledShapes or shape source, optional
         Fills SHAPE_NAME / SHAPE_DESCRIPTION (sh:name / sh:description of
         the source shape; a property shape without its own inherits the
@@ -94,13 +96,19 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
     compiled = None if shapes is None else shapes if isinstance(shapes, CompiledShapes) else compile_shapes(shapes)
 
     if data is not None:
-        from ._core import _table_ref   # not at import time: _core imports this module
-        relation = _table_ref(data, table, schema, table_name)
-        if data_scope is not None:
-            data, relation = _scoped(data, data_scope, relation), "triplets"
-        ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
-        _add_target(enriched, own, data, ir, value_types(rdf_map), relation)
-        _add_instance_context(enriched, own, _to_pandas(_scoped(data, None, relation)))
+        from ._core import _absolute_ids, _table_ref   # not at import time: _core imports this module
+        tables = {"table": table, "schema": schema, "table_name": table_name}
+        # shacl.validate reports the IDs of the data after absolute_ids; the schema validations
+        # read the table as it is
+        stepped_map = (_run_schema(violations, rdf_map, rdf_map_scope)
+                       if rdf_map is not None and run_language(violations) == "shacl" else None)
+        with _absolute_ids(data, stepped_map, **tables) as (data, stepped):
+            relation = _table_ref(data, **{**tables, **stepped})
+            if data_scope is not None:
+                data, relation = _scoped(data, data_scope, relation), "triplets"
+            ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
+            _add_target(enriched, own, data, ir, value_types(rdf_map), relation)
+            _add_instance_context(enriched, own, _to_pandas(_scoped(data, None, relation)))
     if compiled is not None:
         _add_shape_context(enriched, compiled.ir)
     def keep():                                  # a filled cell is kept: enriching again changes nothing
@@ -186,6 +194,14 @@ def _united(old, new):
 def _moment(text):
     from datetime import datetime
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def _run_schema(violations, rdf_map, rdf_map_scope):
+    """The schema a ``shacl.validate`` run read: its profiles merged as the run merged them —
+    *rdf_map_scope*, else (none, or one per instance) the run's ``attrs`` profiles."""
+    if rdf_map_scope is None or isinstance(rdf_map_scope, dict):
+        rdf_map_scope = violations.attrs.get("validation", {}).get("profiles")
+    return {SCOPE_KEY: _merged_entries(rdf_map, rdf_map_scope)[1]}
 
 
 def _row_scopes(violations, rdf_map_scope):

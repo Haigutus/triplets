@@ -125,6 +125,11 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
                      export_undefined=True, undefined_namespace=TRIPLETS_NS):
     """Export triplet DataFrame to N-Quads file.
 
+    A table runs :func:`~triplets.iri.absolute_ids` first: an ID of a class with an ID
+    prefix and a reference of a KEY with an absolute ``value_prefix`` are written as the
+    IRIs CIM XML writes. A ``pyarrow.RecordBatchReader`` is written as it is — the
+    ``Type`` row of an ID may sit in another batch.
+
     Parameters
     ----------
     path : str or Path, optional
@@ -172,6 +177,8 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
                                                undefined_namespace=undefined_namespace)
         return None
 
+    rdf_map = load_rdf_map(rdf_map)
+    data = iri.absolute_ids(data, rdf_map)
     if engine_name != _flavor(data):
         from .._engine_detect import to_polars
         data = to_polars(data) if engine_name == "polars" else _to_pandas(data)
