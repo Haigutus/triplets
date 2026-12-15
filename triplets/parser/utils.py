@@ -73,8 +73,9 @@ def iter_rdf_rows(rdf_objects, local_resources=True, base=None):
     """RDF/XML object elements (lxml) → ``(ID, KEY, VALUE)`` rows, the one python copy of the
     XML → triplet rules (the cython engine mirrors the local form in C++).
 
-    KEY and Type VALUE: the element local name. VALUE: element text, else the
-    ``rdf:resource`` / ``rdf:nodeID`` reference; ``""`` when there is neither. The ID
+    KEY and Type VALUE: the element local name. VALUE: the ``rdf:resource`` /
+    ``rdf:nodeID`` reference, else the element text (whitespace-only text included);
+    ``""`` when there is neither. The ID
     (``rdf:ID`` > ``rdf:about`` > ``rdf:nodeID``, ``""`` when none) and references are:
 
     - ``local_resources=True`` — local: :func:`~triplets.iri.local_id` for the ID,
@@ -91,10 +92,8 @@ def iter_rdf_rows(rdf_objects, local_resources=True, base=None):
             obj_id = local_id(attribs.get(RDF_ID) or attribs.get(RDF_ABOUT) or attribs.get(RDF_NODEID) or "")
             yield obj_id, TYPE_KEY, _split_prefixed_name(rdf_object.tag)
             for element in rdf_object.iterchildren():
-                value = element.text
-                if value is None:
-                    value = local_value(element.get(RDF_RESOURCE) or element.get(RDF_NODEID) or "") \
-                        if element.attrib else ""
+                reference = (element.get(RDF_RESOURCE) or element.get(RDF_NODEID)) if element.attrib else None
+                value = local_value(reference) if reference else element.text or ""
                 yield obj_id, _split_prefixed_name(element.tag), value
         return
     for rdf_object in rdf_objects:
@@ -106,10 +105,8 @@ def iter_rdf_rows(rdf_objects, local_resources=True, base=None):
             obj_id = attribs.get(RDF_NODEID) or ""
         yield obj_id, TYPE_KEY, _split_prefixed_name(rdf_object.tag)
         for element in rdf_object.iterchildren():
-            value = element.text
-            if value is None:
-                reference = element.get(RDF_RESOURCE)
-                value = resolve_iri(reference, base) if reference else element.get(RDF_NODEID) or ""
+            reference = element.get(RDF_RESOURCE)
+            value = resolve_iri(reference, base) if reference else element.get(RDF_NODEID) or element.text or ""
             yield obj_id, _split_prefixed_name(element.tag), value
 
 

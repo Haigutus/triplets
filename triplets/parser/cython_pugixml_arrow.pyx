@@ -210,6 +210,8 @@ cdef extern from "pugixml.hpp" namespace "pugi":
     const unsigned int parse_minimal
     const unsigned int parse_embed_pcdata
     const unsigned int parse_escapes
+    const unsigned int parse_ws_pcdata_single
+    const unsigned int parse_eol
 
     cdef cppclass xml_parse_result:
         bool operator bool() const
@@ -293,7 +295,10 @@ cdef extern from *:
 
 
 # parse_escapes: decode &gt; &amp; &#xNN; entities — parity with the lxml engines
-cdef unsigned int PARSE_FLAGS = parse_minimal | parse_embed_pcdata | parse_escapes
+# parse_eol: CRLF / CR in text → LF, the XML end-of-line rule the lxml engines follow
+# parse_ws_pcdata_single: whitespace-only text that is an element's only content is kept
+# (a literal, as in the lxml engines); whitespace between child elements is still dropped
+cdef unsigned int PARSE_FLAGS = parse_minimal | parse_embed_pcdata | parse_escapes | parse_eol | parse_ws_pcdata_single
 
 
 _STRING_TYPE_LAYOUTS = {"utf8": 0, "large_utf8": 1, "string_view": 2}
@@ -457,10 +462,9 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
     cdef xml_node element
     cdef const char* raw_id
     cdef const char* tag_name
-    cdef const char* child_text
     cdef const char* ref_val
     cdef string_view obj_id, val_str     # string_view into the XML buffer (zero-copy after clean)
-    cdef size_t text_len, name_len
+    cdef size_t name_len
     cdef shared_ptr[CArray] id_arr, key_arr, val_arr
     cdef int64_t nrows
     cdef vector[shared_ptr[CField]] fields
@@ -565,23 +569,17 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
                 Append(id_b, obj_id.data(), <int>obj_id.size())
                 Append(key_b, tag_name, <int>name_len)
 
-                # Value is either text content or an rdf:resource / rdf:nodeID reference
-                child_text = element.child_value()
-                text_len = strlen(child_text)
+                # Value is the rdf:resource / rdf:nodeID reference, else the text content
+                ref_val = element.attribute(rdf_resource_attr.c_str()).value()
+                if ref_val[0] == 0:
+                    ref_val = element.attribute(rdf_nodeid_attr.c_str()).value()
 
-                if text_len > 0:
-                    Append(val_b, child_text, <int>text_len)
+                if ref_val[0] != 0:
+                    ref_len = strlen(ref_val)
+                    val_str = clean_ref_value(string_view(ref_val, ref_len))
+                    Append(val_b, val_str.data(), <int>val_str.size())
                 else:
-                    ref_val = element.attribute(rdf_resource_attr.c_str()).value()
-                    if ref_val[0] == 0:
-                        ref_val = element.attribute(rdf_nodeid_attr.c_str()).value()
-
-                    if ref_val[0] != 0:
-                        ref_len = strlen(ref_val)
-                        val_str = clean_ref_value(string_view(ref_val, ref_len))
-                        Append(val_b, val_str.data(), <int>val_str.size())
-                    else:
-                        Append(val_b, b"")
+                    Append(val_b, element.child_value())
 
                 element = element.next_sibling()
 

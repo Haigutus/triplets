@@ -121,6 +121,56 @@ def test_distribution_parity(tmp_path, minimal_cim, engine, return_type):
     assert _distribution_rows(parse(files(), engine=engine, return_type=return_type)) == ref
 
 
+# ── element text edge cases: exact rows (frames_equal drops "" VALUEs, so compare raw)
+TEXT_HEAD = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+             '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+             'xmlns:cim="http://iec.ch/TC57/2013/CIM-schema-cim16#">\n')
+TEXT_CASES = {
+    "whitespace_text": '<cim:Breaker rdf:ID="_b1">\n  <cim:IdentifiedObject.name>\n      </cim:IdentifiedObject.name>\n'
+                       '  <cim:IdentifiedObject.description> </cim:IdentifiedObject.description>\n</cim:Breaker>',
+    "whitespace_node": '<cim:Breaker rdf:ID="_x">\n  </cim:Breaker>',
+    "whitespace_between_children": '<cim:Breaker rdf:ID="_c">\n\n  <cim:IdentifiedObject.name>n</cim:IdentifiedObject.name>\n'
+                                   '  \t<cim:Switch.open>false</cim:Switch.open>\n</cim:Breaker>',
+    "resource_with_whitespace": '<cim:Terminal rdf:ID="_t1">\n  <cim:Terminal.ConductingEquipment rdf:resource="#_b1">\n'
+                                '  </cim:Terminal.ConductingEquipment>\n</cim:Terminal>',
+    "resource_with_text": '<cim:Terminal rdf:ID="_t2"><cim:Terminal.ConductingEquipment rdf:resource="#_b1">'
+                          'text</cim:Terminal.ConductingEquipment></cim:Terminal>',
+    "empty_elements": '<cim:Breaker rdf:ID="_e"><cim:IdentifiedObject.name/>'
+                      '<cim:IdentifiedObject.description></cim:IdentifiedObject.description></cim:Breaker>',
+    "crlf_text": '<cim:Breaker rdf:ID="_r">\r\n  <cim:IdentifiedObject.name>\r\n      </cim:IdentifiedObject.name>\r\n'
+                 '  <cim:IdentifiedObject.description>a\r\nb\rc</cim:IdentifiedObject.description>\r\n</cim:Breaker>',
+}
+
+
+def _text_rows(case, engine, return_type):
+    import io
+    source = io.BytesIO((TEXT_HEAD + TEXT_CASES[case] + "\n</rdf:RDF>\n").encode())
+    source.name = f"{case}.xml"
+    df = _content(parse([source], engine=engine, return_type=return_type))
+    return [tuple(row) for row in df.astype(str).itertuples(index=False)]
+
+
+@pytest.mark.parametrize("case", TEXT_CASES)
+@pytest.mark.parametrize("engine,return_type", PARITY_PARAMS)
+def test_element_text_parity(case, engine, return_type):
+    ref = _text_rows(case, *REFERENCE)
+    assert _text_rows(case, engine, return_type) == ref
+    if case == "whitespace_text":                     # whitespace-only content is a literal
+        assert ref[1:] == [("b1", "IdentifiedObject.name", "\n      "), ("b1", "IdentifiedObject.description", " ")]
+    if case == "resource_with_whitespace":            # the reference wins over the content
+        assert ref[1:] == [("t1", "Terminal.ConductingEquipment", "b1")]
+    if case == "resource_with_text":
+        assert ref[1:] == [("t2", "Terminal.ConductingEquipment", "b1")]
+    if case == "empty_elements":
+        assert ref[1:] == [("e", "IdentifiedObject.name", ""), ("e", "IdentifiedObject.description", "")]
+    if case == "whitespace_node":                     # no child element: only the Type row
+        assert ref == [("x", "Type", "Breaker")]
+    if case == "whitespace_between_children":
+        assert ref[1:] == [("c", "IdentifiedObject.name", "n"), ("c", "Switch.open", "false")]
+    if case == "crlf_text":                           # XML end-of-line handling: CRLF / CR → LF
+        assert ref[1:] == [("r", "IdentifiedObject.name", "\n      "), ("r", "IdentifiedObject.description", "a\nb\nc")]
+
+
 # ── string_type: every layout carries the same content, in the right schema ───
 STRING_TYPES = ["utf8", "large_utf8", "string_view"]
 ARROW_ENGINES = [e for e in AVAILABLE_ENGINES if e in parser._ARROW_ENGINES]
