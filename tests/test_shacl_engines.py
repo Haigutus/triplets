@@ -926,6 +926,33 @@ def test_defective_sparql_on_pyshacl(case):
         assert expected.attrs["validation"]["skipped_shapes"] == [], engine
 
 
+UNCOMPILED_DEFECTIVE_SPARQL = {
+    # a SPARQL target of a shape without constraints: no compiled row holds it
+    "target_only": """cim:BadShape a sh:NodeShape ;
+        sh:target [ sh:select 'SELECT ?this WHERE { ?this nc:undeclared ?x }' ] .""",
+    # under a component no engine implements: the compile keeps no row of the query
+    "qualified": """cim:BadShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [
+        sh:path cim:IdentifiedObject.name ; sh:qualifiedMinCount 1 ;
+        sh:qualifiedValueShape [ sh:sparql [ sh:select 'SELECT $this WHERE { $this nc:undeclared ?x }' ] ] ] .""",
+}
+
+
+@pytest.mark.parametrize("case", UNCOMPILED_DEFECTIVE_SPARQL)
+def test_defective_sparql_outside_the_compiled_rows_on_pyshacl(case):
+    """pyshacl runs every query of the shapes graph: one no compiled row holds is left out
+    too, so the other shapes still run, with the findings the other engines give."""
+    pytest.importorskip("pyshacl")
+    import rdflib
+    shape = UNCOMPILED_DEFECTIVE_SPARQL[case] + """
+        cim:GoodShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
+            sh:property [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ."""
+    compiled = triplets.validation.shacl.compile(rdflib.Graph().parse(data=PREFIX + shape, format="turtle"))
+    data = pandas.DataFrame(breaker("b1", ("IdentifiedObject.name", "B1")), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    for engine in ("pyshacl", *ENGINES):
+        found = triplets.validation.shacl.validate(data, compiled, engine=engine)
+        assert set(zip(found["ID"], found["VIOLATION_TYPE"])) == {("b1", "sh:minCount")}, engine
+
+
 def test_pyshacl_runs_a_query_with_its_own_prefixes():
     """pyshacl also declares every owl:Ontology's prefixes when the sh:prefixes node is no
     ontology: such a query runs on pyshacl, it is not left out as unparsable."""
