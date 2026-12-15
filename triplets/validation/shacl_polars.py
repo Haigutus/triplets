@@ -43,7 +43,7 @@ class _Context:
     """Lazy base + eagerly materialized shared indices (built once per validate)."""
 
     def __init__(self, frame, rdf_map=None, ancestors=(), targets=None, lexical=True, undefined_namespace=CIM_NS,
-                 count_elements=False):
+                 count_elements=False, known_classes=frozenset()):
         self.base = frame.lazy()
         self.rdf_map = rdf_map
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
@@ -61,6 +61,8 @@ class _Context:
         self.types = type_rows.rename({"VALUE": "CLASS"}).lazy()
         # every ID with a Type row — the objects a reference can resolve to
         self.typed_ids = type_rows["ID"].unique().implode()
+        # those typed with a class the run defines — the references triplets:range judges
+        self.known_ids = type_rows.filter(polars.col("VALUE").is_in(list(known_classes)))["ID"].unique().implode()
         # class membership: Type rows plus each ancestor class (schema inheritance)
         if ancestors:
             pairs = polars.DataFrame(ancestors, schema={"VALUE": polars.String, "ANCESTOR": polars.String}, orient="row")
@@ -312,11 +314,12 @@ def _class(context, rule):
 
 def _schema_range(context, rule):
     """triplets:range — ANY of the target's types in the allowed set conforms
-    (issue #100); a target without a Type row is left to triplets:missing."""
+    (issue #100); a target without a Type row is left to triplets:missing, one
+    typed with no known class (``known_classes``) is not judged."""
     allowed = polars.concat([polars.Series(context.class_ids(cls)) for cls in rule.params],
                             rechunk=True).implode()
     plan = (context.path_rows(rule)
-            .filter(polars.col("PATH_VALUE").is_in(context.typed_ids)
+            .filter(polars.col("PATH_VALUE").is_in(context.known_ids)
                     & ~polars.col("PATH_VALUE").is_in(allowed)))
     return _emit(plan, rule, f"reference target is not one of {rule.params}")
 
@@ -633,7 +636,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                                                   undefined_namespace=undefined_namespace)
                       if sparql_rules else ({}, pandas.DataFrame(columns=VIOLATION_COLUMNS)))
     context = _Context(frame, rdf_map, ancestor_pairs(ancestors), targets, lexical, undefined_namespace,
-                       compiled.count_elements)
+                       compiled.count_elements, compiled.known_classes)
     batched, plans = {}, []
     for rule in vectorized:
         # batching joins on class membership and KEY — the other targets take the per-rule

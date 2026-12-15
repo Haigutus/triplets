@@ -123,7 +123,7 @@ def test_targets_are_looked_up_in_the_target_instances(engine):
     alone = validation.schema.validate_associations(frame(rows), SCHEMA, ["sv"], ["SV"], engine=engine)
     assert len(alone) == 0                         # the range class is defined by no given profile
     assert any("SvVoltage.TopologicalNode" in entry for entry in alone.attrs["validation"]["skipped_shapes"])
-    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["sv"], ["SV"], ["tp", "eq"], ["TP"],
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["sv"], ["SV"], ["tp", "eq"], ["TP", "EQ"],
                                                 engine=engine)
     assert violating(v, "rdfs:range") == {("v2", "bay1")}
     without_targets = validation.schema.validate_associations(frame(rows), SCHEMA, ["sv"], ["SV"], [], ["TP"],
@@ -131,8 +131,27 @@ def test_targets_are_looked_up_in_the_target_instances(engine):
     assert violating(without_targets, "triplets:missing") == {("v1", "n1"), ("v2", "bay1")}
     # no data scopes: every instance is a source and a target
     everything = validation.schema.validate_associations(frame(rows), SCHEMA, rdf_map_scope=["SV"],
-                                                         target_rdf_map_scope=["TP"], engine=engine)
+                                                         target_rdf_map_scope=["TP", "EQ"], engine=engine)
     assert violating(everything, "rdfs:range") == {("v2", "bay1")}
+
+
+def test_target_of_an_undefined_class_is_not_judged(engine):
+    """Issue #255: a referenced object typed only with classes no source or target
+    profile defines cannot be decided — neither rdfs:range nor triplets:missing; one
+    type the profiles define (and not the range) is still a finding."""
+    rows = (breaker("b1", "line1") + breaker("b2", "sub1") + breaker("b3", "both") + breaker("b4", "bay2")
+            + [("line1", "Type", "Line", "grid"), ("both", "Type", "Line", "grid"), ("bay2", "Type", "Line", "grid"),
+               ("both", "Type", "Substation", "eq"), ("bay2", "Type", "Bay", "eq")] + CONTAINERS)
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ"], ["eq", "grid"], engine=engine)
+    assert violating(v, "rdfs:range") == {("b2", "sub1"), ("b3", "both")}
+    assert violating(v, "triplets:missing") == set()
+    # an SV voltage on a Bay: Bay is the EQ profile's class — judged only with EQ among the targets
+    voltage = [("v1", "Type", "SvVoltage", "sv"), ("v1", "SvVoltage.TopologicalNode", "bay1", "sv")] + CONTAINERS
+    assert len(validation.schema.validate_associations(frame(voltage), SCHEMA, ["sv"], ["SV"], ["eq"], ["TP"],
+                                                       engine=engine)) == 0
+    v = validation.schema.validate_associations(frame(voltage), SCHEMA, ["sv"], ["SV"], ["eq"], ["TP", "EQ"],
+                                                engine=engine)
+    assert violating(v, "rdfs:range") == {("v1", "bay1")}
 
 
 def test_findings_are_on_source_rows_only(engine):

@@ -129,9 +129,10 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
         Instances holding the referenced objects (e.g. the EQ for an SSH);
         None = every instance, ``[]`` = none (only the source itself).
     target_rdf_map_scope : profile identifier or sequence of them, optional
-        Profiles defining the referenced classes. A range class no source or
-        target profile defines cannot be decided: the association is listed in
-        ``skipped_shapes``.
+        Profiles defining the referenced classes. A class no source or target
+        profile defines cannot be decided: as the range class, the association
+        is listed in ``skipped_shapes``; as the only types of a referenced
+        object, that reference is not judged.
     report_missing_targets : bool, default True
         Report references whose object is in neither the source nor the target
         instances (``triplets:missing``); False leaves them silent.

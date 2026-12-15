@@ -56,6 +56,9 @@ class CompiledShapes:
     language: str = "shacl"       # constraint language — "rdfs" for schema-compiled IR
     # cardinality counts every element (XSD, schema_ir.compile), else the distinct value nodes (SHACL)
     count_elements: bool = False
+    # triplets:range (schema_ir.compile_associations): the classes the run defines — a reference
+    # target typed with none of them is not judged
+    known_classes: frozenset = frozenset()
     stats: dict = field(default_factory=dict)  # coverage facts (see _shape_stats)
     plans: dict = field(default_factory=dict)  # engine name → compiled artifact (lazy)
     # shape ids switched off: on the full compile those the graph declares
@@ -861,7 +864,8 @@ KNOWN_COMPONENTS = {
     "sh:property",      # a property shape's own property shapes, reported on its value nodes
     "triplets:range",   # schema references: the target's ANY type in the allowed
                         # set (RDF types are cumulative — issue #100); a target
-                        # without a Type row is left to triplets:missing
+                        # without a Type row is left to triplets:missing, one
+                        # typed with no known class is not judged
     "triplets:missing",  # schema references: the target has no Type row in the data
 }
 

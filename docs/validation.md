@@ -537,7 +537,13 @@ them too.
   **No query fixing**: constraint queries run exactly as authored. A
   constraint query a strict engine rejects is reported as a
   `triplets:invalidSparql` Warning row naming the shape and is still
-  evaluated on the lenient rdflib engine. `engine="pyshacl"` stops at the
+  evaluated on the lenient rdflib engine. A query rdflib cannot parse either
+  (an undeclared prefix, a syntax error) runs on no engine: its constraint or
+  SPARQL target gets a `triplets:invalidSparql` Violation and the other shapes
+  run — `engine="pyshacl"` checks the queries before pyshacl starts and leaves
+  those out. Under a logical operator, `sh:node` or `sh:property` such a query
+  gets the same row and judges no node: the member left without it is
+  satisfied. Past that check, `engine="pyshacl"` stops at the
   first query pyshacl itself does not accept (its `ValidationFailure`, e.g. a
   nested SELECT that does not project `$this`) and names no shape: the run
   returns one `triplets:validationFailure` Violation row with pyshacl's reason,
@@ -838,8 +844,11 @@ are checked with the referenced objects looked up in that instance and the
 `target_data_scope` instances. A reference conforms when ANY type of its
 object (RDF types are cumulative) is the range class or, with
 `inheritance`, a subclass by `class_ancestors` over the source and target
-profiles. A range class none of those profiles defines cannot be decided: the
-association is listed in `skipped_shapes`. With `report_missing_targets=True`
+profiles. A class none of those profiles defines cannot be decided: as the
+range class, the association is listed in `skipped_shapes`; as the only types
+of a referenced object, that reference is not judged (NC data checked with
+only the NC profiles loaded refers into Grid objects whose classes no NC
+profile defines). With `report_missing_targets=True`
 (default) a reference to an object in neither the source nor the target
 instances is a `triplets:missing` finding. Only associations stored in the
 source instance are reported — EQ and SSH share object IDs, so a target file
