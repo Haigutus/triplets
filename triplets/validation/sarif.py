@@ -3,8 +3,9 @@
 Turns the canonical violations frame into a SARIF log any SARIF consumer can
 ingest (GitHub, SonarQube, VS Code viewers, ...). Grouping is the default:
 a model with 100k identical findings is *one* issue — one result per rule
-with ``occurrenceCount`` and sample instances (first 3 + last 3) — so
+with ``occurrenceCount`` and sample findings (first 3 + last 3) — so
 reports stay reviewable; ``group=False`` emits one result per violation.
+What each count and sample is for: docs/validation.md, "What the reports count".
 
 RDF objects have no text coordinates, so results point at the model through
 ``logicalLocations`` (object id / type / name) plus the source file as
@@ -66,7 +67,7 @@ def to_sarif(violations, data=None, shapes=None, rdf_map=None, group=True,
         object names, source files and shape/schema descriptions into the
         log. Pass the same shapes object the validation ran with.
     group : bool, default True
-        One result per rule (occurrenceCount + sample instances) instead of
+        One result per rule (occurrenceCount + sample findings) instead of
         one result per violation row.
     sources : optional
         The original CIM/XML files (paths/zips/file-likes, same shapes
@@ -246,7 +247,7 @@ def _fallback_name(shape, first, language):
 
 
 def _samples(records):
-    """The instances a grouped result reports: all, or first 3 + last 3."""
+    """The findings a grouped result shows: all, or first 3 + last 3."""
     return records if len(records) <= 2 * _SAMPLES else records[:_SAMPLES] + records[-_SAMPLES:]
 
 
@@ -369,8 +370,9 @@ def _grouped_result(rule_id, rule_index, records, language="shacl"):
     # so they carry no [context_count]/[context_examples] blocks.
     context, related = _context_message(samples)
     blocks = _message_blocks(records[0], context, language=language)
-    if any(not pandas.isna(record["ID"]) for record in records):
-        blocks.append(f"[context_count] {total} object(s) affected")
+    ids = {record["ID"] for record in records if not pandas.isna(record["ID"])}
+    if ids:
+        blocks.append(f"[context_count] {total} finding(s), {len(ids)} object(s)")
         if described:
             blocks.append(f"[context_examples] {described}")
     text = "\n".join(blocks)
