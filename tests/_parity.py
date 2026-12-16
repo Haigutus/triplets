@@ -89,7 +89,7 @@ def canon_frame(obj):
     return df.sort_values(by=list(df.columns)).reset_index(drop=True)
 
 
-VIOLATION_KEY = ["ID", "KEY", "VALUE", "VIOLATION_TYPE", "SEVERITY", "SOURCE_SHAPE", "MESSAGE"]
+VIOLATION_KEY = ["ID", "KEY", "VALUE", "VIOLATION_TYPE", "SEVERITY", "SOURCE_SHAPE", "MESSAGE", "INSTANCE_ID"]
 LEXICAL_ALLOWANCE = "triplets:lexicalForm"   # the vectorized engines' extra Warning rows (docs/validation.md)
 
 

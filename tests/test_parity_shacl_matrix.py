@@ -294,6 +294,22 @@ CASES = {
         [row for instance in ("eq", "ssh")
          for row in obj("bay1", "Bay", (NAME, "Bay 1"), instance=instance)
          + breaker("b1", (CONT, "bay1"), instance=instance)]),
+    # the same wrong triple in two instances (twice in the first) is a finding for each; b3's is
+    # in one of them, and the absent name and the inverse path's value are one finding each (sub1's
+    # own reference to b1, in ssh, is another triple than the b1 → sub1 the inverse path found)
+    "wrong_in_two_instances": (
+        f"{B} sh:property [ sh:path cim:IdentifiedObject.description ; sh:pattern \"^ok\" ] , "
+        "[ sh:path cim:Conductor.length ; sh:datatype xsd:float ] , "
+        "[ sh:path cim:Equipment.EquipmentContainer ; sh:class cim:Bay ] , "
+        "[ sh:path cim:Switch.kind ; sh:in ( cim:SwitchKind.open ) ] , [ sh:path rdf:type ; sh:in ( cim:Bay ) ] , "
+        "[ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] . "
+        "cim:C a sh:NodeShape ; sh:targetClass cim:Substation ; "
+        "sh:property [ sh:path [ sh:inversePath cim:Equipment.EquipmentContainer ] ; sh:class cim:Bay ] .",
+        [row for instance in ("eq", "eq", "ssh")
+         for row in breaker("b1", (DESC, "bad"), (LEN, "abc"), (CONT, "sub1"), ("Switch.kind", "SwitchKind.shut"),
+                            instance=instance)]
+        + breaker("b3", (DESC, "bad"), instance="ssh") + obj("sub1", "Substation")
+        + [("sub1", CONT, "b1", "ssh")]),
     # "1" is the lexicalForm allowance
     "datatype_float": (prop("sh:path cim:Conductor.length ; sh:datatype xsd:float"),
                        breaker("b1", (LEN, "10.5")) + breaker("b2", (LEN, "abc")) + breaker("b3", (LEN, "1"))),
@@ -917,6 +933,22 @@ def test_matrix(case, engine):
     if engine != "pandas":
         pytest.importorskip(engine)
     assert run(case, engine) == reference(case)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_finding_per_instance(engine):
+    """A finding of a stated triple is one row per instance that states it; every other one row."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    found = {}
+    for object_id, key, _, violation_type, *_, instance in run("wrong_in_two_instances", engine):
+        found.setdefault((object_id, key, violation_type), set()).add(instance)
+    both = {"eq", "ssh"}
+    assert found == {
+        ("b1", DESC, "sh:pattern"): both, ("b1", LEN, "sh:datatype"): both, ("b1", CONT, "sh:class"): both,
+        ("b1", "Switch.kind", "sh:in"): both, ("b1", "Type", "sh:in"): both, ("b1", NAME, "sh:minCount"): {None},
+        ("b3", DESC, "sh:pattern"): {"ssh"}, ("b3", "Type", "sh:in"): {"ssh"}, ("b3", NAME, "sh:minCount"): {None},
+        ("sub1", CONT, "sh:class"): {None}}
 
 
 def test_xfail_entries_name_cases():
