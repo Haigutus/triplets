@@ -204,7 +204,7 @@ violations = triplets.cgmes_tools.validate_by_header(data, rdf_map)  # a full mo
 violations = violations.validation.report.enrich(data=data, rdf_map=rdf_map)
 
 # SARIF 2.1.0 for GitHub / SonarQube / any SARIF viewer — grouped by default
-# (one result per rule with occurrenceCount + sample instances)
+# (one result per rule with occurrenceCount + sample findings)
 violations.validation.report.to_sarif(path="report.sarif")
 
 # standard SHACL sh:ValidationReport — format from path suffix (or format=)

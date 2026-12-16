@@ -635,6 +635,34 @@ SHACL report writes `sh:value` / `sh:focusNode` by them:
   is no IRI or UUID; when the shape's other targets give the same text as a node,
   a subject in the data is the node. `reference` on the other rows.
 
+### What the reports count
+
+One row of the frame is one finding. Every total in every export is the number of rows, so the
+frame, SARIF, the SHACL report, CSV and Excel give the same number. Each quantity answers one
+question of the reader:
+
+| Quantity | Counted by | Question it answers | Where |
+|---|---|---|---|
+| Issue | rule: `SOURCE_SHAPE` + `VIOLATION_TYPE` | What kind of problem is this? One alert, one thing to understand | a grouped SARIF result |
+| Finding | row | How much is there to fix? The total to compare between runs | rows of the frame, CSV and Excel; `sh:result`; SARIF `occurrenceCount`, `properties.count`, the `(N×)` of the rule title and `[context_count]` |
+| Object | distinct `ID` | Is it one object or many? | the second number of `[context_count]` |
+| Sample | row, first 3 + last 3 | What exactly is wrong? | `[context_examples]`, `sampleIDs`, `sampleValues` |
+| Place | `SOURCE_URI` + `SOURCE_LINE` of a sample | Where do I fix it? | SARIF `locations` |
+
+- **Samples are findings, not objects.** One object can have several bad values under one rule,
+  and one `ID` can be in two files: each is a separate fix. The `ID` is not always the bad
+  object: a `sh:sparql` rule can have a constant as its focus node and give the bad object
+  as `VALUE`.
+- **Identical findings are one row within a run**: the same `ID`, `KEY`, `VALUE`, constraint, shape and
+  severity (for `sh:sparql` also the message). The schema validations run per instance, so
+  the same error in two files is two findings. `shacl.validate` reads the merged graph, so there
+  it is one finding, attributed to the first file
+  ([#274](https://github.com/Haigutus/triplets/issues/274)).
+- **`concat_violations` keeps every row.** Runs that share data can repeat a finding, and two
+  runs can give equal rows that are separate facts ("this model has two GeographicalRegions", true of each
+  model). Only the caller knows which, so a caller that splits one validation into
+  overlapping runs removes the repeats.
+
 Violations DataFrames export like any other DataFrame (`export_to_csv`, Excel, ...),
 as a standard `sh:ValidationReport` (`violations.validation.report.to_shacl_report(...)` — the
 exact inverse of the pyshacl report mapping in `shacl_report.py`) or as SARIF 2.1.0
@@ -742,7 +770,7 @@ the constraint text has one author:
 | `[schema_property]` | the rdf_map property (attribute/association) definition + multiplicity (context.enrich with `rdf_map=`) |
 | `[schema_class]` | the rdf_map description of the object's class (context.enrich with `rdf_map=`) |
 | `[context_location]` / `[context_snippet]` | source file + line, and the located line's text (locate pass) |
-| `[shacl_path]` / `[context_count]` / `[context_examples]` | SARIF text only: the shape's declared path, grouped totals, sample objects |
+| `[shacl_path]` / `[context_count]` / `[context_examples]` | SARIF text only: the shape's declared path; for a grouped result the number of findings and of objects (`2428 finding(s), 1214 object(s)`), and sample findings (see [What the reports count](#what-the-reports-count)) |
 
 Report size is controlled by existing dials, no dedicated flags: SARIF groups
 by default (`group=True` — repeated entries like `[schema_class]` appear once
@@ -1102,7 +1130,7 @@ empty ones filled).
 
 - **Grouped by default** (`group=True`): a model can carry 100k identical
   findings that are really *one* issue — each rule becomes one result with
-  `occurrenceCount` and the first-3 + last-3 sample instances (all listed
+  `occurrenceCount` and the first-3 + last-3 sample findings (all listed
   when ≤ 6). `group=False` emits one result per violation row.
 - The tool is named per constraint language: `tool.driver.name` is
   `triplets-shacl` for SHACL runs, `triplets-rdfs` for schema
