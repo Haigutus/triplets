@@ -55,10 +55,11 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         id and Type of a reference finding's referenced object found in the data), INSTANCE_ID /
         INSTANCE_LABEL (the parsed file name) / OBJECT_TYPE / OBJECT_NAME. A row's
         own INSTANCE_ID (the schema validations name the instance a finding was
-        found in) is kept, and its duplicate values are that instance's; a row
-        without one (``shacl.validate`` runs over the merged graph) is attributed
-        to the first instance holding its triple (ID, KEY, VALUE) — a finding of an
-        absent property (``sh:minCount``) to the first holding its ID but not its KEY, in
+        found in, ``shacl.validate`` the one that states its triple) is kept, and its
+        duplicate values are that instance's; a row without one (a SHACL finding of
+        no stated triple, a frame read back from a report) is attributed to the first
+        instance holding its triple (ID, KEY, VALUE) — a finding of an absent
+        property (``sh:minCount``) to the first holding its ID but not its KEY, in
         either direction — else its ID, and its duplicate values are those of every instance. OBJECT_TYPE / OBJECT_NAME
         are the row's instance's, else the first instance's stating them. DuckDB: ``table`` / ``schema`` / ``table_name`` keywords as
         for the duckdb engine. With *rdf_map*, the findings of ``shacl.validate`` are matched to

@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from ..iri import CIM_NS, load_rdf_map, value_types
-from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _present, _report_metadata, _run, _subjects,
+from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _per_instance, _present, _report_metadata, _run, _subjects,
                     _table_ref, get_engine)
 from .schema_scope import SCOPE_KEY, _class_ancestors, require_entries, scoped_rdf_map
 from .shacl_ir import CompiledShapes, compile  # noqa: A001 — public API name
@@ -93,6 +93,14 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
 
     Notes
     -----
+    SHACL judges the merged graph of the run's instances, where a triple several
+    of them state is one. The frame has a row for each instance to fix: a finding
+    whose triple (ID, KEY, VALUE) is in two files is two rows, INSTANCE_ID naming
+    the file's instance. A finding of no stated triple (an absent property, a
+    count, a value found over an inverse or sequence path) is one row, its
+    INSTANCE_ID null (``enrich`` attributes it). With one instance in
+    ``data_scope`` every finding about the data has its INSTANCE_ID.
+
     The returned frame carries the validation-run metadata in
     ``violations.attrs["validation"]`` (start/end timestamps and duration,
     engine, tool version, data/shape file names, shape and constraint counts,
@@ -104,6 +112,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     engine_name, engine_mod = get_engine(engine)
     compiled = (shapes if isinstance(shapes, CompiledShapes) else compile(shapes)).active(deactivated_shapes)
     rdf_map = load_rdf_map(rdf_map)        # dict from here on — the engines and enrich take only dicts
+    data_scope = None if data_scope is None else list(data_scope)   # read more than once below
     started = datetime.now(timezone.utc)   # after compile — duration is the run, cache-independent
     if not rdf_map and rdf_map_scope is not None:
         raise ValueError("rdf_map_scope names profiles of an rdf_map — pass the rdf_map too")
@@ -120,6 +129,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
                           abort_on_first=abort_on_first, **kwargs)
         violations = _focus_kinds(violations, compiled.ir, value_types(scoped[SCOPE_KEY]) if rdf_map else {},
                                   lambda ids: _subjects(stepped, ids, data_scope, _table_ref(stepped, **kwargs)))
+        violations = _per_instance(violations, compiled.ir, stepped, data_scope, _table_ref(stepped, **kwargs))
     violations = _present(violations, compiled.ir, compiled.language)
     violations.attrs["validation"] = _report_metadata(
         violations, data, compiled, engine_name, started, table_name=table_ref, notes=notes)

@@ -291,6 +291,9 @@ def violations_to_report_graph(violations, report_source=None, report_references
     (locations.locate) — SHACL has no location vocabulary, so a
     message is the interoperable carrier.
 
+    Every row is one result: the same triple wrong in two files is two, each with its
+    own location, where a SHACL processor gives one for the merged graph.
+
     Report-level metadata (always): ``prov:generatedAtTime``,
     ``dcterms:creator`` (tool + version). Optional: ``dcterms:source`` /
     ``dcterms:references`` from ``report_source`` / ``report_references``
