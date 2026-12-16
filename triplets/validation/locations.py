@@ -157,7 +157,7 @@ ABSENT_KEY_TYPES = frozenset({"sh:minCount", "sh:qualifiedMinCount", "xsd:minOcc
 def locate(violations, sources, targets=True):
     """Stamp LOCATION_COLUMNS onto a violations frame — one find_objects() pass.
 
-    Enrich before locate: the schema validations name a finding's instance
+    Enrich before locate: the validations name a finding's instance
     (INSTANCE_ID), ``enrich`` turns it into its file name (INSTANCE_LABEL) —
     the name this pass matches exactly (name the sources as they were parsed);
     a row without one, or whose label names no source, is located by the first

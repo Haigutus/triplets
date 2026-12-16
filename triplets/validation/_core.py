@@ -18,7 +18,7 @@ from .._registry import EngineRegistry
 from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_iri, local_value, split_iri
 from .shacl_ir import MESSAGE_VARIABLE, _is_iri, _mark_switched_off, _term, is_literal
 from .schema_ir import PRESENTED as _PRESENTED, schema_name
-from .shacl_report import VIOLATION_COLUMNS, has_violation
+from .shacl_report import SHAPE_NOTES, VIOLATION_COLUMNS, has_violation
 from .context import file_names as _file_names
 from .value_space import pair_operands, range_bound
 
@@ -93,8 +93,8 @@ def _run(data, compiled, engine_name, engine_mod, rdf_map, data_scope, lexical=T
     if echo.any():
         violations["VALUE"] = violations["VALUE"].astype(object).where(~echo, None)
     # identical findings once: a property shape on a parent and a child node shape
-    # both reach a subclass instance, the same triple sits in two instance files,
-    # the lexical supplement repeats pyshacl (in its own words). The solutions of a
+    # both reach a subclass instance, the same triple sits in two instance files
+    # (_per_instance names them), the lexical supplement repeats pyshacl (in its own words). The solutions of a
     # sh:sparql constraint are told apart by their message too: two that differ in
     # another variable than ?value are two findings, and by the term kind of ?value
     # (the class Breaker and the literal "Breaker")
@@ -323,31 +323,60 @@ def _schema_metadata(compiled, rdf_map, engine_name, started, data, table_name, 
     }
 
 
+def _rows(data, keys, ids=None, instances=None, table_name="triplets"):
+    """The data's ID, KEY, VALUE, INSTANCE_ID rows at *keys*, of the *ids* and *instances*
+    (None: every one), in data order, as a pandas frame, compared and returned as text
+    whatever the column types; a row with a missing ID, KEY or VALUE is no triple and is
+    left out (any input flavor)."""
+    triple = ["ID", "KEY", "VALUE"]
+    columns = [*triple, "INSTANCE_ID"]
+    wanted = {column: [str(value) for value in values]
+              for column, values in (("KEY", keys), ("ID", ids), ("INSTANCE_ID", instances)) if values is not None}
+    kind = flavor(data)
+    if kind == "duckdb":
+        where = " AND ".join(f"{column}::VARCHAR IN (SELECT unnest(?::VARCHAR[]))" for column in wanted)
+        rows = pandas.DataFrame(data.execute(f"SELECT {', '.join(columns)} FROM {table_name} WHERE {where}",
+                                             list(wanted.values())).fetchall(), columns=columns)
+    elif kind == "polars":
+        for column, values in wanted.items():
+            data = data.filter(data[column].cast(str).is_in(values))
+        rows = data.select(columns).to_pandas()
+    else:
+        rows = data.to_pandas(types_mapper=pandas.ArrowDtype) if kind == "pyarrow" else data
+        for column, values in wanted.items():
+            rows = rows.loc[(rows[column] if column == "KEY" else rows[column].astype(str)).isin(values)]
+        rows = rows[columns]
+    return rows.dropna(subset=triple).astype(dict.fromkeys(triple, str))
+
+
+def _per_instance(violations, ir, data, data_scope=None, table_name="triplets"):
+    """The findings of a merged-graph run, one row per instance to fix: a finding whose triple
+    (ID, KEY, VALUE) several of the run's instances state is a row for each, INSTANCE_ID naming
+    it, in data order. A finding of no stated triple (an absent property, a count, a value
+    found over an inverse or sequence path) stays one row without an INSTANCE_ID. In a run of
+    one instance every finding is that instance's."""
+    if data_scope is not None and len(data_scope) == 1:
+        instance = pandas.Series(str(data_scope[0]), index=violations.index, dtype=object)
+        return violations.assign(INSTANCE_ID=instance.mask(violations["VIOLATION_TYPE"].isin(SHAPE_NOTES), None))
+    triple = ["ID", "KEY", "VALUE"]
+    stepped = ir.loc[ir["inverse"].astype(bool) | ir["via_type"].astype(bool), "shape_id"]   # VALUE is not the KEY's
+    stated = violations[triple].notna().all(axis=1) & ~violations["SOURCE_SHAPE"].isin(stepped)
+    if not stated.any():
+        return violations.assign(INSTANCE_ID=pandas.Series(None, index=violations.index, dtype=object))
+    found = violations.loc[stated, triple].astype(str)
+    rows = _rows(data, found["KEY"].unique(), found["ID"].unique(), data_scope, table_name).dropna()
+    rows = rows.astype({"INSTANCE_ID": str}).drop_duplicates()
+    holders = found.rename_axis("ROW").reset_index().merge(rows, on=triple).set_index("ROW")["INSTANCE_ID"]
+    return violations.join(holders.astype(object)).reset_index(drop=True)
+
+
 def _instance_triples(data, instances, keys, table_name="triplets"):
     """{INSTANCE_ID: {(ID, KEY, VALUE)}} of the *instances*' rows at *keys* — one pass
     over the data for every source instance (any input flavor)."""
-    instances = [str(instance) for instance in instances]
-    if not instances or not keys:
-        return {}
-    kind = flavor(data)
-    if kind == "duckdb":
-        rows = pandas.DataFrame(data.execute(
-            f"SELECT INSTANCE_ID, ID, KEY, VALUE FROM {table_name} "
-            f"WHERE INSTANCE_ID IN ({', '.join('?' for _ in instances)}) "
-            f"AND KEY IN ({', '.join('?' for _ in keys)})", [*instances, *keys]).fetchall(),
-            columns=["INSTANCE_ID", "ID", "KEY", "VALUE"])
-    else:
-        if kind == "pyarrow":
-            data = data.to_pandas(types_mapper=pandas.ArrowDtype)
-        if kind == "polars":
-            rows = data.filter(data["INSTANCE_ID"].is_in(instances) & data["KEY"].is_in(keys)).to_pandas()
-        else:
-            rows = data.loc[data["KEY"].isin(keys)]
-            rows = rows.loc[rows["INSTANCE_ID"].astype(str).isin(instances)]
     triples = {}
-    for instance, identifier, key, value in zip(rows["INSTANCE_ID"].astype(str), rows["ID"].astype(str),
-                                                rows["KEY"].astype(str), rows["VALUE"].astype(str)):
-        triples.setdefault(instance, set()).add((identifier, key, value))
+    if instances and keys:
+        for *triple, instance in _rows(data, keys, None, instances, table_name).itertuples(index=False, name=None):
+            triples.setdefault(str(instance), set()).add(tuple(triple))
     return triples
 
 

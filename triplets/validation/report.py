@@ -15,7 +15,7 @@ from .locations import locate
 from .sarif import to_sarif
 from .shacl_report import has_violation, to_csv, to_excel, to_shacl_report
 
-#: The columns every violations frame has; some runs add more (VALUE_KIND, ID_KIND, INSTANCE_ID, PROFILE).
+#: The columns every violations frame has; a validation run adds INSTANCE_ID, some add more (VALUE_KIND, ID_KIND, PROFILE).
 VIOLATION_COLUMNS = shacl_report.VIOLATION_COLUMNS
 #: The context columns ``enrich`` adds.
 ENRICHMENT_COLUMNS = context.ENRICHMENT_COLUMNS

@@ -73,7 +73,7 @@ def test_enrich_all_sources(violations, shapes):
 
 def test_enrich_sources_optional(violations):
     result = enrich(violations)
-    assert list(result.columns[-len(ENRICHMENT_COLUMNS):]) == ENRICHMENT_COLUMNS
+    assert set(ENRICHMENT_COLUMNS) <= set(result.columns)
     assert result[ENRICHMENT_COLUMNS].isna().all().all()
 
     only_data = enrich(violations, data=DATA)

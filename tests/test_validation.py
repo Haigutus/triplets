@@ -73,7 +73,7 @@ def test_violations_columns(svedala_eq, shape_file):
     from triplets.validation.shacl_report import VIOLATION_COLUMNS
     violations = svedala_eq.validation.shacl.validate(shape_file)
     # canonical schema + the columns shacl.validate() stamps
-    assert list(violations.columns) == VIOLATION_COLUMNS + ["EXPECTED", "MESSAGE_SOURCE"]
+    assert list(violations.columns) == VIOLATION_COLUMNS + ["INSTANCE_ID", "EXPECTED", "MESSAGE_SOURCE"]
     # focusNode stripped to bare UUID (no urn:uuid:)
     assert not violations["ID"].str.startswith("urn:uuid:").any()
 
@@ -220,7 +220,7 @@ def test_real_cgmes_eq_shapes(svedala_eq):
     from triplets.validation.shacl_report import VIOLATION_COLUMNS
     violations = svedala_eq.validation.shacl.validate(str(CGMES_EQ_SHACL), rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1,
                                                       rdf_map_scope="*")
-    assert list(violations.columns) == [*VIOLATION_COLUMNS, "EXPECTED", "MESSAGE_SOURCE"]
+    assert list(violations.columns) == [*VIOLATION_COLUMNS, "INSTANCE_ID", "EXPECTED", "MESSAGE_SOURCE"]
 
 
 UNKNOWN_KEYWORD_CALLS = {
@@ -370,3 +370,117 @@ def test_flat_names_are_gone():
     for target in (pandas.DataFrame, polars.DataFrame, duckdb.DuckDBPyConnection):
         assert not hasattr(target, "shacl")
         assert hasattr(target, "validation")
+
+
+# ── the same wrong triple in two files: a finding for each ────────────────────
+TWO_FILE_SHAPE = """
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix cim: <http://iec.ch/TC57/CIM100#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:P , cim:N .
+cim:P sh:path cim:Switch.open ; sh:in ( "true" "false" ) .
+cim:N sh:path cim:IdentifiedObject.name ; sh:minCount 1 .
+"""
+BREAKER_FILE = """<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cim="http://iec.ch/TC57/CIM100#">
+{padding}<cim:Breaker rdf:about="urn:uuid:00000000-0000-0000-0000-000000000001">
+<cim:Switch.open>maybe</cim:Switch.open>
+</cim:Breaker>
+</rdf:RDF>
+"""
+
+
+@pytest.fixture
+def two_files(tmp_path):
+    """(shapes, [eq.xml, ssh.xml]) — one breaker with the same wrong value in both files."""
+    shapes = tmp_path / "shapes.ttl"
+    shapes.write_text(TWO_FILE_SHAPE)
+    files = [tmp_path / "eq.xml", tmp_path / "ssh.xml"]
+    for lines, path in enumerate(files):
+        path.write_text(BREAKER_FILE.format(padding="\n" * lines))
+    return str(shapes), [str(path) for path in files]
+
+
+def _as_flavor(data, kind):
+    if kind == "pandas":
+        return data
+    if kind == "polars":
+        return pytest.importorskip("polars").from_pandas(data.astype(str))
+    if kind == "pyarrow":
+        return pytest.importorskip("pyarrow").Table.from_pandas(data.astype(str), preserve_index=False)
+    connection = pytest.importorskip("duckdb").connect()
+    connection.register("frame", data.astype(str))
+    connection.execute("CREATE TABLE triplets AS SELECT * FROM frame")
+    return connection
+
+
+@pytest.mark.parametrize("kind", ["pandas", "polars", "pyarrow", "duckdb"])
+def test_wrong_value_in_two_files(two_files, kind):
+    """Each file to fix is a row at its own line; one run gives what a run per file gives."""
+    shapes, files = two_files
+    data = pandas.read_RDF(files)
+    instances = data["INSTANCE_ID"].astype(str).unique().tolist()
+    source = _as_flavor(data, kind)
+    engine = "duckdb" if kind == "duckdb" else "pandas"
+    violations = triplets.validation.shacl.validate(source, shapes, engine=engine)
+    wrong = violations[violations["VIOLATION_TYPE"] == "sh:in"]
+    assert wrong["INSTANCE_ID"].tolist() == instances
+    assert violations.loc[violations["VIOLATION_TYPE"] == "sh:minCount", "INSTANCE_ID"].isna().tolist() == [True]
+    for instance in instances:
+        alone = triplets.validation.shacl.validate(source, shapes, engine=engine, data_scope=iter([instance]))
+        assert sorted(zip(alone["VIOLATION_TYPE"], alone["INSTANCE_ID"])) == [("sh:in", instance), ("sh:minCount", instance)]
+
+    located = wrong.validation.report.enrich(data=source).validation.report.locate(files)
+    assert list(zip(located["SOURCE_URI"], located["SOURCE_LINE"])) == [(files[0], 3), (files[1], 4)]
+
+
+@pytest.mark.parametrize("kind", ["pandas", "polars", "pyarrow", "duckdb"])
+def test_integer_ids(two_files, kind):
+    """IDs and INSTANCE_IDs of another column type than text name the instances too."""
+    from triplets.validation._core import _instance_triples, _rows
+    data = pandas.DataFrame([(1, "Switch.open", "maybe", 10), (1, "Switch.open", "maybe", 20), (2, "Switch.open", "maybe", 10)],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    if kind == "polars":
+        data = pytest.importorskip("polars").from_pandas(data)
+    elif kind == "pyarrow":
+        data = pytest.importorskip("pyarrow").Table.from_pandas(data, preserve_index=False)
+    elif kind == "duckdb":
+        connection = pytest.importorskip("duckdb").connect()
+        connection.register("frame", data)
+        connection.execute("CREATE TABLE triplets AS SELECT * FROM frame")
+        data = connection
+    assert _rows(data, ["Switch.open"], ["1"], [10, 20])["INSTANCE_ID"].astype(int).tolist() == [10, 20]
+    assert _instance_triples(data, [20], ["Switch.open"]) == {"20": {("1", "Switch.open", "maybe")}}
+
+
+def test_absent_property_of_a_one_file_run(two_files):
+    """The second file's own finding is located in it, not in the first file that has the ID."""
+    shapes, files = two_files
+    data = pandas.read_RDF(files)
+    second = data["INSTANCE_ID"].astype(str).unique()[1]
+    violations = data.validation.shacl.validate(shapes, data_scope=[second])
+    absent = violations[violations["VIOLATION_TYPE"] == "sh:minCount"]
+    located = absent.validation.report.enrich(data=data).validation.report.locate(files)
+    assert list(zip(located["SOURCE_URI"], located["SOURCE_LINE"])) == [(files[1], 3)]
+
+
+def test_wrong_value_in_two_files_reports(two_files):
+    """SARIF counts two findings on one object; the SHACL report has a result for each, with its
+    own location."""
+    rdflib = pytest.importorskip("rdflib")
+    from triplets.validation.sarif import build_sarif
+    from triplets.validation.shacl_report import report_to_violations, violations_to_report_graph
+
+    shapes, files = two_files
+    data = pandas.read_RDF(files)
+    violations = data.validation.shacl.validate(shapes)
+    violations = violations.validation.report.enrich(data=data).validation.report.locate(files)
+
+    results = {result["ruleId"].split("/")[-1]: result for result in build_sarif(violations)["runs"][0]["results"]}
+    assert "[context_count] 2 finding(s), 1 object(s)" in results["sh:in"]["message"]["text"]
+    assert [location["physicalLocation"]["region"]["startLine"] for location in results["sh:in"]["locations"]] == [3, 4]
+
+    sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
+    report = violations_to_report_graph(violations)
+    places = [[str(text) for text in report.objects(wrong, sh.resultMessage) if "[context_location]" in text]
+              for wrong in report.subjects(sh.value, rdflib.Literal("maybe"))]
+    assert sorted(places) == [[f"[context_location] {files[0]} line 3"], [f"[context_location] {files[1]} line 4"]]
+    assert sorted(report_to_violations(report)["VIOLATION_TYPE"]) == ["sh:in", "sh:in", "sh:minCount"]

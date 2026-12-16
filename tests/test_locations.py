@@ -379,11 +379,12 @@ cim:S a sh:NodeShape ; sh:targetClass cim:BusbarSection ;
 @pytest.mark.parametrize("path, file, line", [
     ("cim:IdentifiedObject.mRID", "SSH.xml", 3),                        # EQ holds it
     ("[ sh:inversePath cim:Terminal.ConductingEquipment ]", "SSH.xml", 3),   # EQ's Terminal refers to it
-    ("cim:IdentifiedObject.name", "EQ.xml", 3)])                        # neither holds it
+    ("cim:IdentifiedObject.name", "EQ.xml", 3)])                        # neither holds it: the first
 def test_absent_key_finding_of_part_of_the_data_is_in_a_file_lacking_the_key(tmp_path, path, file, line):
     """A sh:minCount finding of a validation of one file, enriched and located with every
-    file: in the first file defining the object without the KEY (on an inverse path, without
-    a reference to it by the KEY), not in one holding it."""
+    file, is in that file. Without its INSTANCE_ID (read back from a report): in the first
+    file defining the object without the KEY (on an inverse path, without a reference to it
+    by the KEY), not in one holding it."""
     import rdflib
     paths = []
     for name, content in (("EQ.xml", SPLIT_EQ), ("SSH.xml", SPLIT_SSH)):
@@ -393,6 +394,6 @@ def test_absent_key_finding_of_part_of_the_data_is_in_a_file_lacking_the_key(tmp
     ssh = data.loc[(data["KEY"] == "label") & data["VALUE"].str.endswith("SSH.xml"), "INSTANCE_ID"].iloc[0]
     shapes = rdflib.Graph().parse(data=SPLIT_SHAPE.format(path=path), format="turtle")
     violations = triplets.validation.shacl.validate(data, shapes, data_scope=[ssh])
-    located = violations.validation.report.enrich(data=data).validation.report.locate(sources=paths)
-    assert [(os.path.basename(uri), row) for uri, row in zip(located["SOURCE_URI"], located["SOURCE_LINE"])] \
-        == [(file, line)]
+    for frame, place in ((violations, ("SSH.xml", 3)), (violations.drop(columns="INSTANCE_ID"), (file, line))):
+        located = frame.validation.report.enrich(data=data).validation.report.locate(sources=paths)
+        assert [(os.path.basename(uri), row) for uri, row in zip(located["SOURCE_URI"], located["SOURCE_LINE"])] == [place]
