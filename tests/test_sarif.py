@@ -69,7 +69,7 @@ def test_grouped_default(violations):
     by_level = {result["level"]: result for result in run["results"]}
     error = by_level["error"]                            # name shape: default severity
     assert error["occurrenceCount"] == 8
-    assert "8 object(s) affected" in error["message"]["text"]
+    assert "8 finding(s), 8 object(s)" in error["message"]["text"]
     assert "every line needs a name" in error["message"]["text"]
     assert "…" in error["message"]["text"]               # first 3 … last 3
     assert len(error["locations"]) == 6
@@ -112,8 +112,22 @@ def test_message_blocks_prefixed(violations):
     assert texts["warning"].startswith("[engine_message] ")                        # engine default text
     lines = texts["error"].split("\n")
     assert "[shacl_path] IdentifiedObject.name" in lines
-    assert any(line == "[context_count] 8 object(s) affected" for line in lines)
+    assert any(line == "[context_count] 8 finding(s), 8 object(s)" for line in lines)
     assert any(line.startswith("[context_examples] ") for line in lines)
+
+
+def test_grouped_shows_every_value_of_one_object(violations):
+    """Several findings of one rule on one ID (a sh:sparql rule whose focus is a constant and
+    whose ?value is the bad object): one object, and every finding is counted and shown."""
+    values = ["bad-1", "bad-2", "bad-3"]
+    findings = violations[violations["SEVERITY"] == "Violation"].head(3).assign(ID="IDchecks", VALUE=values)
+    [result] = build_sarif(findings)["runs"][0]["results"]
+    lines = result["message"]["text"].split("\n")
+    assert "[context_count] 3 finding(s), 1 object(s)" in lines
+    [examples] = [line for line in lines if line.startswith("[context_examples] ")]
+    assert all(f"= '{value}'" in examples for value in values)
+    assert result["properties"]["sampleValues"] == values
+    assert result["occurrenceCount"] == len(result["locations"]) == 3
 
 
 def test_rules_metadata(violations):
