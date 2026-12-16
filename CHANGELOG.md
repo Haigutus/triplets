@@ -663,6 +663,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`cython_pugixml_arrow` keeps whitespace-only element text** (`'\n      '`, not `''`) and turns CRLF / CR in text into LF, as the lxml engines and rdflib do, and in every parser an `rdf:resource` / `rdf:nodeID` reference is the value even when the element has text (the lxml engines gave its whitespace) ([#254](https://github.com/Haigutus/triplets/issues/254)).
 - **`schema.validate_associations` does not judge a reference whose target is typed only with classes no source or target profile defines**: they gave false `rdfs:range` findings ([#255](https://github.com/Haigutus/triplets/issues/255)).
 - **`engine="pyshacl"` skips a `sh:sparql` constraint or SPARQL target whose query rdflib cannot parse** (an undeclared prefix) with the `triplets:invalidSparql` Violation the other engines give, instead of raising and stopping every shape; nested under a logical operator, `sh:node` or `sh:property` too. On every engine such a nested query now gets that row and judges no node: pandas, polars and duckdb dropped the row and could report a `sh:node` or `sh:and` finding without an `ID` ([#256](https://github.com/Haigutus/triplets/issues/256)).
+- **`shacl.validate` reports the same wrong triple in two files for each file.** It gave one
+  finding, and every report named the first file only. The frame now has a row per instance of
+  the run that states the triple, with its `INSTANCE_ID`, on every engine, and every report
+  counts and locates each. `INSTANCE_ID` is a new column of every `shacl.validate` frame; it is
+  empty for a finding of no stated triple (an absent property, a count), except in a run of one
+  instance, whose findings are now located in that instance's file
+  ([#274](https://github.com/Haigutus/triplets/issues/274)).
 - **Grouped SARIF `[context_count]` gives findings and objects** (`2428 finding(s), 1214 object(s)`): it gave the number of findings as "object(s) affected" ([#257](https://github.com/Haigutus/triplets/issues/257)). What each report number is for: `docs/validation.md`, "What the reports count".
 - **Excel and CSV files are named by the instance's `Distribution` label, as CIM XML files
   are.** `export_to_excel` took the file name from any `label` row, so an `rdfs:label` of the

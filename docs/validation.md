@@ -619,7 +619,9 @@ conforms** — identical across all engines:
 
 plus `EXPECTED` (what the constraint requires, worded from the rule) and
 `MESSAGE_SOURCE` (authored `sh:message` or engine text), both from the rules
-alone, and, for the schema validations, `PROFILE` (the list of scoped section
+alone, `INSTANCE_ID` (the instance to fix: one that states the finding's triple; empty for a
+SHACL finding of no stated triple in a run of several instances, see [What the reports count](#what-the-reports-count)), and,
+for the schema validations, `PROFILE` (the list of scoped section
 keys, `["EQ", "OP", "SC"]`; the reports format it for display). What a finding
 found in the data (`TARGET`) is added by `enrich`.
 
@@ -637,9 +639,9 @@ SHACL report writes `sh:value` / `sh:focusNode` by them:
 
 ### What the reports count
 
-One row of the frame is one finding. Every total in every export is the number of rows, so the
-frame, SARIF, the SHACL report, CSV and Excel give the same number. Each quantity answers one
-question of the reader:
+One row of the frame is one finding: one thing to fix in one file. Every total in every export is
+the number of rows, so the frame, SARIF, the SHACL report, CSV and Excel give the same number. Each
+quantity answers one question of the reader:
 
 | Quantity | Counted by | Question it answers | Where |
 |---|---|---|---|
@@ -654,10 +656,15 @@ question of the reader:
   object: a `sh:sparql` rule can have a constant as its focus node and give the bad object
   as `VALUE`.
 - **Identical findings are one row within a run**: the same `ID`, `KEY`, `VALUE`, constraint, shape and
-  severity (for `sh:sparql` also the message). The schema validations run per instance, so
-  the same error in two files is two findings. `shacl.validate` reads the merged graph, so there
-  it is one finding, attributed to the first file
-  ([#274](https://github.com/Haigutus/triplets/issues/274)).
+  severity (for `sh:sparql` also the message), in the same instance.
+- **The same error in two files is two findings**, so one run names every file to fix, as a run
+  per file does. The schema validations run per instance. `shacl.validate` judges the merged graph, then gives a finding whose triple (`ID`,
+  `KEY`, `VALUE`) several instances of the `data_scope` state a row for each, with its
+  `INSTANCE_ID`. A SHACL processor gives one result there, so its count can be lower. A finding
+  of no stated triple stays one row: an absent property, a count, a value found over an inverse
+  or sequence path. It has an `INSTANCE_ID` only in a run of one instance (`data_scope=[one]`),
+  where every finding is that instance's. The triple is matched by its text: where `pyshacl` returns a typed literal
+  normalised (`1.50` as `1.5`), its finding also stays one row.
 - **`concat_violations` keeps every row.** Runs that share data can repeat a finding, and two
   runs can give equal rows that are separate facts ("this model has two GeographicalRegions", true of each
   model). Only the caller knows which, so a caller that splits one validation into
@@ -674,9 +681,9 @@ SARIF export also locates the `TARGET_*` columns whenever the frame has a `TARGE
 no located referenced object. The SHACL report writes no referenced-object location: it
 reads the sources only when the `SOURCE_*` columns are missing.
 
-**Enrich before locate.** A schema finding names its instance (`INSTANCE_ID`); `enrich`
-turns it into the instance's file name (`INSTANCE_LABEL`), and `locate` puts the finding in
-that file. A frame located before `enrich` has no file to go by: each finding lands at the
+**Enrich before locate.** A finding names its instance (`INSTANCE_ID`); `enrich`, given
+the data the run read, turns it into the instance's file name (`INSTANCE_LABEL`), and
+`locate` puts the finding in that file. A frame located before `enrich` has no file to go by: each finding lands at the
 first definition of its `ID` in read order, which for an `ID` two files share (a reused
 header ID) is the first file's. An export given `data=` and `sources=` enriches first.
 Name the sources as they were parsed: `INSTANCE_LABEL` is the parsed file name (the path as
@@ -775,7 +782,7 @@ the constraint text has one author:
 Report size is controlled by existing dials, no dedicated flags: SARIF groups
 by default (`group=True` — repeated entries like `[schema_class]` appear once
 per rule, not per violation; `group=False` opts into the verbose per-violation
-form). The SHACL report cannot group (one `sh:result` per focus node is spec
+form). The SHACL report cannot group (one `sh:result` per violating value is spec
 semantics), but every message entry is column-driven — drop a column
 (`violations.drop(columns=["CLASS_DESCRIPTION"])`) and its entry disappears;
 enrichment itself is opt-in.
@@ -1110,7 +1117,7 @@ saw:
 | `TARGET` | data (+ shapes, rdf_map) | what the finding found: the referenced object's id, Type and name — or that it is not in the data — for `sh:class` / reference-range / `triplets:missing` findings; the found type of a valueType row (needs *shapes*); the duplicate values of a maximum-count finding (of the row's own `INSTANCE_ID` when it has one, else of every instance). A presented `rdfs:range` counts as a reference when its rule or the schema says the KEY is an Association |
 | `TARGET_ID` | data (+ shapes, rdf_map) | the id (the `VALUE`) of a reference finding's referenced object when it is in the data; null for a dangling reference and every other row |
 | `TARGET_TYPE` | data (+ shapes, rdf_map) | the Type of that referenced object; null where `TARGET_ID` is |
-| `INSTANCE_ID`, `INSTANCE_LABEL` | data | instance — the row's own (schema findings), else the first instance holding its triple (`ID`, `KEY`, `VALUE`) — the file stating the violating value — for a finding of an absent property (`sh:minCount`, `sh:qualifiedMinCount`) the first holding the `ID` but not the `KEY` in either direction (on an inverse path, no reference to the `ID` by the `KEY`), else the first holding the `ID` (SHACL findings: the merged graph names no instance) — and its parsed file name (the `Distribution`/`label` meta rows; a file read from a zip is `<zip file name>/<label>`, from its `belongsToContainer` row) |
+| `INSTANCE_ID`, `INSTANCE_LABEL` | data | instance — the row's own (schema findings, SHACL findings of a stated triple), else the first instance holding its triple (`ID`, `KEY`, `VALUE`) — the file stating the violating value — for a finding of an absent property (`sh:minCount`, `sh:qualifiedMinCount`) the first holding the `ID` but not the `KEY` in either direction (on an inverse path, no reference to the `ID` by the `KEY`), else the first holding the `ID` — and its parsed file name (the `Distribution`/`label` meta rows; a file read from a zip is `<zip file name>/<label>`, from its `belongsToContainer` row) |
 | `OBJECT_TYPE`, `OBJECT_NAME` | data | the focus object's `Type` and `IdentifiedObject.name` in the row's instance (else the first instance stating them) |
 | `SHAPE_NAME`, `SHAPE_DESCRIPTION` | shapes | `sh:name` / `sh:description` (a property shape inherits the parent NodeShape's) |
 | `SCHEMA_DESCRIPTION`, `SCHEMA_MULTIPLICITY` | rdf_map | the violated attribute's schema definition in the profiles the violation was checked against — the `PROFILE` column, else `rdf_map_scope` (one scope, or `{INSTANCE_ID: scope}`), else the run's `attrs["validation"]["profiles"]` — merged like the run (the multiplicity that was checked). Rows without profiles read the root entries; a name the profiles lack stays empty |
