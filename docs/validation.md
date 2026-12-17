@@ -1037,6 +1037,15 @@ violations = data.validation.shacl.validate(base, deactivated_shapes=aggregate_o
 one_instance = str(data["INSTANCE_ID"].astype(str).iloc[0])
 violations = data.validation.shacl.validate("shapes.ttl", data_scope=[one_instance])
 
+# rules per file: each file against its own rules, references (sh:class) over the whole data —
+# the finding of a missing property then names the file that lacks it. The caller maps the
+# files to their rules, from a header, a file name or a profile description
+rules = {first_instance: "first.ttl", second_instance: "second.ttl"}
+own = [data.validation.shacl.validate(shapes, data_scope=[instance]) for instance, shapes in rules.items()]
+own = [found[found["VIOLATION_TYPE"] != "sh:class"] for found in own]        # the target can be in another file
+references = data.validation.shacl.validate(list(rules.values()), components=("sh:class",))   # not on pyshacl
+violations = triplets.validation.report.concat_violations([*own, references])
+
 # engines: auto is polars -> pandas -> pyshacl; works on any input flavor
 data.validation.shacl.validate("shapes.ttl", engine="pyshacl")      # or "polars" / "pandas" / "duckdb"
 triplets.validation.shacl.validate(con, "shapes.ttl")          # DuckDB connection

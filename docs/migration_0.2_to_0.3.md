@@ -20,7 +20,8 @@ Validation lives in three submodules; the `df.validation` accessor uses the same
 | `validation.validate_schema` | `cgmes_tools.validate_by_header` (by header) or `validation.schema.validate` (given profiles) | `data.validation.schema.validate` |
 | – | `validation.schema.validate_structure` (cardinality, datatypes, enumerations) | `data.validation.schema.validate_structure` |
 | – | `validation.schema.validate_associations` (reference types) | `data.validation.schema.validate_associations` |
-| `validation.compile_schema`, `CompiledSchema` | `validation.schema.compile`, `CompiledShapes` | – |
+| `validation.compile_schema` | `validation.schema.compile` | – |
+| `CompiledSchema` | `validation.shacl.CompiledShapes` (what both `compile` functions return) | – |
 | `validation.enrich` | `validation.report.enrich` | `violations.validation.report.enrich` |
 | `validation.locate_violations` | `validation.report.locate` | `violations.validation.report.locate` |
 | `validation.export_to_sarif` | `validation.report.to_sarif` | `violations.validation.report.to_sarif` |
@@ -82,6 +83,30 @@ violations = data.validation.shacl.validate("shapes.ttl", rdf_map=rdf_map, rdf_m
 violations = violations.validation.report.enrich(data=data, shapes="shapes.ttl", rdf_map=rdf_map,
                                                  rdf_map_scope=["EQ"])
 ```
+
+### Schema and SHACL results in one report
+
+```python
+# 0.2
+violations = pandas.concat([schema_violations, shacl_violations])
+violations.shacl.to_sarif(path="report.sarif", data=data)
+
+# 0.3: one SARIF file, one run per check
+triplets.validation.report.to_sarif([schema_violations, shacl_violations], path="report.sarif", data=data)
+```
+
+- Do not use `pandas.concat`: it drops the run metadata, and the schema findings are then
+  exported as SHACL findings, in one SHACL run.
+- `report.concat_violations` joins several runs of one check (SHACL with SHACL, schema with
+  schema) and keeps their metadata. It raises `ValueError` on a mix of the two.
+- `to_shacl_report`, `to_csv` and `to_excel` take one frame: write a file per check.
+
+### SHACL findings name their file
+
+The `shacl.validate` frame has an `INSTANCE_ID` column, and the same wrong value in two files
+is two rows, one for each file. A finding no row of the data states (a missing property) has no
+`INSTANCE_ID`, except in a run of one instance (`data_scope=[instance_id]`). When you remove
+repeats between runs, include `INSTANCE_ID` in the key.
 
 ### Unknown keywords raise `TypeError`
 
