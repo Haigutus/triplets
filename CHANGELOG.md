@@ -424,10 +424,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and ref (or delete its old analyses) to release them
   ([#94](https://github.com/Haigutus/triplets/issues/94)).
 - **CIM XML export loads the schema and builds its datatype / language maps once per
-  export** instead of per instance (sequential `cython_pugixml`, Svedala: ~76 → ~55 ms min);
-  with `max_workers` on pandas input each worker gets the loaded schema once, so an in-memory
-  `rdf_map` dict is as fast as a path (`cython_pugixml`, Svedala: ~105 → ~79 ms median)
+  export** instead of per instance (sequential `cython_pugixml`, Svedala: ~76 → ~55 ms min)
   ([#206](https://github.com/Haigutus/triplets/issues/206)).
+- **`export_to_cimxml(max_workers=)` uses threads, not processes.** The process pool was slower
+  than no workers with the compiled engine, and a script without an
+  `if __name__ == "__main__":` guard failed on polars input (on Python 3.14 on pandas input
+  too). Threads compress in parallel, so they shorten the default export, one ZIP per instance
+  (45 relicapgrid files, 4 workers: 450 → 345 ms pandas, 377 → 239 ms polars); the other export
+  types run without them. `engine="python_lxml"` loses the gain processes gave it on many
+  files: use the compiled engine, which is faster without workers
+  ([#259](https://github.com/Haigutus/triplets/issues/259)).
 - **oxigraph SPARQL engine skips the default-graph copy for a single-instance store**
   (one named graph, no rows without INSTANCE_ID): unscoped queries run against that
   instance's graph, which — as with `data_scope` — takes precedence over a FROM in the
