@@ -9,7 +9,10 @@ Parity runs on the Svedala IGM model; the ``-m performance`` timing test runs on
 Shared helpers live in ``tests/_parity.py``.
 """
 import logging
+import subprocess
+import sys
 import uuid
+import zipfile
 from pathlib import Path
 
 import pandas
@@ -587,28 +590,42 @@ def test_cimxml_datatypes_polars_stays_on_cython(svedala_pandas):
     assert all(b"rdf:datatype" in xml for xml in cython.values())
 
 
-def test_cimxml_polars_input_parallel(svedala_pandas):
-    """polars per-instance frames survive the ProcessPoolExecutor round-trip."""
-    _require(FORMATS["cimxml"], "cython_pugixml", "cython_pugixml_polars_input")
-    out = export.export_to_cimxml(_polars(svedala_pandas), rdf_map=RDF_MAP,
-                                  engine="cython_pugixml", max_workers=2,
-                                  export_type="xml_per_instance", export_to_memory=True)
-    assert len(out) == svedala_pandas["INSTANCE_ID"].nunique()
-
-
+@pytest.mark.parametrize("export_type", list(export.ExportType))
 @pytest.mark.parametrize("engine, variant, to_input", [
-    ("python_lxml", "python_lxml", lambda d: d),                       # fork workers
-    ("cython_pugixml", "cython_pugixml_polars_input", _polars),        # spawn workers
+    ("python_lxml", "python_lxml", lambda d: d),
+    ("cython_pugixml", "cython_pugixml", lambda d: d),
+    ("cython_pugixml", "cython_pugixml_polars_input", _polars),
 ])
-def test_cimxml_parallel_dict_rdf_map_matches_sequential(svedala_pandas, engine, variant, to_input):
-    """max_workers with an in-memory rdf_map dict → the sequential bytes."""
+def test_cimxml_max_workers_matches_sequential(svedala_pandas, engine, variant, to_input, export_type):
+    """max_workers gives the sequential files, in the same order."""
     _require(FORMATS["cimxml"], variant)
     data = to_input(svedala_pandas)
-    kwargs = dict(rdf_map=load_rdf_map(RDF_MAP), engine=engine, datatypes=True,
-                  export_type="xml_per_instance", export_to_memory=True)
-    sequential = {f.name: f.getvalue() for f in export.export_to_cimxml(data, **kwargs)}
-    parallel = {f.name: f.getvalue() for f in export.export_to_cimxml(data, max_workers=2, **kwargs)}
-    assert parallel == sequential and len(sequential) == svedala_pandas["INSTANCE_ID"].nunique()
+
+    def contents(**workers):
+        files = export.export_to_cimxml(data, rdf_map=RDF_MAP, engine=engine, datatypes=True, export_type=export_type,
+                                        export_to_memory=True, **workers)
+        if export_type == "xml_per_instance":
+            return [(file.name, file.getvalue()) for file in files]
+        archives = [(file.name, zipfile.ZipFile(file)) for file in files]
+        return [(name, [(member, archive.read(member)) for member in archive.namelist()]) for name, archive in archives]
+
+    sequential = contents()
+    assert contents(max_workers=2) == sequential
+    assert len(sequential) == (1 if export_type.endswith("per_all") else svedala_pandas["INSTANCE_ID"].nunique())
+
+
+def test_cimxml_max_workers_needs_no_main_guard(tmp_path):
+    """A plain script, without ``if __name__ == "__main__"``, exports polars input with max_workers."""
+    pytest.importorskip("polars")
+    script = tmp_path / "script.py"
+    script.write_text("""
+import pandas, polars, triplets
+rows = [("b1", "Type", "Breaker", instance) for instance in ("f1", "f2")]
+data = polars.DataFrame(rows, schema=["ID", "KEY", "VALUE", "INSTANCE_ID"], orient="row")
+print(len(triplets.export.export_to_cimxml(data, max_workers=2, export_to_memory=True)))
+""")
+    run = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=120)
+    assert run.stdout.strip() == "2", run.stderr
 
 
 # ── cimxml without a schema: every name is undefined, so all of it is written ──

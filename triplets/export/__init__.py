@@ -20,11 +20,10 @@ import logging
 import zipfile
 import datetime
 import functools
-import multiprocessing
 
 from io import BytesIO
 from enum import StrEnum
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
 import pandas
 
@@ -204,18 +203,13 @@ def _split_instances(data):
     return (frame for _, frame in data.groupby("INSTANCE_ID", observed=True) if len(frame))
 
 
-_worker_schema = None   # (rdf_map, key_datatypes, key_languages) of this export worker
-
-
-def _set_schema(*schema):
-    """ProcessPoolExecutor initializer: keep the loaded schema for every instance of this worker."""
-    global _worker_schema
-    _worker_schema = schema
-
-
-def _generate_in_worker(generate, instance, namespace_map, schema, **kwargs):
-    rdf_map, key_datatypes, key_languages = schema or _worker_schema
-    return generate(instance, rdf_map, namespace_map, key_datatypes, key_languages, **kwargs)
+def _zipped(document):
+    """A generated document as a ZIP of its own, in memory."""
+    file_object = BytesIO()
+    file_object.name = document["filename"].replace('.xml', '.zip').replace('.XML', '.zip')
+    with zipfile.ZipFile(file_object, mode='w', compression=zipfile.ZIP_DEFLATED) as zip_file:
+        zip_file.writestr(document["filename"], document["file"])
+    return file_object
 
 
 class ExportType(StrEnum):
@@ -281,7 +275,9 @@ def export_to_cimxml(data,
     comment : str, optional
         Optional XML comment added to each generated file.
     max_workers : int, optional
-        Number of parallel workers for XML generation. If ``None``, runs sequentially.
+        Number of threads for ``XML_PER_INSTANCE_ZIP_PER_XML``, one instance each. If
+        ``None``, runs sequentially, as the other export types always do: only the
+        compression runs in parallel, the XML is generated under the GIL.
     engine : str, default "auto"
         XML generation engine. "auto" picks best available.
         Options: "python_lxml" (lxml, always available), "cython_pugixml" (compiled, fastest).
@@ -312,7 +308,6 @@ def export_to_cimxml(data,
 
     Notes
     -----
-    - Uses ``concurrent.futures.ProcessPoolExecutor`` for parallel XML generation.
     - All XML files are UTF-8 encoded with XML declaration.
     - ZIP files use DEFLATED compression.
     - A file is named by the ``label`` of the instance's ``Distribution`` object (the source
@@ -349,29 +344,20 @@ def export_to_cimxml(data,
     key_datatypes = iri.datatypes(rdf_map) if datatypes else {}
     key_languages = iri.languages(rdf_map)
 
-    # Generate one XML document per instance
-    if max_workers:
-        # polars is incompatible with fork (its rayon thread-pool locks are held
-        # in the forked child) — spawn fresh workers when the frames are polars
-        mp_context = multiprocessing.get_context("spawn") if _flavor(data) == "polars" else None
-        # forked workers inherit the schema through the initializer; spawned workers take it with
-        # every instance, as a large initializer payload makes them start one after another
-        forked = mp_context is None
-        schema = (rdf_map, key_datatypes, key_languages)
-        with ProcessPoolExecutor(max_workers=max_workers, mp_context=mp_context, initializer=_set_schema,
-                                 initargs=schema if forked else ()) as executor:
-            futures = [executor.submit(_generate_in_worker, generate, instance, namespace_map,
-                                       None if forked else schema,
-                                       class_KEY=class_KEY, export_undefined=export_undefined,
-                                       comment=comment, debug=debug,
-                                       undefined_namespace=undefined_namespace)
-                       for instance in instances]
-            xml_documents = [future.result() for future in futures]
+    zip_per_xml = export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_XML
+
+    def export_instance(instance):
+        """The instance's document, as its ZIP file when each XML gets one."""
+        document = generate(instance, rdf_map, namespace_map, key_datatypes, key_languages,
+                            class_KEY=class_KEY, export_undefined=export_undefined,
+                            comment=comment, debug=debug, undefined_namespace=undefined_namespace)
+        return _zipped(document) if zip_per_xml else document
+
+    if max_workers and zip_per_xml:
+        with ThreadPoolExecutor(max_workers) as executor:
+            exported = list(executor.map(export_instance, instances))
     else:
-        xml_documents = [generate(instance, rdf_map, namespace_map, key_datatypes, key_languages,
-                                  class_KEY=class_KEY, export_undefined=export_undefined,
-                                  comment=comment, debug=debug, undefined_namespace=undefined_namespace)
-                         for instance in instances]
+        exported = [export_instance(instance) for instance in instances]
 
     if debug:
         _, start_time = _print_duration("All XML created in memory ", start_time)
@@ -380,7 +366,7 @@ def export_to_cimxml(data,
     exported_files = []
 
     if export_type == ExportType.XML_PER_INSTANCE:
-        for document in xml_documents:
+        for document in exported:
 
             file_object = BytesIO(document["file"])
             file_object.name = document["filename"]
@@ -397,26 +383,16 @@ def export_to_cimxml(data,
 
         with zipfile.ZipFile(gloabl_zip_fileobject, "a", zipfile.ZIP_DEFLATED, False) as zip_file:
 
-            for document in xml_documents:
+            for document in exported:
                 zip_file.writestr(document["filename"], document["file"])
                 logger.info(f'Added {document["filename"]} to ZIP')
 
         exported_files.append(gloabl_zip_fileobject)
         logger.info(f'Exported ZIP named {global_zip_filename} to memory')
 
-    ### Export each xml in separate zip ###
+    ### Each xml is in its own zip already ###
     else:
-
-        for document in xml_documents:
-
-            zip_file_object = BytesIO()
-            zip_file_object.name = document["filename"].replace('.xml', '.zip').replace('.XML', '.zip')
-
-            with zipfile.ZipFile(zip_file_object, mode='w', compression=zipfile.ZIP_DEFLATED) as zip_file:
-                zip_file.writestr(document["filename"], document["file"])
-
-            exported_files.append(zip_file_object)
-            logger.info(f'Exported {zip_file_object.name} to memory')
+        exported_files = exported
 
     if debug:
         _print_duration("Files saved in", start_time)
