@@ -30,9 +30,9 @@ from .._header import without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values,  # noqa: F401 — re-exported
-                       path_kind, path_prefix, split_rules, value_node_kind, FALLBACK_COMPONENTS)
-from ..iri import (CIM_NS, REFERENCE_LIKE, TYPE_KEY, iri_polars, namespaces, prefixes, rdf_map_entries, value_prefixes,
-                   value_types)
+                       path_kind, path_prefix, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
+from ..iri import (CIM_NS, CLASS, ENUM, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_polars, namespaces, prefixes,
+                   rdf_map_entries, value_prefixes, value_types)
 from . import shacl_pandas, value_space
 from .value_space import datatype_patterns
 
@@ -233,18 +233,34 @@ def _datatype(context, rule):
             ))
 
 
+def _text(context, rule):
+    """PATH_VALUE as the text sh:pattern / sh:minLength / sh:maxLength read (``shacl_ir.value_text``)."""
+    value = polars.col("PATH_VALUE")
+    kind, prefix = value_text(rule, context.value_types, context.value_prefixes)
+    if prefix:
+        return iri_polars.encode_iri(polars.when(iri_polars.is_iri(value)).then(value).otherwise(polars.lit(prefix) + value))
+    if kind in (CLASS, ENUM):
+        return iri_polars.absolute_name(value, context.namespaces, context.undefined_namespace)
+    if kind == REFERENCE:
+        return iri_polars.absolute_id(value)
+    if kind is None:
+        node = iri_polars.is_iri(value) | value.str.contains(UUID_RE.pattern).fill_null(False)
+        return polars.when(node).then(iri_polars.absolute_id(value)).otherwise(value)
+    return value
+
+
 def _pattern(context, rule):
-    plan = context.path_rows(rule).filter(~polars.col("PATH_VALUE").str.contains(rule.params))
+    plan = context.path_rows(rule).filter(~_text(context, rule).str.contains(rule.params))
     return _emit(plan, rule, f"value does not match pattern '{rule.params}'")
 
 
 def _min_length(context, rule):
-    plan = context.path_rows(rule).filter(polars.col("PATH_VALUE").str.len_chars() < rule.params)
+    plan = context.path_rows(rule).filter(_text(context, rule).str.len_chars() < rule.params)
     return _emit(plan, rule, f"value is shorter than {rule.params} characters")
 
 
 def _max_length(context, rule):
-    plan = context.path_rows(rule).filter(polars.col("PATH_VALUE").str.len_chars() > rule.params)
+    plan = context.path_rows(rule).filter(_text(context, rule).str.len_chars() > rule.params)
     return _emit(plan, rule, f"value is longer than {rule.params} characters")
 
 

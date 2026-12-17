@@ -51,10 +51,11 @@ import pandas
 from .._header import without_metadata
 from ..export.nquads_utils import make_subject
 from ..parser.nquads import is_node, term_text
-from ..iri import (CIM_NS, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, iri_pandas, name_kind, namespaces, prefixes,
-                   rdf_map_entries, split_iri, value_prefixes, value_types)
+from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_pandas, name_kind,
+                   namespaces, prefixes, rdf_map_entries, split_iri, value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
-from .shacl_ir import MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, member_values, path_kind, path_prefix, value_node_kind
+from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, member_values, path_kind,
+                       path_prefix, value_node_kind, value_text)
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from . import value_space
 
@@ -299,24 +300,42 @@ def _datatype(context, rule):
     ], ignore_index=True)
 
 
+def _text(context, rule, values):
+    """*values* as the text sh:pattern / sh:minLength / sh:maxLength read (``shacl_ir.value_text``)."""
+    values = values.astype(str)
+    kind, prefix = value_text(rule, context.value_types, context.value_prefixes)
+    if prefix:
+        encoded = iri_pandas.encode_iri(values)
+        return encoded.where(iri_pandas.is_iri(values), prefix + encoded)
+    if kind in (CLASS, ENUM):
+        return iri_pandas.absolute_name(values, context.namespaces, context.undefined_namespace)
+    if kind == REFERENCE:
+        return iri_pandas.absolute_id(values)
+    if kind is None:
+        node = iri_pandas.is_iri(values) | values.str.match(UUID_RE.pattern, na=False).astype(bool)
+        return iri_pandas.absolute_id(values).where(node, values)
+    return values
+
+
 def _pattern(context, rule):
     rows = context.path_rows(rule)
-    # SHACL pattern is a partial match (fn:matches), like pyshacl — not anchored
-    bad = ~rows["PATH_VALUE"].astype(str).str.contains(rule.params, regex=True)
+    # SHACL pattern is a partial match (fn:matches), like pyshacl — not anchored; count, not
+    # contains: contains warns on every pattern with a group
+    bad = _text(context, rule, rows["PATH_VALUE"]).str.count(rule.params) == 0
     return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
                   f"value does not match pattern '{rule.params}'")
 
 
 def _min_length(context, rule):
     rows = context.path_rows(rule)
-    bad = rows["PATH_VALUE"].astype(str).str.len() < rule.params
+    bad = _text(context, rule, rows["PATH_VALUE"]).str.len() < rule.params
     return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
                   f"value is shorter than {rule.params} characters")
 
 
 def _max_length(context, rule):
     rows = context.path_rows(rule)
-    bad = rows["PATH_VALUE"].astype(str).str.len() > rule.params
+    bad = _text(context, rule, rows["PATH_VALUE"]).str.len() > rule.params
     return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
                   f"value is longer than {rule.params} characters")
 

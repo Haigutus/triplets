@@ -5,7 +5,8 @@ like the other flavors.
 """
 
 
-from . import CLASS, ENUM, REFERENCE, GUESS_NAME_RE, ID_PREFIX_RE, ID_REPLACEMENT, SPLIT_RE, TYPE_KEY, URI_PREFIX_RE
+from . import (CLASS, ENUM, REFERENCE, GUESS_NAME_RE, ID_PREFIX_RE, ID_REPLACEMENT, IRI_ESCAPES, IRI_UNSAFE_RE, SPLIT_RE,
+               TYPE_KEY, URI_PREFIX_RE, UUID_PREFIX)
 
 
 def _local(column):
@@ -24,6 +25,19 @@ def local_value(column, kind=None):
 def is_iri(column):
     """Absolute IRI already; NULL → false, as the scalar."""
     return f"COALESCE(regexp_matches({column}, '{URI_PREFIX_RE.pattern}'), false)"
+
+
+def encode_iri(column):
+    """Percent-encode the characters an IRI may not hold; a text without them as it is."""
+    encoded = column
+    for char, escape in IRI_ESCAPES.items():
+        encoded = f"replace({encoded}, chr({ord(char)}), '{escape}')"
+    return f"CASE WHEN regexp_matches({column}, {_text(IRI_UNSAFE_RE.pattern)}) THEN {encoded} ELSE {column} END"
+
+
+def absolute_id(column):
+    """Bare ID → ``urn:uuid:…``, an absolute IRI as it is; then :func:`encode_iri`."""
+    return encode_iri(f"CASE WHEN {is_iri(column)} THEN {column} ELSE '{UUID_PREFIX}' || {column} END")
 
 
 _ORDINAL = "triplets_row_number"

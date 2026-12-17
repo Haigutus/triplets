@@ -929,6 +929,27 @@ def path_prefix(rule, value_prefixes):
     return value_prefixes.get(rule.path)
 
 
+def value_text(rule, value_types, value_prefixes):
+    """How sh:pattern, sh:minLength and sh:maxLength read *rule*'s value nodes: as SHACL
+    ``str($value)``, the term the N-Quads export writes (``iri.absolute_value``'s branch
+    order) → ``(kind, prefix)``. With a *prefix*: the prefix + the text, an absolute text
+    as is, escaped (``iri.encode_iri``). Else by *kind*: ``literal`` — the stored text;
+    ``class`` / ``enum`` — ``iri.absolute_name``; ``reference`` — ``iri.absolute_id``;
+    None (a KEY the schema lacks) — ``iri.absolute_id`` of an absolute IRI or a canonical
+    UUID (``iri.UUID_RE``), any other text as it is. A parsed ``rdf:ID="_x"`` and
+    ``rdf:about="urn:uuid:x"`` are the same ID, so both read as ``urn:uuid:x``."""
+    prefix = path_prefix(rule, value_prefixes)
+    kind = value_kind(path_kind(rule, value_types), prefix)
+    return kind, (prefix if prefix and kind in (ENUM, REFERENCE) else None)
+
+
+def name_key(rule):
+    """The KEY whose VALUEs *rule*'s ``class`` / ``enum`` value nodes (``value_text``) are:
+    ``Type`` on a ``( association rdf:type )`` path, else the path, else the
+    ``sh:targetObjectsOf`` KEY."""
+    return TYPE_KEY if getattr(rule, "via_type", False) else rule.path or rule.target_on
+
+
 def value_node_kind(rule, value_types):
     """sh:nodeKind: ``"iri"`` or ``"literal"`` for every value node of *rule* when the schema
     decides it, else None (the value form decides): the types on a ``( association
