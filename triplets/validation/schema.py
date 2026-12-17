@@ -44,8 +44,8 @@ def validate(data, rdf_map, data_scope=None, rdf_map_scope=None, structure=True,
     ``**kwargs``
         Passed on to each of the two the keywords it takes
         (``report_undefined_keys`` to the first; ``target_data_scope``,
-        ``target_rdf_map_scope``, ``report_missing_targets``, ``inheritance`` to the
-        second; engine options to both).
+        ``target_rdf_map_scope``, ``report_missing_targets``, ``inheritance``,
+        ``ignored_references`` to the second; engine options to both).
 
     The other parameters are those of the two validators.
     """
@@ -111,7 +111,7 @@ def validate_structure(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
 @_TO_ENGINE
 def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, target_data_scope=None,
                           target_rdf_map_scope=(), report_missing_targets=True, engine="auto",
-                          inheritance=True, severity="Violation", **kwargs):
+                          inheritance=True, severity="Violation", ignored_references=(), **kwargs):
     """Check the reference types of the source instances' associations.
 
     Every instance in *data_scope* is checked on its own against the
@@ -140,6 +140,10 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
         False accepts the range class itself only.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The SEVERITY of every finding.
+    ignored_references : str or sequence of str, default ()
+        References not to check, by the association's KEY (``"isVersionOf"``) or by the
+        class that holds them (``"Dataset"``: every reference of a Dataset object). A name
+        the schema does not have is logged as a warning.
     ``**kwargs``
         Passed on as by ``validate_structure``.
 
@@ -149,7 +153,7 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     engine_name, engine_mod = get_engine(engine)
     rdf_map_dict = load_rdf_map(rdf_map)
     compiled = compile_associations(rdf_map_dict, rdf_map_scope, target_rdf_map_scope, report_missing_targets,
-                                    inheritance, severity)
+                                    inheritance, severity, ignored_references)
     sections = scope_sections(rdf_map_dict, rdf_map_scope)
     table_name = _table_ref(data, **kwargs)
     loaded = _instances(data, table_name) if data_scope is None or target_data_scope is None else None
@@ -171,4 +175,5 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     violations.attrs["validation"] = _schema_metadata(compiled, rdf_map, engine_name, started, data, table_name,
                                                      sections)
     violations.attrs["validation"]["inheritance"] = inheritance
+    violations.attrs["validation"]["ignored_references"] = list(compiled.stats["ignored_references"])
     return violations

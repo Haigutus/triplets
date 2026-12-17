@@ -83,6 +83,43 @@ def test_missing_targets(engine):
     assert len(quiet) == 0
 
 
+@pytest.mark.parametrize("ignored, missing, wrong_type", [
+    ((), {("b1", "ghost"), ("v1", "ghost")}, {("b2", "sub1")}),
+    (None, {("b1", "ghost"), ("v1", "ghost")}, {("b2", "sub1")}),
+    ("Equipment.EquipmentContainer", {("v1", "ghost")}, set()),               # a KEY
+    (["Breaker"], {("v1", "ghost")}, set()),                                  # the class that holds them
+    (["EquipmentContainer", "Substation"], {("b1", "ghost"), ("v1", "ghost")}, {("b2", "sub1")}),   # the class referred to
+    (["Breaker", "SvVoltage.TopologicalNode"], set(), set()),                 # no rule is left
+])
+def test_ignored_references(engine, ignored, missing, wrong_type):
+    """References of a named KEY or class are not checked at all, missing or wrong type."""
+    rows = breaker("b1", "ghost") + breaker("b2", "sub1") + CONTAINERS + [
+        ("v1", "Type", "SvVoltage", "eq"), ("v1", "SvVoltage.TopologicalNode", "ghost", "eq")]
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ", "SV"], target_rdf_map_scope=["TP"],
+                                                engine=engine, ignored_references=ignored)
+    assert violating(v, "triplets:missing") == missing and violating(v, "rdfs:range") == wrong_type
+
+
+def test_ignored_references_reach_validate_by_header():
+    """The keyword passes through; a name the schema has in another profile is no unknown name."""
+    from triplets.cgmes_tools import validate_by_header
+    data = frame(breaker("b1", "ghost") + CONTAINERS)
+    v = validate_by_header(data, SCHEMA, rdf_map_scope=["EQ"], structure=False, engine="pandas")
+    assert violating(v, "triplets:missing") == {("b1", "ghost")}
+    v = validate_by_header(data, SCHEMA, rdf_map_scope=["EQ"], structure=False, engine="pandas",
+                           ignored_references=["Equipment.EquipmentContainer"])
+    assert len(v) == 0 and v.attrs["validation"]["ignored_references"] == ["Equipment.EquipmentContainer"]
+
+
+def test_unknown_ignored_reference_is_logged(caplog):
+    validation.schema.compile_associations(SCHEMA, ["EQ"], ignored_references=["SvVoltage", "SvVoltage.TopologicalNode"])
+    assert not caplog.records                                                 # names of another profile
+    for _ in range(2):                                                        # the cached compile warns too
+        validation.schema.compile_associations(SCHEMA, ["EQ"], ignored_references=["Breaker", "isVersionof"])
+    assert [record.getMessage() for record in caplog.records] == [
+        "ignored_references names no Association or Class of the schema: isVersionof"] * 2
+
+
 @pytest.mark.parametrize("storage", ["python", "pyarrow"])
 def test_pandas_string_storage(storage):
     """The pandas engine finds the same with either storage of the ``str`` dtype, and with objects."""

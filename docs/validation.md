@@ -16,7 +16,7 @@ any RDF loaded as triplets, CIM or not. Every input has a scope named after it:
 | `shacl.validate(data, shapes, rdf_map, data_scope, rdf_map_scope, lexical=True, inheritance=False, deactivated_shapes=None, abort_on_first=False)` | SHACL shapes; the scoped profiles give typed literals, the `sh:nodeKind` decision, the value space of `sh:lessThan` / `sh:lessThanOrEquals` operands and, with `inheritance=True`, class inheritance | once over the scoped data |
 | `schema.validate(data, rdf_map, data_scope, rdf_map_scope, structure=True, associations=True, severity="Violation")` | `validate_structure` and `validate_associations` of the same instances and profiles, joined; associations need the referenced instances loaded too — for one profile on its own pass `associations=False` | as the two below |
 | `schema.validate_structure(data, rdf_map, data_scope, rdf_map_scope, report_undefined_keys=False, severity="Violation")` | cardinality, datatypes and enumerations of the scoped profiles (merged); `report_undefined_keys` also reports keys no scoped profile defines for the object's class | per instance in `data_scope` — cardinality never counts another instance's rows |
-| `schema.validate_associations(data, rdf_map, data_scope, rdf_map_scope, target_data_scope, target_rdf_map_scope=(), report_missing_targets=True, inheritance=True, severity="Violation")` — `target_data_scope=None` = every instance | the reference type of each association of the source profiles (merged, or a union of several): valid classes from the source and target profiles, referenced objects from the source and target instances | per source instance; findings on source objects only |
+| `schema.validate_associations(data, rdf_map, data_scope, rdf_map_scope, target_data_scope, target_rdf_map_scope=(), report_missing_targets=True, inheritance=True, severity="Violation", ignored_references=())` — `target_data_scope=None` = every instance | the reference type of each association of the source profiles (merged, or a union of several): valid classes from the source and target profiles, referenced objects from the source and target instances | per source instance; findings on source objects only |
 
 The functions live in three submodules of `triplets.validation`: `shacl`
 (`validate`, `compile`, `CompiledShapes`), `schema` (`validate`, `validate_structure`,
@@ -731,6 +731,7 @@ one — and the result is the same however the runs are grouped:
 | `node_shapes` / `constraints` | count of NodeShapes not switched off / distinct constraints of the run's rule set (IR rows that differ only in lineage count once) |
 | `profiles` | the section keys the run used, a list (None = root entries, or no rdf_map) |
 | `inheritance` | whether class inheritance was applied — `shacl.validate`: an rdf_map scope with classes and `inheritance=True`; `schema.validate_associations`: the `inheritance` flag |
+| `ignored_references` | `schema.validate_associations` only: the KEYs and classes whose references the run did not check, sorted (`[]` = none) |
 | `skipped_shapes` | what THIS run did not evaluate as written: keys whose datatype differs between the merged profiles (every engine); shapes reached only through a `sh:target` without `sh:select`, `sh:rule` shapes (not applied), inexpressible `sh:path` forms (a listed property shape's sibling constraints on the same NodeShape may still have run), range constraints whose bound is in no value space, the blank-node `sh:nodeKind` kinds, node-level value constraints on a focus of unknown term kind or below a property shape's `sh:node`, logical operators over a member the IR cannot express and `sh:node` rows whose target has nothing left but skipped parts; malformed shapes (the compile's load checks), each with the reason — for `engine="pyshacl"` (spec-complete) only the malformed shapes' entries and the operator / `sh:node` rows dropped over them; a shape switched off takes its entries along; association ranges no given profile defines (`schema.validate_associations`) |
 | `aborted` | True when `abort_on_first` met a Violation; the report may then be partial |
 | `relaxed_constraints` | checks the profile merge loosened: cardinality relaxed, enumeration values united (every engine) |
@@ -848,6 +849,8 @@ references = triplets.validation.schema.validate_associations(
     data, rdf_map, [ssh_id], ["SSH"], target_data_scope=[eq_id], target_rdf_map_scope=["EQ"])
 references = triplets.validation.schema.validate_associations(   # every loaded instance, source and target
     data, rdf_map, rdf_map_scope=["SSH"], target_rdf_map_scope=["EQ"])
+violations = cgmes_tools.validate_by_header(            # no check of the dataset names in isVersionOf
+    data, schemas.ENTSOE_NC_2_5_0_552_ED1, ignored_references=["isVersionOf"])
 compiled = triplets.validation.schema.compile(rdf_map, ["EQ", "OP", "SC"])     # cached
 compiled = triplets.validation.schema.compile_associations(rdf_map, ["SSH"], ["EQ"])
 ```
@@ -888,6 +891,13 @@ profile defines). With `report_missing_targets=True`
 instances is a `triplets:missing` finding. Only associations stored in the
 source instance are reported — EQ and SSH share object IDs, so a target file
 re-declaring an object does not bring its rows into the source's report.
+
+**`ignored_references=`** (`validate_associations`, and through `schema.validate` and
+`validate_by_header`) names references not to check, neither for a missing object nor for
+its type: an association KEY (`"isVersionOf"`, a dataset name no file holds as an object) or
+the class that holds them (`"Dataset"`: every reference of a `Dataset` object, not the
+references to one). The run compiles no rule for them and lists the names in its metadata
+(`ignored_references`). A name the schema does not have is logged as a warning.
 
 **`severity=`** (both schema validations) sets the `SEVERITY` of every
 finding: `"Violation"` (default), `"Warning"` or `"Info"` — SARIF

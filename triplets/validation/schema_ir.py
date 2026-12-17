@@ -91,7 +91,7 @@ def compile(rdf_map, rdf_map_scope=None, report_undefined_keys=False, severity="
 
 
 def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report_missing_targets=True,
-                         inheritance=True, severity="Violation") -> CompiledShapes:
+                         inheritance=True, severity="Violation", ignored_references=()) -> CompiledShapes:
     """Compile the association reference checks of the scoped (source) profiles, merged.
 
     A reference conforms when ANY type of the referenced object (RDF types are
@@ -104,6 +104,9 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
     report_missing_targets : bool, default True
         Also report references whose object is not in the validated data
         (``triplets:missing``); False leaves them silent.
+    ignored_references : str or sequence of str, default ()
+        Association KEYs and class names whose references are not checked. A name
+        the schema does not have is logged as a warning.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The severity of every rule.
     """
@@ -113,8 +116,12 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
     targets = scope_sections(schema, target_rdf_map_scope) if target_rdf_map_scope else []
     if sources is None and targets:
         raise ValueError("target_rdf_map_scope names profiles — name the source profiles too")
+    ignored = {ignored_references} if isinstance(ignored_references, str) else set(ignored_references or ())
+    unknown = ignored - _reference_names(schema)
+    if unknown:
+        logger.warning("ignored_references names no Association or Class of the schema: %s", ", ".join(sorted(unknown)))
     content = (f"references|{_digest(schema)}|{sources}|{targets}|missing={report_missing_targets}"
-               f"|inheritance={inheritance}|severity={severity}")
+               f"|inheritance={inheritance}|severity={severity}|ignored={sorted(ignored)}")
     key = (content, source)
     if key in _COMPILE_CACHE:
         return _COMPILE_CACHE[key]
@@ -130,6 +137,8 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
             accepted.setdefault(parent, set()).add(name)
     rows, skipped = [], []
     for meta, prop, entry in _associations(sources, entries):
+        if prop in ignored or meta["target_on"] in ignored:
+            continue
         classes = accepted.get(local_value(entry.get("range", ""), CLASS))
         if not classes:
             skipped.append(f"{meta['target_on']}.{prop}: association range {entry.get('range')!r} "
@@ -145,9 +154,17 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
         graph=None, ir=ir, hash=content, sources=(source,), language="rdfs", known_classes=frozenset(ancestors),
         stats={"node_shapes": int(ir["target_on"].nunique()), "constraints": len(ir),
                # no cardinality or enumeration rows here: nothing the merge relaxes is checked
-               "skipped_shapes": skipped, "relaxed_constraints": [], "unknown_components": []})
+               "skipped_shapes": skipped, "relaxed_constraints": [], "unknown_components": [],
+               "ignored_references": sorted(ignored)})
     _COMPILE_CACHE[key] = compiled
     return compiled
+
+
+def _reference_names(schema):
+    """The Association KEYs and class names of every section of the schema, or of its root entries."""
+    sections = [schema, *(section for section in schema.values() if isinstance(section, dict))]
+    return {name for section in sections for name, entry in section.items()
+            if isinstance(entry, dict) and entry.get("type") in ("Association", "Class")}
 
 
 def _digest(schema):
