@@ -85,6 +85,7 @@ def test_missing_targets(engine):
 
 @pytest.mark.parametrize("ignored, missing, wrong_type", [
     ((), {("b1", "ghost"), ("v1", "ghost")}, {("b2", "sub1")}),
+    (None, {("b1", "ghost"), ("v1", "ghost")}, {("b2", "sub1")}),
     ("Equipment.EquipmentContainer", {("v1", "ghost")}, set()),               # a KEY
     (["Breaker"], {("v1", "ghost")}, set()),                                  # the class that holds them
     (["EquipmentContainer", "Substation"], {("b1", "ghost"), ("v1", "ghost")}, {("b2", "sub1")}),   # the class referred to
@@ -107,15 +108,16 @@ def test_ignored_references_reach_validate_by_header():
     assert violating(v, "triplets:missing") == {("b1", "ghost")}
     v = validate_by_header(data, SCHEMA, rdf_map_scope=["EQ"], structure=False, engine="pandas",
                            ignored_references=["Equipment.EquipmentContainer"])
-    assert len(v) == 0
+    assert len(v) == 0 and v.attrs["validation"]["ignored_references"] == ["Equipment.EquipmentContainer"]
 
 
 def test_unknown_ignored_reference_is_logged(caplog):
     validation.schema.compile_associations(SCHEMA, ["EQ"], ignored_references=["SvVoltage", "SvVoltage.TopologicalNode"])
     assert not caplog.records                                                 # names of another profile
-    validation.schema.compile_associations(SCHEMA, ["EQ"], ignored_references=["Breaker", "isVersionof"])
+    for _ in range(2):                                                        # the cached compile warns too
+        validation.schema.compile_associations(SCHEMA, ["EQ"], ignored_references=["Breaker", "isVersionof"])
     assert [record.getMessage() for record in caplog.records] == [
-        "ignored_references names no Association or Class of the schema: isVersionof"]
+        "ignored_references names no Association or Class of the schema: isVersionof"] * 2
 
 
 @pytest.mark.parametrize("storage", ["python", "pyarrow"])

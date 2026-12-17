@@ -731,6 +731,7 @@ one — and the result is the same however the runs are grouped:
 | `node_shapes` / `constraints` | count of NodeShapes not switched off / distinct constraints of the run's rule set (IR rows that differ only in lineage count once) |
 | `profiles` | the section keys the run used, a list (None = root entries, or no rdf_map) |
 | `inheritance` | whether class inheritance was applied — `shacl.validate`: an rdf_map scope with classes and `inheritance=True`; `schema.validate_associations`: the `inheritance` flag |
+| `ignored_references` | `schema.validate_associations` only: the KEYs and classes whose references the run did not check, sorted (`[]` = none) |
 | `skipped_shapes` | what THIS run did not evaluate as written: keys whose datatype differs between the merged profiles (every engine); shapes reached only through a `sh:target` without `sh:select`, `sh:rule` shapes (not applied), inexpressible `sh:path` forms (a listed property shape's sibling constraints on the same NodeShape may still have run), range constraints whose bound is in no value space, the blank-node `sh:nodeKind` kinds, node-level value constraints on a focus of unknown term kind or below a property shape's `sh:node`, logical operators over a member the IR cannot express and `sh:node` rows whose target has nothing left but skipped parts; malformed shapes (the compile's load checks), each with the reason — for `engine="pyshacl"` (spec-complete) only the malformed shapes' entries and the operator / `sh:node` rows dropped over them; a shape switched off takes its entries along; association ranges no given profile defines (`schema.validate_associations`) |
 | `aborted` | True when `abort_on_first` met a Violation; the report may then be partial |
 | `relaxed_constraints` | checks the profile merge loosened: cardinality relaxed, enumeration values united (every engine) |
@@ -895,8 +896,8 @@ re-declaring an object does not bring its rows into the source's report.
 `validate_by_header`) names references not to check, neither for a missing object nor for
 its type: an association KEY (`"isVersionOf"`, a dataset name no file holds as an object) or
 the class that holds them (`"Dataset"`: every reference of a `Dataset` object, not the
-references to one). The run compiles no rule for them. A name the schema does not have is
-logged as a warning.
+references to one). The run compiles no rule for them and lists the names in its metadata
+(`ignored_references`). A name the schema does not have is logged as a warning.
 
 **`severity=`** (both schema validations) sets the `SEVERITY` of every
 finding: `"Violation"` (default), `"Warning"` or `"Info"` — SARIF

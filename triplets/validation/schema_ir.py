@@ -116,7 +116,10 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
     targets = scope_sections(schema, target_rdf_map_scope) if target_rdf_map_scope else []
     if sources is None and targets:
         raise ValueError("target_rdf_map_scope names profiles — name the source profiles too")
-    ignored = {ignored_references} if isinstance(ignored_references, str) else set(ignored_references)
+    ignored = {ignored_references} if isinstance(ignored_references, str) else set(ignored_references or ())
+    unknown = ignored - _reference_names(schema)
+    if unknown:
+        logger.warning("ignored_references names no Association or Class of the schema: %s", ", ".join(sorted(unknown)))
     content = (f"references|{_digest(schema)}|{sources}|{targets}|missing={report_missing_targets}"
                f"|inheritance={inheritance}|severity={severity}|ignored={sorted(ignored)}")
     key = (content, source)
@@ -125,9 +128,6 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
 
     entries = _merged_entries(schema, rdf_map_scope)[1]   # the merge's datatype/cardinality notes concern no reference
     require_entries(entries, rdf_map_scope, classes=True)
-    unknown = ignored - _reference_names(schema)
-    if unknown:
-        logger.warning("ignored_references names no Association or Class of the schema: %s", ", ".join(sorted(unknown)))
     combined = None if sources is None else list(dict.fromkeys([*sources, *targets]))
     ancestors = class_ancestors(schema, combined)
     accepted = {}
@@ -154,7 +154,8 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
         graph=None, ir=ir, hash=content, sources=(source,), language="rdfs", known_classes=frozenset(ancestors),
         stats={"node_shapes": int(ir["target_on"].nunique()), "constraints": len(ir),
                # no cardinality or enumeration rows here: nothing the merge relaxes is checked
-               "skipped_shapes": skipped, "relaxed_constraints": [], "unknown_components": []})
+               "skipped_shapes": skipped, "relaxed_constraints": [], "unknown_components": [],
+               "ignored_references": sorted(ignored)})
     _COMPILE_CACHE[key] = compiled
     return compiled
 

@@ -175,4 +175,5 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     violations.attrs["validation"] = _schema_metadata(compiled, rdf_map, engine_name, started, data, table_name,
                                                      sections)
     violations.attrs["validation"]["inheritance"] = inheritance
+    violations.attrs["validation"]["ignored_references"] = list(compiled.stats["ignored_references"])
     return violations
