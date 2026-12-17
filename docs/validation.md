@@ -271,6 +271,14 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   The NC 2.5 header properties are such entries in the bundled schema
   (`dcterms:accessRights`, `dcterms:conformsTo`, `dcterms:license`, …: `Attribute`,
   from the `URI` primitive the upstream RDFS gives them).
+- `sh:pattern`, `sh:minLength` and `sh:maxLength` read a value node as the text of
+  the term the N-Quads export writes, as pyshacl does: an object or reference as its
+  IRI (`urn:uuid:` + ID, or the schema's ID prefix or value prefix), a class or
+  enumeration value as its namespace IRI, a literal as it is. For a KEY the schema
+  does not declare, an absolute IRI or a lowercase UUID is an IRI, any other text a
+  literal. The parsers keep only the ID, so `rdf:ID="_x"` and
+  `rdf:about="urn:uuid:x"` both read as `urn:uuid:x`: a pattern that tells the two
+  forms apart cannot fail on either. The finding's VALUE is the stored text.
 - **Only the local name of an `rdf:resource` / `rdf:type` IRI is kept** by the
   CIM XML parser ([#240](https://github.com/Haigutus/triplets/issues/240)). A
   reference into another namespace
@@ -432,8 +440,8 @@ the lengths and ranges) judges the focus node as its value node (SHACL §2.3.2),
 in the form the target gives it: an ID, the IRI a class or enumeration name
 stands for, or a literal VALUE of a `sh:targetObjectsOf` attribute. Its finding
 has no KEY and no VALUE (the focus is the ID). An IRI focus fails every
-`sh:datatype`; `sh:pattern` and the lengths read its ID's text, as on a
-reference path. A value constraint is not evaluated, and is named in
+`sh:datatype`; `sh:pattern` and the lengths read the IRI the export writes
+for it, as on a reference path. A value constraint is not evaluated, and is named in
 `skipped_shapes`, where the rows cannot tell the focus node's term kind: on a
 literal `sh:targetNode`, on a SPARQL target, and below a property shape's
 `sh:node` (the focus nodes are that path's values). So are the counts and
