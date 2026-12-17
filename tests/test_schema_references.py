@@ -215,6 +215,16 @@ def test_multi_typed_target_conforms(engine):
     assert len(validation.schema.validate_associations(frame(rows), SCHEMA, ["eq"], ["EQ"], engine=engine)) == 0
 
 
+def test_one_key_on_several_classes(engine):
+    """Two classes hold the same association: each reference is judged once, for its own object."""
+    schema = {"EQ": {**SCHEMA["EQ"], "Fuse": cls("Fuse", "Equipment", parameters=["Equipment.EquipmentContainer"])}}
+    rows = (breaker("b1", "bay1") + breaker("b2", "sub1") + CONTAINERS
+            + [("f1", "Type", "Fuse", "eq"), ("f1", "Equipment.EquipmentContainer", "bay1", "eq"),
+               ("f2", "Type", "Fuse", "eq"), ("f2", "Equipment.EquipmentContainer", "ghost", "eq")])
+    v = validation.schema.validate_associations(frame(rows), schema, ["eq"], ["EQ"], engine=engine)
+    assert sorted(zip(v["ID"], v["VIOLATION_TYPE"])) == [("b2", "rdfs:range"), ("f2", "triplets:missing")]
+
+
 def test_without_inheritance(engine):
     """A concrete range (Switch) accepts Switch only; an abstract one is skipped."""
     rows = breaker("b1", "bay1") + [("b1", "Breaker.backup", "b2", "eq")] + breaker("b2", "bay1") + CONTAINERS
