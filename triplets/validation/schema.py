@@ -135,7 +135,8 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
         object, that reference is not judged.
     report_missing_targets : bool, default True
         Report references whose object is in neither the source nor the target
-        instances (``triplets:missing``); False leaves them silent.
+        instances (``triplets:missing``); False leaves them silent. ``isVersionOf``
+        is never reported: it names a dataset across its versions, not a loaded object.
     inheritance : bool, default True
         False accepts the range class itself only.
     severity : {"Violation", "Warning", "Info"}, default "Violation"

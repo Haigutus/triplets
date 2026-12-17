@@ -49,6 +49,9 @@ PRESENTED = {"sh:minCount": "xsd:minOccurs", "sh:maxCount": "xsd:maxOccurs",
              "sh:datatype": "xsd:type", "sh:in": "rdfs:range",
              "triplets:range": "rdfs:range", "sh:closed": "schema:domainIncludes"}
 _SEVERITIES = ("Violation", "Warning", "Info")
+# associations that name something no file contains, so a target not in the data is no finding:
+# dcterms/dcat isVersionOf is the lasting name of a dataset, the same in each of its versions
+_NAME_ONLY = frozenset({"isVersionOf"})
 
 
 def compile(rdf_map, rdf_map_scope=None, report_undefined_keys=False, severity="Violation") -> CompiledShapes:
@@ -103,7 +106,7 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
 
     report_missing_targets : bool, default True
         Also report references whose object is not in the validated data
-        (``triplets:missing``); False leaves them silent.
+        (``triplets:missing``); False leaves them silent. ``isVersionOf`` never is one.
     severity : {"Violation", "Warning", "Info"}, default "Violation"
         The severity of every rule.
     """
@@ -136,7 +139,7 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
                            "matches no Class entry of the source or target profiles")
             continue
         rows.append({**meta, "component": "triplets:range", "params": sorted(classes)})
-        if report_missing_targets:
+        if report_missing_targets and prop not in _NAME_ONLY:
             rows.append({**meta, "component": "triplets:missing", "params": sorted(classes)})
     ir = pandas.DataFrame(rows, columns=IR_COLUMNS)
     ir["message"] = ir["message"].astype(object).where(ir["message"].notna(), None)
