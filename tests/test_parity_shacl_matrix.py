@@ -778,6 +778,17 @@ CASES = {
     "lessThan_missing_comparand": (prop("sh:path cim:Conductor.length ; sh:lessThan cim:Switch.ratedCurrent"),
                                    breaker("b1", (LEN, "1.0")) + breaker("b2", (LEN, "3.0"), (CUR, "2.0"))),
     "minLength_on_iri": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:minLength 10"), TRIO),
+    # sh:pattern / sh:maxLength read an object value as the IRI the export writes
+    "pattern_on_reference": (prop('sh:path cim:Equipment.EquipmentContainer ; sh:pattern "^urn:uuid:bay"'), TRIO),
+    "maxLength_on_reference": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:maxLength 12"), TRIO),
+    "pattern_on_inverse_path": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay, cim:Substation ; sh:property [ "
+                                'sh:path [ sh:inversePath cim:Equipment.EquipmentContainer ] ; sh:pattern "b1$" ] .', TRIO),
+    "pattern_on_type": (prop('sh:path rdf:type ; sh:pattern "CIM100#B"'), TRIO),
+    "pattern_on_enum": (prop('sh:path cim:Switch.kind ; sh:pattern "#SwitchKind[.]b"'),
+                        TRIO + [("b1", "Switch.kind", "SwitchKind.breaker", "eq"), ("b3", "Switch.kind", "SwitchKind.fuse", "eq")]),
+    # a KEY the schema lacks: a UUID reads as urn:uuid:, any other text as it is
+    "pattern_on_undefined_key": (prop('sh:path cim:Custom.ref ; sh:pattern "^urn:uuid:"'),
+                                 breaker("b1", ("Custom.ref", A1)) + breaker("b2", ("Custom.ref", "abc"))),
     "closed_shared_property_shape": ("cim:P a sh:PropertyShape ; sh:path cim:IdentifiedObject.name . "
                                      f"{B} sh:closed true ; sh:ignoredProperties ( rdf:type ) ; sh:property cim:P .", TRIO),
     "sparql_inverse_path": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay, cim:Substation ; sh:property [ "
@@ -840,9 +851,6 @@ XFAIL = {
     **known("#181 accepted: sh:in compares lexical forms, not typed literals", "in_numeric"),
     **known("accepted: a class member matches by its local name, also in another namespace than the schema's "
             "(pyshacl compares the IRIs)", "path_via_type_in_other_namespace", "has_value_class_other_namespace"),
-    **known("#182 sh:minLength on an IRI measures the local id", "minLength_on_iri", "node_level_minLength_on_iri"),
-    **known("#182 sh:maxLength and sh:pattern on an IRI read the local id", "node_level_maxLength_on_iri",
-            "node_level_pattern_on_iri"),
     **known("open: a literal sh:in member matches an IRI by its local id, as on a reference path (pyshacl: no match)",
             "node_level_literal_member_on_iri"),
     **known("open: a literal that is an object's ID passes sh:class, as on a literal path (pyshacl: a literal has no class)",
