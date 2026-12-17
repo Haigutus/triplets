@@ -885,7 +885,9 @@ of a referenced object, that reference is not judged (NC data checked with
 only the NC profiles loaded refers into Grid objects whose classes no NC
 profile defines). With `report_missing_targets=True`
 (default) a reference to an object in neither the source nor the target
-instances is a `triplets:missing` finding. Only associations stored in the
+instances is a `triplets:missing` finding, except for `isVersionOf`: it holds the
+lasting name of a dataset, the same in each of its versions, which no file
+contains as an object. Only associations stored in the
 source instance are reported — EQ and SSH share object IDs, so a target file
 re-declaring an object does not bring its rows into the source's report.
 

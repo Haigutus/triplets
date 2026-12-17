@@ -220,7 +220,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     objects in the source and target instances (both data scopes default to
     every instance); valid classes from the source
     and target profiles; a reference to an object not in the data is
-    `triplets:missing`; a range class no given profile defines is listed in
+    `triplets:missing` (not for `isVersionOf`, the name of a dataset across its versions,
+    [#260](https://github.com/Haigutus/triplets/issues/260)); a range class no given profile defines is listed in
     `skipped_shapes`. `schema.compile_associations` compiles the checks.
   - `cgmes_tools.declared_profiles` (header → profiles, legacy 2.4.15 URLs)
     and `cgmes_tools.validate_by_header` (each instance against its declared
