@@ -27,7 +27,7 @@ REFERENCED_OBJECT = "referenced object "       # + its id: how the TARGET text o
 
 ENRICHMENT_COLUMNS = [
     "TARGET",                                     # data: what the finding found (reference, duplicates)
-    "TARGET_ID", "TARGET_TYPE",                   # data: the referenced object found (reference findings)
+    "TARGET_ID", "TARGET_TYPE",                   # data: the referenced object found
     "INSTANCE_ID", "INSTANCE_LABEL",              # data: which instance / file
     "OBJECT_TYPE", "OBJECT_NAME",                 # data: what the object is
     "SHAPE_NAME", "SHAPE_DESCRIPTION",            # shapes IR: sh:name / sh:description
@@ -52,7 +52,8 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
     data : triplet DataFrame, arrow or DuckDB connection, optional
         Source data — fills TARGET (the referenced object found, or not; the
         duplicate values of a maximum-count finding), TARGET_ID / TARGET_TYPE (the
-        id and Type of a reference finding's referenced object found in the data), INSTANCE_ID /
+        id and Type of a reference finding's referenced object found in the data, and of
+        the object a finding's VALUE names when its ID is no object of the data), INSTANCE_ID /
         INSTANCE_LABEL (the parsed file name) / OBJECT_TYPE / OBJECT_NAME. A row's
         own INSTANCE_ID (the schema validations name the instance a finding was
         found in, ``shacl.validate`` the one that states its triple) is kept, and its
@@ -109,7 +110,9 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
                 data, relation = _scoped(data, data_scope, relation), "triplets"
             ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
             _add_target(enriched, own, data, ir, value_types(rdf_map), relation)
-            _add_instance_context(enriched, own, _to_pandas(_scoped(data, None, relation)))
+            data = _to_pandas(_scoped(data, None, relation))
+            _add_instance_context(enriched, own, data)
+            _add_named_object(enriched, data)
     if compiled is not None:
         _add_shape_context(enriched, compiled.ir)
     def keep():                                  # a filled cell is kept: enriching again changes nothing
@@ -258,23 +261,39 @@ def _add_target(violations, own, data, ir, value_kinds, table_name="triplets"):
         violations.loc[via, "TARGET"] = ("association target found, of type "
                                          + violations.loc[via, "VALUE"].astype(str))
     if of_class.any():
-        types, names = _type_map(data, table_name), _name_map(data, table_name)
-
-        def describe_reference(ref):
-            found = types.get(ref)
-            if found is None:
-                return f"{REFERENCED_OBJECT}{ref} not found in the data"
-            name = names.get(ref)
-            return f'{REFERENCED_OBJECT}{ref} found — {found}' + (f' "{name}"' if name else "")
-
-        refs = violations.loc[of_class, "VALUE"].astype(str)
-        violations.loc[of_class, "TARGET"] = refs.map(describe_reference)
-        violations.loc[of_class, "TARGET_ID"] = refs.map(lambda ref: ref if ref in types else None)
-        violations.loc[of_class, "TARGET_TYPE"] = refs.map(types.get)
+        _describe_objects(violations, of_class, _type_map(data, table_name), _name_map(data, table_name))
     if over_count.any():
         violations.loc[over_count, "TARGET"] = _found_values(
             violations.loc[over_count, ["ID", "KEY", "VIOLATION_TYPE"]].assign(INSTANCE_ID=own[over_count]),
             data, table_name)
+
+
+def _describe_objects(violations, rows, types, names):
+    """TARGET, TARGET_ID and TARGET_TYPE of the *rows* whose VALUE is an ID: the object's
+    id, Type and name, or that it is not in the data (*types* has no such ID)."""
+    def describe(ref):
+        found = types.get(ref)
+        if found is None:
+            return f"{REFERENCED_OBJECT}{ref} not found in the data"
+        name = names.get(ref)
+        return f'{REFERENCED_OBJECT}{ref} found — {found}' + (f' "{name}"' if name else "")
+
+    refs = violations.loc[rows, "VALUE"].astype(str)
+    violations.loc[rows, "TARGET"] = refs.map(describe)
+    violations.loc[rows, "TARGET_ID"] = refs.map(lambda ref: ref if ref in types else None)
+    violations.loc[rows, "TARGET_TYPE"] = refs.map(types.get)
+
+
+def _add_named_object(violations, data):
+    """TARGET, TARGET_ID and TARGET_TYPE of a finding whose ID is no object of the data
+    (no INSTANCE_ID after _add_instance_context — a shape with a constant ``sh:targetNode``
+    and a query over the whole data) and whose VALUE is one: the object the finding is
+    about, which ``locate`` places it at."""
+    rows = violations["INSTANCE_ID"].isna() & violations["VALUE"].notna() & violations["TARGET"].isna()
+    if rows.any():
+        types = _type_map(data)
+        rows &= violations["VALUE"].astype(str).isin(types)
+        _describe_objects(violations, rows, types, _name_map(data))
 
 
 def file_names(data, table_name="triplets"):
