@@ -739,6 +739,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`cgmes_tools.get_metadata_from_FullModel` reads the first FullModel within its own
   instance.** On data with several instances, a second file sharing the header ID blended
   its values in (the last value of each KEY won).
+- **A finding on a constant `sh:targetNode` gets a source line.** A check over the whole data
+  (ENTSO-E `All-GENC4`: malformed IDs) reports every finding on one constant that is in no file
+  and names the object in `VALUE`. `enrich` now fills `TARGET`, `TARGET_ID` and `TARGET_TYPE` for a
+  finding whose `ID` is no object of the data and whose `VALUE` is one, and `locate` puts it at that
+  object's definition; SARIF anchored it to the whole file before. `ID` stays the constant (#261)
 - **`locate` puts a finding of an absent property at its object's definition** (`sh:minCount`,
   `xsd:minOccurs`), also when another finding on the same ID searched that KEY: it took
   that KEY's element, possibly in another file.
