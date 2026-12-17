@@ -172,7 +172,10 @@ def locate(violations, sources, targets=True):
     located at the violated property element's own position when it was found
     inside one of the object's text windows (in the file that holds it, which
     need not be the defining one), else at the object definition's; rows whose
-    object is not in the sources get nulls. A finding of an absent
+    object is not in the sources get nulls. A finding whose ID is no object of the
+    data (``enrich`` found no INSTANCE_ID for it: the constant ``sh:targetNode`` of a
+    check over the whole data) but whose VALUE is one (TARGET_ID) is located at that
+    object's definition. A finding of an absent
     property (``ABSENT_KEY_TYPES``: ``sh:minCount``, ``xsd:minOccurs``) does not
     search its KEY, so a KEY in no file does not make the pass read every source;
     it is located at the definition. The referenced object
@@ -199,6 +202,10 @@ def locate(violations, sources, targets=True):
     # the KEY each row is located at: none for a finding of an absent property (its definition)
     keys = [None if violation_type in ABSENT_KEY_TYPES else key
             for key, violation_type in zip(text(violations["KEY"]), column("VIOLATION_TYPE"))]
+    if "INSTANCE_ID" in violations.columns:   # no object of the data has the ID: the finding is about the one it names
+        for row, (instance, named) in enumerate(zip(text(violations["INSTANCE_ID"]), text(column("TARGET_ID")))):
+            if instance is None and named is not None:
+                ids[row], keys[row] = named, None
     targets = text(column("TARGET_ID", targets))
     wanted, files = {}, {}
     for object_id, key, label in zip(ids, keys, labels):
