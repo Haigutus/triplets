@@ -23,12 +23,12 @@ does not fit.
 import pandas
 
 from .._engine_detect import flavor
-from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values, path_kind, path_prefix, split_rules,
-                       value_node_kind, FALLBACK_COMPONENTS)
+from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values, name_key, path_kind, path_prefix,
+                       split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
-from ..iri import (CIM_NS, DISTRIBUTION_KEYS, METADATA_TYPES, REFERENCE_LIKE, TYPE_KEY, iri_duckdb, iri_pandas, namespaces,
-                   prefixes, rdf_map_entries, value_prefixes, value_types)
+from ..iri import (CIM_NS, CLASS, DISTRIBUTION_KEYS, ENUM, METADATA_TYPES, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE,
+                   iri_duckdb, iri_pandas, namespaces, prefixes, rdf_map_entries, value_prefixes, value_types)
 from . import shacl_pandas, value_space
 
 _BATCH_SIZE = 100  # constraints per UNION ALL statement
@@ -141,22 +141,42 @@ def _datatype(rule, table, context):
     return sql, params
 
 
+def _text(rule, context):
+    """PV as the text sh:pattern / sh:minLength / sh:maxLength read (``shacl_ir.value_text``);
+    a class or enumeration name is its IRI from ``_shacl_names``."""
+    kind, prefix = value_text(rule, context.value_types, context.value_prefixes)
+    if prefix:
+        return iri_duckdb.encode_iri(f"CASE WHEN {iri_duckdb.is_iri('PV')} THEN PV ELSE {_quote(prefix)} || PV END")
+    if kind in (CLASS, ENUM):
+        return f"(SELECT IRI FROM _shacl_names n WHERE n.KEY = {_quote(name_key(rule))} AND n.VALUE = PV)"
+    if kind == REFERENCE:
+        return iri_duckdb.absolute_id("PV")
+    if kind is None:
+        node = f"({iri_duckdb.is_iri('PV')} OR regexp_matches(PV, {_quote(UUID_RE.pattern)}))"
+        return f"CASE WHEN {node} THEN {iri_duckdb.absolute_id('PV')} ELSE PV END"
+    return "PV"
+
+
+def _quote(text):
+    return "'" + text.replace("'", "''") + "'"
+
+
 def _pattern(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
     return _wrap(rule, f"value does not match pattern '{rule.params}'",
-                 rows, rows_params, "NOT regexp_matches(PV, ?)", [rule.params])
+                 rows, rows_params, f"NOT regexp_matches({_text(rule, context)}, ?)", [rule.params])
 
 
 def _min_length(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
     return _wrap(rule, f"value is shorter than {rule.params} characters",
-                 rows, rows_params, "length(PV) < ?", [rule.params])
+                 rows, rows_params, f"length({_text(rule, context)}) < ?", [rule.params])
 
 
 def _max_length(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
     return _wrap(rule, f"value is longer than {rule.params} characters",
-                 rows, rows_params, "length(PV) > ?", [rule.params])
+                 rows, rows_params, f"length({_text(rule, context)}) > ?", [rule.params])
 
 
 # value space → SQL text expression → comparable expression, NULL where a value does not
@@ -396,12 +416,17 @@ def _create_types_table(connection, table, ancestors):
         connection.unregister("_shacl_type_ancestors")
 
 
+_TEXT_COMPONENTS = {"sh:pattern", "sh:minLength", "sh:maxLength"}
+
+
 def _create_names_table(connection, table, rules, context):
     """Temp ``_shacl_names`` (KEY, VALUE, IRI): the class and enumeration VALUEs the
     *rules* meet as focus nodes — a ``sh:targetObjectsOf`` KEY, an inverse path —
     with the IRI each stands for (``iri.absolute_name``)."""
     keys = sorted({key for rule in rules for key in ((rule.target_on,) if rule.target_by == "VALUE" else ())
-                   + ((rule.path,) if rule.inverse else ()) if holds_names(key, context.value_types)})
+                   + ((rule.path,) if rule.inverse else ()) if holds_names(key, context.value_types)}
+                  | {name_key(rule) for rule in rules if rule.component in _TEXT_COMPONENTS
+                     and value_text(rule, context.value_types, context.value_prefixes) in ((CLASS, None), (ENUM, None))})
     connection.execute("CREATE OR REPLACE TEMP TABLE _shacl_names (KEY VARCHAR, VALUE VARCHAR, IRI VARCHAR)")
     if not keys:
         return
@@ -409,7 +434,7 @@ def _create_names_table(connection, table, rules, context):
                                f"AND KEY IN ({', '.join('?' for _ in keys)})", keys).df().astype(object)
     values = names["VALUE"].astype(str)
     names["IRI"] = iri_pandas.absolute_name(values, context.namespaces, context.undefined_namespace)
-    for key in set(keys) & set(context.value_prefixes):   # iri.value_prefixes: namespace + value
+    for key in {key for key in keys if context.value_prefixes.get(key)}:   # iri.value_prefixes: namespace + value
         own = names["KEY"] == key
         names.loc[own, "IRI"] = iri_pandas.absolute_name(values[own], undefined_namespace=context.value_prefixes[key])
     connection.register("_shacl_name_rows", names)
