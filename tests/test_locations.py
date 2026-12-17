@@ -397,3 +397,62 @@ def test_absent_key_finding_of_part_of_the_data_is_in_a_file_lacking_the_key(tmp
     for frame, place in ((violations, ("SSH.xml", 3)), (violations.drop(columns="INSTANCE_ID"), (file, line))):
         located = frame.validation.report.enrich(data=data).validation.report.locate(sources=paths)
         assert [(os.path.basename(uri), row) for uri, row in zip(located["SOURCE_URI"], located["SOURCE_LINE"])] == [place]
+
+
+# A check over the whole data, reported on a constant sh:targetNode that is no object:
+# the object a finding is about is its ?value.
+CONSTANT_TARGET_SHAPES = """
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix cim: <http://iec.ch/TC57/CIM100#> .
+@prefix ex: <http://example.com/> .
+ex:Checks a sh:NodeShape ; sh:targetNode cim:IDchecks ; sh:property ex:Id .
+ex:Id a sh:PropertyShape ; sh:path rdf:type ; sh:sparql [ a sh:SPARQLConstraint ; sh:message "Invalid ID." ; sh:select '''
+    SELECT $this ?value WHERE { ?value <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://iec.ch/TC57/CIM100#Breaker> }''' ] .
+"""
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb", "pyshacl"])
+def test_finding_on_a_constant_target_is_located_at_the_object_it_names(xml_path, engine):
+    """The finding keeps its ID; TARGET names the object and both location halves are
+    the object's definition, in the frame, the SARIF log and the SHACL report."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    pytest.importorskip("pyoxigraph")
+    import json
+    import rdflib
+    from triplets.validation import report, shacl
+    data = pandas.read_RDF([xml_path])
+    shapes = rdflib.Graph().parse(data=CONSTANT_TARGET_SHAPES, format="turtle")
+    violations = shacl.validate(data, shapes, engine=engine)
+    located = locate(report.enrich(violations, data=data), [xml_path])
+    assert len(located) == 1
+    row = located.iloc[0]
+    assert (row["ID"], row["VALUE"]) == ("http://iec.ch/TC57/CIM100#IDchecks", "bbbb")
+    assert pandas.isna(row["INSTANCE_ID"]) and pandas.isna(row["OBJECT_TYPE"])      # of the ID: no object
+    assert (row["TARGET_ID"], row["TARGET_TYPE"]) == ("bbbb", "Breaker")
+    assert row["TARGET"] == 'referenced object bbbb found — Breaker "B1"'
+    definition = (xml_path, 7, '<cim:Breaker rdf:about="urn:uuid:bbbb">')
+    assert tuple(row[LOCATION_COLUMNS]) == definition * 2
+
+    sarif = report.to_sarif(violations, data=data, sources=[xml_path], export_to_memory=True)
+    result, = json.loads(sarif.getvalue())["runs"][0]["results"]
+    assert result["locations"][0]["physicalLocation"]["region"]["startLine"] == 7
+    turtle = report.to_shacl_report(report.enrich(violations, data=data), sources=[xml_path], export_to_memory=True)
+    graph = rdflib.Graph().parse(data=turtle.getvalue(), format="turtle")
+    messages = [str(message) for message in graph.objects(None, rdflib.SH.resultMessage)]
+    assert f"[context_location] {xml_path} line 7" in messages
+    assert rdflib.URIRef("http://iec.ch/TC57/CIM100#IDchecks") in set(graph.objects(None, rdflib.SH.focusNode))
+
+
+def test_reference_finding_is_not_located_at_its_referenced_object(xml_path):
+    """A reference finding whose own file is not among the sources has no SOURCE_*: the
+    referenced object's position is in TARGET_* only. A frame that names no object
+    (a VALUE that is no ID) has neither."""
+    violations = pandas.DataFrame({"ID": ["elsewhere", "constant"], "KEY": ["Terminal.ConductingEquipment", None],
+                                   "VALUE": ["bbbb", "5"], "VIOLATION_TYPE": ["sh:class", "sh:sparql"],
+                                   "SOURCE_SHAPE": "s", "INSTANCE_ID": ["other", None]})
+    data = pandas.read_RDF([xml_path])
+    located = locate(violations.validation.report.enrich(data=data), [xml_path])
+    assert located[LOCATION_COLUMNS[:3]].isna().all().all()
+    assert located["TARGET_LINE"].tolist() == [7, None]
