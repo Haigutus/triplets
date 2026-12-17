@@ -83,6 +83,19 @@ def test_missing_targets(engine):
     assert len(quiet) == 0
 
 
+def test_is_version_of_names_no_object(engine):
+    """isVersionOf is a dataset's name across its versions: never triplets:missing, unlike requires;
+    its range is checked when the data holds the object."""
+    schema = {"AE": {"Dataset": cls("Dataset", parameters=["isVersionOf", "requires"]), "Bay": cls("Bay"),
+                     "isVersionOf": association("Dataset"), "requires": association("Dataset")}}
+    rows = [("d1", "Type", "Dataset", "ae"), ("d1", "isVersionOf", "https://example.org/Model/A-AE", "ae"),
+            ("d1", "requires", "ghost", "ae"),
+            ("d2", "Type", "Dataset", "ae"), ("d2", "isVersionOf", "bay1", "ae"), ("bay1", "Type", "Bay", "ae")]
+    v = validation.schema.validate_associations(frame(rows), schema, ["ae"], ["AE"], engine=engine)
+    assert violating(v, "triplets:missing") == {("d1", "ghost")}
+    assert violating(v, "rdfs:range") == {("d2", "bay1")}
+
+
 @pytest.mark.parametrize("storage", ["python", "pyarrow"])
 def test_pandas_string_storage(storage):
     """The pandas engine finds the same with either storage of the ``str`` dtype, and with objects."""
