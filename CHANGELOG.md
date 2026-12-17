@@ -215,13 +215,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     list the scoped section keys (`["EQ", "OP", "SC"]`), the reports format
     the list for display.
   - `schema.validate_associations(data, rdf_map, data_scope, rdf_map_scope,
-    target_data_scope, target_rdf_map_scope, report_missing_targets=True, inheritance=True)`
+    target_data_scope, target_rdf_map_scope, report_missing_targets=True, inheritance=True,
+    ignored_references=())`
     — the reference types of each source instance's associations, against the
     objects in the source and target instances (both data scopes default to
     every instance); valid classes from the source
     and target profiles; a reference to an object not in the data is
     `triplets:missing`; a range class no given profile defines is listed in
-    `skipped_shapes`. `schema.compile_associations` compiles the checks.
+    `skipped_shapes`; `ignored_references=["isVersionOf"]` leaves out the references of a KEY
+    or of a class ([#260](https://github.com/Haigutus/triplets/issues/260)). `schema.compile_associations` compiles the checks.
   - `cgmes_tools.declared_profiles` (header → profiles, legacy 2.4.15 URLs)
     and `cgmes_tools.validate_by_header` (each instance against its declared
     profiles through `schema.validate`, associations against every loaded instance;
