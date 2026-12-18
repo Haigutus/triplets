@@ -129,7 +129,19 @@ def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], debu
     A zip member is a ``BytesIO`` with ``.name`` = its member name and ``.container`` =
     the file name of the zip it came from, without directories (:func:`base_name` of the
     zip path, of the zip file object's ``.name``, or of a nested zip's member name).
+
+    A missing file is skipped with a warning; an input that names no RDF/XML file
+    yields nothing and logs a warning.
     """
+    found = False
+    for xml_file in _iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug):
+        found = True
+        yield xml_file
+    if not found:
+        logger.warning("No RDF/XML file found in %r", list_of_paths_to_zip_globalzip_xml)
+
+
+def _iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug):
     items = list_of_paths_to_zip_globalzip_xml
     if isinstance(items, (str, bytes, os.PathLike)) or hasattr(items, "read"):
         items = [items]
@@ -146,7 +158,9 @@ def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], debu
         else:
             item_lower = str(item).lower()
 
-        if is_rdf_xml(item_lower):
+        if isinstance(item, str) and is_rdf_xml(item_lower) and not os.path.isfile(item):
+            logger.warning("File not found, skipped: %s", item)
+        elif is_rdf_xml(item_lower):
             # str paths stay str (no open fd; enables the cython mmap fast path)
             yield item
             if debug:

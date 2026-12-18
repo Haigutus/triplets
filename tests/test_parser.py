@@ -183,6 +183,42 @@ def test_empty_parse_schema_matches_nonempty(cols, engine):
     assert len(polars.concat([empty_pl, full_pl])) == len(full_pl)
 
 
+@pytest.mark.parametrize("source", ["empty_list", "zip_without_rdf", "unsupported_file", "missing_zip", "missing_xml"])
+def test_parse_without_source_is_empty_with_a_warning(source, tmp_path, caplog):
+    """A source that names no RDF/XML file gives an empty frame and a logged warning (#262)."""
+    with zipfile.ZipFile(tmp_path / "notes.zip", "w") as bundle:
+        bundle.writestr("readme.txt", "no RDF here")
+    (tmp_path / "notes.txt").write_text("no RDF here")
+    paths = {"empty_list": [], "zip_without_rdf": str(tmp_path / "notes.zip"),
+             "unsupported_file": str(tmp_path / "notes.txt"), "missing_zip": str(tmp_path / "missing.zip"),
+             "missing_xml": str(tmp_path / "missing.xml")}
+    with caplog.at_level("WARNING", logger="triplets.parser"):
+        data = pandas.read_RDF(paths[source])
+    assert data.empty and list(data.columns) == ["ID", "KEY", "VALUE", "INSTANCE_ID"]
+    assert "No RDF/XML file found" in caplog.text
+
+
+def test_parse_skips_a_missing_file_with_a_warning(tmp_path, caplog):
+    """A missing file in a list is skipped with a warning; the others are parsed (#262)."""
+    missing = str(tmp_path / "missing.xml")
+    with caplog.at_level("WARNING", logger="triplets.parser"):
+        data = parse([missing, MINIMAL])
+    assert len(data) == len(parse(MINIMAL)) and f"File not found, skipped: {missing}" in caplog.text
+
+
+def test_parse_batches_without_source_warns(caplog):
+    pytest.importorskip("pyarrow")
+    with caplog.at_level("WARNING", logger="triplets.parser"):
+        assert triplets.parser.parse_batches([]).read_all().num_rows == 0
+    assert "No RDF/XML file found" in caplog.text
+
+
+def test_parse_with_a_source_does_not_warn(caplog):
+    with caplog.at_level("WARNING", logger="triplets.parser"):
+        parse(MINIMAL)
+    assert "No RDF/XML file found" not in caplog.text
+
+
 # ── Distribution rows: file name (fileName), the zip it came from (belongsToContainer)
 
 def _distributions(data):

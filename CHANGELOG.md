@@ -668,6 +668,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **`read_RDF` / `read_rdf` / `parse`, `parse_batches` and the duckdb `read_rdf` skip a missing file with a
+  warning** and parse the rest; a missing `.xml` path raised `FileNotFoundError` and stopped the whole read.
+  An input that names no RDF/XML file (an empty list, a zip without one, only unsupported or missing items)
+  logs a warning and returns the empty result: it was silent before. The SARIF export locates findings
+  in the sources it finds; `cim-diff` still exits 2 on an input without RDF/XML data
+  ([#262](https://github.com/Haigutus/triplets/issues/262)).
 - **A row without a VALUE is no value for `sh:in` and `sh:datatype`** on pandas and polars, as on duckdb and pyshacl: pandas checked it as the text `"None"` (`sh:in`, `sh:datatype`), polars as not a member (`sh:in`), so a null enumeration or boolean VALUE gave a schema `rdfs:range` / `xsd:type` finding ([#285](https://github.com/Haigutus/triplets/issues/285)).
 - **duckdb schema reference checks run as one query.** `triplets:range` and `triplets:missing` ran one subquery per rule, each rescanning the data and binding every known class as a parameter: the 73 relicapgrid NC instances (320,465 triples) took 1,082 s and ran out of memory on the parser's many-chunk Arrow frame. One join over a table of the rules now gives the same findings in about 10 s and 0.5 GB ([#268](https://github.com/Haigutus/triplets/issues/268)).
 - **duckdb schema structure checks run as a few queries.** `sh:minCount`, `sh:maxCount`, `sh:datatype` and `sh:in` rules of a class and one KEY ran one subquery per rule, each rescanning the data: the 73 relicapgrid NC instances took 115 s on structure alone, the CGMES ones 96 s. These rules now share the rules table of the reference checks, one query per component (per datatype for `sh:datatype`): 6.7 s and 4.2 s, same findings ([#283](https://github.com/Haigutus/triplets/issues/283)).

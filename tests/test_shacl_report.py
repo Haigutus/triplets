@@ -268,7 +268,7 @@ def test_sources_add_location_message(tmp_path):
                                                        in graph.objects(None, sh.resultMessage)}
 
 
-def test_located_frame_is_not_read_for_referenced_objects(tmp_path):
+def test_located_frame_is_not_read_for_referenced_objects(tmp_path, caplog):
     """The SHACL report writes no referenced-object location: a frame located
     before enrich filled TARGET_ID (SOURCE_* on the frame, no located referenced
     object) is exported without reading the sources — the missing file is never
@@ -298,8 +298,9 @@ def test_located_frame_is_not_read_for_referenced_objects(tmp_path):
                 for buffer in (located.validation.report.to_shacl_report(sources=absent, export_to_memory=True),
                                located.validation.report.to_shacl_report(export_to_memory=True))]
     assert messages[0] == messages[1] and f"[context_location] {xml} line 4" in messages[0]
-    with pytest.raises(FileNotFoundError):             # the SARIF export does locate them
+    with caplog.at_level("WARNING", logger="triplets.parser"):   # the SARIF export does locate them
         located.validation.report.to_sarif(sources=absent, export_to_memory=True)
+    assert f"File not found, skipped: {absent[0]}" in caplog.text
 
     # a frame not located: the pass looks for b1 only and stops after grid.xml — sub1,
     # in the data but not in that file, does not make it open the missing source
@@ -308,8 +309,10 @@ def test_located_frame_is_not_read_for_referenced_objects(tmp_path):
     enriched = triplets.validation.report.enrich(violations, data=data)
     report = enriched.validation.report.to_shacl_report(sources=[str(other), *absent], export_to_memory=True)
     assert f"[context_location] {other} line 4" in report.getvalue().decode()
-    with pytest.raises(FileNotFoundError):
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="triplets.parser"):
         enriched.validation.report.to_sarif(sources=[str(other), *absent], export_to_memory=True)
+    assert f"File not found, skipped: {absent[0]}" in caplog.text
 
 
 def report_names(buffer):
