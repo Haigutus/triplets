@@ -62,7 +62,9 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         instance holding its triple (ID, KEY, VALUE) — a finding of an absent
         property (``sh:minCount``) to the first holding its ID but not its KEY, in
         either direction — else its ID, and its duplicate values are those of every instance. OBJECT_TYPE / OBJECT_NAME
-        are the row's instance's, else the first instance's stating them. DuckDB: ``table`` / ``schema`` / ``table_name`` keywords as
+        are the row's instance's, else the first instance's stating them. A row whose INSTANCE_ID
+        the data lacks gets no INSTANCE_LABEL and no duplicate values (logged as a warning):
+        pass the data the run validated, with its instances' metadata. DuckDB: ``table`` / ``schema`` / ``table_name`` keywords as
         for the duckdb engine. With *rdf_map*, the findings of ``shacl.validate`` are matched to
         the data after :func:`~triplets.iri.absolute_ids` with the run's profiles (*rdf_map_scope*,
         else the run's own), as the run read it.
@@ -111,6 +113,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
             ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
             _add_target(enriched, own, data, ir, value_types(rdf_map), relation)
             data = _to_pandas(_scoped(data, None, relation))
+            _warn_unknown_instances(own, data)
             _add_instance_context(enriched, own, data)
             _add_named_object(enriched, data)
     if compiled is not None:
@@ -394,6 +397,17 @@ def _type_map(data, table_name="triplets"):
         return dict(zip(rows["ID"].to_list(), rows["VALUE"].to_list()))
     rows = data.loc[data["KEY"] == TYPE_KEY]
     return dict(zip(rows["ID"].astype(str), rows["VALUE"]))
+
+
+def _warn_unknown_instances(own, data):
+    """Log the rows whose INSTANCE_ID the data lacks: their file and duplicate values stay empty."""
+    given = own.dropna().astype(str)
+    unknown = given[~given.isin(set(data["INSTANCE_ID"].astype(str).unique()))]
+    if len(unknown):
+        ids = sorted(unknown.unique())
+        named = ", ".join(ids[:5]) + (f", … ({len(ids) - 5} more)" if len(ids) > 5 else "")
+        logger.warning("%d finding(s) name INSTANCE_ID(s) the data lacks (%s): their INSTANCE_LABEL and the "
+                       "duplicate values in TARGET stay empty", len(unknown), named)
 
 
 def _add_instance_context(violations, own, data):
