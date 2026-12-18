@@ -668,6 +668,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **`report.enrich` finds the file of a finding whose `INSTANCE_ID` the data lacks**: a caller that
+  rewrote `INSTANCE_ID` (several files validated as one model) and enriched with the data as parsed got
+  no `INSTANCE_LABEL`, and no duplicate values in `TARGET`. Such a row keeps its `INSTANCE_ID`; its
+  file, object type and name and duplicate values are found by the object's ID, as for a row without
+  one ([#263](https://github.com/Haigutus/triplets/issues/263)).
 - **`read_RDF` / `read_rdf` / `parse`, `parse_batches` and the duckdb `read_rdf` skip a missing file with a
   warning** and parse the rest; a missing `.xml` path raised `FileNotFoundError` and stopped the whole read.
   An input that names no RDF/XML file (an empty list, a zip without one, only unsupported or missing items)
