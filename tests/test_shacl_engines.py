@@ -1890,15 +1890,15 @@ def test_operator_over_unknown_component_reports_nothing(engine):
                for entry in v.attrs["validation"]["skipped_shapes"])
 
 
-def test_node_level_value_constraint_below_a_path_is_reported_not_run(engine):
+def test_node_level_value_constraint_below_a_path_judges_the_value_nodes(engine):
     """A shape below a property shape's sh:node judges that path's value nodes: its
-    node-level sh:in is not evaluated (pyshacl does) and the run says so."""
+    node-level sh:in runs on them (#296)."""
     shape = ("cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; "
              "sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:node cim:T ] . "
              "cim:T a sh:NodeShape ; sh:in ( <urn:uuid:bay1> ) .")
     v = run(breaker("b1", ("Equipment.EquipmentContainer", "bay2")), shape, engine)
-    assert v.empty
-    assert "http://iec.ch/TC57/CIM100#T: node-level sh:in not evaluated" in v.attrs["validation"]["skipped_shapes"]
+    assert violating(v, "sh:node") == {("b1", "bay2")}
+    assert v.attrs["validation"]["skipped_shapes"] == []
 
 
 def test_value_constraint_of_a_property_shape_without_path_is_reported_not_run(engine):
@@ -2293,3 +2293,107 @@ def test_lazyframe_input_is_the_collected_frame(engine):
     violations = triplets.validation.shacl.validate(data.lazy(), shapes, engine=engine)
     pandas.testing.assert_frame_equal(violations, triplets.validation.shacl.validate(data, shapes, engine=engine))
     assert violating(violations, "sh:minCount") == {("b1", None)}
+
+
+# ── a node-level constraint below a property shape's sh:node (#296) ──────────
+
+NODE_TARGET_SCHEMA = {"EQ": {
+    **{name: {"type": "Class", "namespace": CIM, "inheritance": [CIM + name]}
+       for name in ("Breaker", "VoltageLevel", "Bay")},
+    "Equipment.EquipmentContainer": {"type": "Association", "namespace": CIM},
+    "IdentifiedObject.name": {"type": "Attribute", "xsd:type": "http://www.w3.org/2001/XMLSchema#string",
+                              "namespace": CIM},
+    "Conductor.length": {"type": "Attribute", "xsd:type": "http://www.w3.org/2001/XMLSchema#float",
+                         "namespace": CIM},
+    "Switch.kind": {"type": "Enumeration", "namespace": CIM, "values": ["SwitchKind.open", "SwitchKind.closed"]},
+}}
+NODE_TARGET_ROWS = (breaker("b1", ("Equipment.EquipmentContainer", "vl1"), ("IdentifiedObject.name", "Breaker one"),
+                            ("Conductor.length", "10"), ("Switch.kind", "SwitchKind.open"), ("Foo.bar", "zzz"))
+                    + breaker("b2", ("Equipment.EquipmentContainer", "bay1"), ("IdentifiedObject.name", "x"),
+                              ("Conductor.length", "abc"), ("Conductor.length", "30"),
+                              ("Switch.kind", "SwitchKind.closed"), ("Foo.bar", "urn:uuid:b1"))
+                    + [("vl1", "Type", "VoltageLevel", "eq"), ("bay1", "Type", "Bay", "eq")])
+PATHS = {"reference": "cim:Equipment.EquipmentContainer", "literal": "cim:IdentifiedObject.name",
+         "number": "cim:Conductor.length", "enum": "cim:Switch.kind", "undefined": "cim:Foo.bar",
+         "via_type": "( cim:Equipment.EquipmentContainer rdf:type )",
+         "inverse": "[ sh:inversePath cim:Equipment.EquipmentContainer ]"}
+CONSTRAINTS = {
+    "reference": ["sh:in ( <urn:uuid:vl1> )", "sh:class cim:VoltageLevel", "sh:nodeKind sh:IRI",
+                  "sh:nodeKind sh:Literal", 'sh:pattern "vl"', "sh:maxLength 20", "sh:datatype xsd:string"],
+    "literal": ['sh:in ( "Breaker one" )', "sh:datatype xsd:string", "sh:datatype xsd:integer", 'sh:pattern "^B"',
+                "sh:minLength 3", "sh:nodeKind sh:Literal", "sh:nodeKind sh:IRI"],
+    "number": ["sh:minInclusive 5", "sh:maxExclusive 20", "sh:datatype xsd:float"],
+    "enum": ["sh:in ( cim:SwitchKind.open )", "sh:nodeKind sh:IRI", 'sh:pattern "open$"'],
+    "undefined": ["sh:in ( <urn:uuid:b1> )", "sh:nodeKind sh:IRI", 'sh:pattern "^z"'],
+    "via_type": ["sh:in ( cim:VoltageLevel )", "sh:nodeKind sh:IRI", 'sh:pattern "Level$"'],
+    "inverse": ["sh:in ( <urn:uuid:b2> )", "sh:class cim:Bay", "sh:nodeKind sh:Literal"],
+}
+NODE_TARGET_CASES = [(kind, constraint) for kind, constraints in CONSTRAINTS.items() for constraint in constraints]
+
+
+def _node_target_findings(engine, kind, body, rdf_map, shapes=""):
+    """(ID, VALUE) of the findings of a property shape over the *kind* path with *body*,
+    beside the other *shapes*."""
+    import rdflib
+    target = "cim:VoltageLevel" if kind == "inverse" else "cim:Breaker"
+    graph = rdflib.Graph().parse(data=PREFIX + shapes + f"""
+        cim:Outer a sh:NodeShape ; sh:targetClass {target} ; sh:property [ sh:path {PATHS[kind]} ; {body} ] .""",
+                                 format="turtle")
+    data = pandas.DataFrame(NODE_TARGET_ROWS, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    v = triplets.validation.shacl.validate(data, graph, engine=engine, rdf_map=rdf_map,
+                                           rdf_map_scope="*" if rdf_map else None)
+    assert v.attrs["validation"]["skipped_shapes"] == []
+    v = v[v["VIOLATION_TYPE"] != "triplets:lexicalForm"]
+    return set(zip(v["ID"], v["VALUE"].astype(object).where(v["VALUE"].notna(), None)))
+
+
+@pytest.mark.parametrize("with_schema", [True, False], ids=["schema", "no-schema"])
+@pytest.mark.parametrize("kind, constraint", NODE_TARGET_CASES)
+def test_node_target_judges_the_value_nodes_as_the_path(engine, kind, constraint, with_schema):
+    """``sh:path P ; sh:node [ C ]`` flags the (ID, VALUE) pairs ``sh:path P ; C`` flags, for a
+    node-level C on every kind of value node (#296)."""
+    rdf_map = NODE_TARGET_SCHEMA if with_schema else None
+    direct = _node_target_findings(engine, kind, constraint, rdf_map)
+    assert _node_target_findings(engine, kind, "sh:node cim:Inner", rdf_map,
+                                 f"cim:Inner a sh:NodeShape ; {constraint} .") == direct
+
+
+@pytest.mark.parametrize("wrap", ["sh:node", "sh:or", "sh:not", "sh:xone"])
+@pytest.mark.parametrize("kind, constraint", [(kind, constraints[0]) for kind, constraints in CONSTRAINTS.items()])
+def test_node_target_nesting_judges_the_value_nodes_as_the_path(engine, kind, constraint, wrap):
+    """Below a property shape's sh:node, a path-less sh:node and the logical operators judge
+    the value nodes as on the path (#296): ``sh:node [ W ]`` flags what ``W`` on the path flags."""
+    body = {"sh:node": "sh:node cim:Inner2", "sh:or": f"sh:or ( [ {constraint} ] [ {constraint} ] )",
+            "sh:not": f"sh:not [ {constraint} ]",
+            "sh:xone": f'sh:xone ( [ {constraint} ] [ sh:in ( "none" ) ] )'}[wrap]
+    shapes = f"cim:Inner2 a sh:NodeShape ; {constraint} .\n"
+    direct = _node_target_findings(engine, kind, constraint if wrap == "sh:node" else body, NODE_TARGET_SCHEMA)
+    assert _node_target_findings(engine, kind, "sh:node cim:Inner", NODE_TARGET_SCHEMA,
+                                 shapes + f"cim:Inner a sh:NodeShape ; {body} .") == direct
+    assert direct or wrap == "sh:not"   # the oracle judges something
+
+
+def test_node_target_of_a_literal_target_node_is_still_skipped():
+    """A node-level constraint on a literal sh:targetNode cannot tell the focus node's kind:
+    it stays skipped, while one below a path of that target is judged."""
+    import rdflib
+    graph = rdflib.Graph().parse(data=PREFIX + """
+        cim:Lit a sh:NodeShape ; sh:targetNode "b1" ; sh:in ( "b1" ) .""", format="turtle")
+    data = pandas.DataFrame(NODE_TARGET_ROWS, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    v = triplets.validation.shacl.validate(data, graph, engine="pandas")
+    assert v.attrs["validation"]["skipped_shapes"] == ["http://iec.ch/TC57/CIM100#Lit: node-level sh:in not evaluated"]
+
+
+@pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
+def test_node_target_with_only_a_node_level_in(engine_name):
+    """A sh:node target that has only a node-level sh:in is judged, as pyshacl judges it (#296)."""
+    import rdflib
+    pytest.importorskip(engine_name)
+    data = pandas.DataFrame([["a", "Type", "Thing", "i1"], ["a", "ref", "b", "i1"], ["b", "Type", "Thing", "i1"]],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    shapes = rdflib.Graph().parse(data=PREFIX + """
+        <http://s/T> a sh:NodeShape ; sh:targetClass cim:Thing ; sh:property [ sh:path cim:ref ; sh:node <http://s/Allowed> ] .
+        <http://s/Allowed> a sh:NodeShape ; sh:in ( <urn:uuid:zzz> ) .""", format="turtle")
+    v = triplets.validation.shacl.validate(data, shapes, engine=engine_name)
+    assert v[["ID", "KEY", "VALUE", "VIOLATION_TYPE"]].values.tolist() == [["a", "ref", "b", "sh:node"]]
+    assert v.attrs["validation"]["skipped_shapes"] == []

@@ -586,21 +586,22 @@ cim:C a sh:NodeShape ; sh:closed true ;
 def test_node_level_value_constraints():
     """sh:in / sh:class on a node shape judge the focus node itself: rows without a path,
     on the shape and in its logical members. Below a property shape's sh:node they judge
-    that path's value nodes: no row, an entry in skipped_shapes, and the sh:node row whose
-    target has nothing else is dropped. The counts and property pairs need a path."""
+    that path's value nodes: the row records the path as its focus_path. The counts and
+    property pairs need a path."""
     compiled = compile_shapes(_graph("""
 cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:in ( cim:x ) ; sh:equals cim:IdentifiedObject.name ;
     sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:node cim:T ] ;
     sh:or ( [ sh:class cim:Breaker ] [ sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] ] ) .
 cim:T a sh:NodeShape ; sh:class cim:VoltageLevel ."""))
-    assert sorted(compiled.ir["component"]) == ["sh:in", "sh:or"]
-    assert compiled.ir["path"].isna().all()
-    assert compiled.ir.set_index("component").loc["sh:or", "params"][0][0]["component"] == "sh:class"
-    skipped = compiled.stats["skipped_shapes"]
-    assert CIM + "N: node-level sh:equals not evaluated" in skipped
-    assert CIM + "T: node-level sh:class not evaluated" in skipped
-    assert any(entry.endswith(f": sh:node target {CIM}T not evaluated") for entry in skipped)
-    assert not any("node-level sh:in" in entry or "sh:or member" in entry for entry in skipped)
+    assert sorted(compiled.ir["component"]) == ["sh:in", "sh:node", "sh:or"]
+    by_component = compiled.ir.set_index("component")
+    assert by_component["path"].dropna().to_dict() == {"sh:node": "Equipment.EquipmentContainer"}
+    assert by_component.loc["sh:or", "params"][0][0]["component"] == "sh:class"
+    assert "focus_path" not in by_component.loc["sh:or", "params"][0][0]
+    [target] = by_component.loc["sh:node", "params"]["rows"]
+    assert (target["component"], target["path"], target["focus_path"]) == (
+        "sh:class", None, ("Equipment.EquipmentContainer", False, False))
+    assert compiled.stats["skipped_shapes"] == [CIM + "N: node-level sh:equals not evaluated"]
 
 
 def test_skipped_shapes_follow_the_switch_off():
