@@ -12,6 +12,7 @@ O(data), not O(violations × data).
 """
 import logging
 
+import numpy
 import pandas
 
 from .._engine_detect import collected, flavor, to_pandas
@@ -227,7 +228,9 @@ def _row_scopes(violations, rdf_map_scope):
         given = pandas.Series([as_scope(rdf_map_scope)] * len(violations), index=violations.index, dtype=object)
     if "PROFILE" not in violations.columns:
         return given
-    own = violations["PROFILE"].map(lambda profile: tuple(profile) if isinstance(profile, (list, tuple)) else None)
+    # a list cell is a numpy array in a frame read from polars or arrow
+    own = violations["PROFILE"].map(lambda profile: tuple(profile) if isinstance(profile, (list, tuple, numpy.ndarray))
+                                    else None)
     return own.where(own.notna(), given)
 
 

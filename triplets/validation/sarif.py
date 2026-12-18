@@ -107,8 +107,9 @@ def to_sarif(violations, data=None, shapes=None, rdf_map=None, group=True,
     data = collected(data)                 # a LazyFrame is collected once for every frame's enrichment
     if any(source is not None for source in (data, shapes, rdf_map)):
         # enrich fills only empty cells: an enriched frame gets what its enrichment lacked
-        violations = [enrich(frame, data=data, shapes=shapes, rdf_map=rdf_map, data_scope=data_scope)
-                      for frame in _frames(violations)]
+        enriched = [enrich(frame, data=data, shapes=shapes, rdf_map=rdf_map, data_scope=data_scope)
+                    for frame in _frames(violations)]
+        violations = enriched[0] if _single(violations) else enriched   # one frame is one run, as without enrichment
 
     payload = json.dumps(build_sarif(violations, group=group, sources=sources, source_root=source_root),
                          ensure_ascii=False, indent=2).encode("utf-8")
