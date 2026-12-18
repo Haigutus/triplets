@@ -38,8 +38,12 @@ def _tableview(ids, data, string_to_number, multivalue, label, index=("ID",)):
     # semi join keeps data order, so keep="first" and list order match pandas run to run
     index = list(index)
     # null matches null, as in a pandas merge
-    object_data = data.join(ids.select(index), on=index, how="semi", nulls_equal=True)
+    object_data = data.join(ids.select(index), on=index, how="semi", nulls_equal=True, maintain_order="left")
+    return _pivot(object_data, index, string_to_number, multivalue)
 
+
+def _pivot(object_data, index, string_to_number, multivalue):
+    """The selected objects' rows (data order) → one row per *index* value, a column per KEY."""
     if multivalue:
         # Aggregate all values per (ID, KEY) into lists, then pivot (maintain_order so
         # the list element order matches the pandas engine's row order).
@@ -48,17 +52,15 @@ def _tableview(ids, data, string_to_number, multivalue, label, index=("ID",)):
         # Match pandas multivalue: single-element lists collapse to the scalar, multi-element
         # lists render as the Python list repr (e.g. "['a', 'b']") — pandas keeps a list object
         # in the cell, which str()/to_csv renders that way.
-        for col in data_view.columns:
-            if col in index:
-                continue
-            dtype = data_view[col].dtype
-            if dtype == pl.List(pl.Utf8) or dtype == pl.List(pl.String):
-                data_view = data_view.with_columns(
-                    pl.when(pl.col(col).list.len() == 1)
-                    .then(pl.col(col).list.first())
-                    .otherwise(pl.format("['{}']", pl.col(col).list.join("', '")))
-                    .alias(col)
-                )
+        lists = [col for col, dtype in data_view.schema.items()
+                 if col not in index and dtype == pl.List(pl.String)]
+        if lists:
+            data_view = data_view.with_columns([
+                pl.when(pl.col(col).list.len() == 1)
+                .then(pl.col(col).list.first())
+                .otherwise(pl.format("['{}']", pl.col(col).list.join("', '")))
+                .alias(col)
+                for col in lists])
     else:
         data_view = (object_data.unique(subset=[*index, "KEY"], keep="first", maintain_order=True)
                      .pivot(on="KEY", index=index, values="VALUE"))
@@ -101,9 +103,10 @@ def types_dict(data, contains=None, case_insensitive=True):
     With ``contains``, keep only types whose name contains that substring
     (case-insensitive unless ``case_insensitive=False``).
     """
-    types = data.filter(pl.col("KEY") == "Type").group_by("VALUE").agg(
-        pl.col("ID").n_unique().alias("count")
-    )
+    # most objects first, ties by type name: the same order on every run and engine
+    types = (data.filter(pl.col("KEY") == "Type").group_by(pl.col("VALUE").cast(pl.String))   # by name, not category
+             .agg(pl.col("ID").n_unique().alias("count"))
+             .sort(["count", "VALUE"], descending=[True, False], nulls_last=True))
     types_dictionary = dict(zip(types["VALUE"].to_list(), types["count"].to_list()))
 
     if contains is None:
@@ -357,14 +360,20 @@ def set_value_at_key_and_id(data, key, value, id):
 
 def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=True):
     """Convert triplet DataFrame to dict of tableview DataFrames; ``string_to_number=False``
-    keeps every VALUE as its text."""
-    td = types_dict(triplet_df)
-    tableviews = {}
-    for class_name in td:
-        tv = type_tableview(triplet_df, class_name, string_to_number=string_to_number, multivalue=multivalue)
-        if tv is not None:
-            tableviews[class_name] = tv
-    return tableviews
+    keeps every VALUE as its text.
+
+    One pass: every row is tagged with its object's type(s) once, the frame is
+    split per type, and each part pivots exactly as ``type_tableview`` does; the
+    types in ``types_dict`` order."""
+    types = (triplet_df.filter((pl.col("KEY") == "Type") & pl.col("VALUE").is_not_null())
+             .select("ID", pl.col("VALUE").cast(pl.String).alias("_TYPE"))
+             .unique(maintain_order=True))
+    typed = triplet_df.select("ID", "KEY", "VALUE").join(types, on="ID", how="inner", nulls_equal=True,
+                                                         maintain_order="left_right")
+    parts = {class_name: rows for (class_name,), rows
+             in typed.partition_by("_TYPE", as_dict=True, include_key=False, maintain_order=True).items()}
+    return {class_name: _pivot(parts[class_name], ["ID"], string_to_number, multivalue)
+            for class_name in types_dict(triplet_df) if class_name in parts}
 
 
 def _tableviews_to_triplets(tableviews, multivalue=False):

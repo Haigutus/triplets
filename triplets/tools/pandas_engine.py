@@ -472,7 +472,8 @@ def types_dict(data, contains=None, case_insensitive=True):
     Returns
     -------
     dict
-        Dictionary with object types as keys and their counts as values.
+        Dictionary with object types as keys and their counts as values: most objects
+        first, ties by type name.
 
     Examples
     --------
@@ -486,7 +487,10 @@ def types_dict(data, contains=None, case_insensitive=True):
     # re-declared across instances (EQ/SSH/TP/SV) must count once. Matches the
     # polars (n_unique) and duckdb (COUNT DISTINCT) engines.
     type_rows = data[data.KEY == "Type"].drop_duplicates(subset=["ID", "VALUE"])
-    types_dictionary = type_rows["VALUE"].value_counts().to_dict()
+    # most objects first, ties by type name: the same order on every run and engine
+    counts = type_rows["VALUE"].value_counts()
+    types_dictionary = (counts.sort_index(key=lambda names: names.astype(str))   # by name, not category
+                        .sort_values(ascending=False, kind="stable").to_dict())
 
     if contains is None:
         return types_dictionary
