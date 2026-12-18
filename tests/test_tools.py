@@ -618,6 +618,50 @@ def test_tableviews_signatures_agree():
         assert parameters["string_to_number"].kind is inspect.Parameter.KEYWORD_ONLY
 
 
+def _typed_objects():
+    """Z: 3 objects, B and A: 2 each (B first in the data), C: 1; z1 is re-declared in a second instance."""
+    rows = [(f"{name.lower()}{n}", key, value, "eq") for name, count in (("B", 2), ("C", 1), ("A", 2), ("Z", 3))
+            for n in range(count) for key, value in (("Type", name), ("IdentifiedObject.name", f"{name}{n}"))]
+    return pandas.DataFrame(rows + [("z1", "Type", "Z", "ssh")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "pandas_categorical", "polars", "polars_categorical", "duckdb"])
+def test_types_dict_order_is_count_then_name(flavor):
+    """Most objects first, ties by type name (not category order), on every engine (#267)."""
+    data = _typed_objects()
+    if flavor == "pandas_categorical":
+        data = data.astype({"VALUE": pandas.CategoricalDtype(sorted(data["VALUE"].unique(), reverse=True))})   # B before A
+    elif flavor.startswith("polars"):
+        polars = pytest.importorskip("polars")
+        data = polars.from_pandas(data)
+        if flavor == "polars_categorical":
+            data = data.with_columns(polars.col("VALUE").cast(polars.Categorical))
+    elif flavor == "duckdb":
+        connection = pytest.importorskip("duckdb").connect()
+        connection.register("_rows", data)
+        connection.execute("CREATE TABLE triplets AS SELECT * FROM _rows")
+        data = connection
+    types = data.types_dict() if flavor == "duckdb" else triplets.tools.types_dict(data)
+    assert [(name, count) for name, count in types.items() if count] == [("Z", 3), ("A", 2), ("B", 2), ("C", 1)]
+
+
+@pytest.mark.parametrize("multivalue", [False, True])
+@pytest.mark.parametrize("flavor", ["pandas", "polars"])
+def test_triplets_to_tableviews_in_types_dict_order(flavor, multivalue):
+    """The tableviews come in types_dict order, each the type's type_tableview: an object
+    with two types is in both, a repeated KEY is one value or a list (#266, #267)."""
+    rows = _typed_objects()
+    rows = pandas.concat([rows, pandas.DataFrame([("a0", "Type", "C", "eq"), ("a0", "IdentifiedObject.name", "A0-b", "ssh")],
+                                                 columns=rows.columns)], ignore_index=True)
+    data = rows if flavor == "pandas" else pytest.importorskip("polars").from_pandas(rows)
+    views = triplets.tools.triplets_to_tableviews(data, multivalue=multivalue, string_to_number=False)
+    assert list(views) == ["Z", "A", "B", "C"]
+    for name, view in views.items():
+        expected = triplets.tools.type_tableview(data, name, string_to_number=False, multivalue=multivalue)
+        assert view.equals(expected)
+    assert len(views["C"]) == 2                              # c0, and a0 as a C too
+
+
 @pytest.mark.parametrize("flavor", ["pandas", "polars"])
 @pytest.mark.parametrize("fmt", ["excel", "csv"])
 def test_spreadsheet_export_per_instance(fmt, flavor):
