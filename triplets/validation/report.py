@@ -1,7 +1,9 @@
 """Violations reports: context, source locations and exports of a violations frame.
 
 Every function takes the violations DataFrame a validation returned
-(``shacl.validate``, ``schema.validate`` / ``validate_structure`` / ``validate_associations``):
+(``shacl.validate``, ``schema.validate`` / ``validate_structure`` / ``validate_associations``),
+or the same frame in polars or arrow (read as pandas, without the run metadata
+``attrs``); a frame they return is pandas:
 
 - ``enrich`` — context columns (``ENRICHMENT_COLUMNS``) from the data, shapes and schema;
 - ``locate`` — source file positions (``LOCATION_COLUMNS``) from the original files;

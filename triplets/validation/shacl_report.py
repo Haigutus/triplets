@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 import numpy
 import pandas
 
+from .._engine_detect import to_pandas
 from .locations import check_source_root, locate_missing, relative_sources
 from ..iri import (DCTERMS_NS, PROV_NS, RDFS_NS, RDF_TYPE, SCHEMA_ORG_NS, SH_NS, TRIPLETS_NS, TYPE_KEY,
                    XSD_NS, CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, absolute_key, absolute_name, absolute_value, decode_iri,
@@ -52,6 +53,7 @@ def has_violation(violations):
     """Whether *violations* holds a data Violation — the ``abort_on_first`` stop.
     A ``triplets:invalidSparql`` or ``triplets:validationFailure`` row flags a
     defective shape, not the data."""
+    violations = to_pandas(violations, plain=True)
     return bool(len(violations)) and bool(((violations["SEVERITY"] == "Violation")
                                            & ~violations["VIOLATION_TYPE"].isin(SHAPE_NOTES)).any())
 
@@ -534,6 +536,7 @@ def to_shacl_report(violations, sources=None, path=None, export_to_memory=False,
     Parameters
     ----------
     violations : DataFrame in VIOLATION_COLUMNS (any engine's output).
+        A polars or arrow frame is read as pandas; it has no run metadata (``attrs``).
         Enrichment/location columns, when present, become additional
         ``sh:resultMessage``\ s (Description/Schema/Source).
     sources : optional
@@ -578,6 +581,7 @@ def to_shacl_report(violations, sources=None, path=None, export_to_memory=False,
         locations.relative_sources).
     """
     check_source_root(source_root)
+    violations = to_pandas(violations, plain=True)
     if sources is not None:
         violations = locate_missing(violations, sources, targets=False)
     fmt = _resolve_format(path, format)
@@ -653,6 +657,7 @@ def to_csv(violations, path="violations.csv", export_to_memory=False):
     rows (no sidecar when the frame carries none). ``export_to_memory=True``
     returns the BytesIO objects (with .name) instead of writing to disk —
     same convention as the other exports."""
+    violations = to_pandas(violations, plain=True)
     path = os.fspath(path)
     stem, suffix = os.path.splitext(os.path.basename(path))
     files = [_buffer(os.path.basename(path), _with_profile_text(violations).to_csv(index=False).encode("utf-8"))]
@@ -675,6 +680,7 @@ def to_excel(violations, path="violations.xlsx", export_to_memory=False):
     """Violations frame → Excel; the validation metadata
     (``violations.attrs["validation"]``) goes to a second "metadata" sheet.
     ``export_to_memory=True`` returns a BytesIO (with .name)."""
+    violations = to_pandas(violations, plain=True)
     path = os.fspath(path)
     meta = violations.attrs.get("validation")
     buffer = io.BytesIO()

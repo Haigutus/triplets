@@ -20,7 +20,7 @@ from typing import Any
 
 import pandas
 
-from .._engine_detect import to_return_type
+from .._engine_detect import collected, to_return_type
 from .._registry import EngineRegistry
 from ..export.nquads_utils import escape_literal
 from ..iri import CIM_NS
@@ -68,6 +68,8 @@ def query(data, query_string, rdf_map=None, data_scope=None, engine="auto", retu
     Parameters
     ----------
     data : triplet DataFrame (pandas/polars) or DuckDB connection
+        A polars LazyFrame is collected first, on every call: ``data_unchanged`` reuses
+        no stored content digest for it.
     query_string : str
         SPARQL query. SELECT → DataFrame (columns = projected vars),
         ASK → bool, CONSTRUCT/DESCRIBE → triplet DataFrame.
@@ -107,9 +109,9 @@ def query(data, query_string, rdf_map=None, data_scope=None, engine="auto", retu
         serves every other query unchanged.
     """
     engine_name, engine_mod = get_engine(engine)
-    return engine_mod.query(data, query_string, rdf_map=rdf_map, data_scope=data_scope, return_type=return_type,
-                            data_unchanged=data_unchanged, undefined_namespace=undefined_namespace,
-                            **({"terms": True} if terms else {}))
+    return engine_mod.query(collected(data), query_string, rdf_map=rdf_map, data_scope=data_scope,
+                            return_type=return_type, data_unchanged=data_unchanged,
+                            undefined_namespace=undefined_namespace, **({"terms": True} if terms else {}))
 
 
 def json_terms(payload, return_type="pandas"):
