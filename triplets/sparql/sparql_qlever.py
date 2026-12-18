@@ -47,6 +47,7 @@ from pathlib import Path
 
 import pandas
 import pyarrow
+import pyarrow.compute
 
 from . import _qlever  # ImportError here → the registry falls back to rdflib
 from .._caches import register_cache
@@ -180,6 +181,9 @@ def _build_index(table, rdf_map, basename, undefined_namespace=CIM_NS):
     interpretation; the C++ mirrors absolute_name / absolute_value / is_iri / UUID_RE)."""
     rdf_map = load_rdf_map(rdf_map)
     logger.debug("building qlever index from %d arrow rows", table.num_rows)
+    if table["ID"].null_count or table["KEY"].null_count:   # no subject or predicate: no statement, as in N-Quads
+        table = table.filter(pyarrow.compute.and_(pyarrow.compute.is_valid(table["ID"]),
+                                                  pyarrow.compute.is_valid(table["KEY"])))
     table = absolute_ids(table, rdf_map)   # the ingest knows no ID prefix: an absolute ID it writes as it is
     _qlever.build_index_from_arrow(table.to_batches(), basename, value_types(rdf_map),
                                    namespaces(rdf_map), datatypes(rdf_map), value_prefixes(rdf_map),

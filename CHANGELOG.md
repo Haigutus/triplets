@@ -675,6 +675,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **A row with a null `ID` or `KEY` is skipped like a null `VALUE`** by the N-Quads export (pandas
+  crashed, polars and the DuckDB stream wrote a line without a subject), the qlever ingest (raised) and
+  `sh:sparql` (reported `triplets:invalidSparql`): the row states no triple
+  ([#293](https://github.com/Haigutus/triplets/issues/293)).
+- **pandas `export_to_nquads` of no rows writes nothing**, as polars does, not a lone newline
+  ([#294](https://github.com/Haigutus/triplets/issues/294)).
 - **The same order on every run and engine** for `types_dict` (most objects first, ties by type name;
   polars had no order, pandas and duckdb broke ties by first appearance or not at all), so for
   `triplets_to_tableviews` too, and for the polars `shacl.validate` rows (sorted per rule or rule batch; the

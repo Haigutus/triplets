@@ -41,7 +41,7 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
              .otherwise(pl.format("<{}> .", iri_polars.absolute_id("INSTANCE_ID"))))
 
     # one lazy plan: stringify (KEY/INSTANCE_ID may be Categorical), filter
-    # null VALUE rows, materialize the value classification once (its
+    # rows with a null ID, KEY or VALUE, materialize the value classification once (its
     # conditions would otherwise be re-evaluated per when-branch), build the
     # four quad terms (the graph column carries the "." terminator) as
     # separate columns, collect once.
@@ -49,7 +49,7 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
     # "literal" and collide in select otherwise.
     return (data.lazy()
             .with_columns(pl.col("ID", "KEY", "VALUE", "INSTANCE_ID").cast(pl.Utf8))
-            .filter(pl.col("VALUE").is_not_null())
+            .filter(pl.all_horizontal(pl.col("ID", "KEY", "VALUE").is_not_null()))   # else no statement
             # Type "Description" is an rdf:Description element — not a class, so no rdf:type
             .filter(~((pl.col("KEY") == TYPE_KEY) & (pl.col("VALUE") == DESCRIPTION_TYPE)))
             .filter(pl.lit(True) if export_undefined
