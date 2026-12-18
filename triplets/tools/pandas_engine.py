@@ -119,7 +119,7 @@ def _tableview(rows, data, string_to_number, multivalue, label, index=("ID",)):
     return _numeric_columns(data_view) if string_to_number else data_view
 
 
-def type_tableview(data, type_name, string_to_number=True, type_key="Type", multivalue=False):
+def type_tableview(data, type_name, string_to_number=True, type_key="Type", multivalue=False, *, sort=True):
     """Create a table view of all objects of a specified type.
 
     Parameters
@@ -136,6 +136,9 @@ def type_tableview(data, type_name, string_to_number=True, type_key="Type", mult
     multivalue : bool, optional
         If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).
 
+    sort : bool, default True
+        Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.
+
     Returns
     -------
     pandas.DataFrame or None
@@ -151,7 +154,7 @@ def type_tableview(data, type_name, string_to_number=True, type_key="Type", mult
     return _tableview(rows, data, string_to_number, multivalue, "/".join(types))
 
 
-def key_tableview(data, key, string_to_number=True, multivalue=False):
+def key_tableview(data, key, string_to_number=True, multivalue=False, *, sort=True):
     """Create a table view of all objects with a specified key.
 
     Parameters
@@ -164,6 +167,9 @@ def key_tableview(data, key, string_to_number=True, multivalue=False):
         If True, convert columns containing numbers to numeric types (default is True).
     multivalue : bool, optional
         If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).
+
+    sort : bool, default True
+        Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.
 
     Returns
     -------
@@ -178,7 +184,7 @@ def key_tableview(data, key, string_to_number=True, multivalue=False):
     return _tableview(rows, data, string_to_number, multivalue, key)
 
 
-def id_tableview(data, id, string_to_number=True, multivalue=False):
+def id_tableview(data, id, string_to_number=True, multivalue=False, *, sort=True):
     """Create a tabular view of a CGMES triplet dataset filtered by ID-s.
 
     Parameters
@@ -191,6 +197,9 @@ def id_tableview(data, id, string_to_number=True, multivalue=False):
         If True, convert columns containing numbers to numeric types (default is True).
     multivalue : bool, optional
         If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).
+
+    sort : bool, default True
+        Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.
 
     Returns
     -------
@@ -549,7 +558,7 @@ def set_value_at_key_and_id(data, key, value, id):
     data.loc[data[(data.ID == id) & (data.KEY == key)].index, "VALUE"] = _string_or_none(value)
 
 
-def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=True):
+def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=True, sort=True):
     """Convert triplet DataFrame to dict of tableview DataFrames.
 
     Parameters
@@ -561,6 +570,9 @@ def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=Tru
     string_to_number : bool, default True
         If True, convert columns containing numbers to numeric types; False keeps
         every VALUE as its text (``1.0`` stays ``1.0``).
+
+    sort : bool, default True
+        Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.
 
     Returns
     -------
