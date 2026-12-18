@@ -116,6 +116,12 @@ def test_null_value_is_no_element(engine):
     assert violating(v, "xsd:minOccurs") == {("b1", None)} and violating(v, "xsd:maxOccurs") == set()
 
 
+def test_null_value_is_not_checked(engine):
+    """A row without a VALUE has no value to check against the datatype or the enumeration."""
+    v = run(breaker("b1", *OK, ("Switch.retained", None), ("Breaker.kind", None)), engine)
+    assert v.empty
+
+
 def test_datatype_lexical_two_levels(engine):
     rows = (breaker("b1", *OK, ("Switch.retained", "maybe"))     # invalid boolean
             + breaker("b2", ("IdentifiedObject.mRID", "b2"), ("IdentifiedObject.name", "B2"),

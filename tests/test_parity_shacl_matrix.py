@@ -284,6 +284,13 @@ CASES = {
     # a row without a VALUE is no value node (no triple)
     "count_null_value": (prop("sh:path cim:IdentifiedObject.name ; sh:minCount 1 ; sh:maxCount 1"),
                          breaker("b1", (NAME, None)) + breaker("b2", (NAME, "B2"), (NAME, None))),
+    "value_checks_null_value": (
+        "cim:C a sh:NodeShape ; sh:targetClass cim:Breaker ; "
+        "sh:property [ sh:path cim:Switch.kind ; sh:in ( cim:SwitchKind.open ) ] ; "
+        'sh:property [ sh:path cim:IdentifiedObject.name ; sh:in ( "B1" ) ; sh:pattern "^B" ; sh:minLength 2 ] ; '
+        "sh:property [ sh:path cim:Switch.normalOpen ; sh:datatype xsd:boolean ] .",
+        breaker("b1", ("Switch.kind", None), (NAME, None), ("Switch.normalOpen", None))
+        + breaker("b2", ("Switch.kind", "SwitchKind.closed"), (NAME, "x"), ("Switch.normalOpen", None))),
     "count_identical_triples_in_two_instances": (
         "cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; "
         "sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 2 ; sh:maxCount 1 ] ; "

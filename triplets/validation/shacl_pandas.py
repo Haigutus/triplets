@@ -200,6 +200,7 @@ class _Context:
                       a reference whose target has no Type row yields no
                       value node, hence the inner join).
         No path:      PATH_VALUE = FOCUS (the value node is the focus node).
+        A row without a VALUE is no value node.
         """
         ids = self.focus(rule)
         if rule.path is None:
@@ -211,7 +212,7 @@ class _Context:
             frame = pandas.DataFrame({"FOCUS": nodes[found].to_numpy(),
                                       "PATH_VALUE": rows.loc[found, "ID"].to_numpy()})
         else:
-            rows = rows[_isin(rows["ID"], ids)]
+            rows = rows[_isin(rows["ID"], ids) & rows["VALUE"].notna()]
             frame = pandas.DataFrame({"FOCUS": rows["ID"].to_numpy(),
                                       "PATH_VALUE": rows["VALUE"].to_numpy()})
         if getattr(rule, "via_type", False):
