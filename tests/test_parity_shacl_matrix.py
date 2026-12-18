@@ -560,6 +560,12 @@ CASES = {
                                     + " cim:T a sh:NodeShape ; sh:class cim:Bay .", TRIO),
     "node_level_under_path_in": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:node cim:T")
                                  + " cim:T a sh:NodeShape ; sh:in ( <urn:uuid:bay1> ) .", TRIO),
+    "node_level_under_path_hasValue": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:node cim:T")
+                                       + " cim:T a sh:NodeShape ; sh:hasValue <urn:uuid:bay1> .", TRIO),
+    # a SPARQL target's focus kind is unknown, its path's values are not
+    "node_level_under_path_of_sparql_target": (
+        sparql_target(HAS_CONTAINER, "sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:node cim:T ] .")
+        + " cim:T a sh:NodeShape ; sh:in ( <urn:uuid:bay1> ) .", TRIO),
     "node_level_hasValue": (f"{B} sh:hasValue <urn:uuid:b1> .", TRIO),
     "node_level_class": ("cim:S a sh:NodeShape ; sh:targetSubjectsOf cim:IdentifiedObject.name ; sh:class cim:Switch .", TRIO),
     "node_level_nodeKind_iri": (f"{B} sh:nodeKind sh:IRI .", TRIO),
@@ -778,6 +784,14 @@ CASES = {
     "entsoe_path_via_type": ("cim:L a sh:NodeShape ; sh:targetClass cim:ACLineSegment ; "
                              "sh:property [ sh:path ( cim:Equipment.EquipmentContainer rdf:type ) ; sh:in ( cim:VoltageLevel ) ] .",
                              SEGMENTS, ENTSOE),
+    # below a property shape's sh:node, with the schema: a reference, a literal and a via-type path (#296)
+    "entsoe_node_level_under_path": ("cim:L a sh:NodeShape ; sh:targetClass cim:ACLineSegment ; "
+                                     "sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:node cim:T ] ; "
+                                     "sh:property [ sh:path cim:IdentifiedObject.name ; sh:node cim:N ] ; "
+                                     "sh:property [ sh:path ( cim:Equipment.EquipmentContainer rdf:type ) ; sh:node cim:C ] . "
+                                     f"cim:T a sh:NodeShape ; sh:in ( <urn:uuid:{VL}> ) ; sh:nodeKind sh:IRI . "
+                                     'cim:N a sh:NodeShape ; sh:in ( "L2" ) ; sh:nodeKind sh:Literal ; sh:pattern "^L" . '
+                                     "cim:C a sh:NodeShape ; sh:in ( cim:Substation ) .", SEGMENTS, ENTSOE),
     # ── more components and forms ────────────────────────────────────────
     # a declared sh:deactivated switched back on, so pyshacl validates a copy of the shapes graph
     "deactivated_parameter_reenables_inverse_path": (

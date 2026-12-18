@@ -2375,7 +2375,7 @@ def test_node_target_nesting_judges_the_value_nodes_as_the_path(engine, kind, co
 
 def test_node_target_of_a_literal_target_node_is_still_skipped():
     """A node-level constraint on a literal sh:targetNode cannot tell the focus node's kind:
-    it stays skipped, while one below a path of that target is judged."""
+    it stays skipped."""
     import rdflib
     graph = rdflib.Graph().parse(data=PREFIX + """
         cim:Lit a sh:NodeShape ; sh:targetNode "b1" ; sh:in ( "b1" ) .""", format="turtle")
