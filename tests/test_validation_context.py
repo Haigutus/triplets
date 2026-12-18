@@ -250,3 +250,35 @@ cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:Id
     violations = triplets.validation.shacl.validate(data, rdflib.Graph().parse(data=shapes, format="turtle"),
                                                     engine=engine)
     assert enrich(violations, data=data)["TARGET"].tolist() == ["found 2 values: 'A', 'B'"]
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
+def test_enrich_finds_the_file_of_a_rewritten_instance_id(flavor):
+    """The caller validated the files as one model (INSTANCE_ID rewritten): enrich with the
+    data as parsed keeps the model id and finds each object's file, name and duplicates (#263)."""
+    shapes = """@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ;
+    sh:property [ sh:path cim:IdentifiedObject.name ; sh:maxCount 1 ] , [ sh:path cim:Switch.normalOpen ; sh:minCount 1 ] ."""
+    parsed = pandas.DataFrame([("d1", "Type", "Distribution", "f1"), ("d1", "label", "eq.xml", "f1"),
+                               ("b1", "Type", "Breaker", "f1"), ("b1", "IdentifiedObject.name", "B1", "f1"),
+                               ("b1", "Switch.normalOpen", "true", "f1"),
+                               ("d2", "Type", "Distribution", "f2"), ("d2", "label", "other.xml", "f2"),
+                               ("b2", "Type", "Breaker", "f2"), ("b2", "IdentifiedObject.name", "B2", "f2"),
+                               ("b2", "IdentifiedObject.name", "B2-again", "f2")],
+                              columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    violations = triplets.validation.shacl.validate(parsed.assign(INSTANCE_ID="model"),
+                                                    rdflib.Graph().parse(data=shapes, format="turtle"),
+                                                    engine="pandas").assign(INSTANCE_ID="model")   # as a schema run names it
+    data = parsed
+    if flavor == "polars":
+        data = pytest.importorskip("polars").from_pandas(parsed)
+    elif flavor == "duckdb":
+        connection = pytest.importorskip("duckdb").connect()
+        connection.register("_rows", parsed)
+        connection.execute("CREATE TABLE triplets AS SELECT * FROM _rows")
+        data = connection
+    result = enrich(violations, data=data).set_index("VIOLATION_TYPE")
+    assert result.loc["sh:maxCount", ["INSTANCE_ID", "INSTANCE_LABEL", "OBJECT_NAME", "TARGET"]].tolist() == [
+        "model", "other.xml", "B2", "found 2 values: 'B2', 'B2-again'"]
+    assert result.loc["sh:minCount", ["ID", "INSTANCE_ID", "INSTANCE_LABEL", "OBJECT_TYPE"]].tolist() == [
+        "b2", "model", "other.xml", "Breaker"]
