@@ -2252,3 +2252,20 @@ def test_property_on_a_property_shape_switched_off(engine_name):
     shape = prop("sh:path cim:Equipment.EquipmentContainer ; sh:property cim:Inner") + \
         " cim:Inner sh:path cim:IdentifiedObject.name ; sh:minCount 1 ."
     assert len(switched_off(TRIO, compiled_shapes(shape), engine_name, ["Inner"])) == 0
+
+
+def test_polars_rows_come_in_a_fixed_order():
+    """polars leaves group_by / unique / join order open: each rule's rows are sorted (#267)."""
+    pytest.importorskip("polars")
+    import rdflib
+    shapes = """@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ;
+    sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] , [ sh:path cim:IdentifiedObject.name ; sh:maxCount 1 ] ."""
+    ids = [f"b{n:02d}" for n in range(40)][::-1]
+    rows = [(object_id, "Type", "Breaker", "eq") for object_id in ids]
+    rows += [(object_id, "IdentifiedObject.name", name, "eq") for object_id in ids[::2] for name in ("x", "y")]
+    data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    violations = triplets.validation.shacl.validate(data, rdflib.Graph().parse(data=shapes, format="turtle"),
+                                                    engine="polars")
+    for _, rule_rows in violations.groupby("VIOLATION_TYPE"):
+        assert rule_rows["ID"].tolist() == sorted(rule_rows["ID"]) and len(rule_rows) == 20

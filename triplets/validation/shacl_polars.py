@@ -667,7 +667,9 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     for component, rules in batched.items():
         plans.extend(BATCH_BUILDERS[component](context, rules))
     results = polars.collect_all(plans)
-    frames = [result for result in results if result.height]
+    # polars leaves group_by / unique / join order open: each plan's rows (one rule, or a batch of
+    # rules) sorted, the same on every run
+    frames = [result.sort(result.columns, nulls_last=True) for result in results if result.height]
 
     if frames:
         violations = polars.concat(frames).to_pandas()

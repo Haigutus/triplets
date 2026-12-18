@@ -231,7 +231,7 @@ def types_dict(self, contains=None, case_insensitive=True, table=None, schema=No
         FROM {table_name}
         WHERE KEY = 'Type'
         GROUP BY VALUE
-        ORDER BY count DESC
+        ORDER BY count DESC, VALUE
     """).fetchall()
     types_dictionary = dict(rows)
 
