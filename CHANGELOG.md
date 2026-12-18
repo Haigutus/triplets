@@ -668,6 +668,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **`report.enrich` logs a warning for findings whose `INSTANCE_ID` the data lacks** (a rewritten model
+  id, an instance outside `data_scope`): their `INSTANCE_LABEL` and duplicate values stay empty, which
+  was silent before. Enrich with the data the run validated, with its instances' metadata
+  ([#263](https://github.com/Haigutus/triplets/issues/263)).
 - **`read_RDF` / `read_rdf` / `parse`, `parse_batches` and the duckdb `read_rdf` skip a missing file with a
   warning** and parse the rest; a missing `.xml` path raised `FileNotFoundError` and stopped the whole read.
   An input that names no RDF/XML file (an empty list, a zip without one, only unsupported or missing items)

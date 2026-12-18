@@ -882,7 +882,10 @@ the schemas are profile-accurate: CGMES 2.4 declares it 0..1/not serialized,
 CGMES 3.0/NCP 1..1), datatype lexical checks from `xsd:type`, enumeration
 membership from `values`, and with `report_undefined_keys=True` keys an object
 carries that no scoped profile defines for its class (`schema:domainIncludes`).
-Class rules never widen to subclasses.
+Class rules never widen to subclasses. Files that complete each other's objects
+and are counted as one (a model split over a network and a state variable file
+of one profile) go in as one instance: one `INSTANCE_ID` with its own
+`Distribution` label, and `report.enrich` gets that same data.
 
 **`schema.validate_associations`: reference types against target instances and
 profiles.** Each source instance's associations (the source profiles, merged)
@@ -1144,7 +1147,7 @@ saw:
 | `TARGET` | data (+ shapes, rdf_map) | what the finding found: the referenced object's id, Type and name — or that it is not in the data — for `sh:class` / reference-range / `triplets:missing` findings; the found type of a valueType row (needs *shapes*); the duplicate values of a maximum-count finding (of the row's own `INSTANCE_ID` when it has one, else of every instance); the object the `VALUE` names when the `ID` is no object of the data (a check reported on a constant `sh:targetNode`). A presented `rdfs:range` counts as a reference when its rule or the schema says the KEY is an Association |
 | `TARGET_ID` | data (+ shapes, rdf_map) | the id (the `VALUE`) of a reference finding's referenced object when it is in the data, and of the object a finding names when its `ID` is no object of the data; null for a dangling reference and every other row |
 | `TARGET_TYPE` | data (+ shapes, rdf_map) | the Type of that referenced object; null where `TARGET_ID` is |
-| `INSTANCE_ID`, `INSTANCE_LABEL` | data | instance — the row's own (schema findings, SHACL findings of a stated triple), else the first instance holding its triple (`ID`, `KEY`, `VALUE`) — the file stating the violating value — for a finding of an absent property (`sh:minCount`, `sh:qualifiedMinCount`) the first holding the `ID` but not the `KEY` in either direction (on an inverse path, no reference to the `ID` by the `KEY`), else the first holding the `ID` — and its parsed file name (the `Distribution`/`label` meta rows; a file read from a zip is `<zip file name>/<label>`, from its `belongsToContainer` row) |
+| `INSTANCE_ID`, `INSTANCE_LABEL` | data | instance — the row's own (schema findings, SHACL findings of a stated triple), else the first instance holding its triple (`ID`, `KEY`, `VALUE`) — the file stating the violating value — for a finding of an absent property (`sh:minCount`, `sh:qualifiedMinCount`) the first holding the `ID` but not the `KEY` in either direction (on an inverse path, no reference to the `ID` by the `KEY`), else the first holding the `ID` — and its parsed file name (the `Distribution`/`label` meta rows; a file read from a zip is `<zip file name>/<label>`, from its `belongsToContainer` row). A row whose `INSTANCE_ID` the data lacks gets no `INSTANCE_LABEL` (logged as a warning) |
 | `OBJECT_TYPE`, `OBJECT_NAME` | data | the focus object's `Type` and `IdentifiedObject.name` in the row's instance (else the first instance stating them) |
 | `SHAPE_NAME`, `SHAPE_DESCRIPTION` | shapes | `sh:name` / `sh:description` (a property shape inherits the parent NodeShape's) |
 | `SCHEMA_DESCRIPTION`, `SCHEMA_MULTIPLICITY` | rdf_map | the violated attribute's schema definition in the profiles the violation was checked against — the `PROFILE` column, else `rdf_map_scope` (one scope, or `{INSTANCE_ID: scope}`), else the run's `attrs["validation"]["profiles"]` — merged like the run (the multiplicity that was checked). Rows without profiles read the root entries; a name the profiles lack stays empty |
