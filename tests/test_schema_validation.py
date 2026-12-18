@@ -146,6 +146,22 @@ def test_enumeration_membership(engine):
     assert v.loc[v["VIOLATION_TYPE"] == "rdfs:range", "EXPECTED"].iloc[0] == "one of: BreakerKind.air, BreakerKind.vacuum"
 
 
+def test_rules_of_several_classes_in_one_run(engine):
+    """Breaker and Switch both define IdentifiedObject.mRID: each object is judged by its own
+    class's cardinality, datatype and enumeration rules only."""
+    switch = lambda object_id, *properties: [(object_id, "Type", "Switch", "eq")] + [   # noqa: E731
+        (object_id, key, value, "eq") for key, value in properties]
+    rows = (breaker("b1", *OK, ("Breaker.kind", "BreakerKind.air"), ("Switch.retained", "maybe"))
+            + breaker("b2", ("IdentifiedObject.mRID", "b2"), ("IdentifiedObject.name", "B2"), ("Breaker.kind", "oil"))
+            + switch("s1", ("Switch.locked", "x"))
+            + switch("s2", ("IdentifiedObject.mRID", "s2"), ("IdentifiedObject.mRID", "s2"), ("Switch.locked", "true")))
+    v = run(rows, engine)
+    assert violating(v, "xsd:minOccurs") == {("s1", None)}
+    assert violating(v, "xsd:maxOccurs") == {("s2", None)}
+    assert violating(v, "xsd:type") == {("b1", "maybe"), ("s1", "x")}
+    assert violating(v, "rdfs:range") == {("b2", "oil")}
+
+
 def test_undefined_keys_reported_only_on_request(engine):
     """schema:domainIncludes, not rdfs:domain — external properties attach to
     classes non-exclusively (the APL rdfs:domain/domainIncludes convention)."""
