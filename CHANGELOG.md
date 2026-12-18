@@ -668,6 +668,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **The same order on every run and engine** for `types_dict` (most objects first, ties by type name;
+  polars had no order, pandas and duckdb broke ties by first appearance or not at all), so for
+  `triplets_to_tableviews` too, and for the polars `shacl.validate` rows (sorted per rule or rule batch; the
+  set was the same, the order changed from run to run)
+  ([#267](https://github.com/Haigutus/triplets/issues/267)).
+- **polars `triplets_to_tableviews` in one pass**: each row joins its object's type once and the frame
+  splits per type, instead of one scan per type; multi-value cells become text in one step.
+  Svedala 90 → 52 ms, RealGrid 357 → 216 ms, same tableviews
+  ([#266](https://github.com/Haigutus/triplets/issues/266)).
 - **`report.enrich` logs a warning for findings whose `INSTANCE_ID` the data lacks** (a rewritten model
   id, an instance outside `data_scope`): their `INSTANCE_LABEL` and duplicate values stay empty, which
   was silent before. Enrich with the data the run validated, with its instances' metadata
