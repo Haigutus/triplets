@@ -24,7 +24,7 @@ def _numeric_columns(data_view, index=("ID",)):
     return data_view
 
 
-def _tableview(ids, data, string_to_number, multivalue, label, index=("ID",)):
+def _tableview(ids, data, string_to_number, multivalue, label, index=("ID",), sort=True):
     """Shared pivot core for the three tableview functions.
 
     ids: polars DataFrame with the *index* columns selecting the objects. One row
@@ -39,11 +39,12 @@ def _tableview(ids, data, string_to_number, multivalue, label, index=("ID",)):
     index = list(index)
     # null matches null, as in a pandas merge
     object_data = data.join(ids.select(index), on=index, how="semi", nulls_equal=True, maintain_order="left")
-    return _pivot(object_data, index, string_to_number, multivalue)
+    return _pivot(object_data, index, string_to_number, multivalue, sort)
 
 
-def _pivot(object_data, index, string_to_number, multivalue):
-    """The selected objects' rows (data order) → one row per *index* value, a column per KEY."""
+def _pivot(object_data, index, string_to_number, multivalue, sort=True):
+    """The selected objects' rows (data order) → one row per *index* value, a column per KEY
+    (in order of first appearance)."""
     if multivalue:
         # Aggregate all values per (ID, KEY) into lists, then pivot (maintain_order so
         # the list element order matches the pandas engine's row order).
@@ -62,39 +63,43 @@ def _pivot(object_data, index, string_to_number, multivalue):
                 .alias(col)
                 for col in lists])
     else:
-        data_view = (object_data.unique(subset=[*index, "KEY"], keep="first", maintain_order=True)
-                     .pivot(on="KEY", index=index, values="VALUE"))
-
-    # rows sorted by ID like the pandas pivot; float sums over a view are then reproducible
-    data_view = data_view.sort(index)
+        # the first VALUE per KEY: one group_by, a filter per KEY (a null KEY is the "null" column)
+        keys = object_data["KEY"].unique(maintain_order=True).to_list()
+        data_view = object_data.group_by(index).agg(
+            [pl.col("VALUE").filter(pl.col("KEY").is_null() if key is None else pl.col("KEY") == key).first()
+             .alias("null" if key is None else str(key)) for key in keys])
+    if sort:   # rows sorted by ID like the pandas pivot; float sums over a view are then reproducible
+        data_view = data_view.sort(index)
     return _numeric_columns(data_view, index) if string_to_number else data_view
 
 
-def type_tableview(data, type_name, string_to_number=True, type_key="Type", multivalue=False):
-    """Create a table view of all objects of a specified type using polars pivot.
+def type_tableview(data, type_name, string_to_number=True, type_key="Type", multivalue=False, *, sort=True):
+    """Create a table view of all objects of a specified type.
 
     *type_name* is a string or a sequence of strings; a plain string is treated as a one-item list.
+    ``sort=False`` skips sorting the rows by ID (faster; the row order is then not fixed).
     """
     types = [type_name] if isinstance(type_name, str) else list(type_name)
     ids = data.filter((pl.col("KEY") == type_key) & pl.col("VALUE").is_in(types))
-    return _tableview(ids, data, string_to_number, multivalue, "/".join(types))
+    return _tableview(ids, data, string_to_number, multivalue, "/".join(types), sort=sort)
 
 
-def key_tableview(data, key, string_to_number=True, multivalue=False):
-    """Create a table view of all objects with a specified key."""
+def key_tableview(data, key, string_to_number=True, multivalue=False, *, sort=True):
+    """Create a table view of all objects with a specified key. ``sort=False`` skips sorting the rows by ID (faster; the row order is then not fixed)."""
     ids = data.filter(pl.col("KEY") == key)
-    return _tableview(ids, data, string_to_number, multivalue, key)
+    return _tableview(ids, data, string_to_number, multivalue, key, sort=sort)
 
 
-def id_tableview(data, id, string_to_number=True, multivalue=False):
-    """Create a table view of objects by ID (single ID, list of IDs, or DataFrame with ID column)."""
+def id_tableview(data, id, string_to_number=True, multivalue=False, *, sort=True):
+    """Create a table view of objects by ID (single ID, list of IDs, or DataFrame with ID column).
+    ``sort=False`` skips sorting the rows by ID (faster; the row order is then not fixed)."""
     if isinstance(id, str):
         id = [id]
     if isinstance(id, list):
         id = pl.DataFrame({"ID": id})
 
     ids = data.join(id.select("ID"), on="ID", how="semi")
-    return _tableview(ids, data, string_to_number, multivalue, id["ID"].to_list())
+    return _tableview(ids, data, string_to_number, multivalue, id["ID"].to_list(), sort=sort)
 
 
 def types_dict(data, contains=None, case_insensitive=True):
@@ -358,9 +363,9 @@ def set_value_at_key_and_id(data, key, value, id):
     )
 
 
-def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=True):
+def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=True, sort=True):
     """Convert triplet DataFrame to dict of tableview DataFrames; ``string_to_number=False``
-    keeps every VALUE as its text.
+    keeps every VALUE as its text. ``sort=False`` skips sorting the rows by ID (faster; the row order is then not fixed).
 
     One pass: every row is tagged with its object's type(s) once, the frame is
     split per type, and each part pivots exactly as ``type_tableview`` does; the
@@ -372,7 +377,7 @@ def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=Tru
                                                          maintain_order="left_right")
     parts = {class_name: rows for (class_name,), rows
              in typed.partition_by("_TYPE", as_dict=True, include_key=False, maintain_order=True).items()}
-    return {class_name: _pivot(parts[class_name], ["ID"], string_to_number, multivalue)
+    return {class_name: _pivot(parts[class_name], ["ID"], string_to_number, multivalue, sort)
             for class_name in types_dict(triplet_df) if class_name in parts}
 
 

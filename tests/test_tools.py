@@ -609,13 +609,16 @@ def test_triplets_to_tableviews_string_to_number(flavor):
 
 
 def test_tableviews_signatures_agree():
-    """pandas, polars and DuckDB: multivalue, then string_to_number as a keyword."""
+    """pandas, polars and DuckDB: multivalue, then string_to_number and sort as keywords;
+    every tableview function takes the sort keyword."""
     import inspect
     from triplets.tools import duckdb_engine, pandas_engine, polars_engine
     for engine in (pandas_engine, polars_engine, duckdb_engine):
         parameters = inspect.signature(engine.triplets_to_tableviews).parameters
-        assert list(parameters)[-2:] == ["multivalue", "string_to_number"]
+        assert list(parameters)[-3:] == ["multivalue", "string_to_number", "sort"]
         assert parameters["string_to_number"].kind is inspect.Parameter.KEYWORD_ONLY
+        for function in (engine.triplets_to_tableviews, engine.type_tableview, engine.key_tableview, engine.id_tableview):
+            assert inspect.signature(function).parameters["sort"].kind is inspect.Parameter.KEYWORD_ONLY
 
 
 def _typed_objects():
@@ -1382,3 +1385,52 @@ class TestDispatchBoundary:
     def test_surface_gap_raises_not_implemented(self, con):
         with pytest.raises(NotImplementedError, match="has no duckdb engine"):
             triplets.tools.tableviews_to_triplets({"T": con.sql("SELECT 1 AS ID")})
+
+
+@pytest.mark.parametrize("multivalue", [False, True])
+@pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
+def test_tableviews_sort_false_has_the_same_rows(flavor, multivalue):
+    """Every tableview function: sort=True orders the rows by ID; sort=False gives the same rows."""
+    ids = [f"t{n:03d}" for n in range(300)][::-1]            # 300 objects, data in reverse ID order
+    rows = pandas.DataFrame([(id, key, value, "eq") for id in ids
+                             for key, value in (("Type", "T"), ("IdentifiedObject.name", id), ("IdentifiedObject.name", "again"))],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    if flavor == "polars":
+        data = pytest.importorskip("polars").from_pandas(rows)
+    elif flavor == "duckdb":
+        duckdb = pytest.importorskip("duckdb")
+        data = duckdb.connect()
+        data.execute("CREATE TABLE triplets AS SELECT * FROM rows")
+    else:
+        data = rows
+    options = {"multivalue": multivalue} if flavor == "duckdb" else {"multivalue": multivalue, "string_to_number": False}
+    calls = {"triplets_to_tableviews": lambda **sort: triplets.tools.triplets_to_tableviews(data, **options, **sort)["T"],
+             "type_tableview": lambda **sort: triplets.tools.type_tableview(data, "T", **options, **sort),
+             "key_tableview": lambda **sort: triplets.tools.key_tableview(data, "IdentifiedObject.name", **options, **sort),
+             "id_tableview": lambda **sort: triplets.tools.id_tableview(data, ids, **options, **sort)}
+
+    def frame(view):
+        if flavor == "duckdb":
+            return view.df()                                       # read now: DuckDB replaces a view by name
+        return view.reset_index() if flavor == "pandas" else view.to_pandas()
+
+    for name, call in calls.items():
+        ordered = frame(call())
+        unordered = frame(call(sort=False))
+        assert list(ordered["ID"]) == sorted(ids), name
+        if flavor != "pandas":                                    # the pandas pivot always sorts
+            assert list(unordered["ID"]) != sorted(ids), name
+        pandas.testing.assert_frame_equal(unordered.sort_values("ID", ignore_index=True), ordered, check_like=True)
+
+
+def test_polars_tableview_null_and_categorical_key():
+    """A null KEY is the "null" column, also with a Categorical KEY; a non-text KEY names its column."""
+    polars = pytest.importorskip("polars")
+    data = polars.DataFrame({"ID": ["a", "a", "a", "b"], "KEY": ["Type", None, "x", "Type"],
+                             "VALUE": ["T", "v", None, "T"], "INSTANCE_ID": ["i"] * 4})
+    for keys in (data, data.with_columns(polars.col("KEY").cast(polars.Categorical))):
+        view = triplets.tools.type_tableview(keys, "T", string_to_number=False)
+        assert view.columns == ["ID", "Type", "null", "x"]
+        assert view.rows() == [("a", "T", "v", None), ("b", "T", None, None)]
+    numbered = polars.DataFrame({"ID": ["a", "a", "b"], "KEY": [1, 2, 1], "VALUE": ["x", "y", "z"], "INSTANCE_ID": ["i"] * 3})
+    assert triplets.tools.id_tableview(numbered, ["a", "b"], string_to_number=False).columns == ["ID", "1", "2"]

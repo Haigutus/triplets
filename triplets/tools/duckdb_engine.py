@@ -185,7 +185,7 @@ def _check_string_to_number(string_to_number):
 
 
 def _pivot_view(self, view_name, id_predicate, table_name, ord_expr, schema=None,
-                multivalue=False):
+                multivalue=False, sort=True):
     """Create a named view pivoting the triplets of the IDs selected by
     id_predicate (a subquery or literal list usable inside ``ID IN (...)``).
 
@@ -193,13 +193,14 @@ def _pivot_view(self, view_name, id_predicate, table_name, ord_expr, schema=None
     up front: the column set is fixed at creation time, while the values stay lazy.
     With ``multivalue=True`` a key holding several values renders the literal
     ``['a', 'b']`` text (single values stay bare) — the same string encoding the
-    pandas/polars engines produce.
+    pandas/polars engines produce. With *sort* the rows are ordered by ID.
     """
+    order = " ORDER BY ID" if sort else ""
     keys = [row[0] for row in self.execute(
         f"SELECT DISTINCT KEY FROM {table_name} WHERE ID IN ({id_predicate})").fetchall()]
     if not keys:
         return _create_view(self, view_name,
-                            f"SELECT ID FROM {table_name} WHERE ID IN ({id_predicate})", schema)
+                            f"SELECT ID FROM {table_name} WHERE ID IN ({id_predicate}){order}", schema)
     in_list = ", ".join(_lit(k) for k in keys)
     if multivalue:
         # element order = load order (matches pandas/polars maintain_order)
@@ -215,7 +216,7 @@ def _pivot_view(self, view_name, id_predicate, table_name, ord_expr, schema=None
         WITH s AS (SELECT ID, KEY, VALUE, {ord_expr} AS _view_ord FROM {table_name}),
              d AS (SELECT ID, KEY, {value} AS VALUE FROM s
                    WHERE ID IN ({id_predicate}) GROUP BY ID, KEY)
-        PIVOT d ON KEY IN ({in_list}) USING FIRST(VALUE) GROUP BY ID
+        SELECT * FROM (PIVOT d ON KEY IN ({in_list}) USING FIRST(VALUE) GROUP BY ID){order}
     """, schema)
 
 
@@ -243,20 +244,21 @@ def types_dict(self, contains=None, case_insensitive=True, table=None, schema=No
 
 
 def type_tableview(self, type_name, table=None, schema=None, table_name=None, view_name=None,
-                   string_to_number=False, multivalue=False):
+                   string_to_number=False, multivalue=False, *, sort=True):
     """Create a named SQL view pivoting all objects of a type; return a relation
     over it. *type_name* is a string or a sequence of strings (a plain string is
     a one-item list). The view defaults to the type name, or ``FullModel/Dataset``
     style join for several types (override with view_name). multivalue=True renders
     multi-valued keys as the literal ['a', 'b'] text (pandas/polars encoding);
-    string_to_number is accepted for signature parity but not implemented."""
+    string_to_number is accepted for signature parity but not implemented.
+    ``sort=False`` leaves the view's rows in no fixed order (no ORDER BY ID)."""
     _check_string_to_number(string_to_number)
     types = [type_name] if isinstance(type_name, str) else list(type_name)
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
     ref = _sql_name(sch, tbl)
     ids = f"SELECT DISTINCT ID FROM {ref} WHERE KEY = 'Type' AND VALUE IN ({_in_list(types)})"
     return _pivot_view(self, view_name or "/".join(types), ids, ref, _ord_expr(self, sch, tbl), sch,
-                       multivalue=multivalue)
+                       multivalue=multivalue, sort=sort)
 
 
 def filter_triplets(self, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None,
@@ -424,29 +426,31 @@ def references_from(self, reference, levels=1, table=None, schema=None, table_na
 # ── Query / view ─────────────────────────────────────────────────────────────
 
 def key_tableview(self, key, table=None, schema=None, table_name=None, view_name=None,
-                  string_to_number=False, multivalue=False):
+                  string_to_number=False, multivalue=False, *, sort=True):
     """Create a named SQL view pivoting objects carrying a given KEY; return a
-    relation over it. The view defaults to the key name (override with view_name)."""
+    relation over it. The view defaults to the key name (override with view_name).
+    ``sort=False`` leaves the view's rows in no fixed order (no ORDER BY ID)."""
     _check_string_to_number(string_to_number)
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
     ref = _sql_name(sch, tbl)
     ids = f"SELECT DISTINCT ID FROM {ref} WHERE KEY = {_lit(key)}"
     return _pivot_view(self, view_name or key, ids, ref, _ord_expr(self, sch, tbl), sch,
-                       multivalue=multivalue)
+                       multivalue=multivalue, sort=sort)
 
 
 def id_tableview(self, id, table=None, schema=None, table_name=None, view_name=None,
-                 string_to_number=False, multivalue=False):
+                 string_to_number=False, multivalue=False, *, sort=True):
     """Create a named SQL view pivoting the given ID(s) — a single id or an
     iterable — and return a relation over it. The view defaults to the id when a
-    single one is given, else 'id_tableview' (override with view_name)."""
+    single one is given, else 'id_tableview' (override with view_name).
+    ``sort=False`` leaves the view's rows in no fixed order (no ORDER BY ID)."""
     _check_string_to_number(string_to_number)
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
     ids = [id] if isinstance(id, str) else list(id)
     if view_name is None:
         view_name = ids[0] if len(ids) == 1 else "id_tableview"
     return _pivot_view(self, view_name, _in_list(ids), _sql_name(sch, tbl),
-                       _ord_expr(self, sch, tbl), sch, multivalue=multivalue)
+                       _ord_expr(self, sch, tbl), sch, multivalue=multivalue, sort=sort)
 
 
 def get_object_data(self, object_UUID, table=None, schema=None, table_name=None):
@@ -470,12 +474,12 @@ def get_namespace_map(self, table=None, schema=None, table_name=None):
 
 
 def triplets_to_tableviews(self, table=None, schema=None, table_name=None,
-                           multivalue=False, *, string_to_number=False):
+                           multivalue=False, *, string_to_number=False, sort=True):
     """Return {type_name: tableview relation} for every type in the dataset
-    (*multivalue* / *string_to_number* as in the pandas and polars engines;
+    (*multivalue* / *string_to_number* / *sort* as in the pandas and polars engines;
     ``string_to_number=True`` is not implemented here, see ``type_tableview``)."""
     return {name: type_tableview(self, name, table=table, schema=schema, table_name=table_name,
-                                 string_to_number=string_to_number, multivalue=multivalue)
+                                 string_to_number=string_to_number, multivalue=multivalue, sort=sort)
             for name in types_dict(self, table=table, schema=schema, table_name=table_name)}
 
 

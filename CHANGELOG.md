@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`sort` keyword on the tableview functions** (`type_tableview`, `key_tableview`, `id_tableview`,
+  `triplets_to_tableviews`, all engines). `sort=True` (default) orders the rows by ID, now also in
+  the DuckDB views, which then sort on every read (RealGrid, all views to pandas: 1030 → 1091 ms);
+  `sort=False` leaves the row order open. pandas always sorts.
 - **N-Quads uses the schema `value_prefix`, as CIM XML does.** An Association or Enumeration
   whose `attrib.value_prefix` is an absolute namespace writes its values in that namespace
   (`"value_prefix": "http://opensource.ieee.org/emtiop01v01#"` on an enumeration that lists no
@@ -275,6 +279,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the rest under `-m performance`).
 
 ### Changed
+- **polars tableviews build each table with one `group_by`** instead of `unique` + `pivot`
+  (`multivalue` keeps the pivot): the same tables, 1.4–1.5× faster on RealGrid (1.1 M rows:
+  228 → 168 ms; copied 10×: 1749 → 1159 ms for `triplets_to_tableviews`).
 - **`export_to_excel` and `export_to_csv` write one file set per instance.** An instance with
   several `Distribution` labels (merged files) is named by the first, as in CIM XML; each label
   wrote the whole instance again before.
