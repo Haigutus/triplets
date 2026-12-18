@@ -217,6 +217,10 @@ def main():
     except Exception as error:
         print(f"Error: {error}", file=sys.stderr)
         sys.exit(2)
+    for path, data in ((args.original_file, original_data), (args.changed_file, changed_data)):
+        if len(data) == 0:   # a missing or non-RDF input parses empty (with a warning)
+            print(f"Error: no RDF/XML data in {path}", file=sys.stderr)
+            sys.exit(2)
 
     # Distribution is left out via excluded_types, so --keep-metadata can show it
     differences = print_triplets_diff(original_data, changed_data, file_id_object=None,
