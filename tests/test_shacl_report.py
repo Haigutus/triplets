@@ -1,5 +1,4 @@
 """Tests for the sh:ValidationReport export (validation/shacl_report.py)."""
-import re
 from pathlib import Path
 
 import pandas
@@ -940,26 +939,48 @@ def test_subjects_of_the_scoped_data(flavor):
     assert _subjects(data, ["b1"], []) == set()
 
 
+RDF_MAP = {"EQ": {
+    "ProfileMetadata": {"keyword": "EQ", "versionIRI": "http://example.org/CoreEquipment-EU/3.0"},
+    "Breaker": {"type": "Class", "description": "A breaker.", "namespace": "http://iec.ch/TC57/CIM100#",
+                "inheritance": ["http://iec.ch/TC57/CIM100#Breaker"], "parameters": ["IdentifiedObject.name"]},
+    "IdentifiedObject.name": {"type": "Attribute", "multiplicity": "1..1", "xsd:minOccours": "1", "xsd:maxOccours": "1",
+                              "xsd:type": "xsd:string", "description": "The name."}}}
+
+
+@pytest.mark.parametrize("run", ["shacl", "schema"])
 @pytest.mark.parametrize("flavor", ["polars", "arrow"])
-def test_report_functions_read_a_polars_or_arrow_frame(flavor):
+def test_report_functions_read_a_polars_or_arrow_frame(flavor, run):
     """Every report function reads a polars or arrow violations frame as the pandas frame
-    without its run metadata (#295), the accessor on a polars frame too."""
+    without its run metadata (#295), the accessor on a polars frame too. A schema run's
+    PROFILE lists come back as arrays."""
+    import json
+    import numpy
     import rdflib
     from triplets.validation import report
     polars = pytest.importorskip("polars")
     pyarrow = pytest.importorskip("pyarrow")
-    shapes = triplets.validation.shacl.compile(rdflib.Graph().parse(data=SHAPE_TTL, format="turtle"))
-    violations = triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
+    if run == "shacl":
+        context = {"shapes": triplets.validation.shacl.compile(rdflib.Graph().parse(data=SHAPE_TTL, format="turtle"))}
+        violations = triplets.validation.shacl.validate(DATA, context["shapes"], engine="pandas")
+    else:
+        context = {"rdf_map": RDF_MAP}
+        violations = triplets.validation.schema.validate_structure(DATA, RDF_MAP, rdf_map_scope="EQ", engine="pandas")
+        assert violations["PROFILE"].tolist() == [["EQ"]]
     other = (polars.from_pandas(violations) if flavor == "polars"
              else pyarrow.Table.from_pandas(violations, preserve_index=False))
     plain = violations.copy()
     plain.attrs = {}
 
-    def same(left, right):   # one null and one dtype: pandas reads polars / arrow strings as object
-        left, right = (frame.astype(object).where(frame.notna(), None) for frame in (left, right))
-        pandas.testing.assert_frame_equal(left, right)
+    def same(left, right):   # one null and lists: pandas reads a polars / arrow list as an array
+        def rows(frame):
+            return list(frame.columns), [[list(cell) if isinstance(cell, numpy.ndarray)
+                                          else None if not isinstance(cell, list) and pandas.isna(cell) else cell
+                                          for cell in row] for row in frame.astype(object).values.tolist()]
+        assert rows(left) == rows(right)
 
-    same(report.enrich(other, DATA, shapes), report.enrich(plain, DATA, shapes))
+    same(report.enrich(other, DATA, **context), report.enrich(plain, DATA, **context))
+    if run == "schema":   # the PROFILE arrays select the schema text
+        assert report.enrich(other, DATA, **context)["SCHEMA_DESCRIPTION"].tolist() == ["The name."]
     same(report.concat_violations([other, other]), report.concat_violations([plain, plain]))
     same(report.locate(other, []), report.locate(plain, []))
     assert report.has_violation(other) is report.has_violation(plain) is True
@@ -969,12 +990,18 @@ def test_report_functions_read_a_polars_or_arrow_frame(flavor):
          pandas.read_excel(report.to_excel(plain, export_to_memory=True)))
     assert (report.to_sarif(other, export_to_memory=True).getvalue()
             == report.to_sarif(plain, export_to_memory=True).getvalue())
-    assert (report.to_sarif([other], DATA, shapes, export_to_memory=True).getvalue()
-            == report.to_sarif([plain], DATA, shapes, export_to_memory=True).getvalue())
+    assert (report.to_sarif([other], DATA, **context, export_to_memory=True).getvalue()
+            == report.to_sarif([plain], DATA, **context, export_to_memory=True).getvalue())
+    # one clean frame is one run, enriched or not, though it has no run metadata
+    for data in (None, DATA):
+        assert len(json.loads(report.to_sarif(other.slice(0, 0), data=data, export_to_memory=True).getvalue())["runs"]) == 1
 
-    def shacl_report(frame):   # its generatedAtTime is the export's
-        return re.sub(rb"prov:generatedAtTime .*", b"", to_shacl_report(frame, export_to_memory=True).getvalue())
+    def shacl_report(frame):   # its generatedAtTime is the export's; rdflib writes the results in any order
+        graph = rdflib.Graph().parse(data=to_shacl_report(frame, rdf_map=context.get("rdf_map"),
+                                                          export_to_memory=True).getvalue(), format="turtle")
+        graph.remove((None, rdflib.URIRef("http://www.w3.org/ns/prov#generatedAtTime"), None))
+        return rdflib.compare.to_isomorphic(graph)
 
     assert shacl_report(other) == shacl_report(plain)
     if flavor == "polars":
-        same(other.validation.report.enrich(DATA, shapes), report.enrich(plain, DATA, shapes))
+        same(other.validation.report.enrich(DATA, **context), report.enrich(plain, DATA, **context))
