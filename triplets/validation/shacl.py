@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from .._engine_detect import collected
 from ..iri import CIM_NS, load_rdf_map, value_types
 from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _per_instance, _present, _report_metadata, _run, _subjects,
                     _table_ref, get_engine)
@@ -28,6 +29,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     Parameters
     ----------
     data : triplet DataFrame (pandas/polars), arrow, or DuckDB connection
+        A polars LazyFrame is collected first.
     shapes : str | path | list of paths | rdflib.Graph | CompiledShapes
         SHACL shapes (format auto-detected by extension). Pass the result of
         ``compile(shapes)`` to reuse the parsed shapes across validations.
@@ -109,6 +111,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     it, so SARIF, the sh:ValidationReport and the csv/excel exports tell the
     same story.
     """
+    data = collected(data)
     engine_name, engine_mod = get_engine(engine)
     compiled = (shapes if isinstance(shapes, CompiledShapes) else compile(shapes)).active(deactivated_shapes)
     rdf_map = load_rdf_map(rdf_map)        # dict from here on — the engines and enrich take only dicts

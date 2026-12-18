@@ -675,6 +675,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **A polars `LazyFrame` is collected** by `validation.shacl.validate`, the `validation.schema`
+  validators, `sparql.query` and the `data=` of `report.enrich` / `report.to_sarif`, which failed
+  on every engine with a `DataFrame`-only call
+  ([#292](https://github.com/Haigutus/triplets/issues/292)).
+- **The `validation.report` functions read a polars or arrow violations frame** as pandas, so the
+  `report` namespace on a polars DataFrame works; every function failed on a pandas-only call. Run
+  metadata (`attrs`) is pandas only: a frame from polars or arrow has none, and `enrich` reads its
+  `PROFILE` arrays as the lists they were. `report.to_sarif(frame, data=…)` of one empty frame without
+  run metadata writes its run, as without `data`
+  ([#295](https://github.com/Haigutus/triplets/issues/295)).
 - **A row with a null `ID` or `KEY` is skipped like a null `VALUE`** by the N-Quads export (pandas
   crashed, polars and the DuckDB stream wrote a line without a subject), the qlever ingest (raised) and
   `sh:sparql` (reported `triplets:invalidSparql`): the row states no triple

@@ -23,6 +23,16 @@ def flavor(data) -> str:
     return "pandas"
 
 
+def collected(data):
+    """*data* with a polars LazyFrame collected; any other input unchanged. The validation,
+    SPARQL and report entry points read the whole table, more than once."""
+    if flavor(data) == "polars":
+        import polars
+        if isinstance(data, polars.LazyFrame):
+            return data.collect()
+    return data
+
+
 def _duckdb_ref(data, table=None, schema=None, table_name=None):
     """Quoted DuckDB table ref for *data* (lazy import avoids cycles)."""
     from .tools.duckdb_engine import _resolve_table
@@ -44,7 +54,7 @@ def to_pandas(data, *, plain=False, table=None, schema=None, table_name=None):
     if kind == "pandas":
         return data
     if kind == "polars":
-        return data.to_pandas()
+        return collected(data).to_pandas()
     if kind == "pyarrow":
         if plain and hasattr(data, "replace_schema_metadata"):
             data = data.replace_schema_metadata(None)

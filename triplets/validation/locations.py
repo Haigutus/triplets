@@ -41,6 +41,7 @@ import re
 import logging
 import pathlib
 
+from .._engine_detect import to_pandas
 from ..iri import ID_PREFIXES, TYPE_KEY
 
 logger = logging.getLogger(__name__)
@@ -188,6 +189,8 @@ def locate(violations, sources, targets=True):
     not search the referenced objects: the TARGET_* columns get nulls.
     """
     import pandas
+
+    violations = to_pandas(violations, plain=True)
 
     def column(name, used=True):
         if used and name in violations.columns:

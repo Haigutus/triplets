@@ -22,6 +22,7 @@ from urllib.parse import quote
 
 import pandas
 
+from .._engine_detect import collected, flavor, to_pandas
 from .context import ENRICHMENT_COLUMNS, REFERENCED_OBJECT, enrich
 from .locations import LOCATION_COLUMNS, check_source_root, locate_missing, relative_sources
 from .shacl_report import SCHEMA_SHAPES, SCHEMA_SHAPE_STARTS, UNEXPORTED, _expand, message_prefix, profile_names, profile_text, run_language
@@ -53,6 +54,7 @@ def to_sarif(violations, data=None, shapes=None, rdf_map=None, group=True,
     Parameters
     ----------
     violations : DataFrame in VIOLATION_COLUMNS (any engine's output), or a list of them.
+        A polars or arrow frame is read as pandas; it has no run metadata (``attrs``).
         An enriched frame keeps the cells it fills; *data*, *shapes* and
         *rdf_map* fill the empty ones (see context.enrich).
         A list writes one log with one run per frame, in order, each with the
@@ -102,10 +104,12 @@ def to_sarif(violations, data=None, shapes=None, rdf_map=None, group=True,
         object the run did not see (see context.enrich).
     """
     check_source_root(source_root)
+    data = collected(data)                 # a LazyFrame is collected once for every frame's enrichment
     if any(source is not None for source in (data, shapes, rdf_map)):
         # enrich fills only empty cells: an enriched frame gets what its enrichment lacked
-        violations = [enrich(frame, data=data, shapes=shapes, rdf_map=rdf_map, data_scope=data_scope)
-                      for frame in _frames(violations)]
+        enriched = [enrich(frame, data=data, shapes=shapes, rdf_map=rdf_map, data_scope=data_scope)
+                    for frame in _frames(violations)]
+        violations = enriched[0] if _single(violations) else enriched   # one frame is one run, as without enrichment
 
     payload = json.dumps(build_sarif(violations, group=group, sources=sources, source_root=source_root),
                          ensure_ascii=False, indent=2).encode("utf-8")
@@ -121,9 +125,14 @@ def to_sarif(violations, data=None, shapes=None, rdf_map=None, group=True,
     return path
 
 
+def _single(violations):
+    """Whether *violations* is one frame (of any flavor), not a sequence of them."""
+    return isinstance(violations, pandas.DataFrame) or flavor(violations) != "pandas"
+
+
 def _frames(violations):
-    """One violations frame, or a sequence of them → the list of frames."""
-    return [violations] if isinstance(violations, pandas.DataFrame) else list(violations)
+    """One violations frame, or a sequence of them (any flavor) → the list of pandas frames."""
+    return [to_pandas(frame, plain=True) for frame in ([violations] if _single(violations) else violations)]
 
 
 def build_sarif(violations, group=True, sources=None, source_root=None):
@@ -136,7 +145,7 @@ def build_sarif(violations, group=True, sources=None, source_root=None):
     to_sarif)."""
     check_source_root(source_root)
     frames = _frames(violations)
-    if not isinstance(violations, pandas.DataFrame):
+    if not _single(violations):
         # in a list, an empty frame without run metadata says nothing (a clean run whose attrs were lost): no run
         frames = [frame for frame in frames if len(frame) or frame.attrs.get("validation")]
     languages = [run_language(frame) for frame in frames]

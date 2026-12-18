@@ -224,7 +224,7 @@ from . import sparql, validation
 
 _QUERY_NAMESPACES = {
     "sparql": ({"query": sparql.query}, "SPARQL queries via the `sparql` namespace."),
-    # report functions take a *violations* frame (plain pandas) — the namespace is
+    # report functions take a *violations* frame (read as pandas) — the namespace is
     # registered on every DataFrame, so violations.validation.report.to_sarif() works
     "validation": ({"shacl": Namespace(validation.shacl, "data"),
                     "schema": Namespace(validation.schema, "data"),

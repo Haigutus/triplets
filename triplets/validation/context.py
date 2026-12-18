@@ -12,9 +12,10 @@ O(data), not O(violations × data).
 """
 import logging
 
+import numpy
 import pandas
 
-from .._engine_detect import flavor
+from .._engine_detect import collected, flavor, to_pandas
 from ..iri import REFERENCE, TYPE_KEY, load_rdf_map, value_types
 from .schema_scope import SCOPE_KEY, _merged_entries
 from .shacl_ir import CompiledShapes, IR_COLUMNS, compile as compile_shapes
@@ -49,6 +50,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
     Parameters
     ----------
     violations : DataFrame from shacl.validate or a schema validation.
+        A polars or arrow frame is read as pandas; it has no run metadata (``attrs``).
     data : triplet DataFrame, arrow or DuckDB connection, optional
         Source data — fills TARGET (the referenced object found, or not; the
         duplicate values of a maximum-count finding), TARGET_ID / TARGET_TYPE (the
@@ -67,7 +69,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         pass the data the run validated, with its instances' metadata. DuckDB: ``table`` / ``schema`` / ``table_name`` keywords as
         for the duckdb engine. With *rdf_map*, the findings of ``shacl.validate`` are matched to
         the data after :func:`~triplets.iri.absolute_ids` with the run's profiles (*rdf_map_scope*,
-        else the run's own), as the run read it.
+        else the run's own), as the run read it. A polars LazyFrame is collected first.
     shapes : CompiledShapes or shape source, optional
         Fills SHAPE_NAME / SHAPE_DESCRIPTION (sh:name / sh:description of
         the source shape; a property shape without its own inherits the
@@ -90,6 +92,8 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         Read only these instances of *data* — pass the validation's own scope,
         so TARGET finds exactly what the run saw (data outside is not loaded).
     """
+    violations = to_pandas(violations, plain=True)
+    data = collected(data)
     enriched = violations.copy()
     filled = {column: violations[column].astype(object) for column in ENRICHMENT_COLUMNS if column in violations}
     own = filled.get("INSTANCE_ID", pandas.Series(None, index=violations.index, dtype=object))
@@ -139,7 +143,7 @@ def concat_violations(frames):
     The frames must share one constraint language (ValueError otherwise): the run
     metadata's, and for a frame without metadata the one its rows show
     (``shacl_report.run_language``)."""
-    frames = list(frames)
+    frames = [to_pandas(frame, plain=True) for frame in frames]
     if not frames:
         return pandas.DataFrame(columns=VIOLATION_COLUMNS)
     # a frame's language is its run metadata's, else what its rows say (run_language);
@@ -224,7 +228,9 @@ def _row_scopes(violations, rdf_map_scope):
         given = pandas.Series([as_scope(rdf_map_scope)] * len(violations), index=violations.index, dtype=object)
     if "PROFILE" not in violations.columns:
         return given
-    own = violations["PROFILE"].map(lambda profile: tuple(profile) if isinstance(profile, (list, tuple)) else None)
+    # a list cell is a numpy array in a frame read from polars or arrow
+    own = violations["PROFILE"].map(lambda profile: tuple(profile) if isinstance(profile, (list, tuple, numpy.ndarray))
+                                    else None)
     return own.where(own.notna(), given)
 
 

@@ -515,3 +515,16 @@ def test_real_schema_engines_agree():
         assert profiles(v) <= {("EQ",)}
         results[engine] = set(zip(v["ID"], v["KEY"].astype(str), v["VIOLATION_TYPE"]))
     assert results["pandas"] == results["polars"] == results["duckdb"]
+
+
+def test_lazyframe_input_is_the_collected_frame(engine):
+    """A polars LazyFrame validates as the DataFrame it collects to (#292): the structure and
+    the association runs."""
+    polars = pytest.importorskip("polars")
+    data = polars.from_pandas(frame(breaker("b1", ("IdentifiedObject.mRID", "b1")) + breaker("b2", *OK)))
+    for check in (validation.schema.validate, validation.schema.validate_structure,
+                  validation.schema.validate_associations):
+        violations = check(data.lazy(), SCHEMA, rdf_map_scope="EQ", engine=engine)
+        pandas.testing.assert_frame_equal(violations, check(data, SCHEMA, rdf_map_scope="EQ", engine=engine))
+    assert violating(validation.schema.validate(data.lazy(), SCHEMA, rdf_map_scope="EQ", engine=engine),
+                     "xsd:minOccurs") == {("b1", None)}      # name missing

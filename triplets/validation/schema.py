@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 import pandas
 
+from .._engine_detect import collected
 from .._keywords import forwards, pick
 from ..iri import load_rdf_map
 from ._core import (_TO_ENGINE, _concat_instances, _instance_triples, _instances, _present, _profile_column, _run,
@@ -52,6 +53,7 @@ def validate(data, rdf_map, data_scope=None, rdf_map_scope=None, structure=True,
     runs = [run for run, wanted in ((validate_structure, structure), (validate_associations, associations)) if wanted]
     if not runs:
         raise ValueError("schema.validate needs structure=True or associations=True")
+    data = collected(data)                               # a LazyFrame is collected once for both runs
     loaded = load_rdf_map(rdf_map)                       # a path is parsed once for both runs
     data_scope = None if data_scope is None else list(data_scope)   # an iterator would feed the first run only
     frames = [run(data, loaded, data_scope, rdf_map_scope, engine=engine, severity=severity,
@@ -90,6 +92,7 @@ def validate_structure(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     INSTANCE_ID column, the instance the finding was found in.
     """
     started = datetime.now(timezone.utc)
+    data = collected(data)
     engine_name, engine_mod = get_engine(engine)
     rdf_map_dict = load_rdf_map(rdf_map)
     compiled = compile(rdf_map_dict, rdf_map_scope, report_undefined_keys, severity)
@@ -150,6 +153,7 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     The INSTANCE_ID column names the source instance of each finding.
     """
     started = datetime.now(timezone.utc)
+    data = collected(data)
     engine_name, engine_mod = get_engine(engine)
     rdf_map_dict = load_rdf_map(rdf_map)
     compiled = compile_associations(rdf_map_dict, rdf_map_scope, target_rdf_map_scope, report_missing_targets,
