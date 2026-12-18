@@ -138,7 +138,7 @@ class _Context:
 
     def path_rows(self, rule):
         """The rule's path as a lazy (FOCUS, PATH_VALUE) plan, restricted to the rule's focus;
-        without a path the value node is the focus node."""
+        without a path the value node is the focus node; a row without a VALUE is no value node."""
         if rule.path is None:
             return self.focus_frame(rule).with_columns(polars.col("FOCUS").alias("PATH_VALUE"))
         rows = self.base.filter(polars.col("KEY") == rule.path)
@@ -147,7 +147,7 @@ class _Context:
             plan = rows.select(self.nodes(rule.path).alias("FOCUS"), polars.col("ID").alias("PATH_VALUE")).filter(
                 polars.col("FOCUS").is_in(ids))
         else:
-            plan = rows.filter(polars.col("ID").is_in(ids)).select(
+            plan = rows.filter(polars.col("ID").is_in(ids) & polars.col("VALUE").is_not_null()).select(
                 polars.col("ID").alias("FOCUS"), polars.col("VALUE").alias("PATH_VALUE"))
         if getattr(rule, "via_type", False):
             # ( assoc rdf:type ) sequence path: PATH_VALUE = referenced object's
@@ -489,10 +489,11 @@ def _batch_path_rows(context, rules_frame):
     Class membership joins first: a KEY join first would pair each row with
     every rule on that KEY, whatever the class, before the class filter drops
     most of them. One branch per path form present (forward, INVERSE,
-    VIA_TYPE), so the forward-only plan stays a pair of joins."""
+    VIA_TYPE), so the forward-only plan stays a pair of joins. A row without a
+    VALUE is no value node."""
     parts = []
     for (inverse, via_type), rules in rules_frame.partition_by("INVERSE", "VIA_TYPE", as_dict=True).items():
-        rows = context.base
+        rows = context.base.filter(polars.col("VALUE").is_not_null())
         if inverse:   # the focus is the VALUE, the value node the ID
             rows = rows.select(polars.col("VALUE").alias("ID"), "KEY", polars.col("ID").alias("VALUE"), "INSTANCE_ID")
         plan = rows.join(context.membership, on="ID").join(rules.lazy(), on=["KEY", "CLASS"])
