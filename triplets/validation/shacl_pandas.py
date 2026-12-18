@@ -529,7 +529,7 @@ def _sparql_query_text(rule, focus_ids):
     select = rule.params["select"]
     if rule.params["path"]:
         select = select.replace("$PATH", f"<{rule.params['path']}>")
-    values = " ".join(make_subject(focus) for focus in focus_ids)
+    values = " ".join(make_subject(focus) for focus in focus_ids if pandas.notna(focus))   # a null ID is no node
     where = re.search(r"\bWHERE\s*\{", select, re.IGNORECASE)
     opening = where.end() if where else select.find("{") + 1   # the WHERE keyword is optional
     return rule.params["prefixes"] + f"{select[:opening]} VALUES ?this {{ {values} }} {select[opening:]}"

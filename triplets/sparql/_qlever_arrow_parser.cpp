@@ -330,8 +330,8 @@ std::vector<TurtleTriple> ArrowTripleParser::convertRange(
   result.reserve(range.end - range.begin);
   for (int64_t row = range.begin; row < range.end; ++row) {
     // Null VALUE rows are dropped and a null INSTANCE_ID is an N-Triples line
-    // (the default graph) — same as the N-Quads exporters. A null ID or KEY
-    // has no defined export; fail loud instead of silently diverging.
+    // (the default graph) — same as the N-Quads exporters. sparql_qlever drops
+    // the null ID / KEY rows before the ingest; one here is a caller bug.
     if (c.value.is_null(row)) continue;
     if (c.id.is_null(row) || c.key.is_null(row)) {
       throw std::runtime_error(absl::StrCat(

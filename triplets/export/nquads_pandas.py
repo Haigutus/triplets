@@ -40,7 +40,7 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
                 value_prefixes=value_prefixes(rdf_map))
     tags = languages(rdf_map)
 
-    data = data[data["VALUE"].notna()]  # no object to state (parity with the polars engine)
+    data = data[data[["ID", "KEY", "VALUE"]].notna().all(axis=1)]  # no subject, predicate or object: no statement
     # Type "Description" is an rdf:Description element — not a class, so no rdf:type
     data = data[~((data["KEY"] == TYPE_KEY) & (data["VALUE"] == DESCRIPTION_TYPE)).fillna(False).astype(bool)]
     if not export_undefined:
@@ -82,7 +82,9 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
 def _lines(subjects, predicates, objects, graphs):
     """Term columns → ``s p o g .\n`` lines as UTF-8 bytes. A row with no graph carries
     ``.`` in *graphs* and comes out as an N-Triples line. Joined in Arrow (one C++ pass);
-    in pandas on an install without pyarrow."""
+    in pandas on an install without pyarrow. No rows, no bytes."""
+    if not len(subjects):
+        return b""
     try:
         import pyarrow
         import pyarrow.compute
