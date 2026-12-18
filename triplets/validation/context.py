@@ -62,7 +62,10 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         instance holding its triple (ID, KEY, VALUE) — a finding of an absent
         property (``sh:minCount``) to the first holding its ID but not its KEY, in
         either direction — else its ID, and its duplicate values are those of every instance. OBJECT_TYPE / OBJECT_NAME
-        are the row's instance's, else the first instance's stating them. DuckDB: ``table`` / ``schema`` / ``table_name`` keywords as
+        are the row's instance's, else the first instance's stating them. A row whose
+        INSTANCE_ID the data lacks (the caller rewrote it, e.g. one model id for several
+        files) keeps it; its INSTANCE_LABEL, OBJECT_TYPE / OBJECT_NAME and duplicate values
+        are found as for a row without one. DuckDB: ``table`` / ``schema`` / ``table_name`` keywords as
         for the duckdb engine. With *rdf_map*, the findings of ``shacl.validate`` are matched to
         the data after :func:`~triplets.iri.absolute_ids` with the run's profiles (*rdf_map_scope*,
         else the run's own), as the run read it.
@@ -109,9 +112,12 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
             if data_scope is not None:
                 data, relation = _scoped(data, data_scope, relation), "triplets"
             ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
-            _add_target(enriched, own, data, ir, value_types(rdf_map), relation)
-            data = _to_pandas(_scoped(data, None, relation))
-            _add_instance_context(enriched, own, data)
+            frame = _to_pandas(_scoped(data, None, relation))
+            # an INSTANCE_ID the data lacks (the caller rewrote it) is kept, but read as none
+            known = own.where(own.astype(str).isin(set(frame["INSTANCE_ID"].astype(str))))
+            _add_target(enriched, known, data, ir, value_types(rdf_map), relation)
+            data = frame
+            _add_instance_context(enriched, known, data)
             _add_named_object(enriched, data)
     if compiled is not None:
         _add_shape_context(enriched, compiled.ir)
