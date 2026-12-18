@@ -250,3 +250,50 @@ cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:Id
     violations = triplets.validation.shacl.validate(data, rdflib.Graph().parse(data=shapes, format="turtle"),
                                                     engine=engine)
     assert enrich(violations, data=data)["TARGET"].tolist() == ["found 2 values: 'A', 'B'"]
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
+def test_enrich_warns_on_an_instance_id_the_data_lacks(flavor, caplog):
+    """Findings of a model id the caller made (INSTANCE_ID rewritten) enriched with the data as
+    parsed: no file and no duplicate values, logged; with the data the run validated, the model's (#263)."""
+    shapes = """@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:IdentifiedObject.name ; sh:maxCount 1 ] ."""
+    parsed = pandas.DataFrame([("d1", "Type", "Distribution", "f1"), ("d1", "label", "eq.xml", "f1"),
+                               ("b1", "Type", "Breaker", "f1"), ("b1", "IdentifiedObject.name", "B1", "f1"),
+                               ("d2", "Type", "Distribution", "f2"), ("d2", "label", "other.xml", "f2"),
+                               ("b2", "Type", "Breaker", "f2"), ("b2", "IdentifiedObject.name", "B2", "f2"),
+                               ("b2", "IdentifiedObject.name", "B2-again", "f2")],
+                              columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    violations = triplets.validation.shacl.validate(parsed.assign(INSTANCE_ID="model"),
+                                                    rdflib.Graph().parse(data=shapes, format="turtle"),
+                                                    engine="pandas").assign(INSTANCE_ID="model")   # as a schema run names it
+    data = parsed
+    if flavor == "polars":
+        data = pytest.importorskip("polars").from_pandas(parsed)
+    elif flavor == "duckdb":
+        connection = pytest.importorskip("duckdb").connect()
+        connection.register("_rows", parsed)
+        connection.execute("CREATE TABLE triplets AS SELECT * FROM _rows")
+        data = connection
+    columns = ["INSTANCE_ID", "INSTANCE_LABEL", "OBJECT_NAME", "TARGET"]
+    with caplog.at_level("WARNING", logger="triplets.validation"):
+        kept = enrich(violations, data=data)[columns].astype(object)
+    assert kept.where(kept.notna(), None).values.tolist() == [["model", None, "B2", None]]
+    assert "1 finding(s) name INSTANCE_ID(s) the data lacks (model)" in caplog.text
+    caplog.clear()
+    model = pandas.concat([parsed[~parsed["ID"].isin(["d1", "d2"])],   # the model's own metadata, not the files'
+                           pandas.DataFrame([("m", "Type", "Distribution", "f"), ("m", "label", "model.xml", "f")],
+                                            columns=parsed.columns)]).assign(INSTANCE_ID="model")
+    with caplog.at_level("WARNING", logger="triplets.validation"):
+        validated = enrich(violations, data=model)[columns]
+    assert validated.values.tolist() == [["model", "model.xml", "B2", "found 2 values: 'B2', 'B2-again'"]]
+    assert "the data lacks" not in caplog.text
+
+
+def test_enrich_unknown_instance_warning_says_the_list_is_cut(caplog):
+    violations = pandas.DataFrame({"ID": [LINE] * 7, "KEY": ["Conductor.length"] * 7, "VALUE": [None] * 7,
+                                   "VIOLATION_TYPE": ["sh:minCount"] * 7, "MESSAGE": ["m"] * 7,
+                                   "SEVERITY": ["Violation"] * 7, "SOURCE_SHAPE": ["s"] * 7, "INSTANCE_ID": [f"m{n}" for n in range(7)]})
+    with caplog.at_level("WARNING", logger="triplets.validation"):
+        enrich(violations, data=DATA)
+    assert "7 finding(s) name INSTANCE_ID(s) the data lacks (m0, m1, m2, m3, m4, … (2 more))" in caplog.text
