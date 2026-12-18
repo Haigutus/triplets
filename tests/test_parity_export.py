@@ -700,3 +700,31 @@ def test_generate_xml_matches_the_dispatcher(engine, datatypes):
     assert public["filename"] == out.name
     assert public["file"] == out.getvalue()
     assert (b"rdf:datatype" in public["file"]) is datatypes
+
+
+def _nquads(rows, engine):
+    data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"], dtype=object)
+    if engine == "stream":                                   # a RecordBatchReader, e.g. from DuckDB
+        return export.export_to_nquads(_arrow(data.astype("string")).to_reader(), engine="polars",
+                                       export_to_memory=True).getvalue()
+    data = _polars(data) if engine == "polars" else data
+    return export.export_to_nquads(data, engine=engine, export_to_memory=True).getvalue()
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "stream"])
+def test_nquads_skips_rows_without_id_or_key(engine):
+    """A row with a null ID, KEY or VALUE states nothing: every engine skips it (#293)."""
+    if engine != "pandas":
+        pytest.importorskip("polars")
+    rows = [("a", "name", "x", "i1"), (None, "Type", "Thing", "i1"), ("b", None, "y", "i1"), ("c", "name", None, "i1")]
+    assert _nquads(rows, engine) == _nquads(rows[:1], engine)
+    assert _nquads(rows, engine).count(b"\n") == 1
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_nquads_of_no_rows_is_empty(engine):
+    """No rows, no bytes, on both engines (#294)."""
+    if engine == "polars":
+        pytest.importorskip("polars")
+    assert _nquads([], engine) == b""
+    assert _nquads([(None, "Type", "Thing", "i1")], engine) == b""

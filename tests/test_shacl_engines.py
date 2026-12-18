@@ -602,6 +602,14 @@ def test_sparql_literal_values_keep_leading_underscore(engine):
     assert violating(v, "sh:sparql") == {("b1", "_name")}
 
 
+def test_sparql_skips_a_null_id(engine):
+    """A row without an ID is no focus node: sh:sparql checks the others, as pyshacl does (#293)."""
+    rows = breaker("b1", ("Switch.state", "bad")) + [(None, "Type", "Breaker", "eq"), (None, "Switch.state", "bad", "eq")]
+    v = run(rows, SPARQL_SHAPE, engine)
+    assert "triplets:invalidSparql" not in set(v["VIOLATION_TYPE"])
+    assert violating(v, "sh:sparql") == {("b1", "bad")}
+
+
 def test_sparql_max_workers_matches_sequential(engine):
     """max_workers runs every sh:sparql rule after the first on the pool (threads
     for qlever/oxigraph, forked processes for rdflib) with the sequential result."""

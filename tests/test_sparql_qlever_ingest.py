@@ -171,15 +171,17 @@ def test_characters_beyond_the_escape_set():
     assert result["o"].iloc[0] == "tab\there\rreturn"
 
 
-def test_null_in_required_column_raises():
-    """Null VALUE rows are dropped (exporter parity); a null ID or KEY has no
-    defined export — fail loud with the row index."""
+def test_rows_without_id_or_key_are_skipped():
+    """A null ID, KEY or VALUE states nothing: the arrow ingest skips the row, as the
+    N-Quads exporters do, and both ingests give the same graph (#293)."""
     data = pandas.DataFrame({
-        "ID": [UUID_A, None], "KEY": ["a", "b"], "VALUE": ["1", "2"],
-        "INSTANCE_ID": [INSTANCE_1, INSTANCE_1]})
+        "ID": [UUID_A, None, UUID_A, UUID_A], "KEY": ["a", "b", None, "d"], "VALUE": ["1", "2", "3", None],
+        "INSTANCE_ID": [INSTANCE_1] * 4})
     with tempfile.TemporaryDirectory() as directory:
-        with pytest.raises(RuntimeError, match="null ID/KEY at row 1"):
-            build_via_arrow(data, None, directory)
+        arrow = quad_dump(build_via_arrow(data, None, directory))
+        nquads = quad_dump(build_via_nquads(data, None, directory))
+    assert len(arrow) == 1
+    pandas.testing.assert_frame_equal(arrow, nquads)
 
 
 def test_null_instance_id_is_the_default_graph():
