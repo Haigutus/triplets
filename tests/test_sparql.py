@@ -290,3 +290,18 @@ def test_engine_without_terms_serves_lexical_queries(monkeypatch):
     assert triplets.sparql.query(None, "ASK {}", engine="plain") == "ok" and seen == ["ASK {}"]
     with pytest.raises(TypeError):
         triplets.sparql.query(None, "ASK {}", engine="plain", terms=True)
+
+
+@pytest.mark.parametrize("engine", ["rdflib", "oxigraph", "qlever"])
+def test_lazyframe_input_is_the_collected_frame(engine):
+    """A polars LazyFrame is queried as the DataFrame it collects to, polars out (#292)."""
+    polars = pytest.importorskip("polars")
+    if engine != "rdflib":
+        pytest.importorskip({"oxigraph": "pyoxigraph", "qlever": "triplets.sparql._qlever"}[engine])
+    data = polars.DataFrame({"ID": ["b1", "b1", "b2"], "KEY": ["Type", "IdentifiedObject.name", "Type"],
+                             "VALUE": ["Breaker", "B", "Breaker"], "INSTANCE_ID": ["i1", "i1", "i1"]})
+    q = PREFIXES + "SELECT ?s ?name WHERE { ?s a cim:Breaker . OPTIONAL { ?s cim:IdentifiedObject.name ?name } } ORDER BY ?s"
+    result = triplets.sparql.query(data.lazy(), q, engine=engine)
+    assert isinstance(result, polars.DataFrame)
+    assert result.equals(triplets.sparql.query(data, q, engine=engine))
+    assert result.rows() == [("urn:uuid:b1", "B"), ("urn:uuid:b2", None)]

@@ -2277,3 +2277,19 @@ cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ;
                                                     engine="polars")
     for _, rule_rows in violations.groupby("VIOLATION_TYPE"):
         assert rule_rows["ID"].tolist() == sorted(rule_rows["ID"]) and len(rule_rows) == 20
+
+
+@pytest.mark.parametrize("engine", ["pyshacl", *ENGINES])
+def test_lazyframe_input_is_the_collected_frame(engine):
+    """A polars LazyFrame validates as the DataFrame it collects to (#292)."""
+    import rdflib
+    polars = pytest.importorskip("polars")
+    if engine not in ("pandas", "polars"):
+        pytest.importorskip(engine)
+    shapes = rdflib.Graph().parse(data=PREFIX + SHAPE.format(body="sh:path cim:IdentifiedObject.name ; sh:minCount 1"),
+                                  format="turtle")
+    data = polars.from_pandas(pandas.DataFrame(breaker("b1") + breaker("b2", ("IdentifiedObject.name", "B")),
+                                               columns=["ID", "KEY", "VALUE", "INSTANCE_ID"]))
+    violations = triplets.validation.shacl.validate(data.lazy(), shapes, engine=engine)
+    pandas.testing.assert_frame_equal(violations, triplets.validation.shacl.validate(data, shapes, engine=engine))
+    assert violating(violations, "sh:minCount") == {("b1", None)}

@@ -1,4 +1,5 @@
 """Tests for the sh:ValidationReport export (validation/shacl_report.py)."""
+import re
 from pathlib import Path
 
 import pandas
@@ -937,3 +938,43 @@ def test_subjects_of_the_scoped_data(flavor):
     assert _subjects(data, ["b1", "b2", "B 1"]) == {"b1", "b2"}
     assert _subjects(data, ["b1", "b2", "B 1"], ["i2"]) == {"b2"}
     assert _subjects(data, ["b1"], []) == set()
+
+
+@pytest.mark.parametrize("flavor", ["polars", "arrow"])
+def test_report_functions_read_a_polars_or_arrow_frame(flavor):
+    """Every report function reads a polars or arrow violations frame as the pandas frame
+    without its run metadata (#295), the accessor on a polars frame too."""
+    import rdflib
+    from triplets.validation import report
+    polars = pytest.importorskip("polars")
+    pyarrow = pytest.importorskip("pyarrow")
+    shapes = triplets.validation.shacl.compile(rdflib.Graph().parse(data=SHAPE_TTL, format="turtle"))
+    violations = triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
+    other = (polars.from_pandas(violations) if flavor == "polars"
+             else pyarrow.Table.from_pandas(violations, preserve_index=False))
+    plain = violations.copy()
+    plain.attrs = {}
+
+    def same(left, right):   # one null and one dtype: pandas reads polars / arrow strings as object
+        left, right = (frame.astype(object).where(frame.notna(), None) for frame in (left, right))
+        pandas.testing.assert_frame_equal(left, right)
+
+    same(report.enrich(other, DATA, shapes), report.enrich(plain, DATA, shapes))
+    same(report.concat_violations([other, other]), report.concat_violations([plain, plain]))
+    same(report.locate(other, []), report.locate(plain, []))
+    assert report.has_violation(other) is report.has_violation(plain) is True
+    assert ([file.getvalue() for file in report.to_csv(other, export_to_memory=True)]
+            == [file.getvalue() for file in report.to_csv(plain, export_to_memory=True)])
+    same(pandas.read_excel(report.to_excel(other, export_to_memory=True)),
+         pandas.read_excel(report.to_excel(plain, export_to_memory=True)))
+    assert (report.to_sarif(other, export_to_memory=True).getvalue()
+            == report.to_sarif(plain, export_to_memory=True).getvalue())
+    assert (report.to_sarif([other], DATA, shapes, export_to_memory=True).getvalue()
+            == report.to_sarif([plain], DATA, shapes, export_to_memory=True).getvalue())
+
+    def shacl_report(frame):   # its generatedAtTime is the export's
+        return re.sub(rb"prov:generatedAtTime .*", b"", to_shacl_report(frame, export_to_memory=True).getvalue())
+
+    assert shacl_report(other) == shacl_report(plain)
+    if flavor == "polars":
+        same(other.validation.report.enrich(DATA, shapes), report.enrich(plain, DATA, shapes))
