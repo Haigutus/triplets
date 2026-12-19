@@ -495,8 +495,8 @@ cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ;
 
 
 def test_member_with_property_shapes_expands():
-    """A NodeShape used as a logical member: its sh:property rows judge the same
-    focus at node level, and the value nodes (a sh:node-style row) under a path."""
+    """A NodeShape used as a logical member: its sh:property rows judge the focus
+    node, which under a path is each value node."""
     compiled = compile_shapes(_graph("""
 cim:Named a sh:NodeShape ; sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] .
 cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ;
@@ -506,10 +506,9 @@ cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ;
     negated = rows.loc["sh:not", "params"]
     assert [(row["component"], row["path"]) for row in negated] == [("sh:minCount", "IdentifiedObject.name")]
     first, second = rows.loc["sh:or", "params"]
-    assert [(row["component"], row["path"]) for row in first] == [("sh:node", "Equipment.EquipmentContainer")]
-    assert first[0]["params"]["shape"] == "Named"
-    assert [(row["component"], row["path"]) for row in first[0]["params"]["rows"]] == [("sh:minCount", "IdentifiedObject.name")]
-    assert [row["component"] for row in second] == ["sh:hasValue"]
+    assert [(row["component"], row["path"]) for row in first] == [("sh:minCount", "IdentifiedObject.name")]
+    assert [(row["component"], row["path"], row["focus_path"]) for row in second] == [
+        ("sh:hasValue", None, ("Equipment.EquipmentContainer", False, False))]
 
 
 def test_unknown_components_are_rows_and_reported():
@@ -759,17 +758,14 @@ cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:Id
 
 
 def test_member_with_its_own_path_under_a_path_judges_the_value_nodes():
-    """Under a path, a member with its own sh:path compiles to a sh:node row of
-    the parent path: its rows run on the value nodes (#166)."""
+    """Under a path, a member with its own sh:path keeps it: the operator runs its
+    rows on the value nodes (#166)."""
     compiled = compile_shapes(_graph("""cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ;
         sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:or ( cim:M ) ] .
         cim:M sh:path cim:IdentifiedObject.name ; sh:minCount 1 ."""))
-    ((wrapper,),) = compiled.ir["params"][0]
-    assert (wrapper["component"], wrapper["path"], wrapper["params"]["shape"]) == (
-        "sh:node", "Equipment.EquipmentContainer", "M")
-    assert [(row["component"], row["path"]) for row in wrapper["params"]["rows"]] == [
-        ("sh:minCount", "IdentifiedObject.name")]
-    assert compiled.active([CIM + "M"]).ir["params"][0] == [[{**wrapper, "params": {"shape": "M", "rows": []}}]]
+    ((member,),) = compiled.ir["params"][0]
+    assert (member["component"], member["path"]) == ("sh:minCount", "IdentifiedObject.name")
+    assert compiled.active([CIM + "M"]).ir["params"][0] == [[]]
 
 
 def test_property_on_a_property_shape_compiles_by_context():
