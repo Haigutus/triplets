@@ -675,6 +675,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **A node-level value constraint below a property shape's `sh:node` is judged** on the
+  polars, pandas and duckdb engines on each value of that path, read as the path reads it:
+  `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
+  flags. A `sh:hasValue` there requires each value to be the given value. These engines
+  skipped it before (`node-level sh:in not evaluated`), and dropped a `sh:node` row whose target had
+  nothing else (`sh:node target … not evaluated`); pyshacl judged it
+  ([#296](https://github.com/Haigutus/triplets/issues/296)).
 - **A polars `LazyFrame` is collected** by `validation.shacl.validate`, the `validation.schema`
   validators, `sparql.query` and the `data=` of `report.enrich` / `report.to_sarif`, which failed
   on every engine with a `DataFrame`-only call
