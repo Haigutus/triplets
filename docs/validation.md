@@ -177,6 +177,11 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   `"1.0"^^xsd:float` matches the member `1.0` (`xsd:decimal`). pyshacl
   compares typed RDF terms and reports a violation. CGMES `sh:in` lists hold IRIs
   (enumeration values), where both agree.
+- **`sh:datatype` on a reference path checks the text**: on an Association
+  or Enumeration path, the vectorized engines check the reference's text
+  against the datatype. SHACL (§4.1.2) fails every IRI value against any
+  `sh:datatype`, and pyshacl reports it. CGMES and NC shapes put
+  `sh:datatype` only on Attribute paths, where both agree.
 - **Range comparisons in the bound's value space**: a `sh:minInclusive` …
   `sh:maxExclusive` bound fixes the value space the values are compared in
   (`triplets.validation.value_space`): a number bound (any numeric xsd type)
