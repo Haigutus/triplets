@@ -2358,12 +2358,13 @@ def test_node_target_judges_the_value_nodes_as_the_path(engine, kind, constraint
                                  f"cim:Inner a sh:NodeShape ; {constraint} .") == direct
 
 
-@pytest.mark.parametrize("wrap", ["sh:node", "sh:or", "sh:not", "sh:xone"])
+@pytest.mark.parametrize("wrap", ["sh:node", "sh:and", "sh:or", "sh:not", "sh:xone"])
 @pytest.mark.parametrize("kind, constraint", [(kind, constraints[0]) for kind, constraints in CONSTRAINTS.items()])
 def test_node_target_nesting_judges_the_value_nodes_as_the_path(engine, kind, constraint, wrap):
     """Below a property shape's sh:node, a path-less sh:node and the logical operators judge
     the value nodes as on the path (#296): ``sh:node [ W ]`` flags what ``W`` on the path flags."""
-    body = {"sh:node": "sh:node cim:Inner2", "sh:or": f"sh:or ( [ {constraint} ] [ {constraint} ] )",
+    body = {"sh:node": "sh:node cim:Inner2", "sh:and": f"sh:and ( [ {constraint} ] )",
+            "sh:or": f"sh:or ( [ {constraint} ] [ {constraint} ] )",
             "sh:not": f"sh:not [ {constraint} ]",
             "sh:xone": f'sh:xone ( [ {constraint} ] [ sh:in ( "none" ) ] )'}[wrap]
     shapes = f"cim:Inner2 a sh:NodeShape ; {constraint} .\n"
