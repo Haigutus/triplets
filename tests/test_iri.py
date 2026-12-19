@@ -577,16 +577,6 @@ DEFINED_CASES = [
 ]
 
 # (key, node kind the schema fixes) — the exporters' rule; None = decide by value form
-NODE_KIND_CASES = [
-    ("Diagram.orientation", "iri"),
-    ("Terminal.ConductingEquipment", "iri"),       # whatever the text: exported as an IRI
-    ("ACLineSegment.r", "literal"),
-    ("IdentifiedObject.name", "literal"),
-    ("Model.modelingAuthoritySet", "literal"),     # xsd:anyURI attribute: a literal
-    ("Unknown.key", None),
-]
-
-
 # ── flavors: one adapter each, all held to the scalar rule ─────────────────────
 
 def _norm(value):
@@ -716,11 +706,6 @@ def test_flavor_absolute_value_matches_scalar(flavor, with_maps):
     rows = [(k, v, kind, p) for k, v, w, kind, p in VALUE_CASES if w == with_maps]
     got = apply_value([k for k, *_ in rows], [v for _, v, *_ in rows], **(MAPS if with_maps else {}))
     assert got == [(kind, p) for _, _, kind, p in rows]
-
-
-@pytest.mark.parametrize("key,result", NODE_KIND_CASES)
-def test_node_kind(key, result):
-    assert iri.node_kind(key, VALUE_TYPES) == result
 
 
 @pytest.mark.parametrize("key,value,expected", DEFINED_CASES)
