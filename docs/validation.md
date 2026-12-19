@@ -267,7 +267,8 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   the vectorized engines (triplets data has no blank nodes); each is named in
   `skipped_shapes` (`<shape>: sh:nodeKind sh:BlankNode not evaluated`).
 - `sh:nodeKind` follows the export schema: an Association / Enumeration path is
-  IRI and an Attribute path Literal, whatever the text. For a KEY the schema does
+  IRI and an Attribute path Literal, whatever the text. The types under `rdf:type`
+  and on `( assoc rdf:type )`, and the subjects on an inverse path, are IRIs. For a KEY the schema does
   not declare (or without `rdf_map`) the vectorized engines guess from the text
   (`iri.REFERENCE_LIKE`: any-case UUID, `scheme://…`, `urn:…`, `Name.attr`, or an
   ID in the data), while the exported graph pyshacl sees uses the stricter export
@@ -411,9 +412,10 @@ it (see Known engine gaps).
 The logical operators report one row per non-conforming focus node on a node
 shape (no `KEY`) and one per non-conforming value node in a property shape
 (`VALUE` = the value node), with the operator's shape, severity and message.
-In a property shape, a member without its own `sh:path` takes the property's
-path; a member with its own `sh:path` is a property shape over the value nodes
-(it compiles to a `sh:node` row of the property's path). `sh:and` holds when
+In a property shape, each value node is a focus node of the members, as below
+`sh:node`: a member without its own `sh:path` judges the value node itself
+(`sh:hasValue`: the value node is the value), a member with its own `sh:path`
+judges the value node's own values. `sh:and` holds when
 every member does, `sh:xone` when exactly one alternative does; an empty
 (switched-off) alternative holds for every node.
 
