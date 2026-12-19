@@ -2319,7 +2319,7 @@ PATHS = {"reference": "cim:Equipment.EquipmentContainer", "literal": "cim:Identi
          "inverse": "[ sh:inversePath cim:Equipment.EquipmentContainer ]"}
 CONSTRAINTS = {
     "reference": ["sh:in ( <urn:uuid:vl1> )", "sh:class cim:VoltageLevel", "sh:nodeKind sh:IRI",
-                  "sh:nodeKind sh:Literal", 'sh:pattern "vl"', "sh:maxLength 20", "sh:datatype xsd:string"],
+                  "sh:nodeKind sh:Literal", 'sh:pattern "vl"', "sh:maxLength 20"],
     "literal": ['sh:in ( "Breaker one" )', "sh:datatype xsd:string", "sh:datatype xsd:integer", 'sh:pattern "^B"',
                 "sh:minLength 3", "sh:nodeKind sh:Literal", "sh:nodeKind sh:IRI"],
     "number": ["sh:minInclusive 5", "sh:maxExclusive 20", "sh:datatype xsd:float"],
