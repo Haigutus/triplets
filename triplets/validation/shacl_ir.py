@@ -466,8 +466,8 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     A component of NODE_LEVEL without a path judges the focus node itself, in the
     term kind ``focus_kind`` gives it. *focus_path*: the (path, inverse, via_type) of
     the enclosing shape whose value nodes are the focus nodes here (below its sh:node
-    or in its logical operators);
-    a row without a path records it as ``focus_path`` and is judged as on that path.
+    or in its logical operators); a row without a path records it as ``focus_path`` and
+    is judged as on that path.
     *unknown_focus*: without a *focus_path*, the rows cannot tell the focus node's
     kind — a literal sh:targetNode, a SPARQL target, or a sh:property value without
     sh:path — so it is skipped.
@@ -901,7 +901,8 @@ def has_value_message(rule):
 
 def _on_focus_path(rule):
     """*rule* as a rule on its ``focus_path`` (a row without a path below a property shape's
-    sh:node judges each value node of that path, read as that path reads it), else *rule*."""
+    sh:node or logical operator judges each value node of that path, read as that path
+    reads it), else *rule*."""
     focus_path = getattr(rule, "focus_path", None) if rule.path is None else None
     if focus_path is None:
         return rule
@@ -913,8 +914,8 @@ def path_kind(rule, value_types):
     """The :data:`~triplets.iri.TERM_KINDS` kind of *rule*'s value nodes: ``class`` on a
     ``( association rdf:type )`` path and under ``rdf:type``, ``reference`` on an inverse
     path (the subjects), else the KEY's schema entry type; None for a KEY the schema lacks.
-    Without a path the value node is the focus node (``focus_kind``), below a property
-    shape's sh:node a value node of that path (``focus_path``)."""
+    Without a path the value node is the focus node (``focus_kind``), or a value node of
+    the enclosing property shape's path (``focus_path``)."""
     rule = _on_focus_path(rule)
     if rule.path is None:
         return focus_kind(rule, value_types)
@@ -929,7 +930,7 @@ def path_prefix(rule, value_prefixes):
     """The ``iri.value_prefixes`` entry of *rule*'s KEY when its value nodes are that KEY's
     values (not on an inverse or ``rdf:type`` path); without a path, that of a
     ``sh:targetObjectsOf`` KEY (the IRI of a name passes it unchanged); None otherwise.
-    Below a property shape's sh:node, that of the path (``focus_path``)."""
+    Below a property shape, that of its path (``focus_path``)."""
     rule = _on_focus_path(rule)
     if rule.path is None:
         return value_prefixes.get(rule.target_on) if rule.target_by == "VALUE" else None
@@ -955,7 +956,7 @@ def value_text(rule, value_types, value_prefixes):
 def name_key(rule):
     """The KEY whose VALUEs *rule*'s ``class`` / ``enum`` value nodes (``value_text``) are:
     ``Type`` on a ``( association rdf:type )`` path, else the path, else the
-    ``sh:targetObjectsOf`` KEY; below a property shape's sh:node, that of the path (``focus_path``)."""
+    ``sh:targetObjectsOf`` KEY; below a property shape, that of its path (``focus_path``)."""
     rule = _on_focus_path(rule)
     return TYPE_KEY if getattr(rule, "via_type", False) else rule.path or rule.target_on
 
@@ -976,8 +977,8 @@ NO_TEXT = "a^"   # a pattern no text matches, in Python re, Rust regex and RE2 a
 def datatype_spec(rule, value_types, lexical=True):
     """sh:datatype's :func:`~triplets.validation.value_space.datatype_patterns` for *rule*;
     on IRI focus nodes of a rule without a path (``value_node_kind``) a valid pattern no
-    text matches — an IRI is no literal, no datatype holds for it. Below a property shape's
-    sh:node, as on the path (``focus_path``)."""
+    text matches — an IRI is no literal, no datatype holds for it. Below a property shape,
+    as on its path (``focus_path``)."""
     rule = _on_focus_path(rule)
     if rule.path is None and value_node_kind(rule, value_types) == "iri":
         return NO_TEXT, None

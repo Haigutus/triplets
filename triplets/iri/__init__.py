@@ -483,13 +483,6 @@ def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None
     return LITERAL, None
 
 
-def node_kind(key, value_types):
-    """``sh:nodeKind`` by schema entry type, the same rule the exporters apply: Association /
-    Enumeration → ``"iri"``, Attribute → ``"literal"``; ``None`` (undefined KEY) → check the
-    value form."""
-    return {REFERENCE: "iri", ENUM: "iri", LITERAL: LITERAL}.get(value_types.get(key))
-
-
 _ABSOLUTE_IDS = {"pandas": "iri_pandas", "polars": "iri_polars", "pyarrow": "iri_arrow"}
 """Input flavor → the module of its :func:`absolute_ids`; a DuckDB connection gets the SQL of
 :mod:`triplets.iri.iri_duckdb`."""
