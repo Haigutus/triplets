@@ -682,6 +682,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   skipped it before (`node-level sh:in not evaluated`), and dropped a `sh:node` row whose target had
   nothing else (`sh:node target … not evaluated`); pyshacl judged it
   ([#296](https://github.com/Haigutus/triplets/issues/296)).
+- **A property shape's logical operator judges each value node** on the polars, pandas and
+  duckdb engines: its members run with the value nodes as their focus nodes, as pyshacl runs
+  them. A member `sh:hasValue` was judged per focus node before:
+  `sh:path P ; sh:not [ sh:hasValue X ]` flagged every value of a focus that has `X`, and
+  `sh:or ( [ sh:hasValue X ] … )` missed its other values. A member without its own `sh:path`
+  that holds `sh:equals`, `sh:disjoint`, `sh:lessThan`, `sh:lessThanOrEquals` or a count is not
+  evaluated (named in `skipped_shapes`), as on a node shape; it was run on the property's path.
+- **`sh:path rdf:type ; sh:nodeKind sh:IRI`** no longer flags every type when a schema is
+  given: the types are IRIs on every engine, and an inverse path's subjects are IRIs.
 - **A polars `LazyFrame` is collected** by `validation.shacl.validate`, the `validation.schema`
   validators, `sparql.query` and the `data=` of `report.enrich` / `report.to_sarif`, which failed
   on every engine with a `DataFrame`-only call

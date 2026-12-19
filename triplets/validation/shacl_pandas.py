@@ -804,18 +804,19 @@ def _value_pairs(rows):
     return set(zip(rows["FOCUS"].astype(str), rows["PATH_VALUE"].astype(str)))
 
 
-def _failed_values(pairs, result):
-    """The *pairs* that *result* violates: a nested finding on a pair fails that
-    pair; one with no VALUE or a value not under the path (a cardinality member,
-    sh:equals) fails every value of that focus."""
-    by_focus = {}
-    for focus, value in pairs:
-        by_focus.setdefault(focus, set()).add((focus, value))
-    failed = set()
-    for focus, value in zip(result["ID"].astype(str), result["VALUE"]):
-        pair = (focus, str(value))
-        failed |= {pair} if not pandas.isna(value) and pair in pairs else by_focus.get(focus, set())
-    return failed
+def _value_failures(context, rule, members):
+    """A property shape's operator judges each value node against each member
+    (SHACL §4.6): the members run with the value nodes as their focus nodes.
+    Returns the (focus, value) pairs and, per member, the pairs whose value
+    node does not conform to it."""
+    rows = context.path_rows(rule)
+    pairs = _value_pairs(rows)
+    referenced = rows["PATH_VALUE"].unique()
+    failed = []
+    for member in members:
+        ids = set(_run_nested(context, member, referenced)["ID"].astype(str)) if len(referenced) else set()
+        failed.append({pair for pair in pairs if pair[1] in ids})
+    return pairs, failed
 
 
 def _value_frame(rule, pairs, message):
@@ -823,45 +824,43 @@ def _value_frame(rule, pairs, message):
     return _frame(rule, [focus for focus, _ in pairs], [value for _, value in pairs], message)
 
 
+def _focus_failures(context, rule, members):
+    """Per member, the focus nodes of a node shape that do not conform to it."""
+    focus_ids = getattr(rule, "focus_ids", None)
+    return [set(_run_nested(context, member, focus_ids)["ID"]) for member in members]
+
+
 def _or(context, rule):
     """sh:or — violates only when EVERY alternative is violated: per focus node
     in a node shape, per value node in a property shape."""
-    focus_ids = getattr(rule, "focus_ids", None)
-    results = [_run_nested(context, alternative, focus_ids) for alternative in rule.params]
+    message = "no sh:or alternative is satisfied"
     if rule.path is None:
-        violating_sets = [set(result["ID"]) for result in results]
-        focus = sorted(set.intersection(*violating_sets)) if violating_sets else []
-        return _frame(rule, focus, None, "no sh:or alternative is satisfied")
-    pairs = _value_pairs(context.path_rows(rule))
-    failing = set.intersection(pairs, *(_failed_values(pairs, result) for result in results))
-    return _value_frame(rule, failing, "no sh:or alternative is satisfied")
+        failed = _focus_failures(context, rule, rule.params)
+        return _frame(rule, sorted(set.intersection(*failed)) if failed else [], None, message)
+    pairs, failed = _value_failures(context, rule, rule.params)
+    return _value_frame(rule, set.intersection(pairs, *failed), message)
 
 
 def _and(context, rule):
     """sh:and — violates when ANY member is violated: per focus node in a node
     shape, per value node in a property shape."""
-    focus_ids = getattr(rule, "focus_ids", None)
-    results = [_run_nested(context, member, focus_ids) for member in rule.params]
     message = "not every sh:and member is satisfied"
     if rule.path is None:
-        return _frame(rule, sorted(set().union(*(set(result["ID"]) for result in results))), None, message)
-    pairs = _value_pairs(context.path_rows(rule))
-    return _value_frame(rule, set().union(*(_failed_values(pairs, result) for result in results)), message)
+        return _frame(rule, sorted(set().union(*_focus_failures(context, rule, rule.params))), None, message)
+    _, failed = _value_failures(context, rule, rule.params)
+    return _value_frame(rule, set().union(*failed), message)
 
 
 def _xone(context, rule):
     """sh:xone — violates unless EXACTLY one alternative is satisfied: per focus
     node in a node shape, per value node in a property shape. An empty
     alternative (a switched-off member) is satisfied."""
-    focus_ids = getattr(rule, "focus_ids", None)
-    results = [_run_nested(context, alternative, focus_ids) for alternative in rule.params]
     message = "not exactly one sh:xone alternative is satisfied"
     if rule.path is None:
-        violating = [set(result["ID"]) for result in results]
-        focus = [node for node in context.focus(rule) if sum(node not in ids for ids in violating) != 1]
-        return _frame(rule, focus, None, message)
-    pairs = _value_pairs(context.path_rows(rule))
-    failed = [_failed_values(pairs, result) for result in results]
+        failed = _focus_failures(context, rule, rule.params)
+        return _frame(rule, [node for node in context.focus(rule) if sum(node not in ids for ids in failed) != 1],
+                      None, message)
+    pairs, failed = _value_failures(context, rule, rule.params)
     return _value_frame(rule, {pair for pair in pairs if sum(pair not in fails for fails in failed) != 1}, message)
 
 
@@ -897,13 +896,12 @@ def _property(context, rule):
 def _not(context, rule):
     """sh:not — violates when it SATISFIES the negated shape: per focus node in
     a node shape, per value node in a property shape."""
-    nested = _run_nested(context, rule.params, getattr(rule, "focus_ids", None))
     if rule.path is None:
-        violating = set(nested["ID"])
-        conforming = [focus for focus in context.focus(rule) if focus not in violating]
-        return _frame(rule, conforming, None, "node conforms to the negated shape")
-    pairs = _value_pairs(context.path_rows(rule))
-    return _value_frame(rule, pairs - _failed_values(pairs, nested), "value conforms to the negated shape")
+        (failed,) = _focus_failures(context, rule, [rule.params])
+        return _frame(rule, [focus for focus in context.focus(rule) if focus not in failed], None,
+                      "node conforms to the negated shape")
+    pairs, (failed,) = _value_failures(context, rule, [rule.params])
+    return _value_frame(rule, pairs - failed, "value conforms to the negated shape")
 
 
 # component → validator. The polars and duckdb compilers implement this same

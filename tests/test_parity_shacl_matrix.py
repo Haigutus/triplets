@@ -173,6 +173,9 @@ ENTSOE = {"rdf_map": schemas.ENTSOE_CGMES_3_0_0_552_ED1, "rdf_map_scope": "*"}
 A1, A2, VL, SUB = (f"{n:08d}-0000-0000-0000-000000000000" for n in (1, 2, 71, 72))
 SEGMENTS = (obj(A1, "ACLineSegment", (CONT, VL), (NAME, "L1")) + obj(A2, "ACLineSegment", (CONT, SUB))
             + obj(VL, "VoltageLevel") + obj(SUB, "Substation"))
+# breakers in two containers, one in one
+TWO_CONTAINERS = (breaker(A1, (CONT, VL), (CONT, SUB)) + breaker(A2, (CONT, SUB))
+                  + obj(VL, "VoltageLevel") + obj(SUB, "Substation"))
 
 COUNT_CLASSES = """sh:sparql [ sh:prefixes cim: ;
     sh:message "The class {?class} appears {?value} times in the data graph ({$this}, {?unbound})." ;
@@ -792,6 +795,22 @@ CASES = {
                                      f"cim:T a sh:NodeShape ; sh:in ( <urn:uuid:{VL}> ) ; sh:nodeKind sh:IRI . "
                                      'cim:N a sh:NodeShape ; sh:in ( "L2" ) ; sh:nodeKind sh:Literal ; sh:pattern "^L" . '
                                      "cim:C a sh:NodeShape ; sh:in ( cim:Substation ) .", SEGMENTS, ENTSOE),
+    # a property shape's logical operator judges each value node: a member sh:hasValue
+    # holds for the one value that is it, not for the focus that has it
+    **{f"entsoe_{operator}_hasValue_on_path": (
+        prop(f"sh:path cim:Equipment.EquipmentContainer ; {body}"), TWO_CONTAINERS, ENTSOE)
+       for operator, body in (("not", f"sh:not [ sh:hasValue <urn:uuid:{VL}> ]"),
+                              ("or", f"sh:or ( [ sh:hasValue <urn:uuid:{VL}> ] [ sh:class cim:Bay ] )"),
+                              ("and", f"sh:and ( [ sh:hasValue <urn:uuid:{VL}> ] )"),
+                              ("xone", f"sh:xone ( [ sh:hasValue <urn:uuid:{VL}> ] [ sh:class cim:VoltageLevel ] )"))},
+    # the types under rdf:type are IRIs
+    "entsoe_nodeKind_on_type": (prop("sh:path rdf:type ; sh:nodeKind sh:IRI"), TWO_CONTAINERS, ENTSOE),
+    "entsoe_nodeKind_literal_on_type": (prop("sh:path rdf:type ; sh:nodeKind sh:Literal"), TWO_CONTAINERS, ENTSOE),
+    # an inverse path's values are the subjects: IRIs, also over an Attribute
+    **{f"entsoe_nodeKind_{kind}_on_inverse_attribute": (
+        "cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; "
+        f"sh:property [ sh:path [ sh:inversePath cim:IdentifiedObject.name ] ; sh:nodeKind sh:{kind} ] .", SEGMENTS, ENTSOE)
+       for kind in ("IRI", "Literal")},
     # ── more components and forms ────────────────────────────────────────
     # a declared sh:deactivated switched back on, so pyshacl validates a copy of the shapes graph
     "deactivated_parameter_reenables_inverse_path": (
@@ -841,6 +860,8 @@ SKIPPED = {
                          valued("Switch.switchOnTime", "11:00:00", "13:00:00"),
                          'sh:minInclusive "12:00:00"^^xsd:time not evaluated'),
     # node-level sh:equals: the focus node against a property's values (pyshacl: a finding per value)
+    "member_equals_on_path": (prop("sh:path cim:IdentifiedObject.name ; sh:or ( [ sh:equals cim:IdentifiedObject.description ] )"),
+                              TRIO, "node-level sh:equals not evaluated"),
     "node_level_equals": (f"{B} sh:equals cim:IdentifiedObject.name .", TRIO, "node-level sh:equals not evaluated"),
     # a literal sh:targetNode and a SPARQL target give focus nodes whose term kind the rows lack
     "node_level_literal_target_node": ('cim:V a sh:NodeShape ; sh:targetNode "B1" ; sh:datatype xsd:string ; sh:nodeKind sh:IRI .',
