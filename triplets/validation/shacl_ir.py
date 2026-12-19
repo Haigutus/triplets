@@ -19,7 +19,7 @@ pair (sh:lessThan beside a sh:datatype), a list
 (sh:in), or nested row-dict lists (sh:or / sh:and / sh:xone / sh:not, and the
 ``rows`` of sh:node / sh:property). A nested row without a path below a property
 shape's sh:node has ``focus_path``: that shape's (path, inverse, via_type), whose
-value nodes it judges as the same constraint on the path would. Unknown
+value nodes it judges, each read as that path reads it. Unknown
 components are kept as rows and logged — engines skip what they don't
 implement; pyshacl still covers the full spec. ``shapes`` is the row's
 lineage — the shape ids whose ``sh:deactivated`` removes it; every shape
@@ -917,7 +917,7 @@ def has_value_message(rule):
 
 def _on_focus_path(rule):
     """*rule* as a rule on its ``focus_path`` (a row without a path below a property shape's
-    sh:node judges that path's value nodes, as the path's own constraint would), else *rule*."""
+    sh:node judges each value node of that path, read as that path reads it), else *rule*."""
     focus_path = getattr(rule, "focus_path", None) if rule.path is None else None
     if focus_path is None:
         return rule

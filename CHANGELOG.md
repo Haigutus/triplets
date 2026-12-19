@@ -676,8 +676,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
-  polars, pandas and duckdb engines, as the same constraint on that path: `sh:path P ; sh:node T`
-  with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )` flags. These engines
+  polars, pandas and duckdb engines on each value of that path, read as the path reads it:
+  `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
+  flags. A `sh:hasValue` there requires each value to be the given value. These engines
   skipped it before (`node-level sh:in not evaluated`), and dropped a `sh:node` row whose target had
   nothing else (`sh:node target … not evaluated`); pyshacl judged it
   ([#296](https://github.com/Haigutus/triplets/issues/296)).

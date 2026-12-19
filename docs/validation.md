@@ -177,11 +177,13 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   `"1.0"^^xsd:float` matches the member `1.0` (`xsd:decimal`). pyshacl
   compares typed RDF terms and reports a violation. CGMES `sh:in` lists hold IRIs
   (enumeration values), where both agree.
-- **`sh:datatype` on a reference path checks the text**: on an Association
-  or Enumeration path, the vectorized engines check the reference's text
-  against the datatype. SHACL (§4.1.2) fails every IRI value against any
-  `sh:datatype`, and pyshacl reports it. CGMES and NC shapes put
-  `sh:datatype` only on Attribute paths, where both agree.
+- **`sh:datatype` on a reference path checks the text**: on a path whose
+  values are IRIs (an Association or Enumeration, an inverse path,
+  `( assoc rdf:type )`, a KEY the schema lacks), also below its `sh:node`,
+  the vectorized engines check the reference's text against the datatype.
+  SHACL (§4.1.2) fails every IRI value against any `sh:datatype`, and pyshacl
+  reports it. CGMES and NC shapes put `sh:datatype` only on Attribute paths,
+  where both agree.
 - **Range comparisons in the bound's value space**: a `sh:minInclusive` …
   `sh:maxExclusive` bound fixes the value space the values are compared in
   (`triplets.validation.value_space`): a number bound (any numeric xsd type)
@@ -358,7 +360,7 @@ registries that consume it are internal.
 
 A nested row dict without a `path` below a property shape's `sh:node` also has `focus_path`:
 the `(path, inverse, via_type)` of that property shape, whose value nodes are its focus
-nodes. The engines judge such a row as the same constraint on that path.
+nodes. The engines read those value nodes as that path reads them.
 
 `params` per component:
 
@@ -451,8 +453,8 @@ stands for, or a literal VALUE of a `sh:targetObjectsOf` attribute. Its finding
 has no KEY and no VALUE (the focus is the ID). An IRI focus fails every
 `sh:datatype`; `sh:pattern` and the lengths read the IRI the export writes
 for it, as on a reference path. Below a property shape's `sh:node`, the focus
-nodes are that path's values, and a value constraint judges them as the same
-constraint on the path does. A value constraint is not evaluated, and is named in
+nodes are that path's values, read as that path reads them; a value constraint
+judges each of them, so `sh:hasValue` requires each value to be the given value. A value constraint is not evaluated, and is named in
 `skipped_shapes`, where the rows cannot tell the focus node's term kind: on a
 literal `sh:targetNode` and on a SPARQL target. So are the counts and
 property pairs (`sh:equals`, `sh:disjoint`, `sh:lessThan*`) on a node shape. A `sh:node` row whose target has nothing left but skipped parts would conform on
