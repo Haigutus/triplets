@@ -359,7 +359,8 @@ registries that consume it are internal.
 | `message` | str \| None | `sh:message` (several: sorted, newline-joined); engines substitute their own default text when None; a `sh:sparql` message keeps its `{?name}` placeholders here, filled per solution at run time |
 | `name`, `description` | str \| None | `sh:name`/`sh:description` with parent-NodeShape inheritance — read only by `context.enrich`, never by engines |
 
-A nested row dict without a `path` below a property shape's `sh:node` also has `focus_path`:
+A nested row dict without a `path` below a property shape's `sh:node` or logical operator
+also has `focus_path`:
 the `(path, inverse, via_type)` of that property shape, whose value nodes are its focus
 nodes. The engines read those value nodes as that path reads them.
 
@@ -415,7 +416,10 @@ shape (no `KEY`) and one per non-conforming value node in a property shape
 In a property shape, each value node is a focus node of the members, as below
 `sh:node`: a member without its own `sh:path` judges the value node itself
 (`sh:hasValue`: the value node is the value), a member with its own `sh:path`
-judges the value node's own values. `sh:and` holds when
+judges the value node's own values. A member without its own `sh:path` that holds a
+component only a property shape has (`sh:equals`, `sh:disjoint`, `sh:lessThan`,
+`sh:lessThanOrEquals`, the counts) is not evaluated, as on a node shape: the operator
+is named in `skipped_shapes`. `sh:and` holds when
 every member does, `sh:xone` when exactly one alternative does; an empty
 (switched-off) alternative holds for every node.
 
@@ -454,9 +458,10 @@ in the form the target gives it: an ID, the IRI a class or enumeration name
 stands for, or a literal VALUE of a `sh:targetObjectsOf` attribute. Its finding
 has no KEY and no VALUE (the focus is the ID). An IRI focus fails every
 `sh:datatype`; `sh:pattern` and the lengths read the IRI the export writes
-for it, as on a reference path. Below a property shape's `sh:node`, the focus
-nodes are that path's values, read as that path reads them; a value constraint
-judges each of them, so `sh:hasValue` requires each value to be the given value. A value constraint is not evaluated, and is named in
+for it, as on a reference path. Below a property shape's `sh:node` or logical
+operator, the focus nodes are that path's values, read as that path reads them; a
+value constraint judges each of them, so `sh:hasValue` requires each value to be
+the given value. A value constraint is not evaluated, and is named in
 `skipped_shapes`, where the rows cannot tell the focus node's term kind: on a
 literal `sh:targetNode` and on a SPARQL target. So are the counts and
 property pairs (`sh:equals`, `sh:disjoint`, `sh:lessThan*`) on a node shape. A `sh:node` row whose target has nothing left but skipped parts would conform on

@@ -119,7 +119,7 @@ a node or an external URL; the export puts the schema on. SHACL terms use the ru
   `urn:uuid:`), an Enumeration value an enum IRI. A `value_prefixes` namespace
   prefixes the value instead; `""` on an Association resolves it as a name. The absolute-IRI / canonical-
   UUID heuristic applies only to a KEY the schema does not declare.
-  `node_kind` gives the SHACL engines the same decision for `sh:nodeKind`.
+  `shacl_ir.value_node_kind` gives the SHACL engines the same decision for `sh:nodeKind`.
 - An IRI stays an IRI: `absolute_id` / `absolute_name` percent-encode what an
   IRIREF may not hold (`encode_iri`); the N-Quads / SPARQL readers reverse only
   those escapes (`decode_iri`). Literals are never encoded.

@@ -686,7 +686,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   duckdb engines: its members run with the value nodes as their focus nodes, as pyshacl runs
   them. A member `sh:hasValue` was judged per focus node before:
   `sh:path P ; sh:not [ sh:hasValue X ]` flagged every value of a focus that has `X`, and
-  `sh:or ( [ sh:hasValue X ] … )` missed its other values.
+  `sh:or ( [ sh:hasValue X ] … )` missed its other values. A member without its own `sh:path`
+  that holds `sh:equals`, `sh:disjoint`, `sh:lessThan`, `sh:lessThanOrEquals` or a count is not
+  evaluated (named in `skipped_shapes`), as on a node shape; it was run on the property's path.
 - **`sh:path rdf:type ; sh:nodeKind sh:IRI`** no longer flags every type when a schema is
   given: the types are IRIs on every engine, and an inverse path's subjects are IRIs.
 - **A polars `LazyFrame` is collected** by `validation.shacl.validate`, the `validation.schema`
