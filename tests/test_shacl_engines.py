@@ -164,6 +164,25 @@ def test_ranges_dates(engine):
         ("value is not less than the exclusive maximum 2020-01-01T00:00:00+00:00", "value < 2020-01-01T00:00:00+00:00")}
 
 
+@pytest.mark.parametrize("datatype, same, other", [
+    ("xsd:dateTime", ("2020-01-01T00:00:00Z", "2020-01-01T00:00:00+00:00", "2020-01-01T02:00:00+02:00",
+                      "2020-01-01T00:00:00.000Z"), ("2020-01-01T00:00:00", "2020-01-01T00:00:00Zjunk")),
+    ("xsd:date", ("2020-01-01Z", "2020-01-01+00:00", "2020-01-01-00:00"), ("2020-01-01", "2020-01-01+05:00", "2020-01-01junk")),
+    ("xsd:float", ("10", "10.0", "1e1", "+10"), ("1_0", " 10", "abc")),
+    ("xsd:float", ("123456.789", "123456.79"), ("123456.8",)),
+    ("xsd:integer", ("05", "5", "+5"), ("1_0", "5.0")),
+    ("xsd:boolean", ("1", "true"), ("True", "yes", "0")),
+    ("xsd:string", ("1",), ("1.0",))])
+def test_value_reader(datatype, same, other):
+    """A KEY's literal texts read as the values they stand for in its schema datatype: one
+    number, a float as float32, one instant (a zoned dateTime never equals an unzoned one),
+    one day in one zone, one boolean. A text outside the lexical space stands for itself."""
+    read = value_space.value_reader("K", {"K": {"type": "Attribute", "xsd:type": datatype}},
+                                    {"xsd": "http://www.w3.org/2001/XMLSchema#"})
+    assert {read(text) for text in same} == {read(same[0])}
+    assert all(read(text) != read(same[0]) for text in other)
+
+
 def test_ranges_hour_24(engine):
     """Hour 24 is outside the comparable form: a violation on every engine and
     every Python, also between bounds its next-day reading would satisfy (rdflib

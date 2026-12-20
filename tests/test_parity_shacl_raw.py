@@ -48,6 +48,11 @@ UUID = "urn:uuid:"
 
 # the matrix's polars divergences
 EXPECTED = {case: reason for (case, engine), reason in XFAIL.items() if engine == "polars"}
+# the report graph's divergences
+REPORT_EXPECTED = {case: "open: the report graph writes a reference VALUE of a KEY the schema lacks as a literal "
+                         "(pyshacl: the IRI)"
+                   for case in ("nested_sparql_reference_no_schema", "nested_sparql_reference_no_schema_not",
+                                "nested_sparql_reference_undeclared")}
 # skipped_shapes reasons that name one component of a shape otherwise evaluated
 PART = re.compile(r"(?:node-level (sh:\w+)|(sh:node) target|(sh:(?:and|or|xone|not)) member|(sh:(?:(?:min|max)(?:In|Ex)clusive|nodeKind)) )")
 
@@ -224,9 +229,9 @@ def synthetic(shape, rows, kwargs, report=False):
 
 
 # ── synthetic: every matrix case ──────────────────────────────────────────────
-def matrix_cases():
+def matrix_cases(expected=EXPECTED):
     return [pytest.param(case, id=case,
-                         marks=[pytest.mark.xfail(strict=True, reason=EXPECTED[case])] if case in EXPECTED else [])
+                         marks=[pytest.mark.xfail(strict=True, reason=expected[case])] if case in expected else [])
             for case in {**CASES, **SKIPPED} if case != "target_without_select"]
 
 
@@ -238,7 +243,7 @@ def test_matrix_raw(case):
     assert compare(*synthetic(shape, rows, kwargs)) == (set(), set())
 
 
-@pytest.mark.parametrize("case", matrix_cases())
+@pytest.mark.parametrize("case", matrix_cases({**EXPECTED, **REPORT_EXPECTED}))
 def test_matrix_report_raw(case):
     """The report graph we write states every result as pyshacl's does: the shape's
     sh:path as sh:resultPath (sequence, inverse, alternative), sh:value the data's node."""

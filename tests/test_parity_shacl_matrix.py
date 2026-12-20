@@ -79,6 +79,21 @@ CONTAINERS = obj("bay1", "Bay", (NAME, "Bay 1")) + obj("sub1", "Substation")
 # named / described / bare breakers: b1 → bay1, b2 → sub1, b3 without container
 TRIO = (breaker("b1", (NAME, "B1"), (CONT, "bay1")) + breaker("b2", (DESC, "d"), (CONT, "sub1"))
         + breaker("b3") + CONTAINERS)
+# switch kinds: an enumeration KEY
+KINDS = [("b1", "Switch.kind", "SwitchKind.breaker", "eq"), ("b2", "Switch.kind", "SwitchKind.disconnector", "eq")]
+# float lengths an engine writes canonically: -1.50 → -1.5, 1.0 → 1
+FLOATS = breaker("b1", (LEN, "-1.50")) + breaker("b2", (LEN, "1")) + breaker("b3", (LEN, "1.0")) + breaker("b4", (LEN, "-2"))
+# a KEY the schema lacks: an IRI and a literal value
+VENDORS = breaker("b1", ("Switch.vendor", "http://example.org/x#y")) + breaker("b2", ("Switch.vendor", "plain"))
+# b6 with a failing and a passing name, b7 with the passing one only
+TWO_NAMES = breaker("b6", (NAME, "bad"), (NAME, "ok")) + breaker("b7", (NAME, "ok"))
+BAD = 'FILTER($this = "bad")'
+NEGATIVE = "FILTER($this < 0)"
+XSD_DATETIME = "<http://www.w3.org/2001/XMLSchema#dateTime>"
+# containers by UUID, one without a name: b1 holds both, b2 the named one
+U1, U2 = "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"
+CONTAINED = breaker("b1", (CONT, U1), (CONT, U2)) + breaker("b2", (CONT, U1)) + obj(U1, "Bay", (NAME, "n")) + obj(U2, "Bay")
+UNNAMED = "FILTER NOT EXISTS { $this cim:IdentifiedObject.name ?n }"
 # breakers referencing each other (the #163 / #166 data)
 RING = breaker("b1", (NAME, "n"), (CONT, "b2")) + breaker("b2", (CONT, "b1")) + breaker("b3", (DESC, "d"))
 # valid, narrower ("1" — the lexicalForm Warning) and invalid xsd:float lengths
@@ -158,6 +173,11 @@ CIM16_CLASS_MEMBERS = (f"<{CIM16}S> a sh:NodeShape ; sh:targetClass <{CIM16}Brea
 
 def prop(body):
     return f"{B} sh:property [ {body} ] ."
+
+
+def sparql_member(condition):
+    """A shape whose sh:sparql reports its focus node when *condition* holds for it."""
+    return f"[ sh:sparql [ sh:prefixes cim: ; sh:select 'SELECT $this WHERE {{ {condition} }}' ] ]"
 
 
 def deactivated(shape):
@@ -811,6 +831,118 @@ CASES = {
         "cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; "
         f"sh:property [ sh:path [ sh:inversePath cim:IdentifiedObject.name ] ; sh:nodeKind sh:{kind} ] .", SEGMENTS, ENTSOE)
        for kind in ("IRI", "Literal")},
+    # a nested sh:sparql's $this is each value node: a literal stays a literal, a class or
+    # enumeration name is its IRI
+    **{f"nested_sparql_{name}": (shape, TRIO + KINDS) for name, shape in (
+        ("literal_path", prop(f"sh:path cim:IdentifiedObject.name ; sh:node {sparql_member('FILTER(isLiteral($this))')}")),
+        ("literal_path_not", prop(f"sh:path cim:IdentifiedObject.name ; sh:not {sparql_member('FILTER(isIRI($this))')}")),
+        ("enum_path", prop(f"sh:path cim:Switch.kind ; sh:node {sparql_member('FILTER($this != cim:SwitchKind.breaker)')}")),
+        ("type_path", prop(f"sh:path rdf:type ; sh:node {sparql_member('FILTER($this = cim:Breaker)')}")),
+        ("via_type_path", prop("sh:path ( cim:Equipment.EquipmentContainer rdf:type ) ; "
+                               f"sh:or ( {sparql_member('FILTER($this = cim:Bay)')} )")),
+        ("inverse_path", "cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:property [ sh:path [ sh:inversePath "
+                         f"cim:Equipment.EquipmentContainer ] ; sh:node {sparql_member('FILTER(isIRI($this))')} ] ."),
+        ("target_objects_of_literal", "cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; "
+                                      f"sh:node {sparql_member('FILTER(isLiteral($this))')} ."))},
+    # the engine reads each value from the ID holding it: an undeclared KEY's values, a
+    # float an engine writes canonically (-1.50 → -1.5, 1.0 → 1)
+    **{f"nested_sparql_{name}": (prop(shape), rows) for name, shape, rows in (
+        ("undeclared", f"sh:path cim:Switch.vendor ; sh:node {sparql_member('FILTER(isLiteral($this))')}", VENDORS),
+        ("float_canonical", f"sh:path cim:Conductor.length ; sh:node {sparql_member('FILTER($this < 0)')}", FLOATS),
+        ("float_canonical_not", f"sh:path cim:Conductor.length ; sh:not {sparql_member('FILTER($this < 0)')}", FLOATS))},
+    # an Association whose values are schema names (value_prefix "", the NC PropertyReference)
+    "nested_sparql_name_association": (
+        prop(f"sh:path cim:Switch.property ; sh:node {sparql_member('FILTER($this = cim:IdentifiedObject.name)')}"),
+        breaker("b1", ("Switch.property", "IdentifiedObject.name")) + breaker("b2", ("Switch.property", "IdentifiedObject.description")),
+        {"rdf_map": {"EQ": {**SCHEMA["EQ"], "Switch.property": {"type": "Association", "attrib": {"value_prefix": ""}}}}}),
+    # the IDs on an inverse path are bound one by one: each value its own finding
+    "nested_sparql_inverse_two_values": (
+        "cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:property [ sh:path [ sh:inversePath "
+        f"cim:Equipment.EquipmentContainer ] ; sh:node {sparql_member('FILTER($this = <urn:uuid:b1>)')} ] .",
+        breaker("b1", (CONT, "bay1")) + breaker("b2", (CONT, "bay1")) + obj("bay1", "Bay")),
+    # a sh:sparql directly on sh:targetObjectsOf values, and one with its own $PATH
+    "sparql_target_objects_of_literal": (
+        "cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:sparql [ sh:prefixes cim: ; "
+        "sh:select 'SELECT $this WHERE { FILTER(STRSTARTS(STR($this), \"B\")) }' ] .",
+        TRIO + breaker("b4", (NAME, "B1"))),
+    "sparql_target_objects_of_enum": (
+        "cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Switch.kind ; sh:sparql [ sh:prefixes cim: ; "
+        "sh:select 'SELECT $this WHERE { FILTER($this = cim:SwitchKind.breaker) }' ] .",
+        TRIO + [("b1", "Switch.kind", CIM + "SwitchKind.breaker", "eq"), ("b2", "Switch.kind", "SwitchKind.breaker", "eq"),
+                ("b3", "Switch.kind", "SwitchKind.disconnector", "eq")]),
+    "sparql_path_on_literal_focus": (
+        "cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:property [ sh:path "
+        "cim:IdentifiedObject.name ; sh:sparql [ sh:prefixes cim: ; "
+        "sh:select 'SELECT $this WHERE { FILTER NOT EXISTS { $this $PATH ?name } }' ] ] .", TRIO),
+    # a PREFIX inside sh:select heads the whole query
+    "nested_sparql_prefix_in_select": (
+        prop("sh:path cim:IdentifiedObject.name ; sh:node [ sh:sparql [ sh:select "
+             "'PREFIX x: <http://example.org/x#> SELECT $this WHERE { FILTER(isLiteral($this)) }' ] ]"), TRIO),
+    # a comment ends sh:select; a comment heads its PREFIX
+    "nested_sparql_trailing_comment": (
+        prop("sh:path cim:IdentifiedObject.name ; sh:node [ sh:sparql [ sh:select "
+             "'SELECT $this WHERE { FILTER(isLiteral($this)) } # literal' ] ]"), TRIO),
+    "nested_sparql_comment_before_prefix": (
+        prop("sh:path cim:IdentifiedObject.name ; sh:node [ sh:sparql [ sh:select "
+             "'# literal\\nPREFIX x: <http://example.org/x#> SELECT $this WHERE { FILTER(isLiteral($this)) }' ] ]"), TRIO),
+    # references the engine returns as written: each value judged on its own — without a
+    # schema, on a KEY the schema lacks, on an Association with a value prefix
+    **{f"nested_sparql_reference_{name}": (prop(f"sh:path {key} ; {operator} {sparql_member(UNNAMED)}"), rows, kwargs)
+       for name, key, operator, rows, kwargs in (
+           ("no_schema", "cim:Equipment.EquipmentContainer", "sh:node", CONTAINED, NO_SCHEMA),
+           ("no_schema_not", "cim:Equipment.EquipmentContainer", "sh:not", CONTAINED, NO_SCHEMA),
+           ("undeclared", "cim:Switch.ref", "sh:node", [(row[0], "Switch.ref" if row[1] == CONT else row[1], *row[2:])
+                                                          for row in CONTAINED], {}),
+           ("value_prefix", "cim:Switch.eic", "sh:node",
+            breaker("b1", ("Switch.eic", "X1"), ("Switch.eic", "X2")) + breaker("b2", ("Switch.eic", "X1"))
+            + obj("http://example.org/eic/X1", "Bay", (NAME, "n")) + obj("http://example.org/eic/X2", "Bay"),
+            {"rdf_map": {"EQ": {**SCHEMA["EQ"], "Switch.eic": {"type": "Association",
+                                                               "attrib": {"value_prefix": "http://example.org/eic/"}}}}}))},
+    "sparql_target_objects_of_reference_no_schema": (
+        "cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Equipment.EquipmentContainer ; sh:sparql [ sh:prefixes cim: ; "
+        f"sh:select 'SELECT $this WHERE {{ {UNNAMED} }}' ] .", CONTAINED, NO_SCHEMA),
+    # the message of each value is its own solution's
+    "sparql_target_objects_of_message": (
+        "cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:sparql [ sh:prefixes cim: ; "
+        "sh:message 'v {$this} {?value}' ; "
+        "sh:select 'SELECT $this ?value WHERE { FILTER($this = \"bad\") BIND(STRLEN($this) AS ?value) }' ] .", TWO_NAMES),
+    # several values on one ID, each judged on its own
+    **{f"nested_sparql_two_values_{name}": (prop(f"sh:path cim:IdentifiedObject.name ; {shape}"), TWO_NAMES)
+       for name, shape in (("node", f"sh:node {sparql_member(BAD)}"), ("not", f"sh:not {sparql_member(BAD)}"),
+                           ("and", f"sh:node [ sh:and ( {sparql_member(BAD)} ) ]"),
+                           ("node_not", f"sh:node [ sh:not {sparql_member(BAD)} ]"),
+                           ("or", f"sh:or ( {sparql_member(BAD)} [ sh:datatype xsd:integer ] )"))},
+    # a value the engine returns in another text (its canonical form, its own datatype)
+    # matches the stored value it equals in the KEY's datatype: b6 holds a failing and a
+    # passing value, b7 the passing one; an engine holds 1 and 1.0 as one value
+    **{f"nested_sparql_value_{name}{suffix}": (prop(f"sh:path cim:{key} ; {operator} {sparql_member(condition)}"),
+                                               breaker("b6", *((key, value) for value in held)) + breaker("b7", (key, held[-1])))
+       for name, key, held, condition in (
+           ("integer", "TransformerEnd.endNumber", ("05", "7"), "FILTER($this = 5)"),
+           ("float", LEN, ("-1.50", "2"), NEGATIVE),
+           ("float_forms", LEN, ("-5", "1", "1.0"), "FILTER($this > 0)"),
+           ("float32", LEN, ("123456.789", "-1"), "FILTER($this > 100000)"),
+           ("dateTime", "Switch.lastOperated", ("2020-01-01T00:00:00+00:00", "2021-01-01T00:00:00.000Z"),
+            f'FILTER($this < "2020-06-01T00:00:00Z"^^{XSD_DATETIME})'),
+           # by its truth value: qlever holds "1"^^xsd:boolean unequal to true
+           ("boolean", "Switch.normalOpen", ("1", "false"), "FILTER($this)"),
+           # a zoned and an unzoned dateTime of one instant are two values
+           ("dateTime_zone", WHEN, ("2020-01-01T00:00:00Z", "2020-01-01T00:00:00", "2021-01-01T00:00:00"),
+            'FILTER(STR(TZ($this)) != "")'),
+           # a text outside the lexical space stands for itself (value_space.value_reader, test_value_reader)
+           ("date_junk", DATE, ("2020-01-01", "2020-01-01junk", "2021-01-01"), 'FILTER(STR($this) = "2020-01-01")'))
+       for suffix, operator in (("", "sh:node"), ("_not", "sh:not"))},
+    # a value the engine returns with its own datatype or language tag (qlever: xsd:decimal for
+    # xsd:float, xsd:int for xsd:integer, no tag; oxigraph: en-gb) is matched by its value, a tagged one by its text
+    **{f"nested_sparql_typed_{name}{suffix}": (prop(f"sh:path cim:{key} ; {operator} {sparql_member(condition)}"),
+                                               breaker("b6", (key, bad), (key, ok)) + breaker("b7", (key, ok)), kwargs)
+       for name, key, bad, ok, condition, kwargs in (
+           ("integer", "TransformerEnd.endNumber", "5", "7", "FILTER($this = 5)", {}),
+           ("float", LEN, "-1.5", "2.5", NEGATIVE, {}),
+           ("language", DESC, "bad", "ok", 'FILTER(STR($this) = "bad")',
+            {"rdf_map": {"EQ": {**SCHEMA["EQ"], DESC: {"type": "Attribute", "xsd:type": "rdf:langString",
+                                                       "language": "en-GB", "namespace": CIM}}}}))
+       for suffix, operator in (("", "sh:node"), ("_not", "sh:not"))},
     # ── more components and forms ────────────────────────────────────────
     # a declared sh:deactivated switched back on, so pyshacl validates a copy of the shapes graph
     "deactivated_parameter_reenables_inverse_path": (
@@ -951,10 +1083,11 @@ def run(name, engine, **extra):
     return canon_violations(triplets.validation.shacl.validate(frame(rows), compiled(name), engine=engine, **kwargs))
 
 
-# the date and dateTime range cases and the pair cases, whose values rdflib's literal
-# normalisation rewrites (Z → +00:00, a date's zone dropped, fractions to six digits):
-# pyshacl reads them with the lexical form kept
-LEXICAL_VALUES = {case for case in CASES if case.startswith(("range_date_", "range_dateTime", "pair_"))}
+# the date and dateTime range cases, the pair cases and the nested sh:sparql float and value
+# cases, whose values rdflib's literal normalisation rewrites (Z → +00:00, a date's zone
+# dropped, fractions to six digits, -1.50 → -1.5, 05 → 5): pyshacl reads them with the lexical form kept
+LEXICAL_VALUES = {case for case in CASES if case.startswith(("range_date_", "range_dateTime", "pair_",
+                                                             "nested_sparql_float_", "nested_sparql_value_"))}
 
 
 @functools.cache
@@ -1170,6 +1303,110 @@ def test_sparql_fork_worker_keeps_the_term_kind(monkeypatch):
     violations = shacl_pandas._sparql_violations(rule, result)
     assert sorted(zip(violations["VALUE"], violations["VALUE_KIND"])) == [
         ("http://example.org/x#y", "literal"), ("urn:uuid:b1", "literal")]
+
+
+def test_sparql_query_text_binds_object_ids():
+    """An object focus binds each ID by its IRI, in the authored query's own WHERE group."""
+    from triplets.validation import shacl_pandas
+    case = "sparql_constraint_literal_values"
+    rule = next(compiled(case).ir.itertuples())
+    assert shacl_pandas._owner_binding(shacl_pandas._Context(frame(CASES[case][1]), SCHEMA), rule) is None
+    assert shacl_pandas._sparql_query_text(rule, ["b1", "b2", "_x"]) == (
+        "PREFIX cim: <http://iec.ch/TC57/CIM100#>\nPREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\n"
+        "SELECT $this ?value WHERE { VALUES ?this { <urn:uuid:b1> <urn:uuid:b2> <urn:uuid:_x> }  "
+        "$this <http://iec.ch/TC57/CIM100#IdentifiedObject.description> ?value }")
+
+
+def use_sparql_engine(sparql_engine, monkeypatch):
+    if sparql_engine != "rdflib":
+        pytest.importorskip({"oxigraph": "pyoxigraph", "qlever": "triplets.sparql._qlever"}[sparql_engine])
+    monkeypatch.setattr(triplets.sparql._REGISTRY, "auto", [sparql_engine])
+
+
+def findings(shape, rows, engine="pandas"):
+    import rdflib
+    violations = triplets.validation.shacl.validate(frame(rows), rdflib.Graph().parse(data=PREFIX + shape, format="turtle"),
+                                                    engine=engine, lexical=False, **DEFAULTS)
+    return sorted(zip(violations["ID"], violations["VALUE"]))
+
+
+# the sh:sparql cases whose focus nodes are values: bound through the IDs holding them
+VALUE_FOCUS = [case for case in CASES if case.startswith(("nested_sparql_", "sparql_target_objects_of_", "sparql_path_on_"))]
+
+
+@pytest.mark.parametrize("sparql_engine", ["rdflib", "oxigraph", "qlever"])
+def test_nested_sparql_on_every_sparql_engine(sparql_engine, monkeypatch):
+    """The value-node sh:sparql cases find what pyshacl finds on each SPARQL engine, also on
+    worker threads: the engine reads each value from its own store, in its own text (-1.50 as
+    -1.5, 05 as 5, 1 as true, Z as +00:00, 123456.789 as 123456.79), which matches the stored
+    value it equals; a full-IRI enumeration or class value matches its IRI, an undeclared KEY's
+    IRI value is an IRI."""
+    use_sparql_engine(sparql_engine, monkeypatch)
+    for case in VALUE_FOCUS:
+        for workers in (None,) if sparql_engine == "rdflib" else (None, 2):
+            if (case, "pandas") not in XFAIL:
+                assert run(case, "pandas", max_workers=workers) == reference(case), case
+    full_iri = TRIO + [("b1", "Switch.kind", CIM + "SwitchKind.breaker", "eq"), ("b2", "Switch.kind", "SwitchKind.breaker", "eq")]
+    shape = prop(f"sh:path cim:Switch.kind ; sh:node {sparql_member('FILTER($this = cim:SwitchKind.breaker)')}")
+    assert findings(shape, full_iri) == [("b1", CIM + "SwitchKind.breaker"), ("b2", "SwitchKind.breaker")]
+    typed = breaker("b1", (CONT, "bay1")) + breaker("b2", (CONT, "sub1")) + obj("bay1", CIM + "Bay") + obj("sub1", "Substation")
+    shape = prop(f"sh:path ( cim:Equipment.EquipmentContainer rdf:type ) ; sh:node {sparql_member('FILTER($this = cim:Bay)')}")
+    assert findings(shape, typed) == [("b1", CIM + "Bay")]
+    # pyshacl finds the same IDs (it reads a value IRI back as its local name)
+    assert [focus for focus, _ in findings(shape, typed, "pyshacl")] == ["b1"]
+    shape = prop(f"sh:path cim:Switch.vendor ; sh:node {sparql_member('FILTER(isIRI($this))')}")
+    assert findings(shape, VENDORS) == findings(shape, VENDORS, "pyshacl") == [("b1", "http://example.org/x#y")]
+    # b6 holds the float 1 as "1" and "1.0", one value to the engine: it fails both texts, as
+    # pyshacl does with the lexical forms kept (reference); on rdflib's normalised graph pyshacl
+    # holds the one text 1.0 and reports (b6, 1.0) once
+    forms = "nested_sparql_value_float_forms"
+    assert sorted((row[0], row[2]) for row in run(forms, "pandas")) == [("b6", "1"), ("b6", "1.0"), ("b7", "1.0")]
+    assert sorted((row[0], row[2]) for row in run(forms, "pyshacl", lexical=False)) == [("b6", "1.0"), ("b7", "1.0")]
+
+
+@pytest.mark.parametrize("sparql_engine", ["rdflib", "oxigraph", "qlever"])
+def test_value_focus_sparql_projection(sparql_engine, monkeypatch):
+    """On value focus nodes the authored query keeps its projection: one without $this
+    finds nothing, nor does an aggregate over no solution (rdflib returns an empty row),
+    and a ?value is reported with each value it was found for."""
+    use_sparql_engine(sparql_engine, monkeypatch)
+    no_this = prop("sh:path cim:IdentifiedObject.name ; sh:node [ sh:sparql [ sh:select 'SELECT ?x WHERE { BIND(1 AS ?x) }' ] ]")
+    assert findings(no_this, TRIO) == []
+    empty_group = prop("sh:path cim:Conductor.length ; sh:node [ sh:sparql [ sh:select "
+                       "'SELECT $this (COUNT(*) AS ?n) WHERE { FILTER($this < 0) } GROUP BY $this' ] ]")
+    assert findings(empty_group, breaker("b1", (LEN, "1.5")) + breaker("b2", (LEN, "2"))) == []
+    length = ("cim:O a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:sparql [ sh:select "
+              "'SELECT $this ?value WHERE { BIND(STRLEN($this) AS ?value) FILTER(?value > 2) }' ] .")
+    assert findings(length, TRIO + breaker("b4", (NAME, "Bay 1"))) == [("Bay 1", "5")]
+
+
+@pytest.mark.parametrize("sparql_engine", ["rdflib", "oxigraph", "qlever"])
+def test_value_focus_sparql_keeps_the_ids(sparql_engine, monkeypatch):
+    """The ID holding a value is matched by the IRI the query bound: an ID in any form the
+    data holds it is reported as it is (pyshacl reads the IRI back: b3, a b)."""
+    use_sparql_engine(sparql_engine, monkeypatch)
+    ids = ["urn:uuid:b3", "a%20b", "_b2", "Breaker 1", "http://example.org/x#b1"]
+    shape = prop(f"sh:path cim:IdentifiedObject.name ; sh:node {sparql_member('FILTER(isLiteral($this))')}")
+    rows = [row for n, object_id in enumerate(ids) for row in breaker(object_id, (NAME, f"n{n}"))]
+    assert findings(shape, rows) == sorted((object_id, f"n{n}") for n, object_id in enumerate(ids))
+
+
+def test_sparql_fork_worker_binds_the_holding_ids(monkeypatch):
+    """The rdflib fork worker runs the query of a sh:targetObjectsOf literal focus as the
+    sequential run does: each value once, found through the IDs holding it."""
+    from triplets.validation import shacl_pandas
+    monkeypatch.setattr(triplets.sparql._REGISTRY, "auto", ["rdflib"])   # the workers fork on rdflib only
+    case = "sparql_target_objects_of_literal"
+    context = shacl_pandas._Context(frame(CASES[case][1]), SCHEMA)
+    rule = next(compiled(case).ir.itertuples())
+    binding = shacl_pandas._owner_binding(context, rule)
+    shacl_pandas._FORK_DATASET = context.dataset()
+    try:
+        result = shacl_pandas._sparql_worker(shacl_pandas._sparql_query_text(rule, context.focus(rule), binding))
+    finally:
+        shacl_pandas._FORK_DATASET = None
+    violations = shacl_pandas._sparql_violations(rule, result, binding)
+    assert sorted(violations["ID"]) == ["B1", "Bay 1"]
 
 
 @pytest.mark.parametrize("engine", ["pyshacl", *ENGINES])
