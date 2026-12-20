@@ -9,9 +9,15 @@ in (``bound_space``); a value compares with a ``date`` or ``dateTime`` bound
 only in the bound's comparable form (``comparable``), any other value violates.
 A pair compares in the space of its two operands (``pair_space``), each value
 in a comparable form, a dateTime zoned like the other (``pair_forms``).
+``value_reader`` reads a KEY's literal text as the value it stands for, so two
+texts of one value (``-1.50``, ``-1.5``) compare equal.
 """
 import datetime
+import decimal
+import functools
 import re
+
+import numpy
 
 from ..iri import _PLAIN_DATATYPES, XSD_NS, xsd_base
 
@@ -169,16 +175,22 @@ def key_space(key, entries, prefixes):
     for a type in no space (``xsd:string``, ``xsd:boolean``, …). None — unknown — for a KEY
     without a type, a type with no XSD base, or one that does not resolve (no prefix, an
     unbound prefix)."""
+    datatype = _datatype(key, entries, prefixes)
+    if datatype and (datatype in _PLAIN_DATATYPES or datatype.startswith(XSD_NS)):
+        return SPACES.get(datatype.removeprefix(XSD_NS), "")
+    return None
+
+
+def _datatype(key, entries, prefixes):
+    """*key*'s datatype IRI from the loaded schema (:func:`~triplets.iri.xsd_base`), "" or None
+    for a KEY without one or whose type does not resolve."""
     entry = entries.get(key)
     if not (entry and entry.get("type") == "Attribute" and entry.get("xsd:type")):
         return None
     try:
-        datatype = xsd_base(key, entry, entries, prefixes)
+        return xsd_base(key, entry, entries, prefixes)
     except ValueError:
         return None
-    if datatype in _PLAIN_DATATYPES or datatype.startswith(XSD_NS):
-        return SPACES.get(datatype.removeprefix(XSD_NS), "")
-    return None
 
 
 def pair_space(rule, entries, prefixes):
@@ -194,3 +206,61 @@ def pair_space(rule, entries, prefixes):
     # an instance datatype per value (#145) would answer between the shape and the schema
     known = {space for space in (path, key_space(other, entries, prefixes)) if space is not None}
     return other, None if len(known) > 1 else next(iter(known), "") or "number"
+
+
+# ── value of a literal ───────────────────────────────────────────────────────
+
+def _decimal(text):
+    number = decimal.Decimal(text)
+    return number if number.is_finite() else None
+
+
+def _float32(text):
+    with numpy.errstate(over="ignore"):   # past float32's range: ±INF, as it is stored
+        return float(numpy.float32(text))
+
+
+_UTC = dict.fromkeys(("Z", "-00:00"), "+00:00")
+
+
+def _day(text):
+    """A date's (zone, day): its zone counts (``Z`` = ``+00:00``; none differs from any)."""
+    day = key("date", text)
+    return None if day is None else (_UTC.get(text[10:], text[10:]), day)
+
+
+def _moment(text):
+    """A dateTime's (zoned, instant): a zoned and an unzoned dateTime never equal."""
+    moment = key("dateTime", text)
+    return None if moment is None else (bool(_ZONED.search(text)), moment)
+
+
+# xsd type → its text's value: a float as the float32 it is stored as (oxigraph returns
+# 123456.789 as 123456.79), a date or dateTime as its day or instant; another number exactly
+_VALUES = {"float": _float32, "double": float,
+           "boolean": {"1": True, "true": True, "0": False, "false": False}.__getitem__,
+           "date": _day, "dateTime": _moment, "dateTimeStamp": _moment}
+
+
+def value_reader(key_name, entries, prefixes):
+    """text → the value a literal text of *key_name* stands for in its schema datatype
+    (:func:`~triplets.iri.xsd_base`): ``-1.50`` and ``-1.5`` one number, ``Z`` and ``+00:00``
+    one instant, ``1`` and ``true`` one boolean. A text outside the datatype's lexical space
+    (``DATATYPES``) or that does not parse, and every text of a KEY without such a datatype
+    (a string, a reference, no schema; ``xsd:time``, ``xsd:duration``, ``xsd:gYear``, …),
+    stands for itself."""
+    name = (_datatype(key_name, entries, prefixes) or "").removeprefix(XSD_NS)
+    read = _VALUES.get(name) or (_decimal if SPACES.get(name) == "number" else None)
+    if read is None:
+        return str
+    lexical = re.compile(DATATYPES.get(name, (_INTEGER,))[0]).fullmatch   # the other numbers are integers
+
+    def value(text):
+        if not lexical(text):
+            return text
+        try:
+            found = read(text)
+        except (ValueError, ArithmeticError):
+            return text
+        return text if found is None else found
+    return value

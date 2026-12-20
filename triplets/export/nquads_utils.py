@@ -5,7 +5,7 @@ takes, what is a literal) live in ``triplets.iri``; this module only wraps the
 results in ``<>`` / ``"..."^^<datatype>`` / ``"..."@tag``. ``nquads_pandas`` / ``nquads_polars``
 do the same vectorized through ``iri_pandas`` / ``iri_polars``.
 """
-from ..iri import absolute_id, absolute_value, rdf_map_entries
+from ..iri import TRIPLETS_NS, absolute_id, absolute_value, rdf_map_entries
 
 
 def escape_literal(text):
@@ -18,10 +18,12 @@ def make_subject(id_val):
     return f"<{absolute_id(id_val)}>"
 
 
-def make_object(key, value, namespaces=None, value_types=None, datatypes=None, languages=None, value_prefixes=None):
+def make_object(key, value, namespaces=None, value_types=None, datatypes=None, languages=None, value_prefixes=None,
+                undefined_namespace=TRIPLETS_NS):
     """VALUE → ``<iri>`` or ``"literal"[^^<datatype> | @tag]`` per :func:`triplets.iri.absolute_value`
     and :func:`triplets.iri.languages`."""
-    kind, payload = absolute_value(key, value, namespaces, value_types, datatypes, value_prefixes=value_prefixes)
+    kind, payload = absolute_value(key, value, namespaces, value_types, datatypes, undefined_namespace,
+                                   value_prefixes=value_prefixes)
     if kind == "iri":
         return f"<{payload}>"
     escaped = escape_literal(value)

@@ -22,7 +22,8 @@ so direction is handled once in ``_Context.path_rows``.
 sh:sparql constraints are delegated to triplets.sparql (auto engine — qlever
 when built, else oxigraph, else rdflib): the engine loads the data once
 (content-hash cached), each constraint runs as one SELECT with the focus
-nodes bound via VALUES, and ``max_workers`` runs the constraint queries in
+nodes bound via VALUES (value focus nodes other than object IDs: the IDs holding
+them, ``_owner_binding``), and ``max_workers`` runs the constraint queries in
 parallel: forked processes on rdflib (copy-on-write shares the dataset;
 threads don't help GIL-bound rdflib), threads on the embedded engines (they
 release the GIL while evaluating over one read-shared store). SPARQL targets
@@ -38,6 +39,7 @@ Known limits:
 """
 import re
 import logging
+import functools
 import threading
 import multiprocessing
 
@@ -49,10 +51,11 @@ import numpy
 import pandas
 
 from .._header import without_metadata
-from ..export.nquads_utils import make_subject
+from ..export.nquads_utils import make_object, make_subject
 from ..parser.nquads import is_node, term_text
-from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_pandas, name_kind,
-                   namespaces, prefixes, rdf_map_entries, split_iri, value_prefixes, value_types)
+from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, XSD_NS, absolute_key,
+                   datatypes, iri_pandas, languages, name_kind, namespaces, prefixes, rdf_map_entries, split_iri,
+                   value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
 from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, member_values, path_kind,
                        path_prefix, value_node_kind, value_text)
@@ -117,6 +120,11 @@ class _Context:
                 from .._rdflib_loader import load_dataset
                 self._dataset = load_dataset(self.data, rdf_map=self.rdf_map, undefined_namespace=self.undefined_namespace)
         return self._dataset
+
+    @functools.cached_property
+    def literal_maps(self):
+        """(datatypes, languages): how the export writes a literal (``_owner_binding``)."""
+        return datatypes(self.rdf_map), languages(self.rdf_map)
 
     def key_rows(self, key):
         """All rows at *key* — the data is grouped by KEY once, not per rule."""
@@ -520,35 +528,125 @@ def _closed(context, rule):
 
 # ── sh:sparql: delegated to triplets.sparql ──────────────────────────────────
 
-def _sparql_query_text(rule, focus_ids):
+_PROLOGUE = re.compile(r"(?:\s+|#[^\n]*|PREFIX\s+[^\s:]*:\s*<[^>]*>|BASE\s+<[^>]*>)*", re.IGNORECASE)
+_XSD_STRING = f"^^<{XSD_NS}string>"   # implicit on a plain literal: an engine may leave it out
+
+
+def _plain(terms):
+    """N-Triples terms with an ``xsd:string`` datatype written as the plain literal."""
+    return terms.str.removesuffix(_XSD_STRING)
+
+
+def _owner_binding(context, rule):
+    """How $this binds *rule*'s focus nodes when they are values but no object IDs → (the
+    IDs holding them as (FOCUS, PATH_VALUE) rows, each with the terms the N-Quads export
+    writes for the ID and the value (ID_TERM, VALUE_TERM) and the value the text stands
+    for in the KEY's datatype (VALUE); the triple pattern from an ID to its values; the
+    reader of that value, ``value_space.value_reader``), else None (an object ID — its
+    IRI, ``_sparql_query_text``).
+
+    The focus nodes are the values of an enclosing property shape's path (*holders*, set
+    by ``_value_failures``, ``_node`` and ``_property``: the path rows a pathless
+    ``focus_path`` does not carry) or of a ``sh:targetObjectsOf`` KEY. An object ID is a
+    reference without a value prefix (``value_text``): a schema Association's values, an
+    inverse path's subjects. Every other value — a literal, a class or enumeration name, a
+    value of a KEY the schema lacks, of an Association with a value prefix — is read by
+    the engine from the IDs holding it, never written into the query, where an engine
+    reads it otherwise than its own store holds it (canonical literals, IRIs of names)."""
+    holders = getattr(rule, "holders", None)
+    if holders is None and getattr(rule, "target_by", None) == "VALUE":
+        holders = SimpleNamespace(path=rule.target_on, inverse=False, via_type=False), None
+    if holders is None or value_text(holders[0], context.value_types, context.value_prefixes) == (REFERENCE, None):
+        return None
+    path, rows = holders
+    if rows is None:   # sh:targetObjectsOf: every ID holding the KEY, its values as the focus nodes
+        rows = context.key_rows(path.path).dropna(subset=["VALUE"])
+        rows = pandas.DataFrame({"FOCUS": rows["ID"].to_numpy(dtype=object),
+                                 "PATH_VALUE": context.nodes(path.path, rows["VALUE"]).to_numpy(dtype=object)})
+    rows = rows.dropna(subset=["FOCUS", "PATH_VALUE"])   # a null ID or value is no node
+    via_type = getattr(path, "via_type", False)
+    typed, tagged = context.literal_maps
+    value_term = lambda values: values.map(lambda value: make_object(   # noqa: E731
+        TYPE_KEY if via_type else path.path, value, context.namespaces, context.value_types, typed, tagged,
+        context.value_prefixes, context.undefined_namespace))
+    read = value_space.value_reader(path.path, context.entries, context.prefixes)
+    rows = rows.assign(ID_TERM=iri_pandas.by_distinct(rows["FOCUS"], lambda ids: ids.map(make_subject)),
+                       VALUE_TERM=_plain(iri_pandas.by_distinct(rows["PATH_VALUE"], value_term)),
+                       VALUE=iri_pandas.by_distinct(rows["PATH_VALUE"], lambda values: values.map(read)).astype(object))
+    key = f"<{absolute_key(path.path, context.namespaces, context.undefined_namespace)}>"   # as the export writes it
+    if via_type:   # the referenced object's types
+        return rows, f"{{0}} {key} {{0}}_object . {{0}}_object <{absolute_key(TYPE_KEY)}> ?this .", read
+    return rows, f"{{0}} {key} ?this .", read
+
+
+def _sparql_query_text(rule, focus_ids, binding=None):
     """Final executable query: prefixes + SELECT with $PATH substituted and the
     focus nodes bound via VALUES ($this is the SPARQL variable ?this).
 
     The VALUES block opens the WHERE group: the group joins left to right, so
-    the authored pattern starts from the focus nodes (SHACL's pre-bound $this)."""
+    the authored pattern starts from the focus nodes (SHACL's pre-bound $this).
+
+    With a *binding* (``_owner_binding``) the IDs holding the focus values are bound
+    instead and the engine reads the values from its store: a subquery from those IDs to
+    their values opens the authored WHERE group, and the authored query's solutions with a
+    ?this are joined to each ID (``?__id``) holding that value (``_sparql_violations``)."""
     select = rule.params["select"]
     if rule.params["path"]:
         select = select.replace("$PATH", f"<{rule.params['path']}>")
-    values = " ".join(make_subject(focus) for focus in focus_ids if pandas.notna(focus))   # a null ID is no node
+    if binding is None:
+        prologue = ""
+        focus = "VALUES ?this { %s }" % " ".join(make_subject(focus) for focus in focus_ids
+                                                 if pandas.notna(focus))   # a null ID is no node
+    else:
+        rows, pattern = binding[:2]
+        end = _PROLOGUE.match(select).end()   # a PREFIX / BASE in sh:select heads the whole query
+        prologue, select = select[:end], select[end:]
+        ids = " ".join(rows["ID_TERM"].unique())
+        focus = f"{{ SELECT DISTINCT ?this WHERE {{ VALUES ?__holder {{ {ids} }} {pattern.format('?__holder')} }} }}"
     where = re.search(r"\bWHERE\s*\{", select, re.IGNORECASE)
     opening = where.end() if where else select.find("{") + 1   # the WHERE keyword is optional
-    return rule.params["prefixes"] + f"{select[:opening]} VALUES ?this {{ {values} }} {select[opening:]}"
+    query = f"{select[:opening]} {focus} {select[opening:]}"
+    if binding is not None:
+        # a solution without ?this (a query not projecting it, rdflib's empty aggregate row) joins no ID
+        query = (f"{prologue}SELECT * WHERE {{ VALUES ?__id {{ {ids} }} {pattern.format('?__id')} "
+                 f"{{ {{ {query}\n}} FILTER(BOUND(?this)) }} }}")   # \n: past a trailing comment
+    return rule.params["prefixes"] + query
 
 
-def _sparql_violations(rule, result):
+def _sparql_violations(rule, result, binding=None):
     """Each SELECT result row (N-Triples terms, ``sparql.query(terms=True)``) is one
     violation: $this = focus node, ?value = value, the sh:message with the row's
     variables filled in (``_solution_messages``). VALUE_KIND keeps the term kind of
     ?value (``iri.TERM_KINDS``), which no schema entry gives: ``reference`` (a node IRI,
     its ``local_id``), ``class`` / ``enum`` (an IRI shortened to its local name,
-    ``iri.name_kind``) or ``literal`` (its full text, whatever it looks like)."""
+    ``iri.name_kind``) or ``literal`` (its full text, whatever it looks like).
+
+    With a *binding* (``_owner_binding``) a row names the ID holding the value (``?__id``)
+    and the value as the engine returns it: it fails each value of that ID whose export
+    term it is or that it equals in the KEY's datatype (``value_space.value_reader``: an
+    engine's canonical text, its own datatype or language tag — oxigraph's ``-1.5`` for
+    ``-1.50``, qlever's ``xsd:decimal``) — the OWNER and the value. A value that matches
+    none fails every value of that ID."""
     if result is None or len(result) == 0 or "this" not in result.columns:
         return _empty()
     result = result[result["this"].notna()]   # a row without a focus node is no violation
     if len(result) == 0:                      # (rdflib serializes a spurious empty binding
         return _empty()                       #  for some aggregate queries)
     terms, result = result, result.apply(term_text)
-    focus = _shorten(result["this"], iri_pandas.local_id, is_node(terms["this"]))
+    if binding is None:
+        focus = _shorten(result["this"], iri_pandas.local_id, is_node(terms["this"]))
+    else:
+        rows, _, read = binding
+        found = pandas.DataFrame({"ID_TERM": terms["__id"].to_numpy(dtype=object),
+                                  "VALUE_TERM": _plain(terms["this"]).to_numpy(dtype=object),
+                                  "VALUE": result["this"].map(read).to_numpy(dtype=object), "row": range(len(terms))})
+        stored = ["ID_TERM", "FOCUS", "PATH_VALUE"]
+        owners = pandas.concat([found[["ID_TERM", column, "row"]].merge(rows[[*stored, column]])
+                                for column in ("VALUE_TERM", "VALUE")]).drop_duplicates(["row", "FOCUS", "PATH_VALUE"])
+        unmatched = found.loc[~found["row"].isin(owners["row"]), ["ID_TERM", "row"]]
+        owners = pandas.concat([owners, unmatched.merge(rows[stored])], ignore_index=True)
+        terms, result = (frame.iloc[owners["row"]].reset_index(drop=True) for frame in (terms, result))
+        focus = owners["PATH_VALUE"]
     values = None
     if "value" in result.columns:
         node = is_node(terms["value"])
@@ -560,7 +658,10 @@ def _sparql_violations(rule, result):
         violations["VALUE_KIND"] = kinds.where(node, LITERAL).where(values.notna()).to_numpy()
     if rule.message and MESSAGE_VARIABLE.search(rule.message):
         violations["MESSAGE"] = _solution_messages(rule.message, result, node_level=rule.path is None)
-    return violations
+    if binding is None:
+        return violations
+    violations["OWNER"] = owners["FOCUS"].to_numpy()
+    return violations if getattr(rule, "holders", None) is not None else _reported(violations)
 
 
 def _solution_messages(message, result, node_level=False):
@@ -641,12 +742,13 @@ def _sparql(context, rule):
     focus_ids = context.focus(rule)
     if not len(focus_ids):
         return _empty()
+    binding = _owner_binding(context, rule)
     try:
-        result, rejection = _select(context, _sparql_query_text(rule, focus_ids), terms=True)
+        result, rejection = _select(context, _sparql_query_text(rule, focus_ids, binding), terms=True)
     except Exception as error:                            # noqa: BLE001 — defective authored query
         logger.error("sh:sparql constraint %s fails on every engine: %s", rule.shape_id, error)
         return _invalid_sparql(rule.shape_id, rule.path, _not_evaluated(rule, error), severity="Violation")
-    violations = _sparql_violations(rule, result)
+    violations = _sparql_violations(rule, result, binding)
     if rejection is None:
         return violations
     note = _rejected(context, [rule.shape_id], rule.path, "constraint", rejection)
@@ -760,13 +862,14 @@ def _sparql_parallel(context, rules, max_workers):
             frames += pool.map(lambda rule: _sparql(context, rule), tasks[1:])
         return frames
 
+    bindings = [_owner_binding(context, rule) for rule in tasks]
     global _FORK_DATASET
     _FORK_DATASET = context.dataset()
     try:
         with ProcessPoolExecutor(max_workers=max_workers,
                                  mp_context=multiprocessing.get_context("fork")) as pool:
-            results = list(pool.map(_sparql_worker, [_sparql_query_text(rule, context.focus(rule))
-                                                     for rule in tasks]))
+            results = list(pool.map(_sparql_worker, [_sparql_query_text(rule, context.focus(rule), binding)
+                                                     for rule, binding in zip(tasks, bindings)]))
     except (BrokenProcessPool, OSError) as error:
         # fork from a thread-heavy process (polars/duckdb pools, pytest) can kill
         # workers — degrade to sequential instead of failing the validation
@@ -774,26 +877,28 @@ def _sparql_parallel(context, rules, max_workers):
         return [_sparql(context, rule) for rule in rules]
     finally:
         _FORK_DATASET = None
-    return [_sparql_violations(rule, result) for rule, result in zip(tasks, results)]
+    return [_sparql_violations(rule, result, binding) for rule, result, binding in zip(tasks, results, bindings)]
 
 
 # ── logical operators (params: nested IR row-dict lists) ────────────────────
 
-def _run_nested(context, row_dicts, focus_ids=None, lexical=False):
+def _run_nested(context, row_dicts, focus_ids=None, lexical=False, holders=None):
     """Validate nested IR rows (inheriting the parent's focus override, so shapes
-    nested under sh:node keep judging the referenced value nodes).
+    nested under sh:node keep judging the referenced value nodes). *holders*: the
+    property shape rule whose path values the focus nodes are, and its path rows
+    (``_owner_binding``, ``_failed``).
 
     The operators and sh:node judge conformance on the lexical space: the
     triplets:lexicalForm Warnings are left out unless *lexical* (sh:property,
     which reports the nested findings as its own). A nested sh:sparql's
     ``triplets:invalidSparql`` row is no finding on a node: it goes to the run's
     report (``context.nested_notes``), and a query no engine runs judges nothing."""
-    rules = [SimpleNamespace(focus_ids=focus_ids, **row) for row in row_dicts]
+    rules = [SimpleNamespace(focus_ids=focus_ids, holders=holders, **row) for row in row_dicts]
     frames = [CONSTRAINT_VALIDATORS[rule.component](context, rule)
               for rule in rules if rule.component in CONSTRAINT_VALIDATORS]
     nested = pandas.concat(frames, ignore_index=True) if frames else _empty()
     notes = nested["VIOLATION_TYPE"] == "triplets:invalidSparql"
-    context.nested_notes.append(nested[notes])
+    context.nested_notes.append(_reported(nested[notes]))
     nested = nested[~notes]
     return nested if lexical else nested[nested["VIOLATION_TYPE"] != "triplets:lexicalForm"]
 
@@ -804,6 +909,45 @@ def _value_pairs(rows):
     return set(zip(rows["FOCUS"].astype(str), rows["PATH_VALUE"].astype(str)))
 
 
+def _failed(frame, holders):
+    """The focus nodes a nested result *frame* fails: its IDs, or below a property shape
+    (*holders*, ``_run_nested``) (focus, value) pairs — a row with an OWNER (the ID holding
+    its value, ``_sparql_violations``) fails that pair, any other row its value for every
+    ID holding it."""
+    if holders is None:
+        return set(frame["ID"])
+    rows = holders[1]
+    owners = frame["OWNER"] if "OWNER" in frame.columns else pandas.Series(None, index=frame.index, dtype=object)
+    owned = owners.notna()
+    values = frame.loc[~owned, "ID"].astype(str).unique()
+    return (_value_pairs(rows[_isin(rows["PATH_VALUE"].astype(str), values)])
+            | set(zip(owners[owned].astype(str), frame.loc[owned, "ID"].astype(str))))
+
+
+def _focus_frame(rule, failed, message):
+    """The focus nodes *failed* (``_failed``) as violations; below a property shape each
+    (focus, value) pair is its value with the focus as OWNER."""
+    if getattr(rule, "holders", None) is None:
+        return _frame(rule, failed, None, message)
+    frame = _frame(rule, [value for _, value in failed], None, message)
+    frame["OWNER"] = [focus for focus, _ in failed]
+    return frame
+
+
+def _focus_nodes(context, rule):
+    """The focus nodes as ``_failed`` names them."""
+    holders = getattr(rule, "holders", None)
+    return context.focus(rule) if holders is None else sorted(_value_pairs(holders[1]))
+
+
+def _reported(frame):
+    """Nested violations as report rows: the OWNER dropped, an owner-bound row once per value."""
+    if "OWNER" not in frame.columns:
+        return frame
+    repeated = frame["OWNER"].notna() & frame.drop(columns="OWNER").astype(str).duplicated()
+    return frame[~repeated].drop(columns="OWNER")
+
+
 def _value_failures(context, rule, members):
     """A property shape's operator judges each value node against each member
     (SHACL §4.6): the members run with the value nodes as their focus nodes.
@@ -812,10 +956,9 @@ def _value_failures(context, rule, members):
     rows = context.path_rows(rule)
     pairs = _value_pairs(rows)
     referenced = rows["PATH_VALUE"].unique()
-    failed = []
-    for member in members:
-        ids = set(_run_nested(context, member, referenced)["ID"].astype(str)) if len(referenced) else set()
-        failed.append({pair for pair in pairs if pair[1] in ids})
+    holders = (rule, rows)
+    failed = [_failed(_run_nested(context, member, referenced, holders=holders), holders) if len(referenced) else set()
+              for member in members]
     return pairs, failed
 
 
@@ -825,9 +968,9 @@ def _value_frame(rule, pairs, message):
 
 
 def _focus_failures(context, rule, members):
-    """Per member, the focus nodes of a node shape that do not conform to it."""
-    focus_ids = getattr(rule, "focus_ids", None)
-    return [set(_run_nested(context, member, focus_ids)["ID"]) for member in members]
+    """Per member, the focus nodes of a node shape that do not conform to it (``_failed``)."""
+    focus_ids, holders = getattr(rule, "focus_ids", None), getattr(rule, "holders", None)
+    return [_failed(_run_nested(context, member, focus_ids, holders=holders), holders) for member in members]
 
 
 def _or(context, rule):
@@ -836,7 +979,7 @@ def _or(context, rule):
     message = "no sh:or alternative is satisfied"
     if rule.path is None:
         failed = _focus_failures(context, rule, rule.params)
-        return _frame(rule, sorted(set.intersection(*failed)) if failed else [], None, message)
+        return _focus_frame(rule, sorted(set.intersection(*failed)) if failed else [], message)
     pairs, failed = _value_failures(context, rule, rule.params)
     return _value_frame(rule, set.intersection(pairs, *failed), message)
 
@@ -846,7 +989,7 @@ def _and(context, rule):
     shape, per value node in a property shape."""
     message = "not every sh:and member is satisfied"
     if rule.path is None:
-        return _frame(rule, sorted(set().union(*_focus_failures(context, rule, rule.params))), None, message)
+        return _focus_frame(rule, sorted(set().union(*_focus_failures(context, rule, rule.params))), message)
     _, failed = _value_failures(context, rule, rule.params)
     return _value_frame(rule, set().union(*failed), message)
 
@@ -858,8 +1001,8 @@ def _xone(context, rule):
     message = "not exactly one sh:xone alternative is satisfied"
     if rule.path is None:
         failed = _focus_failures(context, rule, rule.params)
-        return _frame(rule, [node for node in context.focus(rule) if sum(node not in ids for ids in failed) != 1],
-                      None, message)
+        return _focus_frame(rule, [node for node in _focus_nodes(context, rule)
+                                   if sum(node not in ids for ids in failed) != 1], message)
     pairs, failed = _value_failures(context, rule, rule.params)
     return _value_frame(rule, {pair for pair in pairs if sum(pair not in fails for fails in failed) != 1}, message)
 
@@ -873,15 +1016,20 @@ def _node(context, rule):
     produces any nested violation makes the referring focus node violate sh:node.
     """
     if rule.path is None:
-        nested = _run_nested(context, rule.params["rows"], getattr(rule, "focus_ids", None))
-        return _frame(rule, sorted(set(nested["ID"])), None,
-                      f"node does not conform to shape {rule.params['shape']}")
+        holders = getattr(rule, "holders", None)
+        nested = _run_nested(context, rule.params["rows"], getattr(rule, "focus_ids", None), holders=holders)
+        return _focus_frame(rule, sorted(_failed(nested, holders)), f"node does not conform to shape {rule.params['shape']}")
     rows = context.path_rows(rule)
     referenced = rows["PATH_VALUE"].unique()
     if not len(referenced):
         return _empty()
-    non_conforming = set(_run_nested(context, rule.params["rows"], referenced)["ID"])
-    bad = rows[_isin(rows["PATH_VALUE"], non_conforming)]
+    holders = (rule, rows)
+    nested = _run_nested(context, rule.params["rows"], referenced, holders=holders)
+    if "OWNER" in nested.columns:   # a nested sh:sparql's (focus, value) pairs
+        failed = _failed(nested, holders)
+        bad = rows[pandas.MultiIndex.from_arrays([rows["FOCUS"].astype(str), rows["PATH_VALUE"].astype(str)]).isin(failed)]
+    else:
+        bad = rows[_isin(rows["PATH_VALUE"], set(nested["ID"]))]
     return _frame(rule, bad["FOCUS"], bad["PATH_VALUE"],
                   f"value does not conform to shape {rule.params['shape']}")
 
@@ -889,8 +1037,9 @@ def _node(context, rule):
 def _property(context, rule):
     """sh:property on a property shape — the nested property shapes judge the value
     nodes and report their own findings (SHACL §4.7.2), unlike sh:node."""
-    referenced = context.path_rows(rule)["PATH_VALUE"].unique()
-    return _run_nested(context, rule.params["rows"], referenced, lexical=True)
+    rows = context.path_rows(rule)
+    return _reported(_run_nested(context, rule.params["rows"], rows["PATH_VALUE"].unique(), lexical=True,
+                                 holders=(rule, rows)))
 
 
 def _not(context, rule):
@@ -898,8 +1047,8 @@ def _not(context, rule):
     a node shape, per value node in a property shape."""
     if rule.path is None:
         (failed,) = _focus_failures(context, rule, [rule.params])
-        return _frame(rule, [focus for focus in context.focus(rule) if focus not in failed], None,
-                      "node conforms to the negated shape")
+        return _focus_frame(rule, [focus for focus in _focus_nodes(context, rule) if focus not in failed],
+                            "node conforms to the negated shape")
     pairs, (failed,) = _value_failures(context, rule, [rule.params])
     return _value_frame(rule, pairs - failed, "value conforms to the negated shape")
 
