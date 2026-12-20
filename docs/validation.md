@@ -184,6 +184,16 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   SHACL (§4.1.2) fails every IRI value against any `sh:datatype`, and pyshacl
   reports it. CGMES and NC shapes put `sh:datatype` only on Attribute paths,
   where both agree.
+- **A `sh:sparql` on value nodes reads them as the engine holds them**: two
+  texts of one value on one ID (`1` and `1.0`) both fail (pyshacl on rdflib's
+  normalised graph holds and reports one, `1.0`), as do two that differ only
+  beyond float32 or microsecond precision; a value of a type compared
+  by its text (`xsd:time`, `xsd:duration`, `xsd:gYear`, …) that the engine
+  returns in another text (`PT60M` as `PT1H`, `Z` as `+00:00`) equals no stored
+  value of its ID and fails every value of that ID on the path; a query reads
+  the value and its language tag as the engine holds them (`LANG($this)` is
+  `en-gb` on oxigraph and empty on qlever for `en-GB`; qlever holds
+  `"1"^^xsd:boolean` unequal to `true`; rdflib holds a date without its zone).
 - **Range comparisons in the bound's value space**: a `sh:minInclusive` …
   `sh:maxExclusive` bound fixes the value space the values are compared in
   (`triplets.validation.value_space`): a number bound (any numeric xsd type)
@@ -552,7 +562,22 @@ them too.
   loaded into one dataset, each constraint runs as a single SELECT with the
   focus nodes bound via `VALUES ?this {...}` opening the WHERE group (the
   authored pattern starts from the focus nodes) and `$PATH` substituted from
-  the IR, and `max_workers=N` runs the constraint queries in parallel:
+  the IR. Value focus nodes (below a property shape's `sh:node`, `sh:property`
+  or logical operator, or of a `sh:targetObjectsOf` KEY) are bound that way only
+  when they are object IDs: a schema Association's values without a value
+  prefix, an inverse path's subjects. Every other value — a literal, a class or
+  enumeration name, a value of a KEY the schema lacks or without a schema, of an
+  Association with a value prefix — is never written into the query: the IDs
+  holding the values are bound, the engine reads the values from its store, and
+  each solution names the ID and the value. That value fails each stored value of
+  the ID the N-Quads export writes as the same term or that it equals in the KEY's
+  schema datatype (`value_space.value_reader`: a text in the datatype's lexical
+  space, numbers as numbers, a float as float32, a date as its day and zone, a
+  dateTime as its instant, a zoned one never equal to an unzoned one, `1` as
+  `true`), so a value the
+  engine returns in its own text (`-1.50` as `-1.5`, `Z` as `+00:00`, qlever's
+  `xsd:decimal`) fails the value stored.
+  `max_workers=N` runs the constraint queries in parallel:
   forked processes on rdflib (copy-on-write sharing of the dataset; threads
   don't help rdflib — it is GIL-bound pure Python), threads on oxigraph and
   qlever (they release the GIL while evaluating over one shared store).
