@@ -698,6 +698,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   on objects, on a KEY the schema does not type, or on the class and enumeration IRIs of a
   `sh:targetObjectsOf` KEY runs as before. Use native SHACL components or a `sh:sparql` on
   the object.
+- **qlever CONSTRUCT returns quoted literals in their lexical form**, as rdflib and oxigraph
+  do. A template literal came back as the query wrote it (`'x'`, `"""x"""`, `'x'@en-GB`,
+  `'1'^^xsd:integer`). A bound value's backslash was read as an escape: a stored `a\tb`
+  came back with a tab. An unquoted decimal or double in the template is rounded to 6 digits by
+  qlever (`1234567.89` gives `1.23457e+06`); write it quoted, `'1234567.89'^^xsd:decimal`
+  ([#297](https://github.com/Haigutus/triplets/issues/297)).
 - **`sh:path rdf:type ; sh:nodeKind sh:IRI`** no longer flags every type when a schema is
   given: the types are IRIs on every engine, and an inverse path's subjects are IRIs.
 - **A polars `LazyFrame` is collected** by `validation.shacl.validate`, the `validation.schema`
