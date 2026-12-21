@@ -689,6 +689,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `sh:or ( [ sh:hasValue X ] … )` missed its other values. A member without its own `sh:path`
   that holds `sh:equals`, `sh:disjoint`, `sh:lessThan`, `sh:lessThanOrEquals` or a count is not
   evaluated (named in `skipped_shapes`), as on a node shape; it was run on the property's path.
+- **A `sh:sparql` on value nodes is skipped and named** on the polars, pandas and duckdb
+  engines: a `sh:sparql` whose focus nodes are the values of a literal or enumeration KEY of
+  the schema, of `rdf:type` or `( assoc rdf:type )`, of an Association whose values are names
+  (value prefix `""`), or a literal `sh:targetNode`, is listed in `skipped_shapes`, with the
+  logical operator or `sh:node` target holding it. It bound each value as an object IRI
+  (`<urn:uuid:Breaker 1>`) and gave wrong findings, under `sh:not` one per value. A `sh:sparql`
+  on objects, on a KEY the schema does not type, or on the class and enumeration IRIs of a
+  `sh:targetObjectsOf` KEY runs as before. Use native SHACL components or a `sh:sparql` on
+  the object.
 - **`sh:path rdf:type ; sh:nodeKind sh:IRI`** no longer flags every type when a schema is
   given: the types are IRIs on every engine, and an inverse path's subjects are IRIs.
 - **A polars `LazyFrame` is collected** by `validation.shacl.validate`, the `validation.schema`

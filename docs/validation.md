@@ -304,6 +304,16 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   (`undefined_namespace` for a name the schema lacks) and reports a member in
   another namespace. A deliberate divergence. Enumeration values and nodes in
   `sh:in` / `sh:hasValue` are compared as full IRIs on every engine.
+- **`sh:sparql` on value nodes is not evaluated** by polars / pandas / duckdb: a
+  `sh:sparql` whose focus nodes are the values of a literal or enumeration KEY of the
+  schema, of `rdf:type` or `( assoc rdf:type )` (classes, with or without an `rdf_map`),
+  of an Association whose values are names (value prefix `""`), or a literal
+  `sh:targetNode`, is named in `skipped_shapes`, with the logical operator or `sh:node`
+  target holding it. Passing values in and out of the SPARQL engines per path or value
+  is inefficient and error-prone; use native SHACL components (`sh:pattern`, `sh:in`,
+  `sh:class`, …) or a `sh:sparql` on the object. A KEY the schema does not type holds
+  objects; a SPARQL target that selects literals is not detected. pyshacl evaluates
+  them all.
 - The duckdb engine streams/spills by design, but a true larger-than-RAM
   validation has not been exercised yet.
 
@@ -461,7 +471,8 @@ has no KEY and no VALUE (the focus is the ID). An IRI focus fails every
 for it, as on a reference path. Below a property shape's `sh:node` or logical
 operator, the focus nodes are that path's values, read as that path reads them; a
 value constraint judges each of them, so `sh:hasValue` requires each value to be
-the given value. A value constraint is not evaluated, and is named in
+the given value; a `sh:sparql` runs there only when they are objects (see Status &
+known limitations). A value constraint is not evaluated, and is named in
 `skipped_shapes`, where the rows cannot tell the focus node's term kind: on a
 literal `sh:targetNode` and on a SPARQL target. So are the counts and
 property pairs (`sh:equals`, `sh:disjoint`, `sh:lessThan*`) on a node shape. A `sh:node` row whose target has nothing left but skipped parts would conform on
@@ -550,7 +561,8 @@ them too.
   The vectorized engines delegate them to `triplets.sparql` (auto order:
   qlever when built, else oxigraph when installed, else rdflib): the data is
   loaded into one dataset, each constraint runs as a single SELECT with the
-  focus nodes bound via `VALUES ?this {...}` opening the WHERE group (the
+  focus nodes — objects, see the limitations above — bound as object IRIs via
+  `VALUES ?this {...}` opening the WHERE group (the
   authored pattern starts from the focus nodes) and `$PATH` substituted from
   the IR, and `max_workers=N` runs the constraint queries in parallel:
   forked processes on rdflib (copy-on-write sharing of the dataset; threads
