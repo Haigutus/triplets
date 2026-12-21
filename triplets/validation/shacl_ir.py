@@ -30,7 +30,7 @@ import logging
 import os
 import re
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 
 import pandas
@@ -238,6 +238,85 @@ def _without(rows, off):
             for row in rows if off.isdisjoint(row["shapes"])]
 
 
+SPARQL_ON_VALUES = ("sh:sparql on value nodes (literal, enumeration or class values) not evaluated — passing "
+                    "values in and out of the SPARQL engine per path or value is inefficient and error-prone; use "
+                    "native SHACL components (sh:minExclusive, sh:pattern, sh:in, sh:class, …) or a sh:sparql on the object")
+
+
+def without_value_sparql(compiled, value_types, value_prefixes):
+    """*compiled* without the sh:sparql constraints whose focus nodes ($this) are value nodes
+    other than objects (``_on_values``), each named in ``skipped_shapes``; a logical operator
+    over a member holding one and a sh:node target with nothing left go too, as at compile
+    time (``_logical_rows``). The same object when there is none. For the vectorized
+    engines: the sh:sparql bind their focus nodes as object IRIs."""
+    skipped = set()
+    walked = compiled.ir.loc[compiled.ir["component"].isin({"sh:sparql", *_NESTED})]
+    rows = {index: _without_value_sparql(row, None, value_types, value_prefixes, skipped)
+            for index, row in zip(walked.index, walked.to_dict("records"))}
+    if not skipped:
+        return compiled
+    ir = compiled.ir.drop(index=[index for index, row in rows.items() if row is None])
+    ir["params"] = pandas.Series([rows[index]["params"] if index in rows else params
+                                  for index, params in zip(ir.index, ir["params"])], index=ir.index, dtype=object)
+    ir = ir.reset_index(drop=True)
+    skipped |= compiled._skipped
+    return replace(compiled, ir=ir, stats=_shape_stats(compiled.graph, ir, skipped, compiled.deactivated),
+                   plans={}, _skipped=frozenset(skipped))
+
+
+def _without_value_sparql(row, focus, value_types, value_prefixes, skipped):
+    """*row* without its value-node sh:sparql (``without_value_sparql``), None when it goes
+    itself. *focus*: the (path, inverse, via_type) whose value nodes are *row*'s focus
+    nodes, None for the target's."""
+    component = row["component"]
+    if component == "sh:sparql":
+        if not _on_values(row, focus, value_types, value_prefixes):
+            return row
+        reason = f"{row['shape_id']}: {SPARQL_ON_VALUES}"
+        _warn_skipped(reason, None)
+        skipped.add((row["shapes"], reason, None))
+        return None
+    if component not in _NESTED:
+        return row
+    # below a path, its value nodes are the focus nodes
+    inner = (row["path"], row["inverse"], row["via_type"]) if row["path"] is not None else focus
+    lists, rebuild = _NESTED[component]
+    kept, reasons = [], []
+    for rows in lists(row["params"]):
+        found = set()
+        kept.append([new for nested in rows
+                     if (new := _without_value_sparql(nested, inner, value_types, value_prefixes, found)) is not None])
+        skipped |= found
+        if not found:
+            continue
+        # as at compile time: a logical operator over a partial member, a sh:node target with nothing left
+        if component in ("sh:or", "sh:and", "sh:xone", "sh:not"):
+            reasons.append(f"{row['shape_id']}: {component} member {rows[0]['shapes'][len(row['shapes'])]} "
+                           "holds a part that was not evaluated")
+        elif component == "sh:node" and not kept[-1]:
+            reasons.append(f"{row['shape_id']}: sh:node target {row['params']['shape']} not evaluated")
+    for reason in reasons:
+        _warn_skipped(reason, None)
+        skipped.add((row["shapes"], reason, None))
+    return None if reasons else {**row, "params": rebuild(row["params"], kept)}
+
+
+def _on_values(row, focus, value_types, value_prefixes):
+    """Whether a sh:sparql *row*'s focus nodes — on a *focus* path, or the VALUEs of a
+    ``sh:targetObjectsOf`` KEY — are values of a literal, enumeration or class kind
+    (``value_text``): an Attribute or Enumeration KEY, ``rdf:type`` and ``( assoc rdf:type )``
+    (with or without a schema), an Association whose values are names (value prefix ``""``).
+    A KEY the schema does not type holds objects. A target's class and enumeration names are
+    the IRIs they stand for (``holds_names``), bound as such."""
+    if focus is None:
+        if row["target_by"] != "VALUE" or holds_names(row["target_on"], value_types):
+            return False   # objects (a class's instances, subjects, a sh:targetNode, a SPARQL target) or name IRIs
+        focus = (row["target_on"], False, False)
+    path, inverse, via_type = focus
+    kind, _ = value_text(SimpleNamespace(path=path, inverse=inverse, via_type=via_type), value_types, value_prefixes)
+    return kind in (LITERAL, ENUM, CLASS)
+
+
 def _prune(component, params, off):
     """A switched-off member or sh:node target empties: an empty sh:or / sh:and /
     sh:xone member and sh:node target conform, an empty sh:not shape flags every value —
@@ -401,7 +480,7 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
             for target in graph.objects(shape, term):
                 # a literal sh:targetNode reads like an ID: the rows cannot tell its term kind
                 rows.extend(_shape_rows(graph, SH, shape, name(target), target_by=target_by, skipped=skipped,
-                                        unknown_focus=_literal(target)))
+                                        unknown_focus=_literal(target), literal_focus=_literal(target)))
         # sh:select makes a SPARQL target whatever the declared type (pyshacl's rule)
         for target in graph.objects(shape, SH.target):
             select = graph.value(target, SH.select)
@@ -446,7 +525,8 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
 
 
 def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=None,
-                target_by="Type", skipped=None, shapes=(), judged=False, unknown_focus=False, focus_path=None):
+                target_by="Type", skipped=None, shapes=(), judged=False, unknown_focus=False, focus_path=None,
+                literal_focus=False):
     """One shape → IR rows (one per constraint component present): the targeted
     NodeShape, each of its property shapes, a shape referenced through sh:node,
     a member of sh:or / sh:and / sh:xone / sh:not — one walker for all of them.
@@ -471,6 +551,8 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     *unknown_focus*: without a *focus_path*, the rows cannot tell the focus node's
     kind — a literal sh:targetNode, a SPARQL target, or a sh:property value without
     sh:path — so it is skipped.
+    *literal_focus*: the focus nodes are a literal sh:targetNode, which a sh:sparql would
+    bind as an object IRI: its sh:sparql is skipped (``SPARQL_ON_VALUES``).
     """
     if str(shape_uri) in visited:
         logger.warning("shape reference cycle at %s — constraint dropped", shape_uri)
@@ -505,7 +587,8 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     walk = {"target_on": target_on, "visited": visited, "target_by": target_by, "skipped": skipped,
             "shapes": meta["shapes"], "judged": judged, "unknown_focus": unknown_focus,
             # below this shape's path, its value nodes are the focus nodes
-            "focus_path": (path, inverse, via_type) if path is not None else focus_path}
+            "focus_path": (path, inverse, via_type) if path is not None else focus_path,
+            "literal_focus": literal_focus and path is None}
     rows = []
 
     # each value of a parameter is a constraint of its own (SHACL §4.1)
@@ -526,7 +609,13 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
         if graph.value(shape_uri, SH[name]) is not None:
             rows.append({**meta, "component": f"sh:{name}", "params": None})
 
-    rows.extend(_sparql_rows(graph, SH, shape_uri, meta))
+    for row in _sparql_rows(graph, SH, shape_uri, meta):
+        if literal_focus:
+            reason = f"{shape_uri}: {SPARQL_ON_VALUES}"
+            _warn_skipped(reason, None)
+            skipped.add((row["shapes"], reason, None))
+        else:
+            rows.append(row)
     rows.extend(_logical_rows(graph, SH, shape_uri, meta, **walk))
 
     for node_shape in sorted(graph.objects(shape_uri, SH.node), key=str):
