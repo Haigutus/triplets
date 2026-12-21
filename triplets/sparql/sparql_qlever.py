@@ -31,7 +31,7 @@ loaded engines cached in-process. The index directory is
 ``$TRIPLETS_QLEVER_DIR`` (point it at /dev/shm for RAM-backed indexes) or the
 temp dir; loaded index files are memory-mapped, so hot pages live in the OS
 page cache either way. The GIL is released during index building, queries and
-decoding: Python threads parallelize, no fork needed.
+decoding: Python threads parallelize.
 
 Benchmarked 3.5–216x faster than the alternatives on CGMES data; index load
 from disk ~4 ms.

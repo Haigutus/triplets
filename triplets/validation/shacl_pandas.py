@@ -22,10 +22,9 @@ so direction is handled once in ``_Context.path_rows``.
 sh:sparql constraints are delegated to triplets.sparql (auto engine — qlever
 when built, else oxigraph, else rdflib): the engine loads the data once
 (content-hash cached), each constraint runs as one SELECT with the focus
-nodes bound via VALUES, and ``max_workers`` runs the constraint queries in
-parallel: forked processes on rdflib (copy-on-write shares the dataset;
-threads don't help GIL-bound rdflib), threads on the embedded engines (they
-release the GIL while evaluating over one read-shared store). SPARQL targets
+nodes bound via VALUES, and ``max_workers`` runs the constraint queries on
+threads on the embedded engines (they release the GIL while evaluating over
+one read-shared store); GIL-bound rdflib runs them one by one. SPARQL targets
 run the same way, each distinct target query once per validation
 (``sparql_targets`` — the polars and duckdb engines call it too).
 
@@ -39,10 +38,8 @@ Known limits:
 import re
 import logging
 import threading
-import multiprocessing
 
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-from concurrent.futures.process import BrokenProcessPool
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import numpy
@@ -727,54 +724,30 @@ def sparql_targets(data, rules, rdf_map=None, undefined_namespace=CIM_NS):
     return _sparql_targets(_Context(data, rdf_map, undefined_namespace), rules)
 
 
-# fork inherits this by copy-on-write — the dataset is never pickled per task
-_FORK_DATASET = None
-
-
-def _sparql_worker(query_text):
-    from .. import sparql
-    return sparql.query(_FORK_DATASET, query_text, return_type="pandas", terms=True)
-
-
 def _sparql_parallel(context, rules, max_workers):
-    """Run the sh:sparql constraint queries in parallel, one task per query.
+    """Run the sh:sparql constraint queries on *max_workers* threads, one task per query.
 
-    rdflib query evaluation is GIL-bound pure Python, so it runs in forked
-    processes: fork gives copy-on-write sharing of the loaded dataset (Linux).
     The embedded engines release the GIL while evaluating (oxigraph: in
     ``Store.query`` and ``QuerySolutions.serialize``; qlever: ``nogil``) and
-    read-share one loaded store, so they run on threads — qlever's C++ state
-    must not be forked anyway. The first query runs alone: it settles
+    read-share one loaded store. The first query runs alone: it settles
     ``context.data_hashed`` and a cold store cache before the pool starts
     (accepted or rejected), so the threads never hash the data or load the
-    store concurrently. Queries a strict engine rejects fall back to rdflib,
-    which holds the GIL — those fallbacks do not run in parallel.
+    store concurrently. rdflib is GIL-bound pure Python: as the auto engine it
+    runs the queries one by one, and the queries a strict engine rejects gain
+    nothing from the threads.
     """
     from .. import sparql
+    if sparql.get_engine("auto")[0] == "rdflib":
+        logger.warning("max_workers has no effect on sh:sparql with rdflib — its queries run one by one; "
+                       "the oxigraph (triplets[oxigraph]) and qlever SPARQL engines run them on threads")
+        return [_sparql(context, rule) for rule in rules]
     tasks = [rule for rule in rules if len(context.focus(rule))]
     if not tasks:
         return []
-    if sparql.get_engine("auto")[0] != "rdflib":
-        frames = [_sparql(context, tasks[0])]
-        with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            frames += pool.map(lambda rule: _sparql(context, rule), tasks[1:])
-        return frames
-
-    global _FORK_DATASET
-    _FORK_DATASET = context.dataset()
-    try:
-        with ProcessPoolExecutor(max_workers=max_workers,
-                                 mp_context=multiprocessing.get_context("fork")) as pool:
-            results = list(pool.map(_sparql_worker, [_sparql_query_text(rule, context.focus(rule))
-                                                     for rule in tasks]))
-    except (BrokenProcessPool, OSError) as error:
-        # fork from a thread-heavy process (polars/duckdb pools, pytest) can kill
-        # workers — degrade to sequential instead of failing the validation
-        logger.warning("sh:sparql process pool failed (%s) — running sequentially", error)
-        return [_sparql(context, rule) for rule in rules]
-    finally:
-        _FORK_DATASET = None
-    return [_sparql_violations(rule, result) for rule, result in zip(tasks, results)]
+    frames = [_sparql(context, tasks[0])]
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        frames += pool.map(lambda rule: _sparql(context, rule), tasks[1:])
+    return frames
 
 
 # ── logical operators (params: nested IR row-dict lists) ────────────────────
@@ -958,9 +931,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         Restrict to a subset (e.g. ``("sh:datatype",)`` for the lexical
         supplement run next to pyshacl). None = everything implemented.
     max_workers : int, optional
-        Run the sh:sparql constraint queries on that many workers: forked
-        processes on the rdflib engine, threads on oxigraph / qlever.
-        None = sequential.
+        Run the sh:sparql constraint queries on that many threads (oxigraph /
+        qlever; rdflib runs them one by one and logs a warning). None = sequential.
     ancestors : dict, optional
         ``schema_scope.class_ancestors`` map: class targets and sh:class also
         match subclass instances. None = exact rdf:type only.
