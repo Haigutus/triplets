@@ -710,6 +710,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   validators, `sparql.query` and the `data=` of `report.enrich` / `report.to_sarif`, which failed
   on every engine with a `DataFrame`-only call
   ([#292](https://github.com/Haigutus/triplets/issues/292)).
+- **A polars `LazyFrame` works in every `tools`, `export` and `cgmes_tools` function**; most failed
+  with a `DataFrame`-only call. The filters, setters, updates, diffs and `tableview(s)_to_triplets`
+  return a `LazyFrame` for one, in the row order of its DataFrame, and take a second frame of either
+  kind; the others collect it first. `get_dangling_references`, `get_model_relations` and
+  `get_EIC_to_mRID_map` now return a DataFrame for a `LazyFrame`, which they returned before
+  ([#300](https://github.com/Haigutus/triplets/issues/300)).
 - **The `validation.report` functions read a polars or arrow violations frame** as pandas, so the
   `report` namespace on a polars DataFrame works; every function failed on a pandas-only call. Run
   metadata (`attrs`) is pandas only: a frame from polars or arrow has none, and `enrich` reads its
