@@ -5,7 +5,10 @@
 #include <stdexcept>
 
 #include <iostream>
+#include <random>
 
+#include "absl/container/flat_hash_map.h"
+#include "absl/strings/str_cat.h"
 #include "arrow/array/builder_binary.h"
 
 #include "_qlever_arrow_parser.h"
@@ -18,6 +21,7 @@
 #include "libqlever/Qlever.h"
 #include "parser/ParsedQuery.h"
 #include "parser/sparqlParser/DatasetClause.h"
+#include "rdfTypes/RdfEscaping.h"
 #include "util/CancellationHandle.h"
 #include "util/Log.h"
 #include "util/memorySize/MemorySize.h"
@@ -179,6 +183,28 @@ ArrowColumns QleverWrapper::select_arrow(
   return out;
 }
 
+namespace {
+// A quoted template literal in N-Triples form. qlever keeps it as the query
+// wrote it (`'x'`, `"""x"""`, `'x'@en`, `'1'^^<iri>`). An unquoted number or
+// boolean stays in Turtle shorthand, as qlever prints it.
+std::string nTriplesLiteral(std::string_view written) {
+  if (!written.starts_with('"') && !written.starts_with('\'')) {
+    return std::string{written};
+  }
+  // the suffix after the closing quote: ^^<iri> (an IRI has no '^') or @lang
+  // (a language tag has no '@')
+  size_t end = written.size();
+  if (written.ends_with('>')) {
+    end = written.rfind("^^");
+  } else if (written.back() != written.front()) {
+    end = written.rfind('@');
+  }
+  return RdfEscaping::validRDFLiteralFromNormalized(
+      absl::StrCat(RdfEscaping::normalizeRDFLiteral(written.substr(0, end)),
+                   written.substr(end)));
+}
+}  // namespace
+
 ArrowColumns QleverWrapper::construct_arrow(
     const std::string& sparql,
     const std::vector<std::string>& scope_graphs) const {
@@ -190,7 +216,20 @@ ArrowColumns QleverWrapper::construct_arrow(
         "construct_arrow expects a CONSTRUCT/DESCRIBE query");
   }
   auto limit = exportLimit(parsedQuery, qet);
-  const auto& constructTriples = parsedQuery.constructClause().triples_;
+  // Template literals in object position become placeholder IRIs with a
+  // random part per call, so no stored IRI matches one; the output swaps each
+  // back for its N-Triples form.
+  auto constructTriples = parsedQuery.constructClause().triples_;
+  absl::flat_hash_map<std::string, std::string> literals;
+  const auto slot = absl::StrCat("<urn:triplets:construct-literal:",
+                                 std::random_device{}(), std::random_device{}(), ":");
+  for (auto& triple : constructTriples) {
+    if (const auto* literal = std::get_if<Literal>(&triple[2])) {
+      auto placeholder = absl::StrCat(slot, literals.size(), ">");
+      literals.emplace(placeholder, nTriplesLiteral(literal->literal()));
+      triple[2] = GraphTerm::Iri::fromIriref(placeholder);
+    }
+  }
 
   std::vector<arrow::StringBuilder> builders(3);
   uint64_t resultSize = 0;
@@ -211,7 +250,18 @@ ArrowColumns QleverWrapper::construct_arrow(
   for (auto& triple : triples) {
     checkStatus(builders[0].Append(triple.subject_));
     checkStatus(builders[1].Append(triple.predicate_));
-    checkStatus(builders[2].Append(triple.object_));
+    // a bound literal arrives unescaped ("a"b"); N-Triples escapes it, as
+    // qlever's own N-Triples export does
+    std::string_view object = triple.object_;
+    if (object.starts_with('"')) {
+      checkStatus(builders[2].Append(
+          RdfEscaping::validRDFLiteralFromNormalized(object)));
+    } else if (auto found = literals.empty() ? literals.end() : literals.find(object);
+               found != literals.end()) {
+      checkStatus(builders[2].Append(found->second));
+    } else {
+      checkStatus(builders[2].Append(object));
+    }
   }
   ArrowColumns out;
   out.names = {"subject", "predicate", "object"};
