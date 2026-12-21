@@ -24,13 +24,23 @@ def flavor(data) -> str:
 
 
 def collected(data):
-    """*data* with a polars LazyFrame collected; any other input unchanged. The validation,
-    SPARQL and report entry points read the whole table, more than once."""
+    """*data* with a polars LazyFrame collected; any other input unchanged. For the entry
+    points that read the whole table, more than once."""
     if flavor(data) == "polars":
         import polars
         if isinstance(data, polars.LazyFrame):
             return data.collect()
     return data
+
+
+def as_lazy_as(frame, data):
+    """A polars *frame* as a LazyFrame when *data* is one, else collected; any other value
+    unchanged. polars joins only two frames of the same kind."""
+    if flavor(frame) == flavor(data) == "polars":
+        import polars
+        if isinstance(data, polars.LazyFrame) and isinstance(frame, (polars.DataFrame, polars.LazyFrame)):
+            return frame.lazy()
+    return collected(frame)
 
 
 def _duckdb_ref(data, table=None, schema=None, table_name=None):
@@ -95,7 +105,7 @@ def to_arrow(data, *, columns=None, table=None, schema=None, table_name=None):
         return data.select(columns) if columns is not None else data
     if kind == "polars":
         frame = data.select(list(columns)) if columns is not None else data
-        return frame.to_arrow()
+        return collected(frame).to_arrow()
     # pandas (and anything else treated as pandas)
     import pyarrow
     frame = data[list(columns)] if columns is not None else data
@@ -111,7 +121,7 @@ def to_polars(data, *, table=None, schema=None, table_name=None):
 
     kind = flavor(data)
     if kind == "polars":
-        return data
+        return collected(data)
     if kind == "pyarrow":
         return polars.from_arrow(data)
     if kind == "duckdb":

@@ -1,7 +1,9 @@
 """Polars-native implementation of triplet data manipulation tools.
 
 Uses polars lazy evaluation, hash joins, and native operations for performance.
-All functions accept and return polars DataFrames.
+Functions built from expressions and joins only take and return a LazyFrame too
+(``tools._LAZY``). Their joins set ``maintain_order``: a lazy join returns its rows
+in any order otherwise, and the tableviews take the first VALUE of a KEY.
 """
 
 import logging
@@ -251,12 +253,12 @@ def filter_triplets_by_type(data, type_name, type_key="Type"):
     """Filter triplet data to only include objects of a specific type (str or list-like of str)."""
     type_names = [type_name] if isinstance(type_name, str) else [str(name) for name in type_name]
     type_ids = data.filter((pl.col("KEY") == type_key) & pl.col("VALUE").is_in(type_names)).select("ID")
-    return data.join(type_ids, on="ID", how="semi")
+    return data.join(type_ids, on="ID", how="semi", maintain_order="left")
 
 
 def filter_triplets_by_triplets(data, filter_triplet):
     """Return all triplets whose ID appears in filter_triplet (matches pandas: merge on ID)."""
-    return filter_triplet.select("ID").unique().join(data, on="ID", how="inner")
+    return data.join(filter_triplet.select("ID"), on="ID", how="semi", maintain_order="left")
 
 
 def filter_triplets(data, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None, regex=False):
@@ -385,13 +387,15 @@ def _tableviews_to_triplets(tableviews, multivalue=False):
     """Convert dict of tableview DataFrames to triplet DataFrame."""
     all_triplets = []
     for class_name, df in tableviews.items():
-        if "Type" not in df.columns:
+        if "Type" not in df.collect_schema():
             df = df.with_columns(pl.lit(class_name).alias("Type"))
         triplet = tableview_to_triplets(df, multivalue=multivalue)
         triplet = triplet.filter(pl.col("VALUE").is_not_null())
         all_triplets.append(triplet)
     if not all_triplets:
         return pl.DataFrame(schema={"ID": pl.Utf8, "KEY": pl.Utf8, "VALUE": pl.Utf8, "INSTANCE_ID": pl.Utf8})
+    if any(isinstance(triplet, pl.LazyFrame) for triplet in all_triplets):
+        all_triplets = [triplet.lazy() for triplet in all_triplets]     # polars concatenates one kind
     return pl.concat(all_triplets)
 
 
@@ -403,8 +407,9 @@ def tableview_to_triplets(data, multivalue=False, instance_id=None):
     column, the same way ``update_triplets_from_tableview`` does.
     """
     # polars melt (unpivot)
-    id_col = "ID" if "ID" in data.columns else data.columns[0]
-    value_cols = [c for c in data.columns if c != id_col]
+    columns = data.collect_schema().names()          # .columns warns on a LazyFrame
+    id_col = "ID" if "ID" in columns else columns[0]
+    value_cols = [c for c in columns if c != id_col]
     triplet_df = data.unpivot(
         on=value_cols,
         index=id_col,
@@ -446,7 +451,7 @@ def update_triplets_from_triplets(data, update_data, update=True, add=True):
     joins cleanly with a string KEY in `update_data`.
     """
     merge_cols = ["ID", "KEY"]
-    if "INSTANCE_ID" in update_data.columns:
+    if "INSTANCE_ID" in update_data.collect_schema():
         merge_cols = ["ID", "KEY", "INSTANCE_ID"]
     data = data.with_columns([pl.col(c).cast(pl.Utf8) for c in merge_cols])
     update_data = update_data.with_columns([pl.col(c).cast(pl.Utf8) for c in merge_cols])
@@ -455,11 +460,11 @@ def update_triplets_from_triplets(data, update_data, update=True, add=True):
         # overwrite only VALUE on matched (ID,KEY[,INSTANCE_ID]); keep other columns
         # (e.g. INSTANCE_ID) of the original row, matching the pandas engine.
         new_value = update_data.select(merge_cols + ["VALUE"]).rename({"VALUE": "_new_value"})
-        data = (data.join(new_value, on=merge_cols, how="left")
+        data = (data.join(new_value, on=merge_cols, how="left", maintain_order="left")
                 .with_columns(pl.coalesce(["_new_value", "VALUE"]).alias("VALUE"))
                 .drop("_new_value"))
     if add:
-        new = update_data.join(data.select(merge_cols), on=merge_cols, how="anti")
+        new = update_data.join(data.select(merge_cols), on=merge_cols, how="anti", maintain_order="left")
         data = pl.concat([data, new], how="diagonal_relaxed")
     return data
 
@@ -472,7 +477,7 @@ def update_triplets_from_tableview(data, tableview, update=True, add=True, insta
 
 def remove_triplets_from_triplets(from_triplet, what_triplet, columns=["ID", "KEY", "VALUE"]):
     """Remove rows from one triplet that match another (anti-join)."""
-    return from_triplet.join(what_triplet.select(columns), on=columns, how="anti")
+    return from_triplet.join(what_triplet.select(columns), on=columns, how="anti", maintain_order="left")
 
 
 def diff_triplets(old_data, new_data):

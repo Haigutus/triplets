@@ -20,7 +20,7 @@ import logging
 import pandas
 
 from . import pandas_engine
-from .._engine_detect import flavor, match_flavor, to_pandas
+from .._engine_detect import collected, flavor, match_flavor, to_pandas
 from .._keywords import forwards, pick
 from .._header import PROFILE_KEYS, REFERENCE_KEYS, HEADER_TYPES  # noqa: F401 — header vocabulary, re-exported
 from ..tools import _engine_functions, _deprecated_alias
@@ -84,7 +84,8 @@ def _data_dispatch(name):
     polars implementation exists), native pandas for pandas input, pandas boundary
     for anything else (pyarrow / DuckDB). An explicit ``engine="polars"`` requires
     polars input and a polars implementation; an explicit ``engine="pandas"`` forces
-    the pandas implementation, through the boundary for non-pandas input.
+    the pandas implementation, through the boundary for non-pandas input. Every
+    polars LazyFrame argument is collected first.
     """
     pandas_fn = getattr(pandas_engine, name)
 
@@ -93,6 +94,8 @@ def _data_dispatch(name):
         if engine not in ("auto", "pandas", "polars"):
             raise ValueError(f"cgmes_tools supports engine='pandas'/'polars' (got {engine!r}); "
                              f"duckdb/arrow input runs via the pandas boundary")
+        data, args = collected(data), [collected(arg) for arg in args]
+        kwargs = {key: collected(value) for key, value in kwargs.items()}
         eng = _resolve_engine(engine, data)
         native_polars = polars_engine is not None and hasattr(polars_engine, name)
         if eng == "polars" and engine != "auto":
@@ -135,6 +138,7 @@ def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None
     from ..iri import load_rdf_map
 
     rdf_map = load_rdf_map(rdf_map)
+    data = collected(data)
     hints = _instance_hints(data, _table(data, table, schema, table_name))
     instances = hints if data_scope is None else {instance: hints.get(str(instance), []) for instance in data_scope}
     return {instance: profile_sections(found, rdf_map) for instance, found in instances.items()}
@@ -180,6 +184,7 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, struc
     from ..validation.schema import schema_name
 
     schema_file, rdf_map = schema_name(rdf_map), load_rdf_map(rdf_map)
+    data = collected(data)               # once for every run
     loaded = declared_profiles(data, rdf_map, **pick(kwargs, declared_profiles))
     if rdf_map_scope is not None:
         override = [rdf_map_scope] if isinstance(rdf_map_scope, str) else list(rdf_map_scope)
