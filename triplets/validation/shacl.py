@@ -10,11 +10,11 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from .._engine_detect import collected
-from ..iri import CIM_NS, load_rdf_map, value_types
+from ..iri import CIM_NS, load_rdf_map, value_prefixes, value_types
 from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _per_instance, _present, _report_metadata, _run, _subjects,
                     _table_ref, get_engine)
 from .schema_scope import SCOPE_KEY, _class_ancestors, require_entries, scoped_rdf_map
-from .shacl_ir import CompiledShapes, compile  # noqa: A001 — public API name
+from .shacl_ir import CompiledShapes, compile, without_value_sparql  # noqa: A001 — public API name
 from .shacl_report import VALIDATION_FAILURE, has_violation
 
 __all__ = ["validate", "compile", "CompiledShapes"]
@@ -123,6 +123,9 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     if rdf_map:
         require_entries(scoped[SCOPE_KEY], rdf_map_scope)
     ancestors = _class_ancestors(scoped[SCOPE_KEY]) if rdf_map and inheritance else None
+    types = value_types(scoped[SCOPE_KEY]) if rdf_map else {}
+    if engine_name != "pyshacl":   # pyshacl binds $this to the value node itself
+        compiled = without_value_sparql(compiled, types, value_prefixes(scoped[SCOPE_KEY]) if rdf_map else {})
     table_ref = _table_ref(data, **kwargs)
     # one step before the engines, which filter the instances: every engine reads the same IDs
     with _absolute_ids(data, scoped, **kwargs) as (stepped, tables):
@@ -130,7 +133,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         violations = _run(stepped, compiled, engine_name, engine_mod, scoped, data_scope, lexical,
                           undefined_namespace=undefined_namespace, ancestors=ancestors,
                           abort_on_first=abort_on_first, **kwargs)
-        violations = _focus_kinds(violations, compiled.ir, value_types(scoped[SCOPE_KEY]) if rdf_map else {},
+        violations = _focus_kinds(violations, compiled.ir, types,
                                   lambda ids: _subjects(stepped, ids, data_scope, _table_ref(stepped, **kwargs)))
         violations = _per_instance(violations, compiled.ir, stepped, data_scope, _table_ref(stepped, **kwargs))
     violations = _present(violations, compiled.ir, compiled.language)
