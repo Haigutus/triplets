@@ -120,6 +120,51 @@ def test_construct_parity_with_rdflib(svedala):
     pandas.testing.assert_frame_equal(qlever, rdflib, check_dtype=False)
 
 
+@pytest.mark.parametrize("written", [
+    "'x'", '"x"', '"""x"""', "'''x'''", "'''a\nb'''", r"'it\'s'", r"""'a"b'""", r'"a\tb"', r'"a\\b"',
+    "'x'@en-GB", "'01'^^xsd:integer", "'1'^^<http://www.w3.org/2001/XMLSchema#integer>", "1", "true",
+    "'1234567.89'^^xsd:decimal", "''", "'a@b'@en", "'a>'", "'a^^<b>'^^<http://e/t>", "'''a'b'''@en",
+])
+def test_construct_template_literal(written):
+    """A template literal comes back in its lexical form, as rdflib gives it,
+    however the query writes it."""
+    data = pandas.DataFrame([["a", "Type", "Thing", "i1"]], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    q = ("PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> "
+         f"CONSTRUCT {{ ?s <http://e/p> {written} }} WHERE {{ ?s ?p ?o }}")
+    qlever = triplets.sparql.query(data, q, engine="qlever")["VALUE"].tolist()
+    assert qlever == triplets.sparql.query(data, q, engine="rdflib")["VALUE"].tolist()
+
+
+def test_construct_bound_literal_keeps_backslash_and_quote():
+    """A bound value comes back as stored: its backslash is not read as an escape."""
+    value = 'q"uo\\te\nC:\\dir'
+    data = pandas.DataFrame([["a", "Type", "Thing", "i1"], ["a", "IdentifiedObject.name", value, "i1"]],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    q = PREFIXES + ("CONSTRUCT { ?s <http://e/p> ?n ; <http://e/q> 'x' } "
+                    "WHERE { ?s cim:IdentifiedObject.name ?n }")
+    result = triplets.sparql.query(data, q, engine="qlever")
+    assert dict(zip(result["KEY"], result["VALUE"])) == {"p": value, "q": "x"}
+
+
+@pytest.mark.parametrize("bound", [r"STRLANG('a\\tb\"c', 'en')", r"STRDT('a\\tb\"c', <http://e/t>)"])
+def test_construct_bound_literal_with_suffix(bound):
+    """The language tag or datatype is dropped, the text before it comes back unchanged."""
+    data = pandas.DataFrame([["a", "Type", "Thing", "i1"]], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    q = f"CONSTRUCT {{ ?s <http://e/p> ?n }} WHERE {{ ?s ?p ?o BIND({bound} AS ?n) }}"
+    assert triplets.sparql.query(data, q, engine="qlever")["VALUE"].tolist() == ['a\\tb"c']
+
+
+@pytest.mark.parametrize("slot", ["0", "7"])
+def test_construct_bound_iri_is_not_a_template_literal(slot):
+    """A stored IRI shaped like a template literal's placeholder comes back as stored."""
+    data = pandas.DataFrame([["b", "Type", f"urn:triplets:construct-literal:{slot}", "i1"]],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    q = "CONSTRUCT { ?s <http://e/p> ?n . ?s <http://e/q> 'lit' } WHERE { ?s ?k ?n }"
+    result = triplets.sparql.query(data, q, engine="qlever")
+    expected = triplets.sparql.query(data, q, engine="rdflib")
+    assert sorted(zip(result["KEY"], result["VALUE"])) == sorted(zip(expected["KEY"], expected["VALUE"]))
+
+
 def test_scope_parity(svedala):
     instances = svedala[(svedala["KEY"] == "Type") & (svedala["VALUE"] == "ACLineSegment")]["INSTANCE_ID"]
     eq_instance = str(instances.astype(str).iloc[0])
