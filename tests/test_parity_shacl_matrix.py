@@ -181,6 +181,22 @@ COUNT_CLASSES = """sh:sparql [ sh:prefixes cim: ;
     sh:message "The class {?class} appears {?value} times in the data graph ({$this}, {?unbound})." ;
     sh:select "SELECT $this ?class (COUNT(?instance) AS ?value) WHERE { ?instance rdf:type ?class . } GROUP BY $this ?class" ] ] ."""
 HAS_CONTAINER = "SELECT DISTINCT ?this WHERE { ?this rdf:type cim:Breaker ; cim:Equipment.EquipmentContainer ?c . }"
+# sh:sparql on the focus nodes: a focus node bound as a urn:uuid: IRI is a finding (URN); one that
+# is not, a finding (NOT_URN) — a value node bound as an object IRI shows in either
+URN = "sh:sparql [ sh:select 'SELECT $this WHERE { FILTER (STRSTARTS(STR($this), \"urn:uuid:\")) }' ]"
+NOT_URN = "sh:sparql [ sh:select 'SELECT $this WHERE { FILTER (!STRSTARTS(STR($this), \"urn:uuid:\")) }' ]"
+
+
+# an Association whose values are IRIs in a namespace of their own
+EX_BAY1 = "sh:sparql [ sh:select 'SELECT $this WHERE { FILTER (STR($this) = \"http://ex.org/bay1\") }' ]"
+EX_PREFIXED = {"EQ": {**SCHEMA["EQ"], CONT: {"type": "Association", "attrib": {"value_prefix": "http://ex.org/"}}}}
+
+
+def sparql_below(path, constraint=f"sh:node [ {URN} ]"):
+    """A sh:sparql judging the value nodes of *path*, below *constraint* of a property shape."""
+    return prop(f"sh:path {path} ; {constraint}")
+
+
 SHARED = """cim:P a sh:PropertyShape ; sh:path cim:IdentifiedObject.name ; {constraint} .
     cim:B a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:P .
     cim:S a sh:NodeShape ; sh:targetClass cim:{target} ; sh:property cim:P ."""
@@ -555,6 +571,29 @@ CASES = {
     "sparql_value_class_is_focus_id": (f"{B} sh:sparql [ sh:prefixes cim: ; sh:select "
                                        "'SELECT $this ?value WHERE { $this a ?value }' ] .",
                                        breaker("Breaker") + breaker("b2")),
+    # a sh:sparql on object focus nodes: an Association's values (also in a namespace of their
+    # own), an inverse path's subjects, a sh:targetObjectsOf Association KEY; a KEY the schema
+    # does not type holds objects, with a schema or without (here UUIDs, which the export
+    # writes as nodes)
+    "sparql_below_association": (sparql_below("cim:Equipment.EquipmentContainer"), TRIO),
+    "sparql_below_association_value_prefix": (sparql_below("cim:Equipment.EquipmentContainer", f"sh:node [ {EX_BAY1} ]"),
+                                              TRIO, {"rdf_map": EX_PREFIXED}),
+    "sparql_target_objects_of_undeclared_key": (f"cim:B a sh:NodeShape ; sh:targetObjectsOf cim:{UNTYPED} ; {URN} .",
+                                                breaker(A1, (UNTYPED, VL)) + obj(VL, "VoltageLevel")),
+    "sparql_target_objects_of_undeclared_key_no_schema": (
+        f"cim:B a sh:NodeShape ; sh:targetObjectsOf cim:{UNTYPED} ; {URN} .",
+        breaker(A1, (UNTYPED, VL)) + obj(VL, "VoltageLevel"), NO_SCHEMA),
+    "sparql_below_association_not": (sparql_below("cim:Equipment.EquipmentContainer", f"sh:not [ {NOT_URN} ]"), TRIO),
+    "sparql_below_inverse": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:property [ "
+                             f"sh:path [ sh:inversePath cim:Equipment.EquipmentContainer ] ; sh:node [ {URN} ] ] .", TRIO),
+    "sparql_target_objects_of_association": (
+        f"cim:B a sh:NodeShape ; sh:targetObjectsOf cim:Equipment.EquipmentContainer ; {URN} .", TRIO),
+    # a sh:targetObjectsOf class or enumeration value is the IRI it stands for
+    "sparql_target_objects_of_type": (f"cim:B a sh:NodeShape ; sh:targetObjectsOf rdf:type ; {NOT_URN} .", TRIO),
+    "sparql_target_objects_of_enum": (f"cim:B a sh:NodeShape ; sh:targetObjectsOf cim:Switch.kind ; {NOT_URN} .",
+                                      TRIO + [("b1", "Switch.kind", "SwitchKind.breaker", "eq")]),
+    "sparql_target_objects_of_no_schema": (
+        f"cim:B a sh:NodeShape ; sh:targetObjectsOf cim:Equipment.EquipmentContainer ; {URN} .", TWO_CONTAINERS, NO_SCHEMA),
     # ── value components, node level: the value node is the focus node ───
     # subject focus (an ID)
     "node_level_in": (f"{B} sh:in ( <urn:uuid:b1> ) .", TRIO),
@@ -882,6 +921,22 @@ SKIPPED = {
                               "sh:nodeKind sh:BlankNodeOrIRI not evaluated"),
     "nodeKind_iri_or_literal": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:IRIOrLiteral"), TRIO,
                                 "sh:nodeKind sh:IRIOrLiteral not evaluated"),
+    # a sh:sparql on value nodes that are no objects: literals, enumeration values, classes, a
+    # literal sh:targetNode (pyshacl binds $this to the value itself)
+    "sparql_below_literal": (sparql_below("cim:IdentifiedObject.name"), TRIO, "sh:sparql on value nodes"),
+    "sparql_below_literal_not": (sparql_below("cim:IdentifiedObject.name", f"sh:not [ {NOT_URN} ]"), TRIO,
+                                 "sh:sparql on value nodes"),
+    "sparql_below_literal_property": (sparql_below("cim:IdentifiedObject.name", f"sh:node [ sh:property [ sh:path rdf:type ; "
+                                                   f"{URN} ] ]"), TRIO, "sh:sparql on value nodes"),
+    "sparql_below_enum": (sparql_below("cim:Switch.kind"), TRIO + [("b1", "Switch.kind", "SwitchKind.breaker", "eq")],
+                          "sh:sparql on value nodes"),
+    "sparql_below_type": (sparql_below("rdf:type"), TRIO, "sh:sparql on value nodes"),
+    "sparql_below_via_type": (sparql_below("( cim:Equipment.EquipmentContainer rdf:type )"), TRIO,
+                              "sh:sparql on value nodes"),
+    "sparql_target_node_literal": (f'cim:B a sh:NodeShape ; sh:targetNode "B1" ; {URN} .', TRIO,
+                                   "sh:sparql on value nodes"),
+    "sparql_target_objects_of_literal": (f"cim:B a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; {URN} .",
+                                         TRIO, "sh:sparql on value nodes"),
 }
 
 
