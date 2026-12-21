@@ -5,6 +5,7 @@ hand-builds a tiny triplet dataset with one controlled defect and asserts the
 exact violating (ID, VALUE) set. pyshacl agreement is covered by
 tests/test_parity_shacl_matrix.py; this file pins the shared engine semantics.
 """
+import logging
 import re
 
 import pytest
@@ -14,6 +15,7 @@ pytest.importorskip("rdflib")
 import pandas
 import triplets
 
+from triplets._registry import REGISTRIES
 from triplets.validation import value_space
 from triplets.validation.shacl_report import has_violation
 from _parity import is_plain
@@ -611,8 +613,8 @@ def test_sparql_skips_a_null_id(engine):
 
 
 def test_sparql_max_workers_matches_sequential(engine):
-    """max_workers runs every sh:sparql rule after the first on the pool (threads
-    for qlever/oxigraph, forked processes for rdflib) with the sequential result."""
+    """max_workers runs every sh:sparql rule after the first on the thread pool
+    (one by one on rdflib) with the sequential result."""
     shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
         sh:property [ sh:path cim:Switch.state ;
             sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "bad") }' ] ;
@@ -626,6 +628,23 @@ def test_sparql_max_workers_matches_sequential(engine):
     assert (violating(parallel, "sh:sparql") == violating(sequential, "sh:sparql")
             == {("b1", "bad"), ("b2", "broken"), ("b3", "stuck")})
     assert "triplets:invalidSparql" not in set(parallel["VIOLATION_TYPE"])
+
+
+def test_sparql_max_workers_on_rdflib_runs_one_by_one(engine, monkeypatch, caplog):
+    """rdflib gives the sequential result with max_workers, says that it has no effect, and
+    reports a defective query as a row (#304)."""
+    monkeypatch.setattr(REGISTRIES["sparql"], "override", "rdflib")
+    shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
+        sh:property [ sh:path cim:Switch.state ;
+            sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "bad") }' ] ;
+            sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this undeclared:key ?value }' ] ;
+        ] ."""
+    rows = breaker("b1", ("Switch.state", "bad")) + breaker("b2", ("Switch.state", "open"))
+    with caplog.at_level(logging.WARNING, logger="triplets.validation.shacl_pandas"):
+        v = run(rows, shape, engine, max_workers=2)
+    assert violating(v, "sh:sparql") == {("b1", "bad")}
+    assert (v["VIOLATION_TYPE"] == "triplets:invalidSparql").sum() == 1
+    assert sum("max_workers has no effect" in record.message for record in caplog.records) == 1
 
 
 ABORT_SHAPES = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
@@ -978,7 +997,6 @@ def test_pyshacl_runs_a_query_with_its_own_prefixes():
 def test_unsupported_property_paths_still_skip_with_warning(caplog):
     """Longer sequences / zeroOrMorePath stay out of the IR — skipped with the
     coverage warning (pyshacl covers them)."""
-    import logging
     shape = """@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
         cim:DeepShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
         sh:property [ sh:path ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel rdf:type ) ;

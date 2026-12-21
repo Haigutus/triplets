@@ -509,3 +509,27 @@ def test_shacl_sparql_threads_match_sequential(svedala, monkeypatch, sparql_engi
     assert parallel.sort_values(key).reset_index(drop=True).equals(sequential.sort_values(key).reset_index(drop=True))
     assert (sequential["VIOLATION_TYPE"] == "sh:sparql").sum() > 0
     assert (sequential["VIOLATION_TYPE"] == "triplets:invalidSparql").sum() == 1
+
+
+COLD_PARSER = """
+import sys
+from concurrent.futures import ThreadPoolExecutor
+import pandas, triplets
+sys.setswitchinterval(1e-6)          # switch threads often: the race shows in nearly every run
+data = pandas.DataFrame([["b1", "Type", "Breaker", "i1"]], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+queries = ["SELECT ?s (STR(?o) AS ?v) WHERE { ?s ?p ?o . FILTER (STR(?o) != 'n%d') } GROUP BY ?s ?o" % n for n in range(8)]
+def rows(query):
+    return len(triplets.sparql.query(data, query, engine="rdflib"))
+with ThreadPoolExecutor(8) as pool:
+    print(list(pool.map(rows, queries)), rows(queries[0]))
+"""
+
+
+def test_rdflib_parses_on_threads_in_a_fresh_process():
+    """rdflib's first queries may come from several threads (max_workers: the queries a strict
+    engine rejects). A fresh process, because a parser already used does not show the race."""
+    import subprocess
+    import sys
+    pytest.importorskip("rdflib")
+    run = subprocess.run([sys.executable, "-W", "ignore", "-c", COLD_PARSER], capture_output=True, text=True, timeout=120)
+    assert run.stdout.strip() == f"{[1] * 8} 1", run.stderr[-2000:]
