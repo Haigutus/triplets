@@ -355,9 +355,9 @@ def _found_values(pairs, data, cap=5):
 
 
 def _stated(data, key):
-    """The ID, VALUE, INSTANCE_ID rows at *key*, as text; an rdf:Description node (Type
+    """The ID, VALUE, INSTANCE_ID rows that state a value at *key*, as text; an rdf:Description node (Type
     "Description") names no class: its Type row comes after every other."""
-    rows = data.loc[data["KEY"] == key, ["ID", "VALUE", "INSTANCE_ID"]].astype({"ID": str, "INSTANCE_ID": str})
+    rows = data.loc[(data["KEY"] == key) & data["VALUE"].notna(), ["ID", "VALUE", "INSTANCE_ID"]].astype({"ID": str, "INSTANCE_ID": str})
     described = (rows["VALUE"].astype(str) == "Description") & (key == TYPE_KEY)
     return rows[~described], rows[described]
 
