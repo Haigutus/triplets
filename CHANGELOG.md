@@ -681,6 +681,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **qlever: a KEY's schema `language` reaches the index**, so `LANG(?value)` and `"text"@en` match
   as on the other engines. The NC DatasetMetadata language-tag shapes reported every tagged
   `description` and `versionNotes`.
+- **qlever: a query with an `rdf_map` builds its index as fast as one without.** Every typed value
+  recompiled qlever's tokenizer (RealGrid, 1.1 M triples: 37 s → 0.7 s). `sh:sparql` rules, which
+  run with the schema, gain the same.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
