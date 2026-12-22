@@ -144,6 +144,8 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
   only, after `multivalue` (0.2 had `string_to_number, multivalue` by position).
 - `export_to_excel` and `export_to_csv` write every VALUE as its text by default; pass
   `string_to_number=True` for number cells.
+- `export_to_cimxml` writes the files in the order of the instances in the data; on pandas 0.2 sorted
+  them by `INSTANCE_ID`.
 - With `multivalue=True`, the default of the CSV and Excel exports, the columns of a pandas tableview
   are in the order of the data, `Type` first; 0.2 sorted them by name.
 - `export_to_nquads` writes a name the schema does not list, and every name when no `rdf_map` is
@@ -194,4 +196,5 @@ alerts do not match the new results: make the baseline again.
 | `parser.clean_ID` | `parser.local_id` (also `iri.local_id`) |
 | `export.nquads_utils.build_key_metadata` | `iri.namespaces`, `iri.value_types`, `iri.datatypes` |
 | `validation.VIOLATION_COLUMNS`, `ENRICHMENT_COLUMNS`, `LOCATION_COLUMNS` | `validation.report`, same names |
+| `export_schema.Schemas`, `sanitize_name`, `load_schema_files` | removed; `export_schema.schemas` has the bundled files |
 | namespace constants in `export` / `parser` modules (`RDF_NS`, `XSD_NS`, `CIM_NS`, `RDF_TYPE`, `TRIPLETS_NS`, `UUID_RE`) | `triplets.iri` |
