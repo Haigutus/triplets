@@ -119,7 +119,7 @@ def base_name(label: str) -> str:
     return label.replace("\\", "/").rpartition("/")[2]
 
 
-def read_rdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS):
+def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS):
     """One RDF/XML file, read with lxml → its ``(ID, KEY, VALUE)`` rows, made one at a time: the
     ``Distribution`` object (the names of the file) and the ``NamespaceMap`` object (the prefixes and
     the ``xml:base`` the root declares), each with a new ID, then :func:`iter_rdf_rows`."""

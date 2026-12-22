@@ -21,7 +21,7 @@ import uuid
 import logging
 
 from .iri import local_id
-from .parser.utils import read_rdf_xml
+from .parser.utils import read_cimrdf_xml
 
 # pandas.set_option("display.height", 1000)
 pandas.set_option("display.max_rows", 18)
@@ -75,7 +75,7 @@ def load_RDF_to_list(path_or_fileobject):
     >>> triples = load_RDF_to_list("file.xml")
     """
     instance_id = str(uuid.uuid4())
-    return [(*row, instance_id) for row in read_rdf_xml(path_or_fileobject)]
+    return [(*row, instance_id) for row in read_cimrdf_xml(path_or_fileobject)]
 
 
 def load_RDF_to_dataframe(path_or_fileobject, debug=False, data_type="string"):

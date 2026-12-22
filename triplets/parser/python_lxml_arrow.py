@@ -5,7 +5,7 @@ import logging
 
 import pyarrow as pa
 
-from .utils import read_rdf_xml
+from .utils import read_cimrdf_xml
 from ..iri import TRIPLETS_NS
 
 logger = logging.getLogger(__name__)
@@ -15,7 +15,7 @@ def load_rdf_to_dataframe(path_or_fileobject, debug: bool = False,
                           local_resources: bool = True, default_base: str = TRIPLETS_NS) -> pa.RecordBatch:
     """Parse one RDF/XML file (path or file object) to a pyarrow RecordBatch."""
     ids, keys, values = builders = [pa.lib.StringBuilder() for _ in range(3)]   # no Python list of all rows
-    for object_id, key, value in read_rdf_xml(path_or_fileobject, local_resources, default_base):
+    for object_id, key, value in read_cimrdf_xml(path_or_fileobject, local_resources, default_base):
         ids.append(object_id)
         keys.append(key)
         values.append(value)
