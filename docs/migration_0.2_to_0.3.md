@@ -115,8 +115,9 @@ keyword left in a call (`scope=`, `closed=`, `profiles=`, `context=`) fails loud
 of running with defaults. An engine option is accepted only by an engine whose `validate`
 names it (`max_workers` on pandas / polars / duckdb, `inference` on pyshacl).
 
-pyshacl has no `store` option: leave out `store="oxigraph"`. The findings are the same, and the
-rdflib store it now always uses was the faster one.
+pyshacl and `load_dataset` have no `store` option: leave out `store="oxigraph"`. The findings are the
+same, and the rdflib store is as fast on a first run and faster on repeated ones. The `oxigraph` extra no
+longer installs `oxrdflib`: install it yourself if your own code uses it.
 
 ## SPARQL
 
