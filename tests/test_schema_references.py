@@ -113,7 +113,7 @@ def test_ignored_references_reach_validate_by_header():
 
 def test_scope_is_one_id_or_several(engine, caplog):
     """A data_scope and target_data_scope of one ID read like a list of it; an ID the data does
-    not hold and rows without an INSTANCE_ID are logged, once for both validations."""
+    not hold is logged, once for both validations."""
     data = frame(breaker("b1", "sub1") + breaker("b2", "sub1", "eq2") + CONTAINERS)
     for one, listed in (("eq", ["eq"]), ("eq2", ["eq2", "eq2"])):
         a, b = (validation.schema.validate(data, SCHEMA, scope, ["EQ"], target_data_scope=target, engine=engine)
@@ -126,10 +126,76 @@ def test_scope_is_one_id_or_several(engine, caplog):
     caplog.clear()
     validation.schema.validate_associations(data, SCHEMA, ["eq"], ["EQ"], target_data_scope="gost", engine=engine)
     assert [record.getMessage() for record in caplog.records] == ["not validated: no INSTANCE_ID gost in the data"]
-    caplog.clear()
-    data.loc[data["INSTANCE_ID"] == "eq2", "INSTANCE_ID"] = None
-    assert set(validation.schema.validate(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine)["INSTANCE_ID"]) == {"eq"}
-    assert [record.getMessage() for record in caplog.records] == ["not validated: rows without an INSTANCE_ID"]
+
+
+def as_flavor(data, kind):
+    """The pandas triplets as *kind*: polars, arrow, a DuckDB connection, or pandas text columns."""
+    if kind == "object":
+        return data.astype(object).where(data.notna(), None)
+    if kind == "str":
+        return data.astype("str")
+    if kind == "polars":
+        return pytest.importorskip("polars").from_pandas(data)
+    table = pytest.importorskip("pyarrow").Table.from_pandas(data, preserve_index=False)
+    if kind == "arrow":
+        return table
+    connection = pytest.importorskip("duckdb").connect()
+    connection.register("rows", table)
+    connection.execute("CREATE TABLE triplets AS SELECT * FROM rows")
+    return connection
+
+
+@pytest.mark.parametrize("kind", ["object", "str", "polars", "arrow", "duckdb"])
+@pytest.mark.parametrize("scope", [None, ["eq2", None]])
+def test_rows_without_an_instance_are_one_instance(engine, kind, scope, caplog):
+    """The rows with a null INSTANCE_ID are validated as one instance (#324), next to the others:
+    b1 has two containers there and one in eq2, and refers to an object eq2 does not hold."""
+    schema = {"EQ": {**SCHEMA["EQ"], "Breaker": {**SCHEMA["EQ"]["Breaker"], "parameters": [
+        "Equipment.EquipmentContainer", "IdentifiedObject.name"]},
+        "IdentifiedObject.name": {"type": "Attribute", "xsd:type": "xsd:string", "xsd:minOccours": "1", "xsd:maxOccours": "1"}}}
+    data = frame(breaker("b1", "bay1", "eq2") + breaker("b1", "ghost", None) + breaker("b2", "bay1", None)
+                 + [("b1", "Equipment.EquipmentContainer", "bay1", None), ("b2", "IdentifiedObject.name", "n", None),
+                    ("bay1", "Type", "Bay", "eq2")])
+    v = validation.schema.validate(as_flavor(data, kind), schema, scope, ["EQ"], engine=engine)
+    found = {(row.ID, row.KEY, row.VIOLATION_TYPE, None if pandas.isna(row.INSTANCE_ID) else row.INSTANCE_ID)
+             for row in v.itertuples()}
+    assert found == {("b1", "IdentifiedObject.name", "xsd:minOccurs", "eq2"), ("b1", "IdentifiedObject.name", "xsd:minOccurs", None),
+                     ("b1", "Equipment.EquipmentContainer", "xsd:maxOccurs", None),
+                     ("b1", "Equipment.EquipmentContainer", "triplets:missing", None)}
+    assert len(v) == len(found) and not caplog.records
+    only_eq2 = validation.schema.validate(as_flavor(data, kind), schema, "eq2", ["EQ"], target_data_scope=[], engine=engine)
+    assert set(only_eq2["INSTANCE_ID"]) == {"eq2"} and len(only_eq2) == 1
+
+
+@pytest.mark.parametrize("kind", ["object", "str", "polars", "arrow", "duckdb"])
+def test_table_without_an_instance_column_is_one_instance(engine, kind):
+    """No INSTANCE_ID column reads as a null one, in the schema and SHACL validations and by header."""
+    from triplets.cgmes_tools import declared_profiles, validate_by_header
+    data = frame(breaker("b1", "ghost") + [("h", "Type", "FullModel", "eq"), ("h", "Model.messageType", "EQ", "eq")])
+    data = as_flavor(data.drop(columns="INSTANCE_ID"), kind)
+    assert declared_profiles(data, SCHEMA) == {None: ["EQ"]}
+    for v in (validation.schema.validate(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine),
+              validation.schema.validate_associations(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine),
+              validate_by_header(data, SCHEMA, engine=engine), validate_by_header(data, SCHEMA, [None], engine=engine)):
+        assert violating(v, "triplets:missing") == {("b1", "ghost")} and len(v) == 1
+        assert v["INSTANCE_ID"].isna().all()
+    assert validation.schema.validate_structure(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine).empty
+    shapes = pytest.importorskip("rdflib").Graph().parse(format="turtle", data="""
+        @prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
+        cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:maxCount 0 ] .""")
+    for shacl_engine in (engine, "pyshacl"):
+        v = validation.shacl.validate(data, shapes, engine=shacl_engine)
+        assert list(v["ID"]) == ["b1"] and v["INSTANCE_ID"].isna().all()
+
+
+def test_by_header_groups_the_rows_without_an_instance(engine):
+    """validate_by_header reads the header of the rows without an INSTANCE_ID like any other."""
+    from triplets.cgmes_tools import validate_by_header
+    header = [("h", "Type", "FullModel", None), ("h", "Model.messageType", "EQ", None)]
+    data = frame(header + breaker("b1", "bay1", None) + breaker("b2", "ghost", None) + CONTAINERS)
+    v = validate_by_header(data, SCHEMA, engine=engine)
+    assert violating(v, "triplets:missing") == {("b2", "ghost")} and v["INSTANCE_ID"].isna().all()
+    assert v.attrs["validation"]["skipped_shapes"] == ["instance eq: no schema profile matched its header"]
 
 
 def test_a_source_does_not_see_another_source(engine):

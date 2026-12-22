@@ -291,6 +291,32 @@ cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:Id
     assert "the data lacks" not in caplog.text
 
 
+@pytest.mark.parametrize("flavor", ["pandas", "polars", "arrow", "duckdb"])
+def test_file_name_is_the_label_of_a_distribution(flavor):
+    """INSTANCE_LABEL and the run's source read the label of the Distribution, wherever its rows
+    are (#325); the label of any other object is data, and an instance without a Distribution has no file."""
+    data = pandas.DataFrame([("o", "Type", "Island", "i1"), ("o", "label", "my label", "i1"),
+                             ("d", "belongsToContainer", "grid.zip", "i1"), ("d", "label", "TP.xml", "i1"),
+                             ("d", "Type", "Distribution", "i1"),
+                             ("p", "Type", "Island", "i2"), ("p", "label", "other label", "i2")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    if flavor == "polars":
+        data = pytest.importorskip("polars").from_pandas(data)
+    elif flavor == "arrow":
+        data = pytest.importorskip("pyarrow").Table.from_pandas(data, preserve_index=False)
+    elif flavor == "duckdb":
+        connection = pytest.importorskip("duckdb").connect()
+        connection.register("_rows", data)
+        connection.execute("CREATE TABLE triplets AS SELECT * FROM _rows")
+        data = connection
+    shapes = """@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:Island ; sh:property [ sh:path cim:label ; sh:maxLength 1 ] ."""
+    violations = triplets.validation.shacl.validate(data, rdflib.Graph().parse(data=shapes, format="turtle"), engine="pandas")
+    assert violations.attrs["validation"]["source"] == ["grid.zip/TP.xml"]
+    labels = enrich(violations, data=data).set_index("ID")["INSTANCE_LABEL"]
+    assert labels["o"] == "grid.zip/TP.xml" and pandas.isna(labels["p"])
+
+
 def test_enrich_unknown_instance_warning_says_the_list_is_cut(caplog):
     violations = pandas.DataFrame({"ID": [LINE] * 7, "KEY": ["Conductor.length"] * 7, "VALUE": [None] * 7,
                                    "VIOLATION_TYPE": ["sh:minCount"] * 7, "MESSAGE": ["m"] * 7,
