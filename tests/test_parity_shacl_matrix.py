@@ -1377,3 +1377,25 @@ def test_findings_order_is_the_same_on_every_engine():
     assert [row[:3] for row in orders[0]] == [
         (DESC, "sh:minCount", "b1"), (DESC, "sh:minCount", "b3"),
         (NAME, "sh:minCount", "b2"), (NAME, "sh:minCount", "b3"), (NAME, "sh:pattern", "b1")]
+
+
+def test_findings_of_a_duckdb_table_come_in_one_order():
+    """The rows of one finding follow the instances of the table, schema findings too; duckdb changes
+    the order of a scan only for data of this size."""
+    duckdb = pytest.importorskip("duckdb")
+    import rdflib
+    count, instances = 20_000, ["i3", "i1", "i2", "i0"]
+    data = pandas.concat([pandas.DataFrame({"ID": [f"b{n}" for n in range(count)] * 2, "KEY": ["Type"] * count + [NAME] * count,
+                                            "VALUE": ["Breaker"] * count + ["bad"] * count, "INSTANCE_ID": instance})
+                          for instance in instances], ignore_index=True)
+    connection = duckdb.connect()
+    connection.register("source", data)
+    connection.execute("CREATE TABLE triplets AS SELECT * FROM source")
+    shapes = triplets.validation.shacl.compile(rdflib.Graph().parse(
+        data=f'{PREFIX}{B} sh:property [ sh:path cim:IdentifiedObject.name ; sh:pattern "^x" ] .', format="turtle"))
+    schema = {"EQ": {"Breaker": {"type": "Class", "parameters": [NAME]},
+                     NAME: {"type": "Attribute", "xsd:type": "xsd:integer", "multiplicity": "0..1"}}}
+    for validate in (lambda: triplets.validation.shacl.validate(connection, shapes),
+                     lambda: triplets.validation.schema.validate_structure(connection, schema, rdf_map_scope="EQ")):
+        found = validate()
+        assert len(found) == count * 4 and found["INSTANCE_ID"].tolist() == instances * count
