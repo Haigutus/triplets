@@ -8,7 +8,7 @@ any RDF loaded as triplets, CIM or not. Every input has a scope named after it:
 
 | Input | Scope | Values |
 |-------|-------|--------|
-| `data` | `data_scope` | One INSTANCE_ID or several (what is left out is logged) — rows outside the scope are not loaded, so references into unscoped instances count as absent; None = every instance, `[]` = none |
+| `data` | `data_scope` | One INSTANCE_ID or several (what is left out is logged) — rows outside the scope are not loaded, so references into unscoped instances count as absent; None = every instance (the schema validations read the rows without an `INSTANCE_ID` as one), `[]` = none |
 | `rdf_map` | `rdf_map_scope` | the export schema's profiles: section keys (`"EQ"`) and/or the IRIs a profile declares (keyword / versionIRI / profileVersionIRI / conformsTo), mixed, in any sequence; `"*"` = every section; None = the rdf_map's root entries (an unsectioned, hand-made schema — a sectioned bundle has none). An unknown identifier, one several profiles share, and an empty scope raise `ValueError`: no entries at all for `shacl.validate`, no Class entries for the schema validations. `rdf_map_scope` without an `rdf_map` raises too |
 
 | Function | Checks | Runs |
@@ -287,6 +287,9 @@ Known engine gaps (those a run can detect land in its coverage metadata,
   literal. The parsers keep only the ID, so `rdf:ID="_x"` and
   `rdf:about="urn:uuid:x"` both read as `urn:uuid:x`: a pattern that tells the two
   forms apart cannot fail on either. The finding's VALUE is the stored text.
+- In a `sh:pattern`, `$` without the `m` flag matches only at the end of the text (XPath
+  regex) on polars / pandas / duckdb. pyshacl uses Python's `re`, where it also matches before a
+  final newline: `^.*$` on `"B1\n"` is a finding on the three, not on pyshacl.
 - **Only the local name of an `rdf:resource` / `rdf:type` IRI is kept** by the
   CIM XML parser ([#240](https://github.com/Haigutus/triplets/issues/240)). A
   reference into another namespace
@@ -389,6 +392,14 @@ nodes. The engines read those value nodes as that path reads them.
 | `sh:property` | `{"shape": local name, "rows": [nested IR row dicts]}` — a property shape's own property shapes (and its `sh:closed`), run against its value nodes; their findings are reported as they are, with the value node as `ID` |
 | `sh:sparql` | `{"select": SELECT text with `$this`/`$PATH` placeholders, "prefixes": resolved `PREFIX` header, "path": full IRI of the owning `sh:path` or None}` |
 
+Each distinct `sh:pattern`, with its flags, is tried once per compile on the regex engine that runs it:
+polars and duckdb on their own (Rust regex, RE2), and what those do not know on the pandas
+engine, which also runs every pattern in a nested shape: Python's `re`, then RE2 of an arrow string
+column. So `\p{L}`, look-around and backreferences are evaluated on polars, duckdb and pandas. pyshacl has
+Python's `re` only. A pattern the engine cannot run is named in `skipped_shapes` with the regex
+error; the other constraints of its shape are evaluated, and a logical operator or `sh:node`
+target that holds it goes as over any skipped part.
+
 Each value of a parameter is a constraint of its own (SHACL §4.1): two
 `sh:node` shapes, two `sh:or` lists or two `sh:pattern` values compile to two
 rows. One malformed shape does not stop the validation of the others. The
@@ -398,7 +409,7 @@ for (`ConstraintLoadError` / `ShapeLoadError`) or fails its run on: a parameter 
 `sh:in`, `sh:minLength`, `sh:maxLength`, `sh:closed`, `sh:deactivated`,
 `sh:uniqueLang`, `sh:languageIn`, `sh:qualifiedMinCount`,
 `sh:qualifiedMaxCount`) given twice, an empty `sh:or` / `sh:and` / `sh:xone`
-list, a non-literal `sh:deactivated` or range bound (`sh:minInclusive` …
+list, a non-literal `sh:deactivated`, `sh:pattern` or range bound (`sh:minInclusive` …
 `sh:maxExclusive`), a `sh:minCount` / `sh:maxCount` / `sh:minLength` /
 `sh:maxLength` value that is not a non-negative `xsd:integer`,
 `sh:ignoredProperties` without `sh:closed`, a declared `sh:PropertyShape`
@@ -763,7 +774,7 @@ one — and the result is the same however the runs are grouped:
 | `started_at` / `generated_at` / `duration_seconds` | validation start/end (UTC, Zulu form) and wall-clock duration of the run — `shacl.validate` excludes the shapes compilation (cache-independent); the schema validations include `schema.compile` / `schema.compile_associations` |
 | `engine` | the engine that produced the report |
 | `creator` | tool + version |
-| `source` | data file names (from the data's Distribution `label` meta rows; a file read from a zip is `<zip file name>/<label>`) |
+| `source` | data file names (the `label` of each instance's `Distribution`; a file read from a zip is `<zip file name>/<label>`) |
 | `references` | the shape file names given to the run, sorted, each name once (`[]` for a Graph; a compile is cached per content and names); the schema validations: the `rdf_map` file name, `"rdf_map"` for a dict (`triplets.validation.schema.schema_name(rdf_map)`) |
 | `compiled_hash` | the shape files' content hash (`CompiledShapes.hash`, the same with any `deactivated_shapes`); a schema compile: the schema content, profiles and options — the same under any file name |
 | `deactivated_shapes` | the shape ids the run switched off, sorted (`[]` = every shape ran); the run's rule set is `compiled_hash` + `deactivated_shapes` — `concat_violations` counts shapes and constraints once per rule set |

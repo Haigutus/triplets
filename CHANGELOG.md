@@ -772,9 +772,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `cgmes_tools.validate_by_header` and `report.enrich`; a string was read letter by letter and matched
   nothing. A repeated ID counts once, and pandas matches an ID of another type.
 - **What a validation leaves out is logged**: an ID of `data_scope` or `target_data_scope` that the data
-  does not hold, and for the schema validations rows without an INSTANCE_ID and empty data.
+  does not hold, and for the schema validations empty data.
 - **A row without an ID is no triple** for the SHACL engines: polars reported findings without an ID for
   it, and on duckdb it switched `sh:nodeKind` off for a KEY the schema does not have.
+- **An invalid `sh:pattern` no longer stops the SHACL run**: the constraint is named in
+  `skipped_shapes` with the regex error, everything else is evaluated, on every engine. The same for a
+  valid pattern the engine cannot run (`\p{L}` on pyshacl). A pattern over RE2's repetition limit
+  (`.{1,1500}`) runs on duckdb and pandas
+  ([#323](https://github.com/Haigutus/triplets/issues/323)).
+- **pandas: `$` in a `sh:pattern` is the end of the text only**, as on polars and duckdb; it also
+  matched before a final newline ([#323](https://github.com/Haigutus/triplets/issues/323)).
+- **The schema validations check rows without an INSTANCE_ID**, a null one or no such column, as one
+  instance, on every engine and in `validate_by_header`; polars and duckdb left them out. Their
+  findings have a null INSTANCE_ID, and `declared_profiles` keys them `None`. `shacl.validate`
+  takes a table without the column too
+  ([#324](https://github.com/Haigutus/triplets/issues/324)).
+- **`INSTANCE_LABEL` and the run's `source` are the label of the `Distribution` only.** An
+  `rdfs:label` of any other object that came first was taken as the file name
+  ([#325](https://github.com/Haigutus/triplets/issues/325)).
 - **pandas: a `triplets:lexicalForm` Warning has its own message**, as on polars and duckdb, not the
   `sh:message` of the shape's invalid values.
 - **SHACL and schema findings come in one order**, by KEY, VIOLATION_TYPE, ID and VALUE, on every engine.
