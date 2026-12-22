@@ -279,8 +279,8 @@ def test_component_registries_agree():
 
     if importlib.util.find_spec("polars"):
         from triplets.validation import shacl_polars
-        assert set(shacl_polars.PLAN_BUILDERS) | shacl_ir.FALLBACK_COMPONENTS == known
-        assert set(shacl_polars.BATCH_BUILDERS) <= set(shacl_polars.PLAN_BUILDERS)
+        assert set(shacl_polars.PLAN_BUILDERS) | set(shacl_polars.BATCH_BUILDERS) | shacl_ir.FALLBACK_COMPONENTS == known
+        assert not set(shacl_polars.BATCH_BUILDERS) & set(shacl_polars.PLAN_BUILDERS)
     if importlib.util.find_spec("duckdb"):
         from triplets.validation import shacl_duckdb
         assert set(shacl_duckdb.SQL_BUILDERS) | shacl_ir.FALLBACK_COMPONENTS == known
