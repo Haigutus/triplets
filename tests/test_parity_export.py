@@ -790,3 +790,24 @@ def test_zip_per_xml_of_labels_that_differ_after_the_dot():
             for row in ((f"b{n}", "Type", "Breaker", f"i{n}"), (f"d{n}", "Type", "Distribution", f"i{n}"), (f"d{n}", "label", label, f"i{n}"))]
     archives = export.export_to_cimxml(pandas.DataFrame(rows, columns=COLUMNS), export_to_memory=True)
     assert sorted(archive.name for archive in archives) == ["grid_1.0.zip", "grid_1.1.zip", "m.rdf.zip", "m.zip"]
+
+
+@pytest.mark.parametrize("name", ["object", "arrow", "polars"])
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+@pytest.mark.parametrize("row", [(None, "Type", "Line"), ("a", "Type", None), ("a", None, "v"), (None, "name", "v"), ("a", "name", None)])
+def test_cimxml_leaves_out_a_row_with_a_null(engine, name, row):
+    try:
+        export.get_cimxml_engine(engine)
+    except Exception as error:      # extension not built in this environment
+        pytest.skip(f"{engine} not available: {error}")
+    rows = [("a", "Type", "Line"), ("a", "name", "L1"), ("d", "Type", "Distribution"), ("d", "label", "f.xml")]
+
+    def xml(rows):
+        data = pandas.DataFrame([(*row, "i") for row in rows], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"], dtype=object)
+        if name == "arrow":
+            data = data.convert_dtypes(dtype_backend="pyarrow")
+        elif name == "polars":
+            data = pytest.importorskip("polars").from_pandas(data)
+        return export.export_to_cimxml(data, engine=engine, export_type="xml_per_instance", export_to_memory=True)[0].getvalue()
+
+    assert xml([*rows, row]) == xml(rows)
