@@ -2,13 +2,19 @@
 
 
 def as_list(value, column=None):
-    """A string or number as a one-item list, any other iterable (list, set, Series, array, or
+    """A single value (string, number, UUID, date) as a one-item list, any other iterable (list, set, Series, array, or
     the *column* of a frame) as a list of strings."""
-    if isinstance(value, (str, int, float)):
+    if isinstance(value, str) or not hasattr(value, "__iter__"):
         return [str(value)]
     if column is not None and column in getattr(value, "columns", ()):
         value = value[column]
     return [str(item) for item in value]
+
+
+def any_pattern(patterns):
+    """One regex that matches where any of *patterns* does. A single one stays as written: its
+    global flags (``(?i)``) must come first."""
+    return patterns[0] if len(patterns) == 1 else "|".join(f"(?:{pattern})" for pattern in patterns)
 
 
 def types_containing(types, contains, case_insensitive):

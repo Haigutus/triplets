@@ -26,7 +26,7 @@ import logging
 from weakref import WeakKeyDictionary
 
 from ._diff_report import print_diff
-from ._shared import as_list, types_containing
+from ._shared import any_pattern, as_list, types_containing
 
 logger = logging.getLogger(__name__)
 
@@ -259,6 +259,12 @@ def type_tableview(self, type_name, table=None, schema=None, table_name=None, vi
                        multivalue=multivalue, sort=sort)
 
 
+def _matches(column, value, regex):
+    """SQL condition: *column* has (regex: matches) one of the value(s)."""
+    values = as_list(value)
+    return f"regexp_matches({column}, {_lit(any_pattern(values))})" if regex and values else f"{column} IN ({_in_list(values)})"
+
+
 def filter_triplets(self, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None,
                     regex=False, table=None, schema=None, table_name=None):
     """Filter triplets by any combination of columns. Returns DuckDBPyRelation (lazy).
@@ -272,9 +278,7 @@ def filter_triplets(self, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None,
     for col, val in [("ID", ID), ("KEY", KEY), ("VALUE", VALUE), ("INSTANCE_ID", INSTANCE_ID)]:
         if val is None:
             continue
-        values = as_list(val)
-        conditions.append(f"regexp_matches({col}, {_lit('|'.join(f'(?:{v})' for v in values))})" if regex and values
-                          else f"{col} IN ({_in_list(values)})")
+        conditions.append(_matches(col, val, regex))
     where = " AND ".join(conditions) if conditions else "TRUE"
     return self.sql(f"SELECT * FROM {table_name} WHERE {where}")
 
@@ -303,7 +307,7 @@ def filter_triplets_by_value(self, VALUE, detailed=False, type_key="Type",
     row first within each ID.
     """
     table_name = _resolve_table(self, table=table, schema=schema, table_name=table_name)
-    match = f"regexp_matches(VALUE, {_lit(VALUE)})" if regex else f"VALUE = {_lit(VALUE)}"
+    match = _matches("VALUE", VALUE, regex)
     probe_ids = f"SELECT DISTINCT ID FROM {table_name} WHERE {match}"
     if detailed:
         return self.sql(f"SELECT * FROM {table_name} WHERE ID IN ({probe_ids})")

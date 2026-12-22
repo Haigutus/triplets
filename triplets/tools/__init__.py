@@ -86,6 +86,11 @@ _LAZY = frozenset({
 })
 
 
+def _each(convert, value):
+    """*convert* of the value, or of each value of a dict (tableviews)."""
+    return {key: convert(item) for key, item in value.items()} if isinstance(value, dict) else convert(value)
+
+
 def _dispatcher(name, target, reference):
     first_param = next(iter(inspect.signature(reference).parameters))
 
@@ -93,16 +98,18 @@ def _dispatcher(name, target, reference):
     def dispatcher(*args, engine="auto", **kwargs):
         data = args[0] if args else kwargs.get(first_param)
         module = _get_engine(engine, data)
+        if isinstance(data, dict):           # tableviews: all of the first one's flavor
+            data = next(iter(data.values()), None)
         target_fn = getattr(module, target, None)
         if target_fn is None:
             engine_name = module.__name__.rsplit(".", 1)[-1].removesuffix("_engine")
             raise NotImplementedError(f"tools.{name} has no {engine_name} engine")
         if flavor(data) == "pyarrow":        # arrow rides the pandas engine
-            prepare = lambda value: to_pandas(value) if flavor(value) == "pyarrow" else value
+            prepare = lambda value: _each(to_pandas, value)
         else:
             prepare = functools.partial(as_lazy_as, data=data) if name in _LAZY else collected
         result = target_fn(*map(prepare, args), **{key: prepare(value) for key, value in kwargs.items()})
-        return match_flavor(result, data) if flavor(data) == "pyarrow" else result
+        return _each(functools.partial(match_flavor, template=data), result) if flavor(data) == "pyarrow" else result
 
     dispatcher.__name__ = dispatcher.__qualname__ = name
     dispatcher.__module__ = __name__  # else pydoc/Sphinx hide it as an imported name

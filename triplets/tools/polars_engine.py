@@ -10,7 +10,7 @@ import logging
 import polars as pl
 
 from ._diff_report import print_diff
-from ._shared import as_list, types_containing
+from ._shared import any_pattern, as_list, types_containing
 
 logger = logging.getLogger(__name__)
 
@@ -275,7 +275,7 @@ def filter_triplets(data, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None, regex
         if val is None:
             continue
         values, column = as_list(val), pl.col(col).cast(pl.Utf8)
-        data = data.filter(column.str.contains("|".join(f"(?:{v})" for v in values)) if regex and values
+        data = data.filter(column.str.contains(any_pattern(values)) if regex and values
                            else column.is_in(values))
     return data
 

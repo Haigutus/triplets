@@ -16,7 +16,7 @@ import logging
 import pandas
 
 from ._diff_report import print_diff
-from ._shared import as_list, types_containing
+from ._shared import any_pattern, as_list, types_containing
 
 logger = logging.getLogger(__name__)
 
@@ -498,7 +498,7 @@ def types_dict(data, contains=None, case_insensitive=True):
 
 def _string_or_none(value):
     """VALUE entries are strings or null — never the string "None" or raw numbers."""
-    return None if value is None else str(value)
+    return None if pandas.api.types.is_scalar(value) and pandas.isna(value) else str(value)
 
 
 def set_value_at_key(data, key, value):
@@ -513,6 +513,11 @@ def set_value_at_key(data, key, value):
     value : str
         The new value to set for the specified key.
 
+    Returns
+    -------
+    pandas.DataFrame
+        *data*, changed in place.
+
     Notes
     -----
     - TODO: Add debug logging for key, initial value, and new value.
@@ -523,6 +528,7 @@ def set_value_at_key(data, key, value):
     >>> data.set_value_at_key("label", "new_label")
     """
     data.loc[data[data.KEY == key].index, "VALUE"] = _string_or_none(value)  # TODO add changes to change DataFrame
+    return data
 
 
 def set_value_at_key_and_id(data, key, value, id):
@@ -539,11 +545,17 @@ def set_value_at_key_and_id(data, key, value, id):
     id : str
         The ID of the object to update.
 
+    Returns
+    -------
+    pandas.DataFrame
+        *data*, changed in place.
+
     Examples
     --------
     >>> data.set_value_at_key_and_id("label", "new_label", "uuid1")
     """
     data.loc[data[(data.ID == id) & (data.KEY == key)].index, "VALUE"] = _string_or_none(value)
+    return data
 
 
 def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=True, sort=True):
@@ -571,7 +583,7 @@ def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=Tru
              .drop_duplicates().rename(columns={"VALUE": "_TYPE"}))
     parts = dict(tuple(triplet_df[["ID", "KEY", "VALUE"]].merge(types, on="ID").groupby("_TYPE", observed=True)))
     return {name: _tableview(parts[name], parts[name][["ID", "KEY", "VALUE"]], string_to_number, multivalue, name)
-            for name in types_dict(triplet_df)}
+            for name in types_dict(triplet_df) if name in parts}
 
 
 def _tableviews_to_triplets(tableviews, multivalue=False):
@@ -649,7 +661,7 @@ def tableview_to_triplets(data, multivalue=False, instance_id=None):
     pass ``instance_id`` to stamp it, the same way ``update_triplets_from_tableview``
     does.
     """
-    triplet_df = data.reset_index().melt(id_vars="ID", value_name="VALUE", var_name="KEY")
+    triplet_df = (data if "ID" in data.columns else data.reset_index()).melt(id_vars="ID", value_name="VALUE", var_name="KEY")
 
     if multivalue:
         import ast
@@ -860,7 +872,7 @@ def filter_triplets(data, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None, regex
         if val is None:
             continue
         values, column = as_list(val), data[col].astype(str)
-        data = data[column.str.contains("|".join(f"(?:{v})" for v in values), na=False) if regex and values
+        data = data[column.str.contains(any_pattern(values), na=False) if regex and values
                     else column.isin(values)]
     return data
 
