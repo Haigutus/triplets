@@ -357,13 +357,13 @@ def export_to_cimxml(data,
         document = generate(instance, rdf_map, namespace_map, key_datatypes, key_languages,
                             class_KEY=class_KEY, export_undefined=export_undefined,
                             comment=comment, debug=debug, undefined_namespace=undefined_namespace)
-        return _zipped(document) if zip_per_xml else document
+        ids = instance["INSTANCE_ID"]; return (ids.iloc[0] if hasattr(ids, "iloc") else ids[0]), _zipped(document) if zip_per_xml else document
 
     if max_workers and zip_per_xml:
         with ThreadPoolExecutor(max_workers) as executor:
-            exported = list(executor.map(export_instance, instances))
+            exported_with_ids = list(executor.map(export_instance, instances)); exported = [r for _, r in exported_with_ids]; _warn_duplicate_export_names((r["filename"] if isinstance(r, dict) else r.name, i) for i, r in exported_with_ids)
     else:
-        exported = [export_instance(instance) for instance in instances]
+        exported_with_ids = [export_instance(instance) for instance in instances]; exported = [r for _, r in exported_with_ids]; _warn_duplicate_export_names((r["filename"] if isinstance(r, dict) else r.name, i) for i, r in exported_with_ids)
 
     if debug:
         _, start_time = _print_duration("All XML created in memory ", start_time)
@@ -444,3 +444,17 @@ __all__ = [
     "get_cimxml_engine",
     "ExportType",
 ]
+
+
+def _warn_duplicate_export_names(named_instances):
+    by_name = {}
+    for name, instance_id in named_instances:
+        by_name.setdefault(name, []).append(instance_id)
+    for name, instance_ids in by_name.items():
+        if len(instance_ids) > 1:
+            logger.warning(
+                "Duplicate export file name %r for instances %s: "
+                "exporting will overwrite one instance with another",
+                name,
+                ", ".join(str(instance_id) for instance_id in instance_ids),
+            )
