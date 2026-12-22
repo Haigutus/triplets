@@ -105,6 +105,30 @@ def test_parity(svedala_pandas, svedala_ctx, func, flavor):
         f"  {flavor}: {type(out).__name__} {shape(out)}")
 
 
+@pytest.mark.parametrize("func", sorted(DATA_FUNCTIONS))
+def test_lazyframe_input(svedala_pandas, svedala_ctx, func):
+    """A polars LazyFrame gives the result of the DataFrame it collects to (#300)."""
+    pytest.importorskip("polars")
+    frame = build_engine("polars", svedala_pandas)
+    try:
+        expected = run_quiet(CALL_SPECS[func], frame, svedala_ctx)
+    except Exception as exc:                              # noqa: BLE001 — unmet precondition
+        pytest.skip(f"polars input can't run {func}: {type(exc).__name__}")
+    out = run_quiet(CALL_SPECS[func], frame.lazy(), svedala_ctx)
+    assert type(out) is type(expected) and parity(expected, out)
+
+
+def test_lazyframe_arguments(svedala_pandas):
+    """A lazy second frame is taken with data of either kind."""
+    pytest.importorskip("polars")
+    data = build_engine("polars", svedala_pandas)
+    models = next(iter(cgmes.get_loaded_models(data).values()))
+    expected = cgmes.get_model_triplets(data, models)
+    for first, second in ((data.lazy(), models.lazy()), (data, models.lazy()), (data.lazy(), models)):
+        assert parity(expected, cgmes.get_model_triplets(first, second))
+        assert parity(expected, cgmes.get_model_triplets(data=first, model_instances_dataframe=second))
+
+
 # ── Test 1b: native-path guard — polars input must NOT hit the pandas boundary ─
 # Without this, a missing/buggy polars impl would silently fall back to _to_pandas
 # and still pass test_parity, hiding that the native engine never ran.

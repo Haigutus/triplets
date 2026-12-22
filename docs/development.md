@@ -185,8 +185,16 @@ at subsystem boundaries with **`triplets._engine_detect`** — do not add local
 | `to_arrow(data, columns=…, …)` | any → pyarrow (DuckDB uses native arrow, no pandas) |
 | `to_polars(data, …)` | any → polars (Arrow path for duckdb/pyarrow) |
 | `as_frame(data)` | pandas/polars unchanged; arrow/duckdb → pandas |
+| `collected(data)` | polars `LazyFrame` → `DataFrame`; any other input unchanged |
+| `as_lazy_as(frame, data)` | polars *frame* lazy when *data* is a `LazyFrame`, else collected |
 | `match_flavor(result, template)` | pandas result → template's flavor (cgmes dispatch) |
 | `to_return_type(frame, return_type)` | pandas frame → "pandas"/"polars"/"arrow" (explicit return_type params) |
+
+The module functions of `tools`, `export`, `cgmes_tools`, `sparql` and `validation` accept a
+polars `LazyFrame`. `tools` functions built from expressions and joins only (filters, setters,
+updates, diffs, tableviews to triplets — `tools._LAZY`) return a `LazyFrame` for one; every other
+function collects it first. The methods on a DataFrame bind the engine functions directly: they
+take DataFrames only.
 
 DuckDB table/schema defaults stay in `tools.duckdb_engine`; converters pass
 optional `table` / `schema` / `table_name` through `_resolve_table`.

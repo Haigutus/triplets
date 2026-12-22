@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 
 from .._abi import check_pyarrow as _check_pyarrow
-from .._engine_detect import flavor as _flavor, to_arrow as _to_arrow, to_pandas as _to_pandas
+from .._engine_detect import collected as _collected, flavor as _flavor, to_arrow as _to_arrow, to_pandas as _to_pandas
 from .._registry import EngineRegistry
 
 # ── per-format engine registries ─────────────────────────────────────────────
@@ -83,7 +83,10 @@ REQUIRED_COLUMNS = ("ID", "KEY", "VALUE", "INSTANCE_ID")
 def _check_columns(data):
     """Fail early with a clear message when the input is not a triplets dataset."""
     # pyarrow Table/RecordBatch/RecordBatchReader all expose .schema.names
-    names = data.schema.names if _flavor(data) == "pyarrow" else data.columns
+    if _flavor(data) == "polars":
+        names = data.collect_schema().names()    # .columns warns on a LazyFrame
+    else:
+        names = data.schema.names if _flavor(data) == "pyarrow" else data.columns
     missing = [column for column in REQUIRED_COLUMNS if column not in names]
     if missing:
         raise ValueError(f"Not a triplets dataset — missing columns {missing}, "
@@ -98,6 +101,7 @@ def export_to_arrow(data):
     through undecoded. Columnar interchange for engines with native Arrow
     ingest (the qlever SPARQL engine's index builder).
     """
+    data = _collected(data)
     if _flavor(data) in ("pandas", "polars", "pyarrow"):
         _check_columns(data)
     return _to_arrow(data, columns=list(REQUIRED_COLUMNS))
@@ -111,6 +115,7 @@ def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, sing
     *string_to_number*: False writes every VALUE as its text, True the columns that
     hold only numbers in the number's form.
     """
+    data = _collected(data)
     if _flavor(data) not in ("pandas", "polars"):
         data = _to_pandas(data)          # arrow-backed dtypes — near zero-copy for arrow input
     engine = "polars" if _flavor(data) == "polars" else "pandas"
@@ -317,6 +322,7 @@ def export_to_cimxml(data,
         start_time = datetime.datetime.now()
         init_time = start_time
 
+    data = _collected(data)
     _check_columns(data)
     export_type = ExportType(export_type)    # ValueError for an unsupported value, before any work
     if _flavor(data) == "pyarrow":

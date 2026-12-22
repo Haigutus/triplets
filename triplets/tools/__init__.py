@@ -11,7 +11,8 @@ Engines:
 Every public function here dispatches by the input object's flavor (pandas /
 polars DataFrame or DuckDB connection), or by an explicit engine= name that
 must match the input. Frame ops always run in the input's engine — never
-auto-hop flavors. Methods registered on DataFrames and connections (see
+auto-hop flavors. A polars LazyFrame stays lazy in the functions of ``_LAZY``
+and is collected first in the others. Methods registered on DataFrames and connections (see
 triplets._accessor) bind the engine functions directly — the object a method
 is called on already determines the engine.
 """
@@ -21,7 +22,7 @@ import inspect
 import functools
 import warnings
 
-from .._engine_detect import flavor
+from .._engine_detect import as_lazy_as, collected, flavor
 from .._registry import EngineRegistry
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,15 @@ def _get_engine(engine, data=None):
 # Each carries the engine function's signature/doc plus keyword-only engine="auto".
 from . import pandas_engine
 
+# The functions the polars engine builds from expressions and joins only: LazyFrame in,
+# LazyFrame out. The others look at the rows, so they get the collected frame.
+_LAZY = frozenset({
+    "filter_triplets", "filter_triplets_by_type", "filter_triplets_by_triplets", "filter_triplets_by_value",
+    "set_value_at_key", "set_value_at_key_and_id", "tableview_to_triplets", "tableviews_to_triplets",
+    "update_triplets_from_triplets", "update_triplets_from_tableview", "remove_triplets_from_triplets",
+    "diff_triplets", "diff_triplets_by_instance",
+})
+
 
 def _dispatcher(name, target, reference):
     first_param = next(iter(inspect.signature(reference).parameters))
@@ -87,7 +97,8 @@ def _dispatcher(name, target, reference):
         if target_fn is None:
             engine_name = module.__name__.rsplit(".", 1)[-1].removesuffix("_engine")
             raise NotImplementedError(f"tools.{name} has no {engine_name} engine")
-        return target_fn(*args, **kwargs)
+        prepare = functools.partial(as_lazy_as, data=data) if name in _LAZY else collected
+        return target_fn(*map(prepare, args), **{key: prepare(value) for key, value in kwargs.items()})
 
     dispatcher.__name__ = dispatcher.__qualname__ = name
     dispatcher.__module__ = __name__  # else pydoc/Sphinx hide it as an imported name
