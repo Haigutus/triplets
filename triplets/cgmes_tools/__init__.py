@@ -20,7 +20,7 @@ import logging
 import pandas
 
 from . import pandas_engine
-from .._engine_detect import collected, flavor, match_flavor, to_pandas
+from .._engine_detect import collected, flavor, instances, match_flavor, to_pandas
 from .._keywords import forwards, pick
 from .._header import PROFILE_KEYS, REFERENCE_KEYS, HEADER_TYPES  # noqa: F401 — header vocabulary, re-exported
 from ..tools import _engine_functions, _deprecated_alias
@@ -140,8 +140,8 @@ def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None
     rdf_map = load_rdf_map(rdf_map)
     data = collected(data)
     hints = _instance_hints(data, _table(data, table, schema, table_name))
-    instances = hints if data_scope is None else {instance: hints.get(str(instance), []) for instance in data_scope}
-    return {instance: profile_sections(found, rdf_map) for instance, found in instances.items()}
+    found = hints if data_scope is None else {instance: hints.get(instance, []) for instance in instances(data_scope)}
+    return {instance: profile_sections(own, rdf_map) for instance, own in found.items()}
 
 
 def _header_receivers():
@@ -162,7 +162,7 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, struc
     no profile is skipped and named in ``skipped_shapes``. Every finding carries
     the INSTANCE_ID it was found in.
 
-    data_scope : iterable of INSTANCE_ID, optional
+    data_scope : INSTANCE_ID or iterable of them, optional
         The instances to validate; None = every instance. References are still
         looked up in every loaded instance.
     rdf_map_scope : profile identifier(s), optional
@@ -189,8 +189,7 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, struc
     if rdf_map_scope is not None:
         override = [rdf_map_scope] if isinstance(rdf_map_scope, str) else list(rdf_map_scope)
         loaded = {instance: override for instance in loaded}
-    declared = loaded if data_scope is None else {str(instance): loaded.get(str(instance), [])
-                                                   for instance in data_scope}
+    declared = loaded if data_scope is None else {instance: loaded.get(instance, []) for instance in instances(data_scope)}
     groups, unresolved = {}, []
     for instance, sections in declared.items():
         if sections:
@@ -201,10 +200,10 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, struc
     schema_kwargs = pick(kwargs, validation.schema.validate, engine)
     if associations:
         schema_kwargs = {"target_data_scope": list(loaded), "target_rdf_map_scope": target_profiles, **schema_kwargs}
-    frames = [validation.schema.validate(data, rdf_map, instances, list(sections), structure=structure,
+    frames = [validation.schema.validate(data, rdf_map, members, list(sections), structure=structure,
                                          associations=associations, engine=engine, severity=severity,
                                          **schema_kwargs)
-              for sections, instances in groups.items()]
+              for sections, members in groups.items()]
     violations = validation.report.concat_violations(frames)
     for column in ("PROFILE", "INSTANCE_ID"):           # no instance resolved: no run stamped them
         if column not in violations.columns:

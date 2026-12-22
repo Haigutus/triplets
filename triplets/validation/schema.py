@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 import pandas
 
-from .._engine_detect import collected, instances
+from .._engine_detect import collected
 from .._keywords import forwards, pick
 from ..iri import load_rdf_map
 from ._core import (_TO_ENGINE, _concat_instances, _instance_triples, _instances, _present, _profile_column, _run,
@@ -160,7 +160,7 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     sections = scope_sections(rdf_map_dict, rdf_map_scope)
     table_name = _table_ref(data, **kwargs)
     sources = _scope(data, data_scope, table_name)
-    targets = _instances(data, table_name) if target_data_scope is None else instances(target_data_scope)
+    targets = _instances(data, table_name) if target_data_scope is None else _scope(data, target_data_scope, table_name)
     # the association triple itself must be in the source instance — an object
     # repeated in a target file (EQ and SSH share IDs) brings the target's own rows
     own_triples = _instance_triples(data, sources, compiled.ir["path"].dropna().unique().tolist(), table_name)

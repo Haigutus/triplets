@@ -544,7 +544,7 @@ def _metadata_sql(table, scoped):
     quoted = lambda names: ", ".join(f"'{name}'" for name in names)   # noqa: E731
     rows = f"(SELECT * FROM {table} WHERE {scoped})"
     return (f"SELECT DISTINCT t.ID FROM {rows} t WHERE t.KEY = '{TYPE_KEY}' AND t.VALUE IN ({quoted(METADATA_TYPES)}) "
-            f"AND t.ID IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {rows} r WHERE r.VALUE = t.ID) "
+            f"AND NOT EXISTS (SELECT 1 FROM {rows} r WHERE r.VALUE = t.ID) "
             f"AND (t.VALUE <> 'Distribution' OR (EXISTS (SELECT 1 FROM {rows} l WHERE l.ID = t.ID AND l.KEY = 'label') "
             f"AND NOT EXISTS (SELECT 1 FROM {rows} k WHERE k.ID = t.ID AND k.KEY NOT IN ({quoted(DISTRIBUTION_KEYS)}))))")
 
@@ -627,14 +627,15 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
 def _validate(connection, table, compiled, rdf_map, data_scope, components, max_workers, undefined_namespace,
               ancestors, lexical, abort_on_first, **kwargs):
     """The run of ``validate`` on *connection*; its temp objects are dropped by the caller."""
-    # the validated rows: the scoped instances, without the objects the parsers add to every file
+    # the validated rows: the scoped instances, without the objects the parsers add to every file and
+    # rows without an ID (no triple)
     scoped = "TRUE"
     if data_scope is not None:
         values = ", ".join("'" + str(instance).replace("'", "''") + "'" for instance in data_scope)
         scoped = f"INSTANCE_ID IN ({values})" if values else "FALSE"   # an empty scope loads no instance
     connection.execute(f"CREATE OR REPLACE TEMP TABLE _shacl_metadata AS {_metadata_sql(table, scoped)}")
     connection.execute(f"CREATE OR REPLACE TEMP VIEW _shacl_scoped AS SELECT * FROM {table} t WHERE {scoped} "
-                       f"AND NOT EXISTS (SELECT 1 FROM _shacl_metadata m WHERE m.ID = t.ID)")
+                       f"AND ID IS NOT NULL AND NOT EXISTS (SELECT 1 FROM _shacl_metadata m WHERE m.ID = t.ID)")
     table = '"_shacl_scoped"'
 
     if "duckdb" not in compiled.plans:   # setdefault would re-split on every call

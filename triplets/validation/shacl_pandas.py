@@ -947,7 +947,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                       table_name=kwargs.get("table_name"))
     if data_scope is not None:
         data = data[data["INSTANCE_ID"].astype(str).isin([str(instance) for instance in data_scope])]
-    data = without_metadata(data)
+    data = without_metadata(data.dropna(subset=["ID"]))   # a row without an ID is no triple
 
     rules = compiled.ir
     if components is not None:

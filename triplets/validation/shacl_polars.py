@@ -642,7 +642,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                        table_name=kwargs.get("table_name"))
     if data_scope is not None:
         frame = frame.filter(polars.col("INSTANCE_ID").is_in([str(s) for s in data_scope]))
-    frame = without_metadata(frame)
+    frame = without_metadata(frame.drop_nulls("ID"))   # a row without an ID is no triple
 
     if "polars" not in compiled.plans:   # setdefault would re-split on every call
         compiled.plans["polars"] = split_rules(compiled.ir, PLAN_BUILDERS, FALLBACK_COMPONENTS, "polars")
