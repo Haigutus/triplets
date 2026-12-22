@@ -276,7 +276,8 @@ def _add_target(violations, own, data, ir, value_kinds):
 def _describe_objects(violations, rows, data):
     """TARGET, TARGET_ID and TARGET_TYPE of the *rows* whose VALUE is an ID: the object's
     id, Type and name, or that it is not in the data."""
-    types, names = (_first_values(data, key) for key in (TYPE_KEY, "IdentifiedObject.name"))
+    refs = violations.loc[rows, "VALUE"].astype(str)
+    types, names = (_first_values(data, key, refs) for key in (TYPE_KEY, "IdentifiedObject.name"))
 
     def describe(ref):
         found = types.get(ref)
@@ -285,7 +286,6 @@ def _describe_objects(violations, rows, data):
         name = names.get(ref)
         return f'{REFERENCED_OBJECT}{ref} found — {found}' + (f' "{name}"' if name else "")
 
-    refs = violations.loc[rows, "VALUE"].astype(str)
     violations.loc[rows, "TARGET"] = refs.map(describe)
     violations.loc[rows, "TARGET_ID"] = refs.map(lambda ref: ref if ref in types else None)
     violations.loc[rows, "TARGET_TYPE"] = refs.map(types.get)
@@ -298,7 +298,8 @@ def _add_named_object(violations, data):
     about, which ``locate`` places it at."""
     rows = violations["INSTANCE_ID"].isna() & violations["VALUE"].notna() & violations["TARGET"].isna()
     if rows.any():
-        rows &= violations["VALUE"].astype(str).isin(_first_values(data, TYPE_KEY))
+        values = violations["VALUE"].astype(str)
+        rows &= values.isin(_first_values(data, TYPE_KEY, values[rows]))
         _describe_objects(violations, rows, data)
 
 
@@ -354,17 +355,18 @@ def _found_values(pairs, data, cap=5):
                          index=pairs.index, dtype=object)
 
 
-def _stated(data, key):
-    """The ID, VALUE, INSTANCE_ID rows that state a value at *key*, as text; an rdf:Description node (Type
+def _stated(data, key, ids):
+    """The ID, VALUE, INSTANCE_ID rows of *ids* that state a value at *key*, as text; an rdf:Description node (Type
     "Description") names no class: its Type row comes after every other."""
-    rows = data.loc[(data["KEY"] == key) & data["VALUE"].notna(), ["ID", "VALUE", "INSTANCE_ID"]].astype({"ID": str, "INSTANCE_ID": str})
+    rows = data.loc[(data["KEY"] == key) & data["VALUE"].notna(), ["ID", "VALUE", "INSTANCE_ID"]]
+    rows = rows[rows["ID"].astype(str).isin(ids)].astype({"ID": str, "INSTANCE_ID": str})
     described = (rows["VALUE"].astype(str) == "Description") & (key == TYPE_KEY)
     return rows[~described], rows[described]
 
 
-def _first_values(data, key):
-    """{ID: VALUE} of the first row at *key* (:func:`_stated`'s order)."""
-    rows = pandas.concat(_stated(data, key)).drop_duplicates("ID")
+def _first_values(data, key, ids):
+    """{ID: VALUE} of the first row at *key* (:func:`_stated`'s order), for *ids*."""
+    rows = pandas.concat(_stated(data, key, ids)).drop_duplicates("ID")
     return dict(zip(rows["ID"], rows["VALUE"]))
 
 
@@ -418,12 +420,12 @@ def _add_instance_context(violations, own, data):
     violations["INSTANCE_LABEL"] = violations["INSTANCE_ID"].map(file_names(data))
 
     # the row's own instance's value, else the first instance's
-    pairs = pandas.MultiIndex.from_arrays([violations["ID"].astype(str), violations["INSTANCE_ID"].astype(str)])
+    ids = violations["ID"].astype(str)
+    pairs = pandas.MultiIndex.from_arrays([ids, violations["INSTANCE_ID"].astype(str)])
     for column, key in (("OBJECT_TYPE", TYPE_KEY), ("OBJECT_NAME", "IdentifiedObject.name")):
-        own_value = (_stated(data, key)[0].drop_duplicates(["ID", "INSTANCE_ID"]).set_index(["ID", "INSTANCE_ID"])["VALUE"]
+        own_value = (_stated(data, key, ids)[0].drop_duplicates(["ID", "INSTANCE_ID"]).set_index(["ID", "INSTANCE_ID"])["VALUE"]
                      .reindex(pairs).set_axis(violations.index))
-        violations[column] = own_value.where(own_value.notna(),
-                                             violations["ID"].astype(str).map(_first_values(data, key)))
+        violations[column] = own_value.where(own_value.notna(), ids.map(_first_values(data, key, ids)))
 
 
 def _add_shape_context(violations, ir):
