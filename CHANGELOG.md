@@ -732,8 +732,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   A CONSTRUCT result or an N-Triples read wrote no file, without a message (only polars with the
   compiled CIM XML engine wrote it). Files come in the order of their rows; pandas CIM XML
   sorted them by `INSTANCE_ID`.
-- **A ZIP per XML is named by the label with `.zip` for its extension.** `m.rdf` gave ZIP bytes in a file
-  named `m.rdf`, which `parse` then refused.
+- **A ZIP per XML always ends in `.zip`**: `m.xml` → `m.zip`, `m.rdf` → `m.rdf.zip`. `m.rdf` gave ZIP
+  bytes in a file named `m.rdf`, which `parse` then refused.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
