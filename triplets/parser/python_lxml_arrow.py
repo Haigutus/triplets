@@ -14,14 +14,18 @@ logger = logging.getLogger(__name__)
 def load_rdf_to_dataframe(path_or_fileobject, debug: bool = False,
                           local_resources: bool = True, default_base: str = TRIPLETS_NS) -> pa.RecordBatch:
     """Parse one RDF/XML file (path or file object) to a pyarrow RecordBatch."""
-    ids, keys, values = builders = [pa.lib.StringBuilder() for _ in range(3)]   # no Python list of all rows
-    for object_id, key, value in read_cimrdf_xml(path_or_fileobject, local_resources, default_base):
-        ids.append(object_id)
-        keys.append(key)
-        values.append(value)
-    columns = [builder.finish() for builder in builders]
-    columns.append(pa.repeat(str(uuid.uuid4()), len(columns[0])))
-    batch = pa.RecordBatch.from_arrays(columns, ["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    INSTANCE_ID = str(uuid.uuid4())      # one for the whole file
+
+    # Rows go directly to Arrow builders, no Python list of all rows
+    id_builder, key_builder, value_builder = (pa.lib.StringBuilder() for _ in range(3))
+    for ID, KEY, VALUE in read_cimrdf_xml(path_or_fileobject, local_resources, default_base):
+        id_builder.append(ID)
+        key_builder.append(KEY)
+        value_builder.append(VALUE)
+
+    ids, keys, values = id_builder.finish(), key_builder.finish(), value_builder.finish()
+    batch = pa.RecordBatch.from_arrays([ids, keys, values, pa.repeat(INSTANCE_ID, len(ids))],
+                                       ["ID", "KEY", "VALUE", "INSTANCE_ID"])
     if debug:
         logger.debug("python_lxml_arrow read %d rows from %s", batch.num_rows, path_or_fileobject)
     return batch
