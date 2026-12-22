@@ -322,6 +322,9 @@ import / warm-query / export numbers across the three engines, run
 - The CSV SELECT decode (oxigraph) cannot distinguish an unbound variable
   from an empty-string literal — both come back null (the W3C CSV-results
   tradeoff). qlever distinguishes them.
+- qlever keeps a number in 60 bits, a little less precise than `xsd:double`:
+  a computed value can miss an exact comparison (`0.2 + 0 + 0.8 != 1` is
+  true). Compare with a tolerance, or use another engine.
 
 ## Naming Convention
 

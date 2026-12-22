@@ -305,3 +305,47 @@ def test_lazyframe_input_is_the_collected_frame(engine):
     assert isinstance(result, polars.DataFrame)
     assert result.equals(triplets.sparql.query(data, q, engine=engine))
     assert result.rows() == [("urn:uuid:b1", "B"), ("urn:uuid:b2", None)]
+
+
+def small_frame(*rows):
+    return pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+
+
+def engine_or_skip(engine):
+    if engine != "rdflib":
+        pytest.importorskip({"oxigraph": "pyoxigraph", "qlever": "triplets.sparql._qlever"}[engine])
+    return engine
+
+
+@pytest.mark.parametrize("return_type", ["pandas", "polars", "arrow"])
+@pytest.mark.parametrize("engine", ["rdflib", "oxigraph", "qlever"])
+def test_one_column_result_keeps_unbound_rows(engine, return_type):
+    pytest.importorskip({"polars": "polars", "arrow": "pyarrow"}.get(return_type, "pandas"))
+    data = small_frame(*((f"b{n}", "Type", "Breaker", "i1") for n in range(4)), ("b1", "IdentifiedObject.name", "x", "i1"))
+    result = triplets.sparql.query(data, PREFIXES + (
+        "SELECT ?n WHERE { ?s a cim:Breaker OPTIONAL { ?s cim:IdentifiedObject.name ?n } }"),
+        engine=engine_or_skip(engine), return_type=return_type)
+    assert len(result) == 4
+
+
+@pytest.mark.parametrize("engine", ["rdflib", "oxigraph", "qlever"])
+def test_empty_data_scope_selects_nothing(engine):
+    data = small_frame(("b1", "Type", "Breaker", "i1"))
+    query = PREFIXES + "SELECT ?s WHERE { ?s a cim:Breaker }"
+    assert [len(triplets.sparql.query(data, query, engine=engine_or_skip(engine), data_scope=scope))
+            for scope in ([], ["i1"], None)] == [0, 1, 1]
+
+
+@pytest.mark.parametrize("engine", ["rdflib", "oxigraph", "qlever"])
+@pytest.mark.parametrize("query, expected", [
+    ("SELECT ?p (LANG(?v) AS ?tag) WHERE { ?s ?p ?v } ORDER BY ?p", [["<http://e/Plain>", '""'], ["<http://e/Tagged>", '"en"']]),
+    ('SELECT ?p WHERE { ?s ?p ?v FILTER (LANG(?v) = "en") }', [["<http://e/Tagged>"]]),
+    ('SELECT ?p WHERE { ?s ?p ?v FILTER LANGMATCHES(LANG(?v), "EN") }', [["<http://e/Tagged>"]]),
+    ('SELECT ?p WHERE { ?s ?p "hello"@en }', [["<http://e/Tagged>"]])])
+def test_schema_language_tag_is_in_the_graph(engine, query, expected):
+    """A KEY with a schema ``language`` is a tagged literal in the queried graph, as in N-Quads."""
+    entry = {"namespace": "http://e/", "type": "Attribute", "xsd:type": ""}
+    result = triplets.sparql.query(small_frame(("x", "Tagged", "hello", "i1"), ("x", "Plain", "hello", "i1")), query,
+                                   rdf_map={"P": {"Tagged": {**entry, "language": "en"}, "Plain": entry}},
+                                   engine=engine_or_skip(engine), return_type="pandas", terms=True)
+    assert result.values.tolist() == expected

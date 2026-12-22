@@ -53,7 +53,8 @@ from . import _qlever  # ImportError here → the registry falls back to rdflib
 from .._caches import register_cache
 from .._content_key import content_key
 from .._engine_detect import flavor, to_pandas, to_return_type
-from ..iri import CIM_NS, absolute_id, absolute_ids, datatypes, load_rdf_map, namespaces, value_prefixes, value_types
+from ..iri import (CIM_NS, absolute_id, absolute_ids, datatypes, languages, load_rdf_map, namespaces, value_prefixes,
+                   value_types)
 from ..parser.nquads import terms_to_triplets
 from . import json_terms
 
@@ -88,7 +89,9 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     SELECT values as N-Triples terms, from the JSON results.
     """
     index = _index_for(data, rdf_map, data_unchanged, undefined_namespace)
-    graphs = [absolute_id(instance) for instance in data_scope] if data_scope is not None else None
+    graphs = None
+    if data_scope is not None:   # qlever reads an empty list as no scope: an IRI that names no graph selects nothing
+        graphs = [absolute_id(instance) for instance in data_scope] or ["urn:triplets:no-graph"]
     form = _query_form(query_string)
     if return_type == "auto":
         return_type = "polars" if flavor(data) == "polars" else "pandas"
@@ -135,7 +138,7 @@ def _index_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
     """
     if not hasattr(data, "content_hash"):  # pyarrow — no registered methods
         data = to_pandas(data)
-    key = content_key(data, rdf_map, b"triplets-qlever-9" + undefined_namespace.encode(), data_unchanged)
+    key = content_key(data, rdf_map, b"triplets-qlever-10" + undefined_namespace.encode(), data_unchanged)
 
     if key in _INDEXES:
         cached = _INDEXES[key]
@@ -186,8 +189,8 @@ def _build_index(table, rdf_map, basename, undefined_namespace=CIM_NS):
                                                   pyarrow.compute.is_valid(table["KEY"])))
     table = absolute_ids(table, rdf_map)   # the ingest knows no ID prefix: an absolute ID it writes as it is
     _qlever.build_index_from_arrow(table.to_batches(), basename, value_types(rdf_map),
-                                   namespaces(rdf_map), datatypes(rdf_map), value_prefixes(rdf_map),
-                                   undefined_namespace)
+                                   namespaces(rdf_map), datatypes(rdf_map), languages(rdf_map),
+                                   value_prefixes(rdf_map), undefined_namespace)
 
 
 def _query_form(query_string):

@@ -39,6 +39,8 @@ struct TermMapping {
   std::unordered_map<std::string, std::string> keyNamespaces;
   // KEY → full xsd datatype IRI; "" means schema-typed as plain xsd:string.
   std::unordered_map<std::string, std::string> keyDatatypes;
+  // KEY → language tag of its plain literals.
+  std::unordered_map<std::string, std::string> keyLanguages;
   // KEY → value namespace (namespace + value), or "" on a reference KEY: its
   // values are names, resolved like enumeration values (iri.value_prefixes).
   std::unordered_map<std::string, std::string> keyValuePrefixes;

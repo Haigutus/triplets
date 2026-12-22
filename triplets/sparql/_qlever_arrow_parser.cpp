@@ -14,7 +14,7 @@
 #include <unordered_map>
 
 #include "absl/strings/str_cat.h"
-#include "parser/Tokenizer.h"
+#include "parser/TokenizerCtre.h"
 #include "util/ExceptionHandling.h"
 
 namespace {
@@ -64,14 +64,15 @@ bool isUuid(std::string_view value) {
   return true;
 }
 
-TripleComponent plainLiteral(std::string_view value) {
+TripleComponent plainLiteral(std::string_view value, const std::string& languageTag = {}) {
   // The raw VALUE already IS the literal content — take it verbatim
   // (`literalWithoutQuotes` would run RDF unescaping and corrupt a value
   // containing e.g. a backslash-t sequence). Same convention as the typed
   // path: `literalAndDatatypeToTripleComponent` treats its input as
   // normalized content too.
-  return TripleComponent{
-      TripleComponent::Literal::literalWithNormalizedContent(value)};
+  auto literal = TripleComponent::Literal::literalWithNormalizedContent(value);
+  if (!languageTag.empty()) literal.addLanguageTag(languageTag);
+  return TripleComponent{std::move(literal)};
 }
 
 }  // namespace
@@ -97,6 +98,7 @@ class RangeConverter {
     std::optional<TripleComponent::Iri> datatype;  // only for Typed
     std::string name;                              // for ingest error context
     std::string prefix;                            // only for Prefixed
+    std::string languageTag{};                     // only for PlainString
   };
 
   // Mirror of triplets.iri.absolute_name: the schema namespace for a local
@@ -148,6 +150,8 @@ class RangeConverter {
         auto datatype = mapping_.keyDatatypes.find(std::string{key});
         if (datatype == mapping_.keyDatatypes.end() || datatype->second.empty()) {
           info.rule = ObjectRule::PlainString;
+          auto tag = mapping_.keyLanguages.find(std::string{key});
+          if (tag != mapping_.keyLanguages.end()) info.languageTag = tag->second;
         } else {
           info.rule = ObjectRule::Typed;
           info.datatype = TripleComponent::Iri::fromIrirefWithoutBrackets(
@@ -199,7 +203,7 @@ class RangeConverter {
         // Strict by design: an ill-typed value is a data-vs-schema error to be
         // fixed in the instance data or the schema — name the offender.
         try {
-          return TurtleParser<Tokenizer>::literalAndDatatypeToTripleComponent(
+          return TurtleParser<TokenizerCtre>::literalAndDatatypeToTripleComponent(
               value, key.datatype.value(), encodedIriManager_);
         } catch (const std::exception& error) {
           throw std::runtime_error(absl::StrCat(
@@ -209,7 +213,7 @@ class RangeConverter {
               error.what(), ")"));
         }
       case ObjectRule::PlainString:
-        return plainLiteral(value);
+        return plainLiteral(value, key.languageTag);
       default:
         break;
     }
