@@ -705,9 +705,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`cim-spreadsheet` reads tables wherever they are.** A zipped Excel file gave an empty model
   and exit code 0 (only `-f excel` read it, and only the first workbook), and a single `.csv` file
   was refused. A file, a directory and a ZIP archive now take Excel and CSV alike, `-f` selects
-  one of them, and tables of the same name in several files are joined (the last one won).
-  An input without data is an error with exit code 1, an unknown `--triplets-sheet` is
-  logged, and `-o x.zip -f excel` writes a ZIP archive without `-z`.
+  one of them, and the files are read as one model: tables of the same name are joined (the last one
+  won), and a value that is in several files counts once. A directory of CIM XML files works too.
+  An input without data is an error with exit code 1; an unknown `--triplets-sheet` and a table without
+  an ID column are logged and left out, and `-o x.zip -f excel` writes a ZIP archive without `-z`.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
