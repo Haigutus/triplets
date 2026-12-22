@@ -16,6 +16,7 @@ is string.
 """
 import io
 import logging
+import threading
 
 from importlib.util import find_spec
 
@@ -31,6 +32,9 @@ if find_spec("rdflib") is None:  # registry contract: an unavailable engine fail
 
 logger = logging.getLogger(__name__)
 
+# rdflib's SPARQL grammar (pyparsing) settles shared parser state on first use without a lock:
+# two threads parsing at once can break it for the rest of the process
+_PARSER_LOCK = threading.Lock()
 
 
 def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto", data_unchanged=False,
@@ -39,7 +43,8 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     values as N-Triples terms, from the JSON results)."""
     dataset = load_dataset(data, rdf_map=rdf_map, data_unchanged=data_unchanged, undefined_namespace=undefined_namespace)
     graph = scoped_graph(dataset, data_scope)
-    result = graph.query(query_string)
+    with _PARSER_LOCK:
+        result = graph.query(query_string)
     if return_type == "auto":
         return_type = "polars" if flavor(data) == "polars" else "pandas"
 

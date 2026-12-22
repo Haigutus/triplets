@@ -325,7 +325,7 @@ touching the public API:
 | Engine | File | Requires | Role |
 |--------|------|----------|------|
 | `pyshacl` | `validation/shacl_pyshacl.py` | pyshacl + rdflib (`pip install triplets[validation]`) | **reference** — spec-complete, rdflib-based. `store="oxigraph"` loads the data graph through the oxigraph SPARQL engine's cached store (identical results; opt in only when the store is already loaded for SPARQL) |
-| `pandas` | `validation/shacl_pandas.py` | core (+`sparql` extra for sh:sparql rules) | compiled-IR executor for debugging; **complete registry** — `sh:sparql` delegated to `triplets.sparql` (`max_workers` parallelizes those queries), `sh:node` expanded at compile time and run against the referenced value nodes (the focus node on a node shape), `sh:nodeKind` decided by the rdf_map schema (value form when schema is silent). Explicit `engine="pandas"` |
+| `pandas` | `validation/shacl_pandas.py` | core (+`sparql` extra for sh:sparql rules) | compiled-IR executor for debugging; **complete registry** — `sh:sparql` delegated to `triplets.sparql` (`max_workers` runs those queries on threads, on oxigraph and qlever), `sh:node` expanded at compile time and run against the referenced value nodes (the focus node on a node shape), `sh:nodeKind` decided by the rdf_map schema (value form when schema is silent). Explicit `engine="pandas"` |
 | `polars` | `validation/shacl_polars.py` | polars | compiled-IR executor for performance: one LazyFrame plan per constraint, single `polars.collect_all` (parallel, common subplans eliminated). Same semantics as pandas; nested/query components delegate to the pandas implementations. The fast in-memory default |
 | `duckdb` | `validation/shacl_duckdb.py` | duckdb | compiled-IR executor for **larger-than-memory** data: one SQL query per constraint against the connection's triplets table (streams/spills via DuckDB's executor; SPARQL targets and the delegated components materialize the scoped table). Defaults come from the connection (`duckdb.connect(table=..., schema=...)`); call keywords `table`/`schema`/`table_name` override. Accepts a connection or registers any frame. Constraints batch 100-per-`UNION ALL` statement — explicit choice (`engine="duckdb"`, not in auto) when the data does not fit in memory |
 
@@ -564,10 +564,10 @@ them too.
   focus nodes — objects, see the limitations above — bound as object IRIs via
   `VALUES ?this {...}` opening the WHERE group (the
   authored pattern starts from the focus nodes) and `$PATH` substituted from
-  the IR, and `max_workers=N` runs the constraint queries in parallel:
-  forked processes on rdflib (copy-on-write sharing of the dataset; threads
-  don't help rdflib — it is GIL-bound pure Python), threads on oxigraph and
-  qlever (they release the GIL while evaluating over one shared store).
+  the IR, and `max_workers=N` runs the constraint queries on threads on
+  oxigraph and qlever (they release the GIL while evaluating over one shared
+  store). With rdflib they run one by one and `max_workers` logs a warning
+  (rdflib is GIL-bound pure Python).
   Queries a strict engine rejects fall back to rdflib and do not run in
   parallel: a shapes file with many rejected queries can be slower with
   `max_workers` (GIL-bound fallbacks).

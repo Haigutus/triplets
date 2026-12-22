@@ -1175,10 +1175,8 @@ def test_class_members_match_by_name(engine, schema):
 @pytest.mark.parametrize("sparql_engine", ["rdflib", "oxigraph", "qlever"])
 @pytest.mark.parametrize("engine", ["pyshacl", *ENGINES])
 def test_sparql_values_keep_their_term_kind(engine, sparql_engine, monkeypatch):
-    """The ?value bindings keep their term kind on every SPARQL engine, sequential and on
-    worker threads: literals with their full text, a node and a class shortened. (The
-    rdflib fork workers run _sparql_worker, tested on its own: a fork after the native
-    engines started their threads can hang.)"""
+    """The ?value bindings keep their term kind on every SPARQL engine, with and without
+    max_workers: literals with their full text, a node and a class shortened."""
     pytest.importorskip({"pandas": "pandas", "pyshacl": "pyshacl", "polars": "polars", "duckdb": "duckdb"}[engine])
     if sparql_engine != "rdflib":
         pytest.importorskip({"oxigraph": "pyoxigraph", "qlever": "triplets.sparql._qlever"}[sparql_engine])
@@ -1189,7 +1187,7 @@ def test_sparql_values_keep_their_term_kind(engine, sparql_engine, monkeypatch):
                        ("sparql_constraint_type_values", [("b1", "Breaker", "class"), ("b1", "bay1", "reference"),
                                                           ("b2", "Breaker", "class"), ("b2", "sub1", "reference"),
                                                           ("b3", "Breaker", "class")])):
-        for workers in (None,) if sparql_engine == "rdflib" else (None, 2):
+        for workers in (None, 2):
             violations = triplets.validation.shacl.validate(frame(CASES[case][1]), compiled(case), engine=engine,
                                                             lexical=False, **DEFAULTS,
                                                             **({} if engine == "pyshacl" else {"max_workers": workers}))
@@ -1208,23 +1206,6 @@ def test_sparql_targets_stay_lexical(monkeypatch):
     triplets.validation.shacl.validate(frame(TRIO), rdflib.Graph().parse(data=PREFIX + shape, format="turtle"),
                                        engine="pandas", **DEFAULTS)
     assert sorted(set(calls)) == [(False, False), (True, True)]   # (constraint query, terms)
-
-
-def test_sparql_fork_worker_keeps_the_term_kind(monkeypatch):
-    """The rdflib fork worker returns N-Triples terms too: its literal ?value stays a literal."""
-    from triplets.validation import shacl_pandas
-    monkeypatch.setattr(triplets.sparql._REGISTRY, "auto", ["rdflib"])   # the workers fork on rdflib only
-    case = "sparql_constraint_literal_values"
-    context = shacl_pandas._Context(frame(CASES[case][1]), SCHEMA)
-    rule = next(compiled(case).ir.itertuples())
-    shacl_pandas._FORK_DATASET = context.dataset()
-    try:
-        result = shacl_pandas._sparql_worker(shacl_pandas._sparql_query_text(rule, ["b1", "b2"]))
-    finally:
-        shacl_pandas._FORK_DATASET = None
-    violations = shacl_pandas._sparql_violations(rule, result)
-    assert sorted(zip(violations["VALUE"], violations["VALUE_KIND"])) == [
-        ("http://example.org/x#y", "literal"), ("urn:uuid:b1", "literal")]
 
 
 @pytest.mark.parametrize("engine", ["pyshacl", *ENGINES])

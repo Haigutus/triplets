@@ -577,7 +577,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`max_workers` threads the sh:sparql constraints on oxigraph and qlever**
   (pandas / polars / duckdb SHACL engines): the embedded engines release the GIL
   while evaluating over one shared store, so the queries run on a thread pool
-  instead of sequentially; rdflib keeps the forked process pool. Svedala EQ
+  instead of sequentially; rdflib runs them one by one (see Fixed). Svedala EQ
   against the CGMES 3.0 Equipment-AP shapes (92 constraint queries), sh:sparql
   phase on oxigraph 6.8 s → 2.4 s at 4 workers, 1.8 s at 8 (`shacl.validate`
   12.6 s → 7.9 s); on qlever 0.84 s → 0.35 s at 4. Same findings as sequential.
@@ -704,6 +704,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   came back with a tab. An unquoted decimal or double in the template is rounded to 6 digits by
   qlever (`1234567.89` gives `1.23457e+06`); write it quoted, `'1234567.89'^^xsd:decimal`
   ([#297](https://github.com/Haigutus/triplets/issues/297)).
+- **`max_workers` no longer hangs `sh:sparql` on rdflib.** The queries ran in forked processes,
+  which could wait forever for a lock held by a DuckDB thread at the fork, and a query no engine
+  can run stopped the validation. rdflib now runs them one by one and logs a warning that
+  `max_workers` has no effect; `triplets[oxigraph]` and qlever run them on threads
+  ([#304](https://github.com/Haigutus/triplets/issues/304)).
+- **`max_workers` no longer loses `sh:sparql` findings on oxigraph and qlever.** Several queries
+  the engine rejects reached rdflib's SPARQL parser from several threads at once, which could
+  break the parser for the rest of the process: valid constraints were reported as
+  `triplets:invalidSparql`. rdflib now parses one query at a time.
 - **`sh:path rdf:type ; sh:nodeKind sh:IRI`** no longer flags every type when a schema is
   given: the types are IRIs on every engine, and an inverse path's subjects are IRIs.
 - **A polars `LazyFrame` is collected** by `validation.shacl.validate`, the `validation.schema`

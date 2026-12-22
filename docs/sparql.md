@@ -154,12 +154,11 @@ input (no `content_hash` method) is routed through `to_pandas` / `as_frame`, whi
 converts arrow/duckdb to pandas before loading. Custom engines register via
 `triplets.sparql.register_engine(name, module)`.
 
-**Parallelism.** rdflib query evaluation is GIL-bound pure Python, so threads
-don't help — batch workloads (the sh:sparql constraints the SHACL engines
-delegate here) use `ProcessPoolExecutor` fork on the rdflib path. The qlever
-binding and pyoxigraph both release the GIL during queries and read-share one
-loaded store, so plain threads parallelize: the SHACL engines' `max_workers`
-runs a thread pool whenever the auto engine is not rdflib.
+**Parallelism.** The qlever binding and pyoxigraph both release the GIL during
+queries and read-share one loaded store, so plain threads parallelize: the
+SHACL engines' `max_workers` runs the sh:sparql constraints they delegate here
+on a thread pool. rdflib query evaluation is GIL-bound pure Python, so threads
+don't help: its queries run one by one, and `max_workers` logs a warning.
 
 ## Shared Loading (`_rdflib_loader.py`)
 
