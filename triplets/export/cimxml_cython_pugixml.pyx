@@ -62,18 +62,38 @@ cdef extern from "pugixml.hpp" namespace "pugi":
 # Inline C++ helpers
 cdef extern from *:
     """
+    #include <cstring>
     #include <string>
     #include <vector>
     #include <unordered_map>
     #include "pugixml.hpp"
 
+    // A carriage return is written as &#13;: a reader turns a bare one into a line feed. pugixml
+    // escapes it in attributes but not in text, and writes none of its own.
     class string_writer : public pugi::xml_writer {
     public:
         std::string result;
         void write(const void* data, size_t size) override {
-            result.append(static_cast<const char*>(data), size);
+            const char* text = static_cast<const char*>(data);
+            const char* end = text + size;
+            while (const char* cr = static_cast<const char*>(memchr(text, 0x0D, end - text))) {
+                result.append(text, cr - text).append("&#13;");
+                text = cr + 1;
+            }
+            result.append(text, end - text);
         }
     };
+
+    // Whether XML 1.0 can hold every character of UTF-8 *text*: no control character other than
+    // tab, line feed and carriage return, no U+FFFE or U+FFFF (the characters lxml refuses).
+    static inline bool is_xml_text(const std::string& text) {
+        const unsigned char* bytes = reinterpret_cast<const unsigned char*>(text.data());
+        for (size_t i = 0; i < text.size(); i++) {
+            if (bytes[i] < 0x20 && bytes[i] != 0x09 && bytes[i] != 0x0A && bytes[i] != 0x0D) return false;
+            if (bytes[i] == 0xEF && i + 2 < text.size() && bytes[i + 1] == 0xBF && bytes[i + 2] >= 0xBE) return false;
+        }
+        return true;
+    }
 
     // Stores xml_node handles in C++ (can't put them in Python dicts)
     class node_store {
@@ -138,6 +158,7 @@ cdef extern from *:
         int unbound
 
     cbool is_iri(const string& text)
+    cbool is_xml_text(const string& text)
 
     cdef cppclass ClassDef:
         string tag
@@ -209,6 +230,11 @@ def generate_xml_from_arrow(arrow_table_or_batch,
     Returns
     -------
     bytes : UTF-8 encoded XML
+
+    Raises
+    ------
+    ValueError
+        An ID, a VALUE or the comment holds a character XML 1.0 cannot hold.
     """
     import pyarrow as pa
 
@@ -346,7 +372,10 @@ def generate_xml_from_arrow(arrow_table_or_batch,
 
     cdef bytes comment_bytes
     if comment:
-        comment_bytes = comment.encode('utf-8')
+        # no character reference in a comment: the line ends as a reader gives them
+        comment_bytes = comment.replace("\r\n", "\n").replace("\r", "\n").encode('utf-8')
+        if not is_xml_text(comment_bytes):
+            raise ValueError(f"A character XML cannot hold in the comment {comment!r}")
         doc.append_child(node_comment).set_value(<const char*>comment_bytes)
 
     cdef bytes root_tag = _attribute_name(RDF_NS, "RDF").encode('utf-8')
@@ -414,8 +443,10 @@ def generate_xml_from_arrow(arrow_table_or_batch,
         else:
             continue
 
-        store_idx = store.add(obj_node)
         py_id = s_id.decode('utf-8')
+        if not is_xml_text(s_id):
+            raise ValueError(f"A character XML cannot hold in the ID {py_id!r}")
+        store_idx = store.add(obj_node)
         obj_index[py_id] = store_idx
 
     # ── Second pass: add attributes ──────────────────────────────
@@ -495,6 +526,11 @@ def generate_xml_from_arrow(arrow_table_or_batch,
             if py_language:
                 language_bytes = py_language.encode('utf-8')
                 attr_node.append_attribute(b"xml:lang").set_value(<const char*>language_bytes)
+        else:
+            continue
+
+        if not is_xml_text(s_value):
+            raise ValueError(f"A character XML cannot hold in the VALUE {s_value.decode('utf-8')!r} (ID {py_id!r}, KEY {py_key!r})")
 
     warn_undefined_enums(file_name, undefined_enums)
 
