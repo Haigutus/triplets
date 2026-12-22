@@ -164,16 +164,22 @@ def _subjects(data, ids, data_scope=None, table_name="triplets"):
     return set(rows["ID"].astype(str))
 
 
+# rows of one kind together, the same order in every run and on every engine; the rows of one
+# finding stay in the order of their instances in the data
+_ORDER = ["KEY", "VIOLATION_TYPE", "ID", "VALUE", "MESSAGE", "SEVERITY", "SOURCE_SHAPE"]
+
+
 def _present(violations, ir, language):
     """The shared presentation pass — from the rules alone: EXPECTED /
-    MESSAGE_SOURCE and the vocabulary-accurate violation types for non-SHACL
-    constraint languages. What was found in the data is ``enrich``'s TARGET."""
+    MESSAGE_SOURCE, the vocabulary-accurate violation types for non-SHACL
+    constraint languages, and the order of the rows (``_ORDER``). What was found
+    in the data is ``enrich``'s TARGET."""
     violations["EXPECTED"] = _expected(violations, ir)
     violations["MESSAGE_SOURCE"] = _message_sources(violations, ir)
     if language != "shacl":              # present vocabulary-accurate types, not fake SHACL
         violations["VIOLATION_TYPE"] = (violations["VIOLATION_TYPE"].map(_PRESENTED)
                                         .fillna(violations["VIOLATION_TYPE"]))
-    return violations
+    return violations.sort_values(_ORDER, ignore_index=True)
 
 
 @contextlib.contextmanager
@@ -323,6 +329,11 @@ def _schema_metadata(compiled, rdf_map, engine_name, started, data, table_name, 
     }
 
 
+def _numbered(table_name):
+    """The DuckDB table or view with the number of each row, to ORDER BY."""
+    return f"(SELECT *, row_number() OVER () AS _row FROM {table_name})"
+
+
 def _rows(data, keys, ids=None, instances=None, table_name="triplets"):
     """The data's ID, KEY, VALUE, INSTANCE_ID rows at *keys*, of the *ids* and *instances*
     (None: every one), in data order, as a pandas frame, compared and returned as text
@@ -335,7 +346,8 @@ def _rows(data, keys, ids=None, instances=None, table_name="triplets"):
     kind = flavor(data)
     if kind == "duckdb":
         where = " AND ".join(f"{column}::VARCHAR IN (SELECT unnest(?::VARCHAR[]))" for column in wanted)
-        rows = pandas.DataFrame(data.execute(f"SELECT {', '.join(columns)} FROM {table_name} WHERE {where}",
+        rows = pandas.DataFrame(data.execute(f"SELECT {', '.join(columns)} FROM {_numbered(table_name)} "
+                                             f"WHERE {where} ORDER BY _row",
                                              list(wanted.values())).fetchall(), columns=columns)
     elif kind == "polars":
         for column, values in wanted.items():
@@ -390,7 +402,8 @@ def _instances(data, table_name="triplets"):
     """Every INSTANCE_ID in the data, in first-seen order (any input flavor)."""
     kind = flavor(data)
     if kind == "duckdb":
-        return [row[0] for row in data.execute(f"SELECT DISTINCT INSTANCE_ID FROM {table_name}").fetchall()]
+        return [row[0] for row in data.execute(f"SELECT INSTANCE_ID FROM {_numbered(table_name)} "
+                                                f"GROUP BY INSTANCE_ID ORDER BY min(_row)").fetchall()]
     if kind == "pyarrow":
         data = data.to_pandas(types_mapper=pandas.ArrowDtype)
     if kind == "polars":

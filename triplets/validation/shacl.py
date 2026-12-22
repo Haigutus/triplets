@@ -20,11 +20,6 @@ from .shacl_report import VALIDATION_FAILURE, has_violation
 __all__ = ["validate", "compile", "CompiledShapes"]
 
 
-# rows of one kind together, the same order in every run and on every engine; the rows of one
-# finding stay in the order of their instances in the data
-_ORDER = ["KEY", "VIOLATION_TYPE", "ID", "VALUE", "MESSAGE", "SOURCE_SHAPE"]
-
-
 @_TO_ENGINE
 def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, engine="auto", lexical=True,
              undefined_namespace=CIM_NS, inheritance=False, deactivated_shapes=None, abort_on_first=False,
@@ -144,7 +139,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         violations = _focus_kinds(violations, compiled.ir, types,
                                   lambda ids: _subjects(stepped, ids, data_scope, _table_ref(stepped, **kwargs)))
         violations = _per_instance(violations, compiled.ir, stepped, data_scope, _table_ref(stepped, **kwargs))
-    violations = _present(violations, compiled.ir, compiled.language).sort_values(_ORDER, ignore_index=True)
+    violations = _present(violations, compiled.ir, compiled.language)
     violations.attrs["validation"] = _report_metadata(
         violations, data, compiled, engine_name, started, table_name=table_ref, notes=notes)
     # a run the engine gave up on (pyshacl's ValidationFailure) is partial: said where the coverage is read
