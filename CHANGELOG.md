@@ -279,6 +279,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the rest under `-m performance`).
 
 ### Changed
+- **pandas tableviews are built in one pass** (`triplets_to_tableviews`, and `multivalue=True`): the
+  same tables, RealGrid (1.1 M rows) 2.6 → 0.7 s, with `multivalue=True` 16.3 → 1.4 s. The
+  `multivalue=True` columns keep the data order of the KEYs (`Type` first), as without it; they were
+  sorted by name.
 - **polars tableviews build each table with one `group_by`** instead of `unique` + `pivot`
   (`multivalue` keeps the pivot): the same tables, 1.4–1.5× faster on RealGrid (1.1 M rows:
   228 → 168 ms; copied 10×: 1749 → 1159 ms for `triplets_to_tableviews`).
@@ -684,6 +688,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **qlever: a query with an `rdf_map` builds its index as fast as one without.** Every typed value
   recompiled qlever's tokenizer (RealGrid, 1.1 M triples: 37 s → 0.7 s). `sh:sparql` rules, which
   run with the schema, gain the same.
+- **`filter_triplets_by_triplets` keeps each row once on pandas.** An ID that repeats in the
+  filter frame repeated the object's rows (a frame of whole objects always does); also in
+  `filter_triplets_by_value(detailed=True)`. polars and duckdb were right.
+- **pyarrow input of `triplets.tools`** works, and gives a pyarrow Table back: the
+  functions raised `AttributeError`.
+- **Several IDs, types or values come in any container** (list, tuple, set, Series, array, Index, or
+  a frame with an ID column for `id_tableview`) on every engine; some raised or matched nothing.
+- **A null update clears the VALUE on polars** in `update_triplets_from_triplets`, as on pandas and
+  duckdb; it was ignored. `cgmes_tools.update_FullModel_from_dict` writes each value as text or null.
+- **DuckDB tableview columns keep the data order** of the KEYs; the order varied between runs.
+- **`get_namespace_map` gives `""` when the map has no `xml_base`** on pandas, as the other engines.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
