@@ -14,21 +14,9 @@ making it simple to use without explicit direction specification.
 
 Installation
 ------------
-Install the triplets package with optional dependencies::
+Excel files need the ``excel`` extra (``openpyxl``); CSV needs no extra::
 
-    pip install triplets[optional]
-
-Or install from source::
-
-    git clone https://github.com/Haigutus/triplets.git
-    cd triplets
-    pip install -e .[optional]
-
-Using uv (recommended)::
-
-    uv pip install -e .[optional]
-
-The ``optional`` extra includes ``openpyxl`` for Excel support.
+    pip install triplets[excel]
 
 Usage
 -----
@@ -136,18 +124,21 @@ import argparse
 import logging
 import zipfile
 import pandas
-from io import BytesIO, StringIO
+from io import BytesIO
 from uuid import uuid4
 
 from ..export import export_to_cimxml
 from ..parser import parse
 from ..parser.utils import RDF_XML_SUFFIXES
+from ..tools import filter_triplets_by_type, tableviews_to_triplets
+from . import add_common_arguments, excluded_types
 
 # read options of every csv / excel cell: only an empty cell is no value — the texts
 # pandas reads as missing by default (NA, NaN, null, None, N/A, nan, …) are values
 TEXT_CELLS = {"keep_default_na": False, "na_values": [""]}
-from ..tools import filter_triplets_by_type, tableviews_to_triplets
-from . import add_common_arguments, excluded_types
+
+# spreadsheet format -> file suffixes; None: any
+SUFFIXES = {"excel": (".xlsx", ".xls"), "csv": (".csv",), None: (".xlsx", ".xls", ".csv")}
 
 
 def cim_to_spreadsheet(cim_path, output_path, format=None, zip_output=None, multivalue=True,
@@ -202,9 +193,11 @@ def cim_to_spreadsheet(cim_path, output_path, format=None, zip_output=None, mult
 
     # Default zip behavior
     if zip_output is None:
-        zip_output = (format == "csv")
+        zip_output = format == "csv" or output_path.endswith(".zip")
 
     data = parse(cim_path)
+    if data.empty:
+        raise ValueError(f"no RDF/XML data in {cim_path}")
     if include_objects:
         data = filter_triplets_by_type(data, include_objects)
     data = data[~data["ID"].isin(filter_triplets_by_type(data, exclude_objects)["ID"])]
@@ -268,12 +261,12 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
     Parameters
     ----------
     input_path : str
-        Path to input Excel file, CSV directory, or ZIP archive
+        Path to an Excel or CSV file, or to a directory or ZIP archive of them. Tables of
+        the same name in several files are joined.
     output_path : str
         Path to output directory where CIM XML files will be written
     format : {'excel', 'csv'}, optional
-        Input format. If None, auto-detected from input_path extension.
-        Defaults to 'excel' if ambiguous.
+        Read only the files of this format, in a directory or ZIP archive that holds both.
     rdf_map : str, optional
         Path to RDF map JSON file (export schema). Without it every class is
         written in the triplets namespace, with a warning.
@@ -307,11 +300,11 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
     Raises
     ------
     ImportError
-        If openpyxl is not installed and Excel format is specified
+        If openpyxl is not installed and the input is an Excel file
+    KeyError
+        If a table has no ID column, or the triplets sheet no ID, KEY or VALUE column
     ValueError
-        If CSV format is used with a file (requires directory or ZIP)
-        If no Excel file found in ZIP archive
-        If triplets sheet is missing required columns
+        If the input has no tables with data
 
     Examples
     --------
@@ -320,88 +313,19 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
     >>> spreadsheet_to_cim('data.xlsx', 'output/', triplets_sheet='RawData')
     """
 
-    # Format detection
-    if format is None:
-        if input_path.endswith((".xlsx", ".xls")):
-            format = "excel"
-        elif input_path.endswith((".csv", ".zip")) or os.path.isdir(input_path):
-            format = "csv"
-        else:
-            format = "excel"
-
-    tableviews = {}
-    raw_triplets = []
-
-    if format == "excel":
-        try:
-            # Check if it's a zipped Excel file (not just an xlsx which is also a zip)
-            if input_path.endswith('.zip') and zipfile.is_zipfile(input_path):
-                # Read from ZIP in memory
-                with zipfile.ZipFile(input_path, 'r') as zf:
-                    # Find the Excel file
-                    excel_filename = None
-                    for filename in zf.namelist():
-                        if filename.endswith(('.xlsx', '.xls')):
-                            excel_filename = filename
-                            break
-
-                    if not excel_filename:
-                        raise ValueError("No Excel file found in ZIP archive")
-
-                    # Read Excel file to BytesIO
-                    excel_bytes = BytesIO(zf.read(excel_filename))
-
-                    # Read sheets as tableviews
-                    with pandas.ExcelFile(excel_bytes) as excel_obj:
-                        _read_excel_sheets(excel_obj, tableviews, raw_triplets, sheets, triplets_sheet)
-            else:
-                # Read directly from file (including .xlsx files)
-                with pandas.ExcelFile(input_path) as excel_obj:
-                    _read_excel_sheets(excel_obj, tableviews, raw_triplets, sheets, triplets_sheet)
-        except ImportError as e:
-            raise ImportError(
-                "openpyxl is required for Excel import. "
-                "Install it with: pip install openpyxl"
-            ) from e
-
-    elif format == "csv":
-        csv_dataframes = {}
-
-        if zipfile.is_zipfile(input_path):
-            # Read from ZIP
-            with zipfile.ZipFile(input_path, 'r') as zf:
-                for filename in zf.namelist():
-                    if filename.endswith('.csv'):
-                        sheet_name = os.path.basename(filename)[:-4]
-                        csv_content = zf.read(filename).decode('utf-8')
-                        csv_dataframes[sheet_name] = pandas.read_csv(StringIO(csv_content), index_col=0, dtype=str, **TEXT_CELLS)
-        elif os.path.isdir(input_path):
-            # Read from directory
-            for filename in os.listdir(input_path):
-                if filename.endswith('.csv'):
-                    sheet_name = filename[:-4]
-                    csv_path = os.path.join(input_path, filename)
-                    csv_dataframes[sheet_name] = pandas.read_csv(csv_path, index_col=0, dtype=str, **TEXT_CELLS)
-        else:
-            raise ValueError(f"CSV format requires a directory or ZIP file, got: {input_path}")
-
-        if triplets_sheet and triplets_sheet in csv_dataframes:
-            triplet_df = csv_dataframes.pop(triplets_sheet).reset_index()
-            _extract_raw_triplets(triplet_df, triplets_sheet, raw_triplets)
-
-        # Filter by sheet names if specified
-        if sheets is not None:
-            csv_dataframes = {k: v for k, v in csv_dataframes.items() if k in sheets}
-            for sheet_name in sheets:
-                if sheet_name not in csv_dataframes:
-                    logging.warning(f"CSV '{sheet_name}' not found, skipping")
-
-        tableviews.update(csv_dataframes)
-
+    tables = _read_tables(input_path, SUFFIXES[format])
+    raw_triplets = tables.pop(triplets_sheet, None)
+    names = list(tables) if sheets is None else sheets
+    for name in [*names, *([triplets_sheet] if triplets_sheet and raw_triplets is None else [])]:
+        if name not in tables:
+            logging.warning(f"Sheet '{name}' not found in {input_path}, skipping")
+    tableviews = {name: tables[name].set_index("ID") for name in names if name in tables}
     data = tableviews_to_triplets(tableviews, multivalue=multivalue)
+    if raw_triplets is not None:
+        data = pandas.concat([data, raw_triplets[["ID", "KEY", "VALUE"]]], ignore_index=True)
+    if data.empty:
+        raise ValueError(f"no Excel or CSV tables with data in {input_path}")
 
-    if raw_triplets:
-        data = pandas.concat([data] + raw_triplets, ignore_index=True)
     if include_objects:
         data = filter_triplets_by_type(data, include_objects)
     data = data[~data["ID"].isin(filter_triplets_by_type(data, exclude_objects)["ID"])]
@@ -435,78 +359,35 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
     )
 
 
-def _extract_raw_triplets(df, source_name, raw_triplets):
-    """Validate and extract raw triplets from a DataFrame, appending to raw_triplets list."""
-    required = ["ID", "KEY", "VALUE"]
-    if all(col in df.columns for col in required):
-        raw_triplets.append(df[required])
+def _read_tables(path, suffixes):
+    """{sheet name or CSV base name: table} of a file, a directory or a ZIP of files with one of *suffixes*."""
+    if os.path.isdir(path):
+        sources = [(name, os.path.join(path, name)) for name in sorted(os.listdir(path))]
+    elif path.endswith(".zip"):
+        with zipfile.ZipFile(path) as archive:
+            sources = [(name, BytesIO(archive.read(name))) for name in archive.namelist()]
     else:
-        logging.warning(f"Triplets source '{source_name}' missing required columns (ID, KEY, VALUE), skipping")
+        sources = [(path, path)]
+
+    tables = {}
+    for name, source in sources:
+        if not name.endswith(suffixes):
+            continue
+        found = ({os.path.basename(name)[:-4]: pandas.read_csv(source, dtype=str, **TEXT_CELLS)} if name.endswith(".csv")
+                 else pandas.read_excel(source, sheet_name=None, dtype=str, **TEXT_CELLS))
+        for table_name, table in found.items():
+            tables.setdefault(table_name, []).append(table)
+    return {name: pandas.concat(parts, ignore_index=True) for name, parts in tables.items()}
 
 
-def _read_excel_sheets(excel_obj, tableviews, raw_triplets, sheets=None, triplets_sheet=None):
+def detect_conversion_direction(input_path):
     """
-    Read Excel sheets into tableviews dictionary and raw triplets list.
-
-    Internal helper function that populates tableviews and raw_triplets
-    dictionaries/lists by reading from an Excel file object.
-
-    Parameters
-    ----------
-    excel_obj : pandas.ExcelFile
-        Excel file object to read from
-    tableviews : dict
-        Dictionary to populate with {sheet_name: DataFrame} tableview data.
-        Modified in-place.
-    raw_triplets : list
-        List to populate with raw triplet DataFrames (ID, KEY, VALUE columns).
-        Modified in-place.
-    sheets : list of str, optional
-        Specific sheet names to read. If None, reads all sheets except
-        triplets_sheet.
-    triplets_sheet : str, optional
-        Name of sheet containing raw triplets (ID, KEY, VALUE columns).
-        This sheet is read separately and not included in tableviews.
-
-    Warnings
-    --------
-    - Logs warning if specified sheet not found in Excel file
-    - Logs warning if triplets sheet missing required columns (ID, KEY, VALUE)
-    """
-
-    # Determine which sheets to read
-    if sheets is None:
-        # Read all sheets except the triplets sheet
-        sheets_to_read = [s for s in excel_obj.sheet_names if s != triplets_sheet]
-    else:
-        sheets_to_read = sheets
-
-    valid_sheets = [s for s in sheets_to_read if s in excel_obj.sheet_names]
-    for s in sheets_to_read:
-        if s not in excel_obj.sheet_names:
-            logging.warning(f"Sheet '{s}' not found in Excel file, skipping")
-
-    if valid_sheets:
-        tableviews.update(pandas.read_excel(excel_obj, sheet_name=valid_sheets, index_col=0, dtype=str, **TEXT_CELLS))
-
-    if triplets_sheet and triplets_sheet in excel_obj.sheet_names:
-        triplet_df = pandas.read_excel(excel_obj, sheet_name=triplets_sheet, dtype=str, **TEXT_CELLS)
-        _extract_raw_triplets(triplet_df, triplets_sheet, raw_triplets)
-
-
-def detect_conversion_direction(input_path, output_path):
-    """
-    Auto-detect conversion direction from file extensions.
-
-    Examines input and output file paths to determine whether the conversion
-    should be CIM-to-spreadsheet or spreadsheet-to-CIM.
+    Auto-detect the conversion direction from the file extensions of the input.
 
     Parameters
     ----------
     input_path : str
-        Input file or directory path
-    output_path : str
-        Output file or directory path
+        Path to a file, a directory or a ZIP archive
 
     Returns
     -------
@@ -520,52 +401,28 @@ def detect_conversion_direction(input_path, output_path):
 
     Notes
     -----
-    Detection logic:
-
-    - If input is .xml/.rdf/.owl (or ZIP containing such files), direction is 'to-spreadsheet'
-    - If input is .xlsx/.xls/.csv (or directory with CSVs), direction is 'to-cim'
-    - If ambiguous from input, checks output path for spreadsheet extensions or
-      directory-like patterns
-    - Raises ValueError if direction cannot be determined
+    An Excel or CSV file is 'to-cim', a .xml/.rdf/.owl file 'to-spreadsheet'; so is a
+    directory or ZIP archive that holds one. Excel and CSV come first when it holds both.
 
     Examples
     --------
-    >>> detect_conversion_direction('model.xml', 'output.xlsx')
+    >>> detect_conversion_direction('model.xml')
     'to-spreadsheet'
-    >>> detect_conversion_direction('data.xlsx', 'output/')
+    >>> detect_conversion_direction('data.xlsx')
     'to-cim'
     """
 
-    # Check if input is CIM XML
-    input_is_cim = input_path.endswith(RDF_XML_SUFFIXES)
-    if not input_is_cim and zipfile.is_zipfile(input_path):
-        with zipfile.ZipFile(input_path, 'r') as zf:
-            input_is_cim = any(f.endswith(RDF_XML_SUFFIXES) for f in zf.namelist())
-
-    # Check if input is spreadsheet
-    input_is_spreadsheet = input_path.endswith(('.xlsx', '.xls', '.csv')) or (
-        os.path.isdir(input_path) and any(f.endswith('.csv') for f in os.listdir(input_path))
-    )
-
-    # Determine direction
-    if input_is_cim and not input_is_spreadsheet:
-        return 'to-spreadsheet'
-    elif input_is_spreadsheet and not input_is_cim:
-        return 'to-cim'
-    else:
-        # Ambiguous, check output
-        output_is_spreadsheet = output_path.endswith(('.xlsx', '.xls', '.csv'))
-        output_is_dir = os.path.isdir(output_path) or '/' in output_path or '\\' in output_path
-
-        if output_is_spreadsheet:
-            return 'to-spreadsheet'
-        elif output_is_dir:
-            return 'to-cim'
-        else:
-            raise ValueError(
-                "Cannot auto-detect conversion direction. "
-                "Please specify --direction (to-spreadsheet or to-cim)"
-            )
+    names = [input_path]
+    if os.path.isdir(input_path):
+        names = os.listdir(input_path)
+    elif input_path.endswith(".zip"):
+        names = zipfile.ZipFile(input_path).namelist()
+    if any(name.endswith(SUFFIXES[None]) for name in names):
+        return "to-cim"
+    if any(name.endswith((*RDF_XML_SUFFIXES, ".zip")) for name in names):
+        return "to-spreadsheet"
+    raise ValueError("Cannot auto-detect conversion direction. "
+                     "Please specify --direction (to-spreadsheet or to-cim)")
 
 
 def main():
@@ -643,7 +500,7 @@ def main():
     direction = args.direction
     if direction is None:
         try:
-            direction = detect_conversion_direction(args.input, args.output)
+            direction = detect_conversion_direction(args.input)
             logging.info(f"Auto-detected conversion direction: {direction}")
         except ValueError as e:
             print(f"Error: {e}", file=sys.stderr)
