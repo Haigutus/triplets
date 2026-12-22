@@ -336,7 +336,7 @@ def _per_instance(violations, ir, data, data_scope=None, table_name="triplets"):
     found over an inverse or sequence path) stays one row without an INSTANCE_ID. In a run of
     one instance every finding is that instance's."""
     if data_scope is not None and len(data_scope) == 1:
-        instance = pandas.Series(str(data_scope[0]), index=violations.index, dtype=object)
+        instance = pandas.Series(data_scope[0], index=violations.index, dtype=object)
         return violations.assign(INSTANCE_ID=instance.mask(violations["VIOLATION_TYPE"].isin(SHAPE_NOTES), None))
     triple = ["ID", "KEY", "VALUE"]
     stepped = ir.loc[ir["inverse"].astype(bool) | ir["via_type"].astype(bool), "shape_id"]   # VALUE is not the KEY's

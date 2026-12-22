@@ -328,7 +328,7 @@ def _matches(texts, regex):
     return texts.astype(str if regex_error(re.compile, regex) else object).str.count(regex) > 0
 
 
-def pattern_error(regex, nested=False):
+def pattern_error(regex, nested=False, flags=""):
     """Why this engine cannot run the sh:pattern text *regex*, or None."""
     return regex_error(_matches, pandas.Series([""]), regex)
 

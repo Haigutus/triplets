@@ -15,7 +15,7 @@ import logging
 import numpy
 import pandas
 
-from .._engine_detect import collected, flavor, instances, to_pandas
+from .._engine_detect import flavor, instances, to_pandas, with_instance_id
 from .._header import distribution_labels, instances_sql, of_instances
 from ..iri import REFERENCE, TYPE_KEY, load_rdf_map, value_types
 from .schema_scope import SCOPE_KEY, _merged_entries
@@ -59,8 +59,8 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         the object a finding's VALUE names when its ID is no object of the data), INSTANCE_ID /
         INSTANCE_LABEL (the parsed file name) / OBJECT_TYPE / OBJECT_NAME. A row's
         own INSTANCE_ID (the schema validations name the instance a finding was
-        found in, ``shacl.validate`` the one that states its triple) is kept, and its
-        duplicate values are that instance's; a row without one (a SHACL finding of
+        found in, null for the rows without one, ``shacl.validate`` the one that states its triple)
+        is kept, and its duplicate values are that instance's; a row without one (a SHACL finding of
         no stated triple, a frame read back from a report) is attributed to the first
         instance holding its triple (ID, KEY, VALUE) — a finding of an absent
         property (``sh:minCount``) to the first holding its ID but not its KEY, in
@@ -94,7 +94,6 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         so TARGET finds exactly what the run saw (data outside is not loaded).
     """
     violations = to_pandas(violations, plain=True)
-    data = collected(data)
     enriched = violations.copy()
     filled = {column: violations[column].astype(object) for column in ENRICHMENT_COLUMNS if column in violations}
     own = filled.get("INSTANCE_ID", pandas.Series(None, index=violations.index, dtype=object))
@@ -107,17 +106,24 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
     if data is not None:
         from ._core import _absolute_ids, _table_ref   # not at import time: _core imports this module
         tables = {"table": table, "schema": schema, "table_name": table_name}
+        data = with_instance_id(data, **tables)
         # shacl.validate reports the IDs of the data after absolute_ids; the schema validations
         # read the table as it is
         stepped_map = (_run_schema(violations, rdf_map, rdf_map_scope)
                        if rdf_map is not None and run_language(violations) == "shacl" else None)
         with _absolute_ids(data, stepped_map, **tables) as (data, stepped):
             data = to_pandas(_scoped(data, data_scope, _table_ref(data, **{**tables, **stepped})))
+            without = data["INSTANCE_ID"].isna()
+            if without.any():                    # the rows without an INSTANCE_ID are one instance, named "" here
+                data = data.assign(INSTANCE_ID=data["INSTANCE_ID"].astype(object).mask(without, ""))
+                if "INSTANCE_ID" in filled and run_language(violations) == "rdfs":   # a null one is where it was found
+                    own = own.where(own.notna(), "")
             ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
             _add_target(enriched, own, data, ir, value_types(rdf_map))
             _warn_unknown_instances(own, data)
             _add_instance_context(enriched, own, data)
             _add_named_object(enriched, data)
+            enriched["INSTANCE_ID"] = enriched["INSTANCE_ID"].mask(enriched["INSTANCE_ID"] == "", None)
     if compiled is not None:
         _add_shape_context(enriched, compiled.ir)
     def keep():                                  # a filled cell is kept: enriching again changes nothing

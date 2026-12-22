@@ -99,7 +99,7 @@ class CompiledShapes:
     def runnable(self, engine_name, pattern_error):
         """This rule set without the sh:pattern constraints the engine cannot run, each named in
         ``skipped_shapes`` with the reason; cached per engine on the full compile, the same
-        rules when the engine runs them all. *pattern_error*: ``(regex text, nested) → why the
+        rules when the engine runs them all. *pattern_error*: ``(regex text, nested, sh:flags) → why the
         engine cannot run it, or None``, *nested* for a regex that a logical operator, sh:node or
         sh:property holds."""
         base = self.base or self
@@ -154,12 +154,13 @@ def _unusable_patterns(compiled, engine_name, pattern_error):
               for inner in every_row(member) if inner["component"] == "sh:pattern"}
     errors, unusable = {}, {}
     for shape, pattern in compiled.graph.subject_objects(SH.pattern):
-        regex = _regex(pattern, compiled.graph.value(shape, SH.flags))
-        if regex not in errors:
-            errors[regex] = pattern_error(regex, regex in nested)
-        if errors[regex]:
+        flags = str(compiled.graph.value(shape, SH.flags) or "")
+        regex = _regex(pattern, flags)
+        if (regex, flags) not in errors:
+            errors[regex, flags] = pattern_error(regex, regex in nested, flags)
+        if errors[regex, flags]:
             unusable[shape, SH.pattern, pattern] = (f"{shape}: the sh:pattern value {pattern} is not a regular expression "
-                                                    f"the {engine_name} engine can run ({errors[regex]})")
+                                                    f"the {engine_name} engine can run ({errors[regex, flags]})")
     return unusable
 
 

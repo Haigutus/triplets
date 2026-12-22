@@ -30,8 +30,10 @@ if find_spec("pyshacl") is None:  # registry contract: an unavailable engine fai
 logger = logging.getLogger(__name__)
 
 
-def pattern_error(regex, nested=False):
+def pattern_error(regex, nested=False, flags=""):
     """Why pyshacl cannot run the sh:pattern text *regex* (Python's re), or None."""
+    if "q" in flags:                             # pyshacl would read the quoted text as a regex
+        return "pyshacl does not support the q of sh:flags"
     return regex_error(re.compile, regex)
 
 

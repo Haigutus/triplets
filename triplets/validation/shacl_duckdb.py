@@ -608,7 +608,7 @@ def _own_regex_error(regex):
         return regex_error(connection.execute, "SELECT regexp_matches('', ?)", [regex])
 
 
-def pattern_error(regex, nested=False):
+def pattern_error(regex, nested=False, flags=""):
     """Why neither duckdb nor the pandas fallback, which runs every *nested* pattern, can run
     the sh:pattern text *regex*, or None."""
     return shacl_pandas.pattern_error(regex) if nested or _own_regex_error(regex) else None
