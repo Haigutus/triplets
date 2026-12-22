@@ -577,3 +577,40 @@ def test_header_read_and_written_back_is_unchanged(engine):
     metadata = cgmes_tools.get_metadata_from_FullModel(data)
     assert metadata == {"Model.profile": "p1"}
     assert to_pandas(cgmes_tools.update_FullModel_from_dict(data, metadata))["VALUE"].tolist() == ["FullModel", "p1", "p2", "p3"]
+
+
+# ── null values and empty results ─────────────────────────────────────────────
+NULLS = pandas.DataFrame([("a", "K", None, "i1"), ("a", "N", "x", "i1"), ("a", "N", "x", "i2")], columns=SMALL.columns)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_null_values_are_removed_and_compared(engine):
+    pytest.importorskip(engine)
+    data = build_engine(engine, NULLS)
+    assert to_pandas(data.diff_triplets_by_instance("i1", "i2"))["KEY"].tolist() == ["K"]
+    left = _result(engine, data, data.remove_triplets_from_triplets(_to_engine(engine, NULLS[:1])))
+    assert to_pandas(left)["KEY"].tolist() == ["N", "N"]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("name, columns", [
+    ("get_object_data", None),
+    ("references_to", {"ID", "KEY", "VALUE", "INSTANCE_ID", "level", "ID_TO", "ID_FROM"}),
+    ("references_from", {"ID", "KEY", "VALUE", "INSTANCE_ID", "level", "ID_TO", "ID_FROM"}),
+    ("references_to_simple", None), ("references_from_simple", None), ("references_simple", None)])
+def test_nothing_found_is_an_empty_result(engine, name, columns):
+    """An ID the data does not hold, with a quote in it, on every engine."""
+    pytest.importorskip(engine)
+    result = to_pandas(getattr(build_engine(engine, SMALL), name)("no'ne"))
+    assert len(result) == 0 and (columns is None or set(result.columns) == columns)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_object_without_references(engine):
+    """The object itself, and only the asked columns that exist."""
+    pytest.importorskip(engine)
+    data = build_engine(engine, SMALL)
+    for name in ("references_to", "references_from"):
+        assert set(to_pandas(getattr(data, name)("b1"))["KEY"]) == {"Type", "IdentifiedObject.name"}
+        assert "Type" in to_pandas(getattr(data, f"{name}_simple")("b1", columns=["Type", "no.such"])).columns
+    assert to_pandas(data.references_simple("b1"))["Type"].tolist() == ["Breaker"]

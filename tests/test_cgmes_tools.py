@@ -542,3 +542,15 @@ def test_update_fullmodel_values_are_text_or_null(engine):
     result = result if engine == "pandas" else result.to_pandas()
     values = result.set_index("KEY")["VALUE"]
     assert values["Model.version"] == "2" and pandas.isna(values["Model.description"])
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "pyarrow"])
+def test_data_without_the_class_gives_an_empty_result(engine):
+    pytest.importorskip(engine)
+    data = pandas.DataFrame([("b", "Type", "Breaker", "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    frame = {"pandas": lambda: data, "polars": lambda: __import__("polars").from_pandas(data),
+             "pyarrow": lambda: __import__("pyarrow").Table.from_pandas(data, preserve_index=False)}[engine]()
+    assert len(cgmes_tools.scale_load(frame, 100)) == 1
+    assert len(cgmes_tools.count_GeneratingUnit_types(frame)) == 0
+    limits = cgmes_tools.get_limits(frame)
+    assert len(limits) == 0 and "Equipment_Type" in (limits.columns if engine != "pyarrow" else limits.column_names)
