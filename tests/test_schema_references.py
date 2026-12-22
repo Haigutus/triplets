@@ -111,6 +111,24 @@ def test_ignored_references_reach_validate_by_header():
     assert len(v) == 0 and v.attrs["validation"]["ignored_references"] == ["Equipment.EquipmentContainer"]
 
 
+def test_scope_is_one_id_or_several(engine, caplog):
+    """A data_scope and target_data_scope of one ID read like a list of it; an ID the data does
+    not hold and rows without an INSTANCE_ID are logged, once for both validations."""
+    data = frame(breaker("b1", "sub1") + breaker("b2", "sub1", "eq2") + CONTAINERS)
+    for one, listed in (("eq", ["eq"]), ("eq2", ["eq2", "eq2"])):
+        a, b = (validation.schema.validate(data, SCHEMA, scope, ["EQ"], target_data_scope=target, engine=engine)
+                for scope, target in ((one, "eq"), (listed, ["eq"])))
+        assert len(a) and set(a["INSTANCE_ID"]) == {one}
+        assert a[["ID", "KEY", "VIOLATION_TYPE"]].values.tolist() == b[["ID", "KEY", "VIOLATION_TYPE"]].values.tolist()
+    assert not caplog.records
+    assert validation.schema.validate(data, SCHEMA, ["ghost"], ["EQ"], engine=engine).empty
+    assert [record.getMessage() for record in caplog.records] == ["not validated: no INSTANCE_ID ghost in the data"]
+    caplog.clear()
+    data.loc[data["INSTANCE_ID"] == "eq2", "INSTANCE_ID"] = None
+    assert set(validation.schema.validate(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine)["INSTANCE_ID"]) == {"eq"}
+    assert [record.getMessage() for record in caplog.records] == ["not validated: rows without an INSTANCE_ID"]
+
+
 def test_unknown_ignored_reference_is_logged(caplog):
     validation.schema.compile_associations(SCHEMA, ["EQ"], ignored_references=["SvVoltage", "SvVoltage.TopologicalNode"])
     assert not caplog.records                                                 # names of another profile

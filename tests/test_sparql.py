@@ -349,3 +349,17 @@ def test_schema_language_tag_is_in_the_graph(engine, query, expected):
                                    rdf_map={"P": {"Tagged": {**entry, "language": "en"}, "Plain": entry}},
                                    engine=engine_or_skip(engine), return_type="pandas", terms=True)
     assert result.values.tolist() == expected
+
+
+@pytest.mark.parametrize("engine", ["rdflib", "oxigraph", "qlever"])
+def test_scope_of_one_id(engine):
+    """data_scope takes one INSTANCE_ID as it takes a list of them."""
+    if engine == "qlever":
+        pytest.importorskip("triplets.sparql._qlever")
+    elif engine == "oxigraph":
+        pytest.importorskip("pyoxigraph")
+    data = pandas.DataFrame([("a", "Type", "Breaker", "i1"), ("b", "Type", "Breaker", "i2")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    for scope in ("i1", ["i1"]):
+        found = triplets.sparql.query(data, "SELECT ?s WHERE { ?s a ?t }", data_scope=scope, engine=engine)
+        assert found["s"].tolist() == ["urn:uuid:a"]

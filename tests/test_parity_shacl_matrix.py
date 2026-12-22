@@ -1307,13 +1307,16 @@ def test_metadata_row_without_id(engine, monkeypatch):
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_pair_of_no_xsd_numbers_never_compares(engine):
-    """NaN and 1_0 (Python and duckdb read it as 10) compare with nothing: each is a finding."""
+    """NaN and 1_0 (duckdb casts it to 10, and so does Python, which pyshacl goes by) compare
+    with nothing, neither with another KEY's value nor with a bound: each is a finding."""
     if engine != "pandas":
         pytest.importorskip(engine)
     data = frame(paired(LEN, CUR, ("NaN", "1"), ("1", "NaN"), ("1_0", "20"), ("1", "2")))
     shapes = parsed(prop("sh:path cim:Conductor.length ; sh:lessThan cim:Switch.ratedCurrent"))
     found = triplets.validation.shacl.validate(data, shapes, engine=engine)
     assert sorted(found["ID"]) == ["b0", "b1", "b2"]
+    shapes = parsed(prop("sh:path cim:Conductor.length ; sh:maxInclusive 20.0"))
+    assert sorted(triplets.validation.shacl.validate(data, shapes, engine=engine)["ID"]) == ["b0", "b2"]
 
 
 @pytest.mark.parametrize("engine", [*ENGINES, "pyshacl"])
