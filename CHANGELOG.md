@@ -734,6 +734,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sorted them by `INSTANCE_ID`.
 - **A ZIP per XML always ends in `.zip`**: `m.xml` → `m.zip`, `m.rdf` → `m.rdf.zip`. `m.rdf` gave ZIP
   bytes in a file named `m.rdf`, which `parse` then refused.
+- **duckdb: `sh:nodeKind` on real profiles no longer needs gigabytes.** Its rules run as one query,
+  like the datatype and cardinality rules (RealGrid against the CGMES 2.4 EQ shapes: 28 → 0.3 s,
+  2.8 → 0.7 GB peak).
+- **`validate_associations` is fast on polars**: instances that see the same targets share one engine
+  pass (RealGrid 33 → 0.8 s).
+- **pandas skips SHACL rules whose target has no object in the data** (Svedala against the CGMES 3.0
+  simple shapes: 28 → 3.5 s).
+- **A `sh:pattern` with look-around or a backreference runs on polars and duckdb** (through the pandas
+  engine); it raised an error. So did an empty `sh:in ()` on polars.
+- **`sh:lessThan` / `sh:lessThanOrEquals`: NaN compares with nothing on polars and duckdb**, as on
+  pandas, and duckdb no longer reads `1_0` as the number 10. A null VALUE is no value in the pair constraints of every engine.
+- **`data_scope` takes one INSTANCE_ID** (`data_scope="…"`) in `sparql.query`, the validations and
+  `report.enrich`; a string was read letter by letter and matched nothing. A repeated ID counts once,
+  pandas matches an ID of another type, and the validations log an ID that the data does not hold.
+- **pandas: a `triplets:lexicalForm` Warning has its own message**, as on polars and duckdb, not the
+  `sh:message` of the shape's invalid values.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
