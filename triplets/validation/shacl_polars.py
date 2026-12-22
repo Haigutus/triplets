@@ -601,7 +601,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     context = _Context(frame, rdf_map, ancestor_pairs(ancestors), targets, lexical, undefined_namespace,
                        compiled.count_elements, compiled.known_classes)
     batched, plans = {}, []
-    context.add_targets(vectorized)
+    context.add_targets([rule for rule in vectorized if rule.component in BATCH_BUILDERS])
     for rule in vectorized:
         if rule.component in BATCH_BUILDERS:
             batched.setdefault(rule.component, []).append(rule)
