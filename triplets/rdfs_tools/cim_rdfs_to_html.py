@@ -1,4 +1,3 @@
-from triplets.parser import parse as load_all_to_dataframe
 from triplets.rdfs_tools import rdfs_tools
 import os
 import logging
@@ -83,7 +82,7 @@ def export_to_html(folder_path=r"../../rdfs/ENTSOE_CGMES_2.4.15", file_extension
 
         path_list = [file_path]
 
-        data = load_all_to_dataframe(path_list)
+        data = rdfs_tools.load_all_to_dataframe(path_list)
 
 
         # Packages

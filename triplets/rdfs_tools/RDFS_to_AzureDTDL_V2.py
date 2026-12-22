@@ -1,7 +1,16 @@
-import json
-import os
-from triplets.rdfs_tools.rdfs_tools import *
+"""CIM RDFS (CGMES 2.4.15) to Azure Digital Twins models, DTDL v2: one interface JSON per class.
 
+https://github.com/Azure/opendigitaltwins-dtdl/blob/master/DTDL/v2/dtdlv2.md"""
+import json
+import logging
+import os
+import sys
+
+from triplets.rdfs_tools.cim_rdfs_to_json import cgmes_data_types_map, xsd_types_from_rdfs
+from triplets.rdfs_tools.rdfs_tools import (concrete_classes_list, get_namespace_and_name, get_profile_metadata,
+                                            load_all_to_dataframe, parameters_tableview, parse_multiplicity)
+
+logger = logging.getLogger(__name__)
 
 
 def get_description(meta_dict):
@@ -14,12 +23,12 @@ def get_description(meta_dict):
     # If description is missing
     if description_length <= 3:
         description = ""
-        print(f"WARNING - {meta_dict['label']} is missing description")
+        logger.warning(f"{meta_dict.get('label')} is missing description")
 
     # If description exceeds max length
     if description_length > max_lenght:
         description = description[:max_lenght]
-        print(f"WARNING - {meta_dict['label']} description is truncated to {max_lenght} from {description_length}")
+        logger.warning(f"{meta_dict.get('label')} description is truncated to {max_lenght} from {description_length}")
 
     return description
 
@@ -42,210 +51,174 @@ def URI_to_DTMI(uri, default_namespace):
 
     clean_name      = name.replace(".", ":")
     #clean_namespace = namespace.split("//")[1].replace("/", "_").replace(".", ":").replace("-", "__").replace("#", "")
-    clean_namespace = URI_map[f"{namespace}#"]
+    clean_namespace = URI_map[namespace]
 
     return f"dtmi:{clean_namespace['path']}:{clean_name};{clean_namespace['version']}"
 
 
 
 
-data_types_map = {
- '#String': "string",
- '#Simple_Float': "float",
- '#Float': "float",
- '#Boolean': "boolean",
- '#Reactance': "float",
- '#Resistance': "float",
- '#Voltage': "float",
- '#Integer': "integer",
- '#ActivePower': "float",
- '#ReactivePower': "float",
- '#CurrentFlow': "float",
- '#AngleDegrees': "float",
- '#PerCent': "float",
- '#Conductance': "float",
- '#Susceptance': "float",
- '#PU': "float",
- '#Date': "date",
- '#Length': "float",
- '#DateTime': "dateTime",
- '#ApparentPower': "float",
- '#Seconds': "float",
- '#Inductance': "float",
- '#Money': "float",
- '#MonthDay': "integer",
- '#VoltagePerReactivePower': "float",
- '#Capacitance': "float",
- '#ActivePowerPerFrequency': "float",
- '#ResistancePerLength': "float",
- '#RotationSpeed': "float",
- '#AngleRadians': "float",
- '#InductancePerLength': "float",
- '#ActivePowerPerCurrentFlow': "float",
- '#CapacitancePerLength': "float",
- '#Decimal': "float",
- '#Frequency': "float",
- '#Temperature': "float"}
+# xsd type → DTDL schema; every other type is a string
+DTDL_SCHEMAS = {"xsd:float": "float", "xsd:decimal": "float", "xsd:integer": "integer", "xsd:boolean": "boolean",
+                "xsd:date": "date", "xsd:dateTime": "dateTime"}
 
 
-#path = r"rdfs\ENTSOE_CGMES_2_4_15_09May2019_RDFS\EquipmentProfileCoreOperationShortCircuitRDFSAugmented-v2_4_15-09May2019.rdf"
-#path = r"rdfs\RDFS_UML_FDIS06_27Jan2020.zip"
-path = r"rdfs\CGMES_2_4_15_09May2019_RDFS\UNIQUE_RDFSAugmented-v2_4_15-09May2019.zip"
+def export_to_dtdl(path, output_path="."):
+    """Write the classes of one RDFS profile, and the classes they extend, as DTDL v2 interfaces.
 
+    The files go to ``<output_path>/<entsoeUML>_<date>_DTDL_V2/<class>.json``; returns that folder."""
+    data = load_all_to_dataframe([path])
+    data_types = {**cgmes_data_types_map, **xsd_types_from_rdfs(data)}
 
-# https://github.com/Azure/opendigitaltwins-dtdl/blob/master/DTDL/v2/dtdlv2.md
+    # Get current profile metadata
+    metadata = get_profile_metadata(data).to_dict()
 
-data = load_all_to_dataframe([path])
+    # Add concrete classes
 
-# Dictionary to keep all configurations
-conf_dict = []
+    cim_namespace = metadata["namespaceUML"]
 
-# Get current profile metadata
-metadata = get_profile_metadata(data).to_dict()
+    concrete_interfaces_list = concrete_classes_list(data)
 
-# Add concrete classes
+    interfaces_list = []
+    interfaces_list.extend(concrete_interfaces_list)
 
-cim_namespace = metadata["namespaceUML"]
-rdf_namespace = metadata["namespaceRDF"]
+    for interface_uri in interfaces_list:
 
-concrete_interfaces_list = concrete_classes_list(data)
+        # Define class namespace
+        class_namespace, class_name = get_namespace_and_name(interface_uri, default_namespace=cim_namespace)
 
-interfaces_list = []
-interfaces_list.extend(concrete_interfaces_list)
+        # Get class meta
+        class_meta = data.get_object_data(interface_uri).to_dict()
 
-for interface_uri in interfaces_list:
+        # Create class definition
+        interface = {
+                    "@context": "dtmi:dtdl:context;2",
+                    "@type": "Interface",
+                    "@id": URI_to_DTMI(interface_uri, cim_namespace),
+                    "displayName": class_name,
+                    "description": get_description(class_meta),
+                    }
 
-    # Define class namespace
-    class_namespace, class_name = get_namespace_and_name(interface_uri, default_namespace=cim_namespace)
+        # Check and mark if interface/class is public/concrete
+        if interface_uri in concrete_interfaces_list:
+            interface["comment"] = "concrete"
 
-    # Get class meta
-    class_meta = data.get_object_data(interface_uri).to_dict()
+        # Get parameters and parents
+        parameters_table, extends = parameters_tableview(data, interface_uri)
 
-    # Create class definition
-    interface = {
-                "@context": "dtmi:dtdl:context;2",
-                "@type": "Interface",
-                "@id": URI_to_DTMI(interface_uri, cim_namespace),
-                "displayName": class_name,
-                "description": get_description(class_meta),
-                }
+        # Add parent classes (extended) to processing (if present)
+        if len(extends) > 0:
+            interface["extends"] = []
 
-    # Check and mark if interface/class is public/concrete
-    if interface_uri in concrete_interfaces_list:
-        interface["comment"] = "concrete"
+            for parent_class in extends:
 
-    # Get parameters and parents
-    parameters_table, extends = parameters_tableview(data, interface_uri)
+                if parent_class not in interfaces_list:
+                    interfaces_list.append(parent_class)
 
-    # Add parent classes (extended) to processing (if present)
-    if len(extends) > 0:
-        interface["extends"] = []
+                interface["extends"].append(URI_to_DTMI(parent_class, cim_namespace))
 
-        for parent_class in extends:
+        # Add attributes
+        if parameters_table is not None:
+            interface["contents"] = []
 
-            if parent_class not in interfaces_list:
-                interfaces_list.append(parent_class)
+            for parameter, parameter_meta in parameters_table.iterrows():  # TODO - replace with itertuples
 
-            interface["extends"].append(URI_to_DTMI(parent_class, cim_namespace))
+                parameter_dict = parameter_meta.to_dict()
 
-    # Add attributes
-    if parameters_table is not None:
-        interface["contents"] = []
+                association_used = parameter_dict.get("AssociationUsed", "NaN")
 
-        for parameter, parameter_meta in parameters_table.iterrows():  # TODO - replace with itertuples
+                # If it is association but not used, we don't export it
+                if association_used == 'No':
+                    continue
 
-            parameter_dict = parameter_meta.to_dict()
+                # If it is used association or regular parameter, then we need the name and namespace
+                parameter_namespace, parameter_name = get_namespace_and_name(parameter, default_namespace=cim_namespace)
 
-            association_used = parameter_dict.get("AssociationUsed", "NaN")
+                parameter_def = {
+                        "@id": URI_to_DTMI(parameter, cim_namespace),
+                        "@type": "Property",
+                        "name": parameter_name.replace(".", "_"),
+                        "displayName": parameter_name,
+                        "description": get_description(parameter_dict),
+                    }
 
-            # If it is association but not used, we don't export it
-            if association_used == 'No':
-                continue
+                # Get parameter min and max occurrences
+                _, maxOccurs = parse_multiplicity(parameter_dict["multiplicity"])
 
-            # If it is used association or regular parameter, then we need the name and namespace
-            parameter_namespace, parameter_name = get_namespace_and_name(parameter, default_namespace=cim_namespace)
+                # If association
+                if association_used == 'Yes':
 
-            parameter_def = {
-                    "@id": URI_to_DTMI(parameter, cim_namespace),
-                    "@type": "Property",
-                    "name": parameter_name.replace(".", "_"),
-                    "displayName": parameter_name,
-                    "description": get_description(parameter_dict),
-                }
+                    parameter_def["@type"] = "Relationship"
+                    parameter_def["target"] = URI_to_DTMI(parameter_dict['range'], cim_namespace)
 
-            # Get parameter min and max occurrences
-            maxOccurs, minOccurs = parse_multiplicity(parameter_dict["multiplicity"])
+                    # Add max relations (min relations available, but not added as when defining objects not all relations, parameters might be available)
+                    if maxOccurs != "n":
+                        parameter_def["maxMultiplicity"] = int(maxOccurs)
 
-            # If association
-            if association_used == 'Yes':
-
-                parameter_def["@type"] = "Relationship"
-                parameter_def["target"] = URI_to_DTMI(parameter_dict['range'], cim_namespace)
-
-                # Add max relations (min relations available, but not added as when defining objects not all relations, parameters might be available)
-                if str(maxOccurs) != "unbounded":
-                    parameter_def["maxMultiplicity"] = int(maxOccurs)
-
-            else:
-                data_type = parameter_dict.get("dataType", "nan")
-
-                if maxOccurs == "unbounded" or int(maxOccurs) > 1:
-                    print(f"WARNING - array input not implemented for {parameter_name}")
-                    # TODO - Implement array in case multiple parameters of same type allowed (Needed for Header)
-
-                # If regular parameter
-                if str(data_type) != "nan":
-
-                    parameter_def["schema"] = data_types_map[data_type]
-                    # TODO - introduce units that Azure TD supports and can be mapped to CIM
-
-                # If enumeration
                 else:
+                    data_type = parameter_dict.get("dataType", "nan")
 
-                    # TODO - Azure enumerations do not work, switched all enumeration to string for now. Issue - https://github.com/Azure-Samples/digital-twins-explorer/issues/91
+                    if maxOccurs == "n" or int(maxOccurs) > 1:
+                        logger.warning(f"array input not implemented for {parameter_name}")
+                        # TODO - Implement array in case multiple parameters of same type allowed (Needed for Header)
 
-                    parameter_def["schema"] = "string"
+                    # If regular parameter
+                    if str(data_type) != "nan":
 
-                    # parameter_def["schema"] = {
-                    #                             "@type": "Enum",
-                    #                             "valueSchema": "string",
-                    #                             "enumValues": []
-                    #                            }
-                    #
-                    # # Add allowed values for enumeration
-                    # values = data.query(f"VALUE == '{parameter_dict['range']}' and KEY == 'type'").ID.tolist()
-                    #
-                    # for value in values:
-                    #
-                    #     value_namespace, value_name = get_namespace_and_name(value, default_namespace=cim_namespace)
-                    #
-                    #     value_meta = data.get_object_data(value).to_dict()
-                    #
-                    #     value_def = {
-                    #                     #"@id": URI_to_DTMI(value, cim_namespace),
-                    #                     "name": value_name.replace(".", "_"),
-                    #                     "displayName": value_name,
-                    #                     "enumValue": f"{value_namespace}#{value_name}",
-                    #                     "description": get_description(value_meta),
-                    #                 }
-                    #
-                    #     parameter_def["schema"]["enumValues"].append(value_def)
-                    #
-                    # # Limit enumerations to 100 (Azure DT limitation)
-                    # if len(parameter_def["schema"]["enumValues"]) > 100:
-                    #     parameter_def["schema"]["enumValues"] = parameter_def["schema"]["enumValues"][:100]
-                    #     print(f"WARNING - Enumerations capped to 100 for {parameter_name}")
+                        parameter_def["schema"] = DTDL_SCHEMAS.get(data_types.get(get_namespace_and_name(data_type)[1]), "string")
+                        # TODO - introduce units that Azure TD supports and can be mapped to CIM
 
-            # Add content to Interface
-            interface["contents"].append(parameter_def)
+                    # If enumeration
+                    else:
 
-    # Export conf
-    path_name = "{entsoeUML}_{date}_DTDL_V2".format(**metadata)
+                        # TODO - Azure enumerations do not work, switched all enumeration to string for now. Issue - https://github.com/Azure-Samples/digital-twins-explorer/issues/91
 
-    if not os.path.exists(path_name):
-        os.makedirs(path_name)
+                        parameter_def["schema"] = "string"
 
-    file_name = f"{class_name}.json"
+                        # parameter_def["schema"] = {
+                        #                             "@type": "Enum",
+                        #                             "valueSchema": "string",
+                        #                             "enumValues": []
+                        #                            }
+                        #
+                        # # Add allowed values for enumeration
+                        # values = data.query(f"VALUE == '{parameter_dict['range']}' and KEY == 'type'").ID.tolist()
+                        #
+                        # for value in values:
+                        #
+                        #     value_namespace, value_name = get_namespace_and_name(value, default_namespace=cim_namespace)
+                        #
+                        #     value_meta = data.get_object_data(value).to_dict()
+                        #
+                        #     value_def = {
+                        #                     #"@id": URI_to_DTMI(value, cim_namespace),
+                        #                     "name": value_name.replace(".", "_"),
+                        #                     "displayName": value_name,
+                        #                     "enumValue": f"{value_namespace}#{value_name}",
+                        #                     "description": get_description(value_meta),
+                        #                 }
+                        #
+                        #     parameter_def["schema"]["enumValues"].append(value_def)
+                        #
+                        # # Limit enumerations to 100 (Azure DT limitation)
+                        # if len(parameter_def["schema"]["enumValues"]) > 100:
+                        #     parameter_def["schema"]["enumValues"] = parameter_def["schema"]["enumValues"][:100]
+                        #     print(f"WARNING - Enumerations capped to 100 for {parameter_name}")
 
-    with open(os.path.join(path_name, file_name), "w") as file_object:
-        json.dump(interface, file_object, indent=4)
+                # Add content to Interface
+                interface["contents"].append(parameter_def)
+
+        # Export conf
+        path_name = os.path.join(output_path, "{entsoeUML}_{date}_DTDL_V2".format(**metadata))
+        os.makedirs(path_name, exist_ok=True)
+
+        file_name = f"{class_name}.json"
+
+        with open(os.path.join(path_name, file_name), "w") as file_object:
+            json.dump(interface, file_object, indent=4)
+
+    return path_name
+
+
+if __name__ == "__main__":
+    export_to_dtdl(*sys.argv[1:])
