@@ -432,6 +432,8 @@ def generate_xml_from_arrow(arrow_table_or_batch,
         elif export_undefined:
             # rdf:Description is "no shorthand type", not a class: written back as rdf:Description
             py_class = s_value.decode('utf-8')      # "Description": mirror of triplets.iri.DESCRIPTION_TYPE
+            if not is_xml_text(s_value):            # the element name
+                raise ValueError(f"A character XML cannot hold in the class {py_class!r} (ID {s_id.decode('utf-8')!r})")
             if undefined_prefix is None:
                 undefined_prefix = _element_prefix(undefined_namespace)
             s_tag = (rdf_description if py_class == "Description"
@@ -512,6 +514,8 @@ def generate_xml_from_arrow(arrow_table_or_batch,
                 if not tag_defs_vec[td_idx].language.empty():
                     attr_node.append_attribute(b"xml:lang").set_value(tag_defs_vec[td_idx].language.c_str())
         elif export_undefined:
+            if not is_xml_text(s_key):              # the element name
+                raise ValueError(f"A character XML cannot hold in the KEY {py_key!r} (ID {py_id!r})")
             if undefined_prefix is None:
                 undefined_prefix = _element_prefix(undefined_namespace)
             s_tag = (f"{undefined_prefix}:{py_key}" if undefined_prefix else py_key).encode('utf-8')
