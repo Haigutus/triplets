@@ -15,8 +15,8 @@ import pandas
 from .._engine_detect import flavor, instance_text, instances, to_pandas
 from .._keywords import forwards
 from .._registry import EngineRegistry
-from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_iri, local_value, split_iri
-from .shacl_ir import MESSAGE_VARIABLE, _is_iri, _mark_switched_off, _term, is_literal
+from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_absolute, is_iri, local_value, split_iri
+from .shacl_ir import MESSAGE_VARIABLE, _mark_switched_off, _term, is_literal
 from .schema_ir import PRESENTED as _PRESENTED, schema_name
 from .shacl_report import SHAPE_NOTES, VIOLATION_COLUMNS, has_violation
 from .context import _numbered, _rows, file_names as _file_names
@@ -138,30 +138,6 @@ def _focus_kinds(violations, ir, types, subjects):
     violations["ID_KIND"] = [LITERAL if kind == {LITERAL} or (len(kind) > 1 and focus not in nodes) else REFERENCE
                              for focus, kind in zip(violations["ID"], kinds)]
     return violations
-
-
-def _subjects(data, ids, data_scope=None, table_name="triplets"):
-    """The *ids* that are a subject (an ID) in the data's *data_scope* instances (any input flavor)."""
-    ids = [str(identifier) for identifier in ids]
-    scope = None if data_scope is None else [str(instance) for instance in data_scope]
-    kind = flavor(data)
-    if kind == "duckdb":
-        where = f"ID IN ({', '.join('?' for _ in ids)})"
-        if scope is not None:
-            where += f" AND INSTANCE_ID IN ({', '.join('?' for _ in scope) or 'NULL'})"
-        return {row[0] for row in data.execute(f"SELECT DISTINCT ID FROM {table_name} WHERE {where}",
-                                               [*ids, *(scope or [])]).fetchall()}
-    if kind == "pyarrow":
-        data = data.to_pandas(types_mapper=pandas.ArrowDtype)
-    if kind == "polars":
-        rows = data.filter(data["ID"].is_in(ids))
-        if scope is not None:
-            rows = rows.filter(rows["INSTANCE_ID"].is_in(scope))
-        return set(rows["ID"].to_list())
-    rows = data.loc[data["ID"].isin(ids)]
-    if scope is not None:
-        rows = rows.loc[rows["INSTANCE_ID"].astype(str).isin(scope)]
-    return set(rows["ID"].astype(str))
 
 
 # rows of one kind together, the same order in every run and on every engine; the rows of one
@@ -446,7 +422,7 @@ def _anonymous_shapes(violations, compiled):
     shape's IRI and the canonical definition (``BreakerShape.IdentifiedObject.name-5c1d07aa``;
     ``BreakerShape-5c1d07aa`` without a path, ``shape-5c1d07aa`` with no named shape
     above). Two anonymous shapes of one parent and path have two names."""
-    labels = {shape for shape in violations["SOURCE_SHAPE"].dropna().astype(str) if not _is_iri(shape)}
+    labels = {shape for shape in violations["SOURCE_SHAPE"].dropna().astype(str) if not is_absolute(shape)}
     if not labels or compiled.graph is None:
         return {}
     ir = (compiled.base or compiled).ir
@@ -456,7 +432,7 @@ def _anonymous_shapes(violations, compiled):
         lineage = rows.at[label, "shapes"] if label in rows.index else ()
         lineage = lineage[:lineage.index(label)] if label in lineage else ()   # the shapes above it
         path = rows.at[label, "path"] if label in rows.index else None
-        named = next((shape for shape in reversed(lineage) if _is_iri(shape)), None)
+        named = next((shape for shape in reversed(lineage) if is_absolute(shape)), None)
         name = ".".join(filter(None, (split_iri(named)[1] if named else "shape", path if isinstance(path, str) and named else None)))
         stable[label] = f"{name}-{_definition_digest(compiled.graph, label, named)}"
     return stable

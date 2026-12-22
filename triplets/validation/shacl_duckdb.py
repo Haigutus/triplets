@@ -28,8 +28,8 @@ import pandas
 
 from .._engine_detect import flavor
 from .._header import instances_sql
-from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values, name_key, path_kind, path_prefix,
-                       regex_error, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
+from .shacl_ir import (MESSAGES, datatype_spec, holds_names, message, name_key, regex_error, rule_members, split_rules,
+                       value_node_kind, value_text, FALLBACK_COMPONENTS)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from ..iri import (CIM_NS, CLASS, DISTRIBUTION_KEYS, ENUM, METADATA_TYPES, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE,
@@ -50,7 +50,7 @@ def _focus_sql(rule, table, context):
     the IDs having the KEY, the VALUEs under the KEY (classes and enumeration values
     as the IRIs they stand for, ``_shacl_names``), the one ID, the SPARQL target's
     result (``_shacl_targets``), or the Type's instances."""
-    by = getattr(rule, "target_by", "Type")
+    by = rule.target_by
     if by == "SPARQL":
         return "SELECT ID FROM _shacl_targets WHERE QUERY = ?"
     if by == "KEY":
@@ -81,13 +81,13 @@ def _rows_sql(rule, table, context):
     else:
         sql = (f"SELECT ID AS FOCUS, VALUE AS PV FROM {table} "
                f"WHERE KEY = ? AND VALUE IS NOT NULL AND ID IN ({_focus_sql(rule, table, context)})")
-    if getattr(rule, "via_type", False):
+    if rule.via_type:
         sql = (f"SELECT r.FOCUS AS FOCUS, t.VALUE AS PV FROM ({sql}) r "
                f"JOIN (SELECT DISTINCT ID, VALUE FROM {table} WHERE KEY = '{TYPE_KEY}') t ON t.ID = r.PV")
     return sql, [rule.path, rule.target_on]
 
 
-def _wrap(rule, message, from_sql, from_params, where_sql, where_params, value_expr="PV"):
+def _wrap(rule, from_sql, from_params, where_sql, where_params, value_expr="PV", **words):
     """Canonical violation SELECT around a (FOCUS, PV) source and a violation condition.
 
     Parameter order follows placeholder order in the SQL text:
@@ -95,7 +95,7 @@ def _wrap(rule, message, from_sql, from_params, where_sql, where_params, value_e
     """
     sql = (f"SELECT FOCUS AS ID, ? AS KEY, {value_expr} AS VALUE, ? AS VIOLATION_TYPE, "
            f"? AS MESSAGE, ? AS SEVERITY, ? AS SOURCE_SHAPE FROM ({from_sql}) WHERE {where_sql}")
-    constants = [rule.path, rule.component, rule.message or message, rule.severity, rule.shape_id]
+    constants = [rule.path, rule.component, message(rule, **words), rule.severity, rule.shape_id]
     return sql, constants + list(from_params) + list(where_params)
 
 
@@ -109,16 +109,14 @@ def _min_count(rule, table, context):
     from_sql = (f"SELECT f.ID AS FOCUS FROM ({_focus_sql(rule, table, context)}) f "
                 f"LEFT JOIN (SELECT FOCUS, {context.count} AS n FROM ({rows}) GROUP BY FOCUS) c "
                 f"ON f.ID = c.FOCUS WHERE COALESCE(c.n, 0) < ?")
-    return _wrap(rule, f"{rule.path} occurs fewer than {rule.params} time(s)",
-                 from_sql, [rule.target_on, *rows_params, rule.params], "TRUE", [],
+    return _wrap(rule, from_sql, [rule.target_on, *rows_params, rule.params], "TRUE", [],
                  value_expr=_NULL_VALUE)
 
 
 def _max_count(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
     from_sql = f"SELECT FOCUS FROM ({rows}) GROUP BY FOCUS HAVING {context.count} > ?"
-    return _wrap(rule, f"{rule.path} occurs more than {rule.params} time(s)",
-                 from_sql, [*rows_params, rule.params], "TRUE", [], value_expr=_NULL_VALUE)
+    return _wrap(rule, from_sql, [*rows_params, rule.params], "TRUE", [], value_expr=_NULL_VALUE)
 
 
 def _datatype(rule, table, context):
@@ -139,8 +137,8 @@ def _datatype(rule, table, context):
            f"FROM (SELECT FOCUS, PV, NOT regexp_full_match(PV, ?) AS inv, {warn_sql} AS wrn "
            f"      FROM ({rows})) WHERE inv OR wrn")
     params = [rule.path,
-              rule.message or f"value is not a valid {rule.params}",
-              f"lexical form is narrower than the declared {rule.params} (e.g. integer form for a float)",
+              message(rule),
+              message(rule, "triplets:lexicalForm"),
               rule.severity, rule.shape_id,
               valid_pattern, *warn_params, *rows_params]
     return sql, params
@@ -168,20 +166,17 @@ def _quote(text):
 
 def _pattern(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
-    return _wrap(rule, f"value does not match pattern '{rule.params}'",
-                 rows, rows_params, f"NOT regexp_matches({_text(rule, context)}, ?)", [rule.params])
+    return _wrap(rule, rows, rows_params, f"NOT regexp_matches({_text(rule, context)}, ?)", [rule.params])
 
 
 def _min_length(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
-    return _wrap(rule, f"value is shorter than {rule.params} characters",
-                 rows, rows_params, f"length({_text(rule, context)}) < ?", [rule.params])
+    return _wrap(rule, rows, rows_params, f"length({_text(rule, context)}) < ?", [rule.params])
 
 
 def _max_length(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
-    return _wrap(rule, f"value is longer than {rule.params} characters",
-                 rows, rows_params, f"length({_text(rule, context)}) > ?", [rule.params])
+    return _wrap(rule, rows, rows_params, f"length({_text(rule, context)}) > ?", [rule.params])
 
 
 # value space → SQL text expression → comparable expression, NULL where a value does not
@@ -194,7 +189,7 @@ _PARSE = {
 }
 
 
-def _range(operator, description):
+def _range(operator):
     """Range builder factory: the values parse in the bound's value space; a value
     that does not (no cast, NaN, another form) fails every range component (SHACL:
     the comparison is not true). A number bound is a float already; any other is
@@ -209,42 +204,33 @@ def _range(operator, description):
             condition = (f"NOT regexp_full_match(PV, ?) OR {parsed} IS NULL "
                          f"OR {parsed} {operator} {_PARSE[space]('?')}")
             params = [value_space.comparable(space, bound), bound]
-        return _wrap(rule, f"value is {description} {bound}", rows, rows_params,
+        return _wrap(rule, rows, rows_params,
                      f"PV IS NOT NULL AND ({condition})", params)
     return builder
-
-
-def _members(rule, context, members):
-    """(path kind, the members as the VALUE texts they are on the path) — ``shacl_ir.member_values``."""
-    kind = path_kind(rule, context.value_types)
-    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
-                               path_prefix(rule, context.value_prefixes))
 
 
 def _in(rule, table, context):
     """Each value against the members as the VALUEs they stand for on the path; on a KEY
     the schema lacks, the value's local form (an IRI's local id); the datatype is ignored."""
     rows, rows_params = _rows_sql(rule, table, context)
-    kind, allowed = _members(rule, context, rule.params)
+    kind, allowed = rule_members(rule, context, rule.params)
     value = (f"CASE WHEN {iri_duckdb.is_iri('PV')} THEN {iri_duckdb.local_value('PV')} ELSE PV END"
              if kind is None else "PV")
-    return _wrap(rule, f"value is not one of {sorted(allowed)}",
-                 rows, rows_params, f"NOT list_contains(?, {value})", [allowed])
+    return _wrap(rule, rows, rows_params, f"NOT list_contains(?, {value})", [allowed],
+                 params=sorted(allowed))
 
 
 def _has_value(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
     from_sql = (f"SELECT f.ID AS FOCUS FROM ({_focus_sql(rule, table, context)}) f "
                 f"WHERE f.ID NOT IN (SELECT FOCUS FROM ({rows}) WHERE PV = ?)")
-    return _wrap(rule, has_value_message(rule),
-                 from_sql, [rule.target_on, *rows_params, _members(rule, context, [rule.params])[1][0]], "TRUE", [],
+    return _wrap(rule, from_sql, [rule.target_on, *rows_params, rule_members(rule, context, [rule.params])[1][0]], "TRUE", [],
                  value_expr=_NULL_VALUE)
 
 
 def _class(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
-    return _wrap(rule, f"referenced object is not of class {rule.params}",
-                 rows, rows_params, f"PV NOT IN ({_class_sql()})", [rule.params])
+    return _wrap(rule, rows, rows_params, f"PV NOT IN ({_class_sql()})", [rule.params])
 
 
 # ── rule-table components: the rules go into _shacl_rules, one query finds the findings of all ──
@@ -260,7 +246,7 @@ def _by_table(rule):
     """A rule ``_TABLE_COMPONENTS`` runs from ``_shacl_rules``: a class target and one KEY as path.
     The reference components always have that form (``schema_ir.compile_associations``)."""
     return (rule.component in _TABLE_COMPONENTS and rule.target_by == "Type" and rule.path is not None
-            and not rule.inverse and not getattr(rule, "via_type", False))
+            and not rule.inverse and not rule.via_type)
 
 
 def _rules_rows(table, component):
@@ -305,7 +291,7 @@ def _datatype_table(rules, table, context):
             f"CASE WHEN inv THEN SEVERITY ELSE 'Warning' END AS SEVERITY, SOURCE_SHAPE "
             f"FROM (SELECT t.ID, {_FINDING.format(value='t.VALUE')}, NOT regexp_full_match(t.VALUE, ?) AS inv, "
             f"{warn_sql} AS wrn FROM {_rules_rows(table, 'sh:datatype')} WHERE r.PARAM = ?) WHERE inv OR wrn",
-            [f"lexical form is narrower than the declared {datatype} (e.g. integer form for a float)",
+            [MESSAGES["triplets:lexicalForm"].format(params=datatype),
              valid_pattern, *([warn_pattern] if warn_pattern else []), datatype]))
     return statements
 
@@ -348,24 +334,22 @@ def _references_table(rules, table, context):
 
 
 def _in_fields(rule, context):
-    kind, allowed = _members(rule, context, rule.params)
-    return "local" if kind is None else None, f"value is not one of {sorted(allowed)}", allowed
+    kind, allowed = rule_members(rule, context, rule.params)
+    return "local" if kind is None else None, message(rule, params=sorted(allowed)), allowed
 
 
 # component → (the rule's (PARAM, default message, values), the queries of its rules); the messages
 # and the parameters are those of the per-rule builders
 _TABLE_COMPONENTS = {
-    "sh:minCount": (lambda rule, context: (str(rule.params), f"{rule.path} occurs fewer than {rule.params} time(s)",
-                                           ()), _min_count_table),
-    "sh:maxCount": (lambda rule, context: (str(rule.params), f"{rule.path} occurs more than {rule.params} time(s)",
-                                           ()), _max_count_table),
-    "sh:datatype": (lambda rule, context: (rule.params, f"value is not a valid {rule.params}", ()), _datatype_table),
+    "sh:minCount": (lambda rule, context: (str(rule.params), message(rule), ()), _min_count_table),
+    "sh:maxCount": (lambda rule, context: (str(rule.params), message(rule), ()), _max_count_table),
+    "sh:datatype": (lambda rule, context: (rule.params, message(rule), ()), _datatype_table),
     "sh:in": (_in_fields, _in_table),
     "sh:nodeKind": (lambda rule, context: (rule.params if value_node_kind(rule, context.value_types) is None else "always",
-                                           f"value is not of node kind sh:{rule.params}", ()), _node_kind_table),
-    "triplets:range": (lambda rule, context: (None, f"reference target is not one of {rule.params}", rule.params),
+                                           message(rule), ()), _node_kind_table),
+    "triplets:range": (lambda rule, context: (None, message(rule), rule.params),
                        _references_table),
-    "triplets:missing": (lambda rule, context: (None, "referenced object not found in the data", ()),
+    "triplets:missing": (lambda rule, context: (None, message(rule), ()),
                          _references_table),
 }
 
@@ -386,8 +370,8 @@ def _table_statements(connection, rules, table, context):
     rules = [rule for rule in rules if not _conforms(rule, context)]
     rows, values = [], []
     for number, rule in enumerate(rules):
-        param, message, members = _TABLE_COMPONENTS[rule.component][0](rule, context)
-        rows.append((number, rule.path, rule.target_on, rule.component, param, rule.message or message,
+        param, text, members = _TABLE_COMPONENTS[rule.component][0](rule, context)
+        rows.append((number, rule.path, rule.target_on, rule.component, param, text,
                      rule.severity, rule.shape_id))
         values.extend((number, value) for value in members)
     tables = {   # name → (columns, rows); the schema is explicit because an empty frame types no column
@@ -419,8 +403,7 @@ def _node_kind(rule, table, context):
         is_iri = f"(regexp_full_match(PV, ?) OR PV IN (SELECT DISTINCT ID FROM {table}))"
         condition = f"NOT {is_iri}" if rule.params == "IRI" else is_iri
         condition_params = [REFERENCE_LIKE.pattern]
-    return _wrap(rule, f"value is not of node kind sh:{rule.params}",
-                 rows, rows_params, condition, condition_params)
+    return _wrap(rule, rows, rows_params, condition, condition_params)
 
 
 def _pair_sql(rule, table, context, other_path):
@@ -440,16 +423,14 @@ def _equals(rule, table, context):
                 f"UNION ALL "
                 f"SELECT b.FOCUS AS FOCUS, b.OTHER AS PV FROM ({right}) b "
                 f"ANTI JOIN ({left}) a ON a.FOCUS = b.FOCUS AND a.PV = b.OTHER")
-    return _wrap(rule, f"{rule.path} does not equal {rule.params}",
-                 from_sql, [*left_params, *right_params, *right_params, *left_params], "TRUE", [])
+    return _wrap(rule, from_sql, [*left_params, *right_params, *right_params, *left_params], "TRUE", [])
 
 
 def _disjoint(rule, table, context):
     left, left_params, right, right_params = _pair_sql(rule, table, context, rule.params)
     from_sql = (f"SELECT a.FOCUS AS FOCUS, a.PV AS PV FROM ({left}) a "
                 f"JOIN ({right}) b ON a.FOCUS = b.FOCUS WHERE a.PV = b.OTHER")
-    return _wrap(rule, f"{rule.path} shares a value with {rule.params}",
-                 from_sql, [*left_params, *right_params], "TRUE", [])
+    return _wrap(rule, from_sql, [*left_params, *right_params], "TRUE", [])
 
 
 def _typed_pair_holds(space, operator):
@@ -466,7 +447,7 @@ def _typed_pair_holds(space, operator):
     return holds, [form, form]
 
 
-def _pair_compare(operator, description):
+def _pair_compare(operator):
     """sh:lessThan(-OrEquals): violation when the comparison does not hold in the pair's
     value space (``value_space.pair_space``; null comparisons count as failed, like pandas)."""
     def builder(rule, table, context):
@@ -478,8 +459,7 @@ def _pair_compare(operator, description):
         from_sql = (f"SELECT a.FOCUS AS FOCUS, a.PV AS PV FROM ({left}) a "
                     f"JOIN ({right}) b ON a.FOCUS = b.FOCUS "
                     f"WHERE NOT COALESCE({holds}, FALSE)")
-        return _wrap(rule, f"{rule.path} is not {description} {other}",
-                     from_sql, [*left_params, *right_params, *holds_params], "TRUE", [])
+        return _wrap(rule, from_sql, [*left_params, *right_params, *holds_params], "TRUE", [])
     return builder
 
 
@@ -487,7 +467,7 @@ def _closed(rule, table, context):
     allowed = list(set(rule.params) | {TYPE_KEY})
     sql = (f"SELECT ID, KEY, VALUE, ? AS VIOLATION_TYPE, ? AS MESSAGE, ? AS SEVERITY, ? AS SOURCE_SHAPE "
            f"FROM {table} WHERE ID IN ({_focus_sql(rule, table, context)}) AND NOT list_contains(?, KEY)")
-    params = [rule.component, rule.message or "property is not allowed on a closed shape",
+    params = [rule.component, message(rule),
               rule.severity, rule.shape_id, rule.target_on, allowed]
     return sql, params
 
@@ -500,10 +480,10 @@ SQL_BUILDERS = {
     "sh:pattern": _pattern,
     "sh:minLength": _min_length,
     "sh:maxLength": _max_length,
-    "sh:minInclusive": _range("<", "less than the minimum"),
-    "sh:maxInclusive": _range(">", "greater than the maximum"),
-    "sh:minExclusive": _range("<=", "not greater than the exclusive minimum"),
-    "sh:maxExclusive": _range(">=", "not less than the exclusive maximum"),
+    "sh:minInclusive": _range("<"),
+    "sh:maxInclusive": _range(">"),
+    "sh:minExclusive": _range("<="),
+    "sh:maxExclusive": _range(">="),
     "sh:in": _in,
     "sh:hasValue": _has_value,
     "sh:class": _class,
@@ -512,8 +492,8 @@ SQL_BUILDERS = {
     "sh:nodeKind": _node_kind,
     "sh:equals": _equals,
     "sh:disjoint": _disjoint,
-    "sh:lessThan": _pair_compare("<", "less than"),
-    "sh:lessThanOrEquals": _pair_compare("<=", "less than or equal to"),
+    "sh:lessThan": _pair_compare("<"),
+    "sh:lessThanOrEquals": _pair_compare("<="),
     "sh:closed": _closed,
 }
 
