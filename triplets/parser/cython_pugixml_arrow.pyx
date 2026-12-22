@@ -212,6 +212,8 @@ cdef extern from "pugixml.hpp" namespace "pugi":
     const unsigned int parse_escapes
     const unsigned int parse_ws_pcdata_single
     const unsigned int parse_eol
+    const unsigned int parse_cdata
+    const unsigned int parse_doctype
 
     cdef cppclass xml_parse_result:
         bool operator bool() const
@@ -227,6 +229,7 @@ cdef extern from "pugixml.hpp" namespace "pugi":
         xml_node() except +
         const char* name() const
         const char* child_value() const
+        const char* value() const
         xml_node first_child() const
         xml_node next_sibling() const
         xml_attribute first_attribute() const
@@ -238,6 +241,7 @@ cdef extern from "pugixml.hpp" namespace "pugi":
         xml_parse_result load_file(const char* path, unsigned int options)
         xml_parse_result load_buffer(const void* contents, size_t size, unsigned int options)
         xml_node first_child() const
+        xml_node document_element() const
 
 
 # ── C++ helpers for string processing (all happen without Python objects) ─────
@@ -246,6 +250,18 @@ cdef extern from *:
     #include <cstring>
     #include <string>
     #include <string_view>
+    #include "pugixml.hpp"
+
+    // The text of an element up to its first child element (lxml's .text): the value pugixml holds,
+    // or — a comment or a CDATA section splits the text — its pieces joined in *joined*.
+    static inline const char* element_text(const pugi::xml_node& element, std::string& joined) {
+        pugi::xml_node piece = element.first_child();
+        if (piece.empty()) return element.child_value();
+        joined = element.value();
+        for (; piece.type() == pugi::node_pcdata || piece.type() == pugi::node_cdata; piece = piece.next_sibling())
+            joined += piece.value();
+        return joined.c_str();
+    }
 
     // Clean CIM ID prefixes: "urn:uuid:", "#_", "#", "_" — exactly one, longest first; a lone "#" stays.
     // Native mirror of triplets.iri.local_id (parity: tests/test_iri.py).
@@ -292,13 +308,14 @@ cdef extern from *:
     string_view clean_id(string_view sv) noexcept
     string_view clean_ref_value(string_view sv) noexcept
     const char* local_name(const char* name) noexcept
+    const char* element_text(const xml_node& element, string& joined) noexcept
 
 
 # parse_escapes: decode &gt; &amp; &#xNN; entities — parity with the lxml engines
 # parse_eol: CRLF / CR in text → LF, the XML end-of-line rule the lxml engines follow
 # parse_ws_pcdata_single: whitespace-only text that is an element's only content is kept
 # (a literal, as in the lxml engines); whitespace between child elements is still dropped
-cdef unsigned int PARSE_FLAGS = parse_minimal | parse_embed_pcdata | parse_escapes | parse_eol | parse_ws_pcdata_single
+cdef unsigned int PARSE_FLAGS = parse_minimal | parse_embed_pcdata | parse_escapes | parse_eol | parse_cdata | parse_doctype | parse_ws_pcdata_single
 
 
 _STRING_TYPE_LAYOUTS = {"utf8": 0, "large_utf8": 1, "string_view": 2}
@@ -424,7 +441,11 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
         _logger.debug("[%s] XML parse: %s", file_name, end - start_time)
         start_time = end
 
-    cdef xml_node root = doc.first_child()
+    # pugixml does not expand entities a DTD declares: they would stay in the values as "&name;"
+    if strstr(doc.first_child().value(), b"<!ENTITY") != NULL:
+        raise ValueError(f"{file_name}: a DTD declares entities, which this engine does not expand; "
+                         "use engine='python_lxml_arrow' or 'python_lxml_pandas'")
+    cdef xml_node root = doc.document_element()
 
     # ------------------------------------------------------------------
     # Arrow column builders (allocated on the C++ heap for the hot path)
@@ -457,6 +478,7 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
     # namespace (pugixml does not resolve namespaces) — "rdf" unless the root says otherwise
     cdef const char* RDF_NS_URI = b"http://www.w3.org/1999/02/22-rdf-syntax-ns#"
     cdef string rdf_prefix = b"rdf"
+    cdef string joined
     cdef string rdf_id_attr, rdf_about_attr, rdf_nodeid_attr, rdf_resource_attr
     cdef xml_node rdf_object
     cdef xml_node element
@@ -579,7 +601,7 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
                     val_str = clean_ref_value(string_view(ref_val, ref_len))
                     Append(val_b, val_str.data(), <int>val_str.size())
                 else:
-                    Append(val_b, element.child_value())
+                    Append(val_b, element_text(element, joined))
 
                 element = element.next_sibling()
 

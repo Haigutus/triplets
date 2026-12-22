@@ -28,7 +28,7 @@ def load_rdf_to_dataframe(path_or_fileobject: Union[str, IO], debug: bool = Fals
     This is the old proven path: lxml parse → iterate → build Python list → pd.DataFrame.
     No pyarrow dependency.
     """
-    parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True)
+    parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
     try:
         if isinstance(path_or_fileobject, os.PathLike):
             path_or_fileobject = os.fspath(path_or_fileobject)

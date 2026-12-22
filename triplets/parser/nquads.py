@@ -52,7 +52,7 @@ def read_nquads(source, return_type="pandas", type_key=TYPE_KEY):
     """
     import pyarrow
     import pyarrow.compute as pc
-    lines = pc.utf8_trim_whitespace(pyarrow.array(_read_text(source).splitlines(), type=pyarrow.string()))
+    lines = pc.utf8_trim_whitespace(pyarrow.array(_read_text(source).replace("\r", "\n").split("\n"), type=pyarrow.string()))
     lines = lines.filter(pc.and_(pc.not_equal(lines, ""), pc.invert(pc.starts_with(lines, "#"))))
     return to_return_type(terms_to_triplets(_split_terms(lines), type_key), return_type)
 
