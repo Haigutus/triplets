@@ -745,11 +745,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`sh:lessThan` / `sh:lessThanOrEquals`: NaN compares with nothing on polars and duckdb**, as on
   pandas. duckdb no longer reads `1_0` as the number 10, there and in the range constraints. A null
   VALUE is no value in the pair constraints of every engine.
-- **`data_scope` takes one INSTANCE_ID** (`data_scope="…"`) in `sparql.query`, the validations and
-  `report.enrich`; a string was read letter by letter and matched nothing. A repeated ID counts once,
-  and pandas matches an ID of another type.
-- **What a validation leaves out is logged**: an ID of `data_scope` that the data does not hold, and
-  for the schema validations rows without an INSTANCE_ID and empty data.
+- **`data_scope` takes one INSTANCE_ID** (`data_scope="…"`) in `sparql.query`, the validations,
+  `cgmes_tools.validate_by_header` and `report.enrich`; a string was read letter by letter and matched
+  nothing. A repeated ID counts once, and pandas matches an ID of another type.
+- **What a validation leaves out is logged**: an ID of `data_scope` or `target_data_scope` that the data
+  does not hold, and for the schema validations rows without an INSTANCE_ID and empty data.
+- **A row without an ID is no triple** for the SHACL engines: polars reported findings without an ID for
+  it, and on duckdb it switched `sh:nodeKind` off for a KEY the schema does not have.
 - **pandas: a `triplets:lexicalForm` Warning has its own message**, as on polars and duckdb, not the
   `sh:message` of the shape's invalid values.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
