@@ -23,8 +23,8 @@ Two engines with automatic fallback, mirroring the parser engine setup:
 
 | Engine | File | Requires | Speed (RealGrid 1.14M rows) |
 |--------|------|----------|------------------------------|
-| `python_lxml` | `export/cimxml_pandas.py` | lxml + pandas (core), **always works** | 9.3 s |
-| `cython_pugixml` | `export/cimxml_pugixml.py` + `cimxml_cython_pugixml.pyx` | + C++ build + pyarrow | 0.8 s (11.5x) |
+| `python_lxml` | `export/cimxml_pandas.py` | lxml + pandas (core), **always works** | 4.9 s |
+| `cython_pugixml` | `export/cimxml_pugixml.py` + `cimxml_cython_pugixml.pyx` | + C++ build + pyarrow | 0.5 s (10x) |
 
 Fallback order: `cython_pugixml` -> `python_lxml`
 
