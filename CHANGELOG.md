@@ -302,7 +302,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `locations.locate` is the frame pass and the id finder is `locations.find_objects`. The old names
   are removed:
 
-  | Name on main before (never released) | Module | Accessor |
+  | Old name in `triplets.validation` | Module | Accessor |
   |--------|--------|----------|
   | `validate_shacl` | `shacl.validate` | `df.validation.shacl.validate` |
   | `compile`, `CompiledShapes` | `shacl.compile`, `shacl.CompiledShapes` | – |
@@ -709,6 +709,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   won), and a value that is in several files counts once. A directory of CIM XML files works too.
   An input without data is an error with exit code 1; an unknown `--triplets-sheet` and a table without
   an ID column are logged and left out, and `-o x.zip -f excel` writes a ZIP archive without `-z`.
+- **pandas 2.3.0–2.3.2 are excluded** (`pandas>=2.0,!=2.2.*,!=2.3.*`): with pyarrow installed, the
+  tableviews crash on them as on 2.2 and 2.3.3 (`'Series' object has no attribute '_pa_array'`).
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`

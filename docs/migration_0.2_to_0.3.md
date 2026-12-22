@@ -127,9 +127,13 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
 
 ## Parsing
 
-`parse(shorten_resources=)` is `parse(local_resources=)`. `True` (default) is unchanged;
-`False` now gives absolute IRIs, resolved against the document's `xml:base` (else
-`parse(default_base=...)`).
+`shorten_resources=` is `local_resources=`, in `parse` and `parse_batches`.
+
+- `True` (default): a reference without an underscore, `rdf:resource="#SS1"`, now gives the VALUE
+  `SS1`, the ID of `rdf:ID="SS1"` (0.2 kept `#SS1`, which matched nothing).
+- `False` now gives absolute IRIs, resolved against the document's `xml:base` (else
+  `parse(default_base=...)`). It needs `engine="python_lxml_arrow"`: the compiled engine, which
+  `engine="auto"` picks, raises `ValueError`.
 
 ## Tableviews and exports
 
@@ -137,6 +141,30 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
   only, after `multivalue` (0.2 had `string_to_number, multivalue` by position).
 - `export_to_excel` and `export_to_csv` write every VALUE as its text by default; pass
   `string_to_number=True` for number cells.
+- `export_to_nquads` writes a name the schema does not list, and every name when no `rdf_map` is
+  given, under `http://triplets#`; 0.2 wrote `http://iec.ch/TC57/CIM100#`. For the old names pass
+  `undefined_namespace="http://iec.ch/TC57/CIM100#"`. `sparql.query` keeps CIM100, so `cim:`
+  queries work as before.
+
+## Tools and CGMES tools
+
+- DuckDB `filter_triplets_by_type` takes `type_key` before `table`, as pandas does. Name the table by
+  keyword: `filter_triplets_by_type("Terminal", table="my_table")`. By position the table name
+  is read as `type_key`, and nothing matches.
+- `print_triplets_diff` on DuckDB takes `table` after the new `include_objects`, `context_keys` and
+  `stat`: name it by keyword too. On every engine it returns the number of differing
+  triplets.
+- `cgmes_tools.get_loaded_models` is keyed by the root header's `INSTANCE_ID`, not its ID: two files
+  can have the same header ID. For the ID, read it in the frame:
+  `models[instance_id]["ID"]`.
+- `cgmes_tools.get_loaded_model_parts` has an `INSTANCE_ID` column.
+
+## Command line
+
+- `cim-spreadsheet` leaves out `NamespaceMap` and `Distribution`; `--keep-metadata` keeps them.
+- `cim-diff --no-default-exclusions` is `--keep-metadata`.
+- `cim-diff -ex` takes one comma-separated list, `-ex Terminal,Substation`, not a space-separated one.
+- `cim-diff` exits with 1 when the files differ and 2 on an error.
 
 ## Helpers that moved
 
@@ -144,4 +172,5 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
 |-----|-----|
 | `parser.clean_ID` | `parser.local_id` (also `iri.local_id`) |
 | `export.nquads_utils.build_key_metadata` | `iri.namespaces`, `iri.value_types`, `iri.datatypes` |
+| `validation.VIOLATION_COLUMNS`, `ENRICHMENT_COLUMNS`, `LOCATION_COLUMNS` | `validation.report`, same names |
 | namespace constants in `export` / `parser` modules (`RDF_NS`, `XSD_NS`, `CIM_NS`, `RDF_TYPE`, `TRIPLETS_NS`, `UUID_RE`) | `triplets.iri` |
