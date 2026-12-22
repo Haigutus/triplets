@@ -226,7 +226,7 @@ def test_real_cgmes_eq_shapes(svedala_eq):
 UNKNOWN_KEYWORD_CALLS = {
     "shacl.validate": lambda data, shapes: triplets.validation.shacl.validate(data, shapes, scope=["i"]),
     "shacl.validate engine option": lambda data, shapes: triplets.validation.shacl.validate(
-        data, shapes, engine="pandas", store="oxigraph"),
+        data, shapes, engine="pandas", inference="rdfs"),
     "schema.validate": lambda data, shapes: triplets.validation.schema.validate(data, SCHEMA, closed=True),
     "schema.validate_associations": lambda data, shapes: triplets.validation.schema.validate_associations(
         data, SCHEMA, profiles=["EQ"]),
@@ -277,8 +277,8 @@ def test_engine_options_follow_the_engine_signature(shape_file):
         triplets.validation.shacl.validate(LINE, shape_file, engine="spy", max_workers=2)
     with pytest.raises(TypeError, match="'marker'"):            # validate_by_header reaches the engine too
         triplets.cgmes_tools.validate_by_header(LINE, SCHEMA, engine="pandas", marker="m")
-    with pytest.raises(TypeError, match="'store'"):             # checked before any run, none resolved here
-        triplets.cgmes_tools.validate_by_header(LINE, SCHEMA, engine="pandas", store="memory")
+    with pytest.raises(TypeError, match="'inference'"):             # checked before any run, none resolved here
+        triplets.cgmes_tools.validate_by_header(LINE, SCHEMA, engine="pandas", inference="none")
 
 
 @pytest.mark.parametrize("engine", ["pandas", "polars"])

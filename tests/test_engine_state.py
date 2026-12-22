@@ -84,3 +84,11 @@ def test_public_registries_resolve():
     assert triplets.parser.get_engine("native")[0] == "python_lxml_pandas"
     assert triplets.sparql.get_engine("reference")[0] == "rdflib"
     assert triplets.validation.get_engine("reference")[0] == "pyshacl"
+
+
+def test_dataset_union_counts_a_triple_once():
+    """A triple in two instances is one triple of the union; each named graph keeps its own."""
+    from triplets._rdflib_loader import load_dataset
+    dataset = load_dataset(pandas.concat([DATA, DATA.assign(INSTANCE_ID="i2")]))
+    assert len(list(dataset.triples((None, None, None)))) == 1
+    assert len(dataset.get_context(rdflib.URIRef("urn:uuid:i2"))) == 1
