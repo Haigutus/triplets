@@ -263,6 +263,12 @@ cdef extern from *:
         return joined.c_str();
     }
 
+    // *node*, or its next sibling that is an element (text and CDATA between elements is no object or property)
+    static inline pugi::xml_node to_element(pugi::xml_node node) {
+        while (!node.empty() && node.type() != pugi::node_element) node = node.next_sibling();
+        return node;
+    }
+
     // Clean CIM ID prefixes: "urn:uuid:", "#_", "#", "_" — exactly one, longest first; a lone "#" stays.
     // Native mirror of triplets.iri.local_id (parity: tests/test_iri.py).
     // Pure string_view — zero-copy slice into the original pugixml buffer.
@@ -309,6 +315,7 @@ cdef extern from *:
     string_view clean_ref_value(string_view sv) noexcept
     const char* local_name(const char* name) noexcept
     const char* element_text(const xml_node& element, string& joined) noexcept
+    xml_node to_element(xml_node node) noexcept
 
 
 # parse_escapes: decode &gt; &amp; &#xNN; entities — parity with the lxml engines
@@ -441,10 +448,13 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
         _logger.debug("[%s] XML parse: %s", file_name, end - start_time)
         start_time = end
 
-    # pugixml does not expand entities a DTD declares: they would stay in the values as "&name;"
+    # pugixml does not expand entities a DTD declares: the lxml engine reads such a file
     if strstr(doc.first_child().value(), b"<!ENTITY") != NULL:
-        raise ValueError(f"{file_name}: a DTD declares entities, which this engine does not expand; "
-                         "use engine='python_lxml_arrow' or 'python_lxml_pandas'")
+        import pyarrow as pa
+        from .python_lxml_arrow import load_rdf_to_dataframe as load_with_lxml
+        text, names = pa.type_for_alias(string_type), pa.dictionary(pa.int32(), pa.string())
+        return load_with_lxml(path_or_fileobject, debug).cast(pa.schema(
+            [("ID", text), ("KEY", names), ("VALUE", text), ("INSTANCE_ID", names)]))
     cdef xml_node root = doc.document_element()
 
     # ------------------------------------------------------------------
@@ -559,7 +569,7 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
         #   - appending the same INSTANCE_ID string millions of times
         #   - using std::string for the high-frequency KEY column (use KeyDictBuilder instead)
         #   - Python objects or GIL
-        rdf_object = root.first_child()
+        rdf_object = to_element(root.first_child())
         while not rdf_object.empty():
 
             # Choose best ID source (rdf:ID > rdf:about > rdf:nodeID)
@@ -583,7 +593,7 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
             Append(val_b, tag_name, <int>name_len)
 
             # All property rows for this object
-            element = rdf_object.first_child()
+            element = to_element(rdf_object.first_child())
             while not element.empty():
                 tag_name = local_name(element.name())
                 name_len = strlen(tag_name)
@@ -603,9 +613,9 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
                 else:
                     Append(val_b, element_text(element, joined))
 
-                element = element.next_sibling()
+                element = to_element(element.next_sibling())
 
-            rdf_object = rdf_object.next_sibling()
+            rdf_object = to_element(rdf_object.next_sibling())
 
         if debug:
             end = _dt.datetime.now()
