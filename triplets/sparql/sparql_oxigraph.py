@@ -147,7 +147,8 @@ def _select_frame(csv_bytes, return_type):
     if return_type == "polars":
         import polars
         return polars.read_csv(io.BytesIO(csv_bytes), infer_schema_length=0)
-    frame = pandas.read_csv(io.BytesIO(csv_bytes), dtype=str, keep_default_na=False, na_values=[""])
+    frame = pandas.read_csv(io.BytesIO(csv_bytes), dtype=str, keep_default_na=False, na_values=[""],
+                            skip_blank_lines=False)   # the empty value of a one-column result
     if return_type == "arrow":
         import pyarrow
         return pyarrow.Table.from_pandas(frame, preserve_index=False)
