@@ -17,7 +17,8 @@ Fallback order: `cython_pugixml_arrow` -> `python_lxml_arrow` -> `python_lxml_pa
 
 Every engine exposes `load_rdf_to_dataframe(path_or_fileobject, debug=False, …)`: the python
 engines add `local_resources` / `default_base`, the cython engine adds `string_type` (see below)
-and supports the local form only.
+and supports the local form only. It does not expand entities that a DTD declares: such a file
+raises `ValueError`, read it with a python engine.
 
 Engine aliases: `performance` / `pugixml` -> `cython_pugixml_arrow`, `native` -> `python_lxml_pandas`
 
