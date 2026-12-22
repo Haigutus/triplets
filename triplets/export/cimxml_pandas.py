@@ -135,6 +135,9 @@ def generate_xml(instance_data,
                          comment=comment, undefined_namespace=undefined_namespace)
 
 
+RDF_NAME = f"{{{RDF_NS}}}"
+
+
 def _class_form(name, entry, export_undefined, undefined_namespace):
     """``(namespace, ID attribute, ID prefix)`` a class is written with, None when it is not written.
 
@@ -170,8 +173,8 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
 
     def append(parent, tag, attrib=None):
         """A new child element. One of an unbound namespace is made on its own: the prefixes lxml
-        generates start at ns0 in each."""
-        if tag.namespace in bound:
+        generates start at ns0 in each. So is one with an attribute outside RDF, whose prefix may be generated."""
+        if tag.namespace in bound and all(name.startswith(RDF_NAME) for name in attrib or ()):
             return etree.SubElement(parent, tag, attrib)
         element = etree.Element(tag, attrib, nsmap)
         parent.append(element)
