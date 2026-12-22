@@ -280,7 +280,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 - **pyshacl has no `store` option any more**, and the `oxigraph` extra no longer installs `oxrdflib`.
-  `store="oxigraph"` gave the same findings as the default and was slower on an already loaded store
+  `store="oxigraph"` gave the same findings as the default and was slower when a validation is repeated
   (Svedala EQ: 4.7 against 2.3 s). `load_dataset` loses the parameter too.
 - **pandas tableviews are built in one pass** (`triplets_to_tableviews`, and `multivalue=True`): the
   same tables, RealGrid (1.1 M rows) 2.6 → 0.7 s, with `multivalue=True` 16.3 → 1.4 s. The
