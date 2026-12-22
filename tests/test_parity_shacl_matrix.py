@@ -1399,3 +1399,32 @@ def test_findings_of_a_duckdb_table_come_in_one_order():
                      lambda: triplets.validation.schema.validate_structure(connection, schema, rdf_map_scope="EQ")):
         found = validate()
         assert len(found) == count * 4 and found["INSTANCE_ID"].tolist() == instances * count
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_default_messages(engine):
+    """The text of a finding whose shape has no sh:message, the same on every engine."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    name, length = "sh:path cim:IdentifiedObject.name", "sh:path cim:Conductor.length"
+    shapes = parsed(f'''{B} sh:hasValue cim:other ;
+        sh:property [ {name} ; sh:pattern "^x" ; sh:minLength 9 ; sh:maxLength 2 ; sh:in ( "x" "y" ) ; sh:hasValue "z" ;
+                      sh:equals cim:IdentifiedObject.description ; sh:maxCount 0 ; sh:not [ sh:minLength 1 ] ] ,
+                    [ sh:path cim:IdentifiedObject.aliasName ; sh:minCount 1 ] ,
+                    [ sh:path cim:Equipment.EquipmentContainer ; sh:class cim:Bay ] ,
+                    [ {length} ; sh:datatype xsd:float ; sh:nodeKind sh:IRI ] ,
+                    [ sh:path cim:Switch.ratedCurrent ; sh:minInclusive 5 ; sh:lessThan cim:Conductor.length ] .''')
+    data = frame(breaker("b1", (NAME, "abc"), (CONT, "sub1"), (LEN, "abc"), (CUR, "4")) + breaker("b2", (LEN, "3"), (CUR, "4"), (NAME, "z"), (ALIAS, "a"))
+                 + obj("sub1", "Substation"))
+    found = triplets.validation.shacl.validate(data, shapes, engine=engine)
+    found = found[found["ID"] == "b1"].drop_duplicates(["KEY", "VIOLATION_TYPE"])
+    texts = {(row.KEY, row.VIOLATION_TYPE): row.MESSAGE for row in found.itertuples()}
+    assert texts == {
+        (NAME, "sh:pattern"): "value does not match pattern '^x'", (NAME, "sh:minLength"): "value is shorter than 9 characters",
+        (NAME, "sh:maxLength"): "value is longer than 2 characters", (NAME, "sh:in"): "value is not one of ['x', 'y']",
+        (NAME, "sh:hasValue"): f"{NAME} does not have required value 'z'", (NAME, "sh:equals"): f"{NAME} does not equal {DESC}",
+        (NAME, "sh:maxCount"): f"{NAME} occurs more than 0 time(s)", (NAME, "sh:not"): "value conforms to the negated shape",
+        (ALIAS, "sh:minCount"): f"{ALIAS} occurs fewer than 1 time(s)", (CONT, "sh:class"): "referenced object is not of class Bay",
+        (LEN, "sh:datatype"): "value is not a valid xsd:float", (LEN, "sh:nodeKind"): "value is not of node kind sh:IRI",
+        (CUR, "sh:minInclusive"): "value is less than the minimum 5.0", (CUR, "sh:lessThan"): f"{CUR} is not less than {LEN}",
+        (None, "sh:hasValue"): "node is not 'http://iec.ch/TC57/CIM100#other'"}

@@ -276,6 +276,7 @@ def test_component_registries_agree():
                     "sh:uniqueLang", "sh:languageIn"}
     assert set(shacl_report._COMPONENT_MAP.values()) - pyshacl_only == known - {
         "triplets:range", "triplets:missing", "sh:property"}
+    assert set(shacl_ir.MESSAGES) == known - {"sh:property"} | {"triplets:lexicalForm"}
 
     if importlib.util.find_spec("polars"):
         from triplets.validation import shacl_polars

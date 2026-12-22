@@ -923,10 +923,11 @@ def test_report_paths_follow_the_schema_namespace():
 
 @pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
 def test_subjects_of_the_scoped_data(flavor):
-    """The ids that are a subject in the data's scoped instances, on every input flavor."""
+    """The ids that are a subject in the data's scoped instances, on every input flavor; a row
+    without a VALUE is no triple, its ID no subject."""
     from triplets.validation._core import _rows
     data = pandas.DataFrame([("b1", "Type", "Breaker", "i1"), ("b2", "Type", "Breaker", "i2"),
-                             ("b1", "IdentifiedObject.name", "B 1", "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+                             ("b1", "IdentifiedObject.name", "B 1", "i1"), ("B 1", "Foo.bar", None, "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     if flavor == "polars":
         data = pytest.importorskip("polars").from_pandas(data)
     elif flavor == "duckdb":
