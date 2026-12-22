@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 from .._abi import check_pyarrow as _check_pyarrow
 from .._engine_detect import collected as _collected, flavor as _flavor, to_arrow as _to_arrow, to_pandas as _to_pandas
+from .._header import split_instances
 from .._registry import EngineRegistry
 
 # ── per-format engine registries ─────────────────────────────────────────────
@@ -195,23 +196,10 @@ def get_cimxml_engine(name="auto"):
     return _CIMXML.get(name)
 
 
-def _split_instances(data):
-    """Per-INSTANCE_ID frames in the input's own flavor (frame ops bind to input flavor).
-
-    Empty groups are skipped: on ArrowDtype dictionary columns (the parser's
-    INSTANCE_ID default) groupby yields every dictionary value — including
-    values filtered out of the frame — and observed=True does not apply
-    (pandas Categorical only), so a filtered frame would otherwise export
-    phantom empty instances."""
-    if _flavor(data) == "polars":
-        return data.partition_by("INSTANCE_ID", maintain_order=True)
-    return (frame for _, frame in data.groupby("INSTANCE_ID", observed=True) if len(frame))
-
-
 def _zipped(document):
     """A generated document as a ZIP of its own, in memory."""
     file_object = BytesIO()
-    file_object.name = document["filename"].replace('.xml', '.zip').replace('.XML', '.zip')
+    file_object.name = os.path.splitext(document["filename"])[0] + ".zip"
     with zipfile.ZipFile(file_object, mode='w', compression=zipfile.ZIP_DEFLATED) as zip_file:
         zip_file.writestr(document["filename"], document["file"])
     return file_object
@@ -336,7 +324,7 @@ def export_to_cimxml(data,
         logger.debug("format=cimxml: polars input → pandas (python_lxml engine)")
         data = data.to_pandas(use_pyarrow_extension_array=True)
 
-    instances = _split_instances(data)
+    instances = split_instances(data)
 
     if debug:
         _, start_time = _print_duration("All file instance ID-s identified", start_time)
@@ -349,12 +337,13 @@ def export_to_cimxml(data,
         export_undefined = True
     key_datatypes = iri.datatypes(rdf_map) if datatypes else {}
     key_languages = iri.languages(rdf_map)
+    schema_namespaces = iri.namespaces(rdf_map)
 
     zip_per_xml = export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_XML
 
     def export_instance(instance):
         """The instance's document, as its ZIP file when each XML gets one."""
-        document = generate(instance, rdf_map, namespace_map, key_datatypes, key_languages,
+        document = generate(instance, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages,
                             class_KEY=class_KEY, export_undefined=export_undefined,
                             comment=comment, debug=debug, undefined_namespace=undefined_namespace)
         return _zipped(document) if zip_per_xml else document

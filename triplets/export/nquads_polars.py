@@ -24,39 +24,32 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
                .str.replace_all('"', '\\"', literal=True)
                .str.replace_all("\n", "\\n", literal=True)
                .str.replace_all("\r", "\\r", literal=True))
-    plain_literal = pl.format('"{}"', escaped)
-    if tags:                                             # a tagged KEY has no datatype: only plain literals carry @tag
-        tag = pl.col("KEY").replace_strict(tags, default=None, return_dtype=pl.Utf8)
-        plain_literal = pl.when(tag.is_not_null()).then(pl.format('"{}"@{}', escaped, tag)).otherwise(plain_literal)
+    kind, payload = iri_polars.absolute_value("KEY", "VALUE", undefined_namespace=undefined_namespace, rules="_rules", **maps)
 
-    kind, payload = iri_polars.absolute_value("KEY", "VALUE", undefined_namespace=undefined_namespace, **maps)
-    subject = pl.format("<{}>", iri_polars.absolute_id("ID"))
-    predicate = pl.format("<{}>", iri_polars.absolute_key("KEY", maps["namespaces"], undefined_namespace))
-    objects = (pl.when(pl.col("_kind") == "iri").then(pl.format("<{}>", pl.col("_payload")))
-               .when(pl.col("_payload").is_not_null())
-               .then(pl.format('"{}"^^<{}>', escaped, pl.col("_payload")))
-               .otherwise(plain_literal))
-    # a null INSTANCE_ID writes no graph term (an N-Triples line), same as the pandas writer
-    graph = (pl.when(pl.col("INSTANCE_ID").is_null()).then(pl.lit("."))
-             .otherwise(pl.format("<{}> .", iri_polars.absolute_id("INSTANCE_ID"))))
-
-    # one lazy plan: stringify (KEY/INSTANCE_ID may be Categorical), filter
-    # rows with a null ID, KEY or VALUE, materialize the value classification once (its
-    # conditions would otherwise be re-evaluated per when-branch), build the
-    # four quad terms (the graph column carries the "." terminator) as
-    # separate columns, collect once.
-    # The aliases are required (not cosmetic): several terms auto-name to
-    # "literal" and collide in select otherwise.
-    return (data.lazy()
+    # stringify (KEY/INSTANCE_ID may be Categorical), drop rows with a null ID, KEY or VALUE (no statement)
+    rows = (data.lazy()
             .with_columns(pl.col("ID", "KEY", "VALUE", "INSTANCE_ID").cast(pl.Utf8))
-            .filter(pl.all_horizontal(pl.col("ID", "KEY", "VALUE").is_not_null()))   # else no statement
+            .filter(pl.all_horizontal(pl.col("ID", "KEY", "VALUE").is_not_null()))
             # Type "Description" is an rdf:Description element — not a class, so no rdf:type
             .filter(~((pl.col("KEY") == TYPE_KEY) & (pl.col("VALUE") == DESCRIPTION_TYPE)))
             .filter(pl.lit(True) if export_undefined
-                    else iri_polars.defined("KEY", "VALUE", maps["namespaces"], maps["value_types"], maps["value_prefixes"]))
+                    else iri_polars.defined("KEY", "VALUE", maps["namespaces"], maps["value_types"], maps["value_prefixes"])))
+    # what depends on the KEY or the instance only is built once per distinct value and joined
+    keys = rows.select("KEY").unique().with_columns(
+        iri_polars.key_rules("KEY", maps["value_types"], maps["datatypes"], maps["value_prefixes"]).alias("_rules"),
+        pl.format("<{}>", iri_polars.absolute_key("KEY", maps["namespaces"], undefined_namespace)).alias("p"),
+        pl.concat_str(pl.lit('"@'), iri_polars._lookup(pl.col("KEY"), tags)).fill_null('"').alias("_close"))
+    # a null INSTANCE_ID writes no graph term (an N-Triples line), same as the pandas writer
+    graphs = rows.select("INSTANCE_ID").unique().with_columns(
+        pl.format("<{}> .", iri_polars.absolute_id("INSTANCE_ID")).fill_null(".").alias("g"))
+    objects = (pl.when(pl.col("_kind") == "iri").then(pl.format("<{}>", pl.col("_payload")))
+               .when(pl.col("_payload").is_not_null())
+               .then(pl.format('"{}"^^<{}>', escaped, pl.col("_payload")))
+               .otherwise(pl.format('"{}{}', escaped, pl.col("_close"))))   # a tagged KEY has no datatype
+    return (rows.join(keys, on="KEY", how="left", maintain_order="left")
+            .join(graphs, on="INSTANCE_ID", how="left", nulls_equal=True, maintain_order="left")
             .with_columns(kind.alias("_kind"), payload.alias("_payload"))
-            .select(subject.alias("s"), predicate.alias("p"), objects.alias("o"),
-                    graph.alias("g"))
+            .select(pl.format("<{}>", iri_polars.absolute_id("ID")).alias("s"), "p", objects.alias("o"), "g")
             .collect())
 
 

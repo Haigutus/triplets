@@ -99,18 +99,28 @@ def defined(key, value, namespaces=None, value_types=None, value_prefixes=None):
     return ((key == TYPE_KEY) & known) | (schema.is_not_null() & ((schema != ENUM) | prefixed | is_iri(value) | known))
 
 
-def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None, undefined_namespace=TRIPLETS_NS,
-                   value_prefixes=None):
-    """→ ``(kind, payload)`` Exprs; same branch order as the scalar rule."""
-    key, value = _col(key), _col(value)
+def key_rules(key, value_types=None, datatypes=None, value_prefixes=None):
+    """What the schema says of a KEY, as a struct Expr (schema, prefix, datatype): one column a plan
+    materializes once for :func:`absolute_value`, whose branches read it many times."""
+    key = _col(key)
     schema, prefix = _kinds(key, value_types, value_prefixes)
+    datatype = _lookup(key, {name: datatype for name, datatype in (datatypes or {}).items() if datatype})
+    return polars.struct(schema.alias("schema"), prefix.alias("prefix"), datatype.alias("datatype"))
+
+
+def absolute_value(key, value, namespaces=None, value_types=None, datatypes=None, undefined_namespace=TRIPLETS_NS,
+                   value_prefixes=None, rules=None):
+    """→ ``(kind, payload)`` Exprs; same branch order as the scalar rule. *rules*: the column of
+    :func:`key_rules` when the plan holds it."""
+    key, value = _col(key), _col(value)
+    rules = _col(rules) if rules is not None else key_rules(key, value_types, datatypes, value_prefixes)
+    schema, prefix, datatype = (rules.struct.field(name) for name in ("schema", "prefix", "datatype"))
     present = value.is_not_null()                        # a null VALUE is no term: ("literal", null)
     is_type = (key == TYPE_KEY) & present
     prefixed = ((schema == ENUM) | (schema == REFERENCE)) & (prefix.str.len_chars() > 0).fill_null(False) & present
     enum, reference = (schema == ENUM) & present & ~prefixed, (schema == REFERENCE) & present & ~prefixed
     typed = (schema == LITERAL) & present
     undefined_ref = schema.is_null() & (is_iri(value) | value.str.contains(UUID_RE.pattern))
-    datatype = _lookup(key, {name: datatype for name, datatype in (datatypes or {}).items() if datatype})
 
     kind = (polars.when(is_type | enum | reference | prefixed | undefined_ref).then(polars.lit("iri"))
             .otherwise(polars.lit(LITERAL)))
