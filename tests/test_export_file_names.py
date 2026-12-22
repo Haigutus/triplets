@@ -104,3 +104,59 @@ def test_unlabelled_instance_gets_a_uuid_name(name):
     if name == "pandas":
         excel_names = [file.name for file in export.export_to_excel(data, export_to_memory=True)]
         assert excel_names[0] == "labelled.xlsx" and re.fullmatch(uuid_name.pattern + r"\.xlsx", excel_names[1])
+
+
+def shared_name_warnings(caplog):
+    return [record.getMessage() for record in caplog.records if "can be read back" in record.getMessage()]
+
+
+SHARED = frame(instance("TP.xml", "i1"), instance("other.xml", "i2"), instance("TP.rdf", "i3"))
+WARNING = "exported by 2 instances, only the last one can be read back: i1, i3"
+
+
+@pytest.mark.parametrize("name", CSV_FLAVORS)
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+@pytest.mark.parametrize("export_type", ["xml_per_instance", "xml_per_instance_zip_per_xml", "xml_per_instance_zip_per_all"])
+def test_cimxml_warns_of_a_shared_file_name(name, engine, export_type, tmp_path, caplog):
+    try:
+        export.get_cimxml_engine(engine)
+    except Exception as error:      # extension not built in this environment
+        pytest.skip(f"{engine} not available: {error}")
+    data = frame(instance("TP.xml", "i1"), instance("other.xml", "i2"), instance("TP.xml", "i3"))
+    names = export.export_to_cimxml(flavor(data, name), engine=engine, export_type=export_type, export_base_path=tmp_path)
+    file_name = "TP.zip" if export_type.endswith("zip_per_xml") else "TP.xml"
+    assert shared_name_warnings(caplog) == [f"{file_name}: {WARNING}"]
+    if not export_type.endswith("zip_per_all"):
+        assert sorted(names) == [file_name, file_name, "other" + file_name[2:]]
+
+
+@pytest.mark.parametrize("name", CSV_FLAVORS)
+def test_csv_and_excel_warn_of_a_shared_file_name(name, tmp_path, caplog):
+    """Labels that differ in the extension only: one warning per call, with every file."""
+    pytest.importorskip("openpyxl")
+    export.export_to_csv(flavor(SHARED, name), path=tmp_path)
+    assert [set(message.split(": ")[0].split(", ")) for message in shared_name_warnings(caplog)] == [
+        {"TP_Concept.csv", "TP_Distribution.csv"}]
+    assert shared_name_warnings(caplog)[0].endswith(WARNING)
+    caplog.clear()
+    export.export_to_excel(flavor(SHARED, name), path=tmp_path)
+    assert shared_name_warnings(caplog) == [f"TP.xlsx: {WARNING}"]
+
+
+def test_no_warning_where_nothing_is_lost(tmp_path, caplog):
+    """Files in memory keep their own content; distinct names and one file for all share none."""
+    pytest.importorskip("openpyxl")
+    files = export.export_to_cimxml(SHARED, export_to_memory=True)
+    assert [file.name for file in files] == ["TP.zip", "other.zip", "TP.zip"]
+    export.export_to_csv(SHARED, export_to_memory=True)
+    export.export_to_excel(SHARED, export_to_memory=True)
+    export.export_to_csv(SHARED, path=tmp_path, single_file=True)
+    export.export_to_cimxml(SHARED, export_base_path=tmp_path, export_type="xml_per_instance")
+    assert not shared_name_warnings(caplog)
+
+
+def test_in_memory_archives_are_at_their_start():
+    data = frame(instance("a.xml", "i1"))
+    for export_type in ("xml_per_instance_zip_per_xml", "xml_per_instance_zip_per_all"):
+        file_object, = export.export_to_cimxml(data, export_to_memory=True, export_type=export_type)
+        assert file_object.read() == file_object.getvalue() != b""
