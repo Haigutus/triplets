@@ -20,6 +20,11 @@ from .shacl_report import VALIDATION_FAILURE, has_violation
 __all__ = ["validate", "compile", "CompiledShapes"]
 
 
+# rows of one kind together, the same order in every run and on every engine; the rows of one
+# finding stay in the order of their instances in the data
+_ORDER = ["KEY", "VIOLATION_TYPE", "ID", "VALUE", "MESSAGE", "SOURCE_SHAPE"]
+
+
 @_TO_ENGINE
 def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, engine="auto", lexical=True,
              undefined_namespace=CIM_NS, inheritance=False, deactivated_shapes=None, abort_on_first=False,
@@ -102,6 +107,8 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     count, a value found over an inverse or sequence path) is one row, its
     INSTANCE_ID null (``enrich`` attributes it). With one instance in
     ``data_scope`` every finding about the data has its INSTANCE_ID.
+    The rows are sorted by KEY, VIOLATION_TYPE, ID and VALUE, the same on every
+    engine and in every run.
 
     The returned frame carries the validation-run metadata in
     ``violations.attrs["validation"]`` (start/end timestamps and duration,
@@ -137,7 +144,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         violations = _focus_kinds(violations, compiled.ir, types,
                                   lambda ids: _subjects(stepped, ids, data_scope, _table_ref(stepped, **kwargs)))
         violations = _per_instance(violations, compiled.ir, stepped, data_scope, _table_ref(stepped, **kwargs))
-    violations = _present(violations, compiled.ir, compiled.language)
+    violations = _present(violations, compiled.ir, compiled.language).sort_values(_ORDER, ignore_index=True)
     violations.attrs["validation"] = _report_metadata(
         violations, data, compiled, engine_name, started, table_name=table_ref, notes=notes)
     # a run the engine gave up on (pyshacl's ValidationFailure) is partial: said where the coverage is read
