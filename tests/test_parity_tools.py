@@ -614,3 +614,17 @@ def test_object_without_references(engine):
         assert set(to_pandas(getattr(data, name)("b1"))["KEY"]) == {"Type", "IdentifiedObject.name"}
         assert "Type" in to_pandas(getattr(data, f"{name}_simple")("b1", columns=["Type", "no.such"])).columns
     assert to_pandas(data.references_simple("b1"))["Type"].tolist() == ["Breaker"]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_reference_columns_in_the_asked_order(engine):
+    """The columns of the *_simple functions: in the order asked for, without those the data lacks."""
+    pytest.importorskip(engine)
+    rows = [("a", "Type", "Breaker", "i"), ("a", "N", "nameA", "i"), ("a", "Container", "b", "i"),
+            ("b", "Type", "Bay", "i"), ("b", "N", "nameB", "i")]
+    data = build_engine(engine, pandas.DataFrame(rows, columns=SMALL.columns))
+    for name in ("references_to_simple", "references_from_simple", "references_simple"):
+        for asked in (["Type", "no.such", "N"], ["N", "Type"]):
+            found = to_pandas(getattr(data, name)("b", columns=asked)).columns
+            assert [column for column in found if column in ("Type", "N", "no.such")] == [c for c in asked if c != "no.such"]
+    assert to_pandas(data.references_simple("none", columns=["Type"])).empty
