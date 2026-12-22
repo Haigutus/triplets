@@ -16,6 +16,7 @@ import numpy
 import pandas
 
 from .._engine_detect import collected, flavor, instances, to_pandas
+from .._header import distribution_labels, instances_sql, of_instances
 from ..iri import REFERENCE, TYPE_KEY, load_rdf_map, value_types
 from .schema_scope import SCOPE_KEY, _merged_entries
 from .shacl_ir import CompiledShapes, IR_COLUMNS, compile as compile_shapes
@@ -305,26 +306,49 @@ def _add_named_object(violations, data):
 
 def file_names(data, table_name="triplets"):
     """{INSTANCE_ID: file name} from the data's Distribution meta rows (any input
-    flavor): the ``label`` (the parser convention), and for a file read from a
+    flavor): the first ``label`` (``_header.distribution_labels``), and for a file read from a
     zip ``<zip file name>/<label>`` (its ``belongsToContainer`` row) — the name
     the locate pass gives the same file (locations.member_name)."""
-    keys, columns = ("label", "belongsToContainer"), ["ID", "KEY", "VALUE", "INSTANCE_ID"]
+    stated = _rows(data, ("label", "belongsToContainer"), table_name=table_name)
+    types = _rows(data, (TYPE_KEY,), stated["ID"].unique(), table_name=table_name)   # the few labelled objects
+    containers = stated.loc[stated["KEY"] == "belongsToContainer"].set_index("ID")["VALUE"].to_dict()
+    names = {}
+    for identifier, _, label, instance in distribution_labels(pandas.concat([stated, types])).itertuples(index=False, name=None):
+        if label:
+            names.setdefault(str(instance), member_name(containers.get(identifier), label))
+    return names
+
+
+def _numbered(table_name):
+    """The DuckDB table or view with the number of each row, to ORDER BY."""
+    return f"(SELECT *, row_number() OVER () AS _row FROM {table_name})"
+
+
+def _rows(data, keys, ids=None, instances=None, table_name="triplets"):
+    """The data's ID, KEY, VALUE, INSTANCE_ID rows at *keys*, of the *ids* and *instances*
+    (None: every one), in data order, as a pandas frame, compared and returned as text
+    whatever the column types; a row with a missing ID, KEY or VALUE is no triple and is
+    left out (any input flavor)."""
+    triple = ["ID", "KEY", "VALUE"]
+    columns = [*triple, "INSTANCE_ID"]
+    wanted = {column: [str(value) for value in values]
+              for column, values in (("KEY", keys), ("ID", ids), ("INSTANCE_ID", instances)) if values is not None}
     kind = flavor(data)
     if kind == "duckdb":
-        rows = data.execute(f"SELECT {', '.join(columns)} FROM {table_name} "
-                            f"WHERE KEY IN ('label', 'belongsToContainer')").fetchall()
+        where = " AND ".join(f"{column}::VARCHAR IN (SELECT unnest(?::VARCHAR[]))" for column in wanted)
+        rows = pandas.DataFrame(data.execute(f"SELECT {', '.join(columns)} FROM {_numbered(table_name)} "
+                                             f"WHERE {where} ORDER BY _row",
+                                             list(wanted.values())).fetchall(), columns=columns)
     elif kind == "polars":
-        rows = data.filter(data["KEY"].is_in(keys)).select(columns).rows()
-    else:   # pandas — and pyarrow through its arrow-backed pandas view
-        if kind == "pyarrow":
-            data = data.to_pandas(types_mapper=pandas.ArrowDtype)
-        rows = list(data.loc[data["KEY"].isin(keys), columns].itertuples(index=False, name=None))
-    containers = {identifier: value for identifier, key, value, _ in rows if key == "belongsToContainer"}
-    names = {}
-    for identifier, key, value, instance in rows:
-        if key == "label" and value:
-            names.setdefault(str(instance), member_name(containers.get(identifier), value))
-    return names
+        for column, values in wanted.items():
+            data = data.filter(data[column].cast(str).is_in(values))
+        rows = data.select(columns).to_pandas()
+    else:
+        rows = data.to_pandas(types_mapper=pandas.ArrowDtype) if kind == "pyarrow" else data
+        for column, values in wanted.items():
+            rows = rows.loc[(rows[column] if column == "KEY" else rows[column].astype(str)).isin(values)]
+        rows = rows[columns]
+    return rows.dropna(subset=triple).astype(dict.fromkeys(triple, str))
 
 
 def _found_values(pairs, data, cap=5):
@@ -456,12 +480,8 @@ def _scoped(data, data_scope, table_name="triplets"):
     scope = instances(data_scope)
     kind = flavor(data)
     if kind == "duckdb":
-        where = "TRUE" if scope is None else f"INSTANCE_ID IN ({', '.join('?' for _ in scope)})" if scope else "FALSE"
-        return data.execute(f"SELECT * FROM {table_name} WHERE {where}", scope or []).df()
+        where = "TRUE" if scope is None else instances_sql(scope)
+        return data.execute(f"SELECT * FROM {table_name} WHERE {where}").df()
     if kind == "pyarrow":
         data = data.to_pandas(types_mapper=pandas.ArrowDtype)
-    if scope is None:
-        return data
-    if kind == "polars":
-        return data.filter(data["INSTANCE_ID"].is_in(scope))
-    return data[data["INSTANCE_ID"].astype(str).isin(scope)]
+    return data if scope is None else of_instances(data, scope)

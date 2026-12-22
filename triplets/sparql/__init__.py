@@ -109,7 +109,9 @@ def query(data, query_string, rdf_map=None, data_scope=None, engine="auto", retu
         serves every other query unchanged.
     """
     engine_name, engine_mod = get_engine(engine)
-    return engine_mod.query(collected(data), query_string, rdf_map=rdf_map, data_scope=instances(data_scope),
+    if data_scope is not None:
+        data_scope = [str(instance) for instance in instances(data_scope)]   # a null one names no graph
+    return engine_mod.query(collected(data), query_string, rdf_map=rdf_map, data_scope=data_scope,
                             return_type=return_type, data_unchanged=data_unchanged,
                             undefined_namespace=undefined_namespace, **({"terms": True} if terms else {}))
 

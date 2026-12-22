@@ -7,6 +7,7 @@ rdflib cannot parse (reported as the other engines report it); the constraint
 table is for the vectorized engines.
 """
 import logging
+import re
 
 import pandas
 
@@ -19,7 +20,7 @@ from .._header import without_metadata
 from .._rdflib_loader import load_dataset
 from ._core import _table_ref
 from .context import _scoped
-from .shacl_ir import _mark_switched_off, _nested, _term
+from .shacl_ir import _mark_switched_off, _term, every_row, regex_error
 from .shacl_pandas import _defective, _invalid_sparql, _not_evaluated, _unchecked_target
 from .shacl_report import VALIDATION_FAILURE, VIOLATION_COLUMNS, report_to_violations
 
@@ -27,6 +28,11 @@ if find_spec("pyshacl") is None:  # registry contract: an unavailable engine fai
     raise ImportError("pyshacl is not installed")
 
 logger = logging.getLogger(__name__)
+
+
+def pattern_error(regex, nested=False):
+    """Why pyshacl cannot run the sh:pattern text *regex* (Python's re), or None."""
+    return regex_error(re.compile, regex)
 
 
 def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
@@ -103,7 +109,7 @@ def _defective_queries(compiled, namespaces):
     graph = compiled.graph
     drops, notes, errors = set(), [pandas.DataFrame(columns=VIOLATION_COLUMNS)], {}
     rows = compiled.ir.to_dict("records")
-    for rule in (SimpleNamespace(**row) for row in _sparql_rows(rows)):
+    for rule in (SimpleNamespace(**row) for row in every_row(rows) if row["component"] == "sh:sparql"):
         node = _term(rule.shapes[-1])
         if node not in errors:   # one parse per query: a constraint repeats per target and sh:node use
             errors[node] = _query_error(graph, SH, node, namespaces)
@@ -124,15 +130,6 @@ def _defective_queries(compiled, namespaces):
             if graph.value(node, SH.select) is not None and _query_error(graph, SH, node, namespaces):
                 drops.add(node)
     return drops, pandas.concat(notes, ignore_index=True).drop_duplicates(ignore_index=True)
-
-
-def _sparql_rows(rows):
-    """Every sh:sparql row of the IR row dicts *rows*, the nested ones included."""
-    for row in rows:
-        if row["component"] == "sh:sparql":
-            yield row
-        for member in _nested(row["component"], row["params"]):
-            yield from _sparql_rows(member)
 
 
 def _query_error(graph, SH, node, namespaces):

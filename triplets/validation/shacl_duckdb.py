@@ -27,8 +27,9 @@ from dataclasses import replace
 import pandas
 
 from .._engine_detect import flavor
+from .._header import instances_sql
 from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values, name_key, path_kind, path_prefix,
-                       split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
+                       regex_error, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from ..iri import (CIM_NS, CLASS, DISTRIBUTION_KEYS, ENUM, METADATA_TYPES, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE,
@@ -601,6 +602,18 @@ def _create_targets_table(connection, targets):
     connection.unregister("_shacl_target_pairs")
 
 
+def _own_regex_error(regex):
+    import duckdb
+    with duckdb.connect() as connection:
+        return regex_error(connection.execute, "SELECT regexp_matches('', ?)", [regex])
+
+
+def pattern_error(regex, nested=False):
+    """Why neither duckdb nor the pandas fallback, which runs every *nested* pattern, can run
+    the sh:pattern text *regex*, or None."""
+    return shacl_pandas.pattern_error(regex) if nested or _own_regex_error(regex) else None
+
+
 def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max_workers=None,
              table=None, schema=None, table_name=None, undefined_namespace=CIM_NS, ancestors=None, lexical=True,
              abort_on_first=False, **kwargs):
@@ -629,17 +642,14 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     """The run of ``validate`` on *connection*; its temp objects are dropped by the caller."""
     # the validated rows: the scoped instances, without the objects the parsers add to every file and
     # rows without an ID (no triple): the null in _shacl_metadata. A separate ID IS NOT NULL makes the queries slower
-    scoped = "TRUE"
-    if data_scope is not None:
-        values = ", ".join("'" + str(instance).replace("'", "''") + "'" for instance in data_scope)
-        scoped = f"INSTANCE_ID IN ({values})" if values else "FALSE"   # an empty scope loads no instance
+    scoped = "TRUE" if data_scope is None else instances_sql(data_scope)
     connection.execute(f"CREATE OR REPLACE TEMP TABLE _shacl_metadata AS {_metadata_sql(table, scoped)} UNION ALL SELECT NULL")
     connection.execute(f"CREATE OR REPLACE TEMP VIEW _shacl_scoped AS SELECT * FROM {table} t WHERE {scoped} "
                        f"AND NOT EXISTS (SELECT 1 FROM _shacl_metadata m WHERE m.ID IS NOT DISTINCT FROM t.ID)")
     table = '"_shacl_scoped"'
 
     if "duckdb" not in compiled.plans:   # setdefault would re-split on every call
-        compiled.plans["duckdb"] = split_rules(compiled.ir, SQL_BUILDERS, FALLBACK_COMPONENTS, "duckdb")
+        compiled.plans["duckdb"] = split_rules(compiled.ir, SQL_BUILDERS, FALLBACK_COMPONENTS, "duckdb", _own_regex_error)
     vectorized, fallback, _ = compiled.plans["duckdb"]
     if components is not None:
         vectorized = [rule for rule in vectorized if rule.component in components]

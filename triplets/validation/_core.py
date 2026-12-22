@@ -12,14 +12,14 @@ from typing import Any
 
 import pandas
 
-from .._engine_detect import flavor, instances
+from .._engine_detect import flavor, instance_text, instances, to_pandas
 from .._keywords import forwards
 from .._registry import EngineRegistry
 from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_iri, local_value, split_iri
 from .shacl_ir import MESSAGE_VARIABLE, _is_iri, _mark_switched_off, _term, is_literal
 from .schema_ir import PRESENTED as _PRESENTED, schema_name
 from .shacl_report import SHAPE_NOTES, VIOLATION_COLUMNS, has_violation
-from .context import file_names as _file_names
+from .context import _numbered, _rows, file_names as _file_names
 from .value_space import pair_operands, range_bound
 
 
@@ -329,38 +329,6 @@ def _schema_metadata(compiled, rdf_map, engine_name, started, data, table_name, 
     }
 
 
-def _numbered(table_name):
-    """The DuckDB table or view with the number of each row, to ORDER BY."""
-    return f"(SELECT *, row_number() OVER () AS _row FROM {table_name})"
-
-
-def _rows(data, keys, ids=None, instances=None, table_name="triplets"):
-    """The data's ID, KEY, VALUE, INSTANCE_ID rows at *keys*, of the *ids* and *instances*
-    (None: every one), in data order, as a pandas frame, compared and returned as text
-    whatever the column types; a row with a missing ID, KEY or VALUE is no triple and is
-    left out (any input flavor)."""
-    triple = ["ID", "KEY", "VALUE"]
-    columns = [*triple, "INSTANCE_ID"]
-    wanted = {column: [str(value) for value in values]
-              for column, values in (("KEY", keys), ("ID", ids), ("INSTANCE_ID", instances)) if values is not None}
-    kind = flavor(data)
-    if kind == "duckdb":
-        where = " AND ".join(f"{column}::VARCHAR IN (SELECT unnest(?::VARCHAR[]))" for column in wanted)
-        rows = pandas.DataFrame(data.execute(f"SELECT {', '.join(columns)} FROM {_numbered(table_name)} "
-                                             f"WHERE {where} ORDER BY _row",
-                                             list(wanted.values())).fetchall(), columns=columns)
-    elif kind == "polars":
-        for column, values in wanted.items():
-            data = data.filter(data[column].cast(str).is_in(values))
-        rows = data.select(columns).to_pandas()
-    else:
-        rows = data.to_pandas(types_mapper=pandas.ArrowDtype) if kind == "pyarrow" else data
-        for column, values in wanted.items():
-            rows = rows.loc[(rows[column] if column == "KEY" else rows[column].astype(str)).isin(values)]
-        rows = rows[columns]
-    return rows.dropna(subset=triple).astype(dict.fromkeys(triple, str))
-
-
 def _per_instance(violations, ir, data, data_scope=None, table_name="triplets"):
     """The findings of a merged-graph run, one row per instance to fix: a finding whose triple
     (ID, KEY, VALUE) several of the run's instances state is a row for each, INSTANCE_ID naming
@@ -387,8 +355,9 @@ def _instance_triples(data, instances, keys, table_name="triplets"):
     over the data for every source instance (any input flavor)."""
     triples = {}
     if instances and keys:
-        for *triple, instance in _rows(data, keys, None, instances, table_name).itertuples(index=False, name=None):
-            triples.setdefault(str(instance), set()).add(tuple(triple))
+        rows = _rows(data, keys, None, None if None in instances else instances, table_name)
+        for *triple, instance in rows.itertuples(index=False, name=None):
+            triples.setdefault(instance_text(instance), set()).add(tuple(triple))
     return triples
 
 
@@ -399,29 +368,30 @@ def _profile_column(violations, sections):
 
 
 def _instances(data, table_name="triplets"):
-    """Every INSTANCE_ID in the data, in first-seen order (any input flavor)."""
+    """Every INSTANCE_ID in the data as text, None for the rows without one, in first-seen order
+    (any input flavor)."""
     kind = flavor(data)
     if kind == "duckdb":
-        return [row[0] for row in data.execute(f"SELECT INSTANCE_ID FROM {_numbered(table_name)} "
-                                                f"GROUP BY INSTANCE_ID ORDER BY min(_row)").fetchall()]
-    if kind == "pyarrow":
-        data = data.to_pandas(types_mapper=pandas.ArrowDtype)
-    if kind == "polars":
-        return data["INSTANCE_ID"].unique(maintain_order=True).to_list()
-    return data["INSTANCE_ID"].unique().tolist()
+        found = [row[0] for row in data.execute(f"SELECT INSTANCE_ID FROM {_numbered(table_name)} "
+                                                 f"GROUP BY INSTANCE_ID ORDER BY min(_row)").fetchall()]
+    elif kind == "polars":
+        found = data["INSTANCE_ID"].unique(maintain_order=True).to_list()
+    else:
+        found = to_pandas(data)["INSTANCE_ID"].unique().tolist()
+    return instances(found)
 
 
 def _scope(data, data_scope, table_name="triplets"):
-    """The INSTANCE_IDs to validate, as text: those of *data_scope* that the data holds, every one
-    for None. What is left out is logged: an ID the data does not hold, rows without an ID, no data."""
-    found = _instances(data, table_name)
-    loaded = [str(instance) for instance in found if not pandas.isna(instance)]
+    """The INSTANCE_IDs to validate (``instances``): those of *data_scope* that the data holds, every
+    one for None, the rows without an ID as one instance. What is left out is logged: an ID the data
+    does not hold, no data."""
+    loaded = _instances(data, table_name)
     if data_scope is None:
-        if len(loaded) < len(found) or not found:
-            logger.warning("not validated: %s", "rows without an INSTANCE_ID" if found else "the data is empty")
+        if not loaded:
+            logger.warning("not validated: the data is empty")
         return loaded
     wanted = instances(data_scope)
-    if absent := [instance for instance in wanted if instance not in loaded]:
+    if absent := [str(instance) for instance in wanted if instance not in loaded]:
         logger.warning("not validated: no INSTANCE_ID %s in the data", ", ".join(absent))
     return [instance for instance in wanted if instance in loaded]
 
