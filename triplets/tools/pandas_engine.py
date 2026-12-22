@@ -689,56 +689,48 @@ def tableview_to_triplets(data, multivalue=False, instance_id=None):
 
 
 def update_triplets_from_triplets(data, update_data, update=True, add=True):
-    """Update or add triplets from another triplet dataset.
+    """Update values and/or add new rows from another triplet dataset.
+
+    The n-th value of a KEY in *update_data* replaces the n-th value of that KEY of the
+    object in *data*, so a KEY with several values keeps each of them. Values of *data*
+    that *update_data* does not reach stay; ``remove_triplets_from_triplets`` removes.
 
     Parameters
     ----------
     data : pandas.DataFrame
         Original triplet dataset to update.
     update_data : pandas.DataFrame
-        Triplet dataset containing updates or new data.
+        Triplet dataset containing updates or new data. Without an INSTANCE_ID column
+        it updates the object in every instance, and a value it repeats counts once.
     update : bool, optional
-        If True, update existing ID-KEY pairs (default is True).
+        If True, replace the values that exist (default is True).
     add : bool, optional
-        If True, add new ID-KEY pairs (default is True).
+        If True, add the rows that have no value to replace (default is True).
 
     Returns
     -------
     pandas.DataFrame
         Updated triplet dataset.
 
-    Notes
-    -----
-    - TODO: Add a changes DataFrame to track modifications.
-    - TODO: Support updating ID and KEY fields.
-
     Examples
     --------
     >>> updated_data = data.update_triplets_from_triplets(update_data)
     """
-    write_columns = ["ID", "KEY", "VALUE", "INSTANCE_ID"]
-
-    # Choose what columns to use for final merge
-    merge_columns = ["ID", "KEY"]
-    if "INSTANCE_ID" in update_data.columns:
-        merge_columns = ["ID", "KEY", "INSTANCE_ID"]
-
-    # First reset index to be sure that data does not have duplicated keys
+    keys = ["ID", "KEY", "INSTANCE_ID"]
+    if "INSTANCE_ID" not in update_data.columns:
+        keys = ["ID", "KEY"]
+        update_data = update_data.drop_duplicates([*keys, "VALUE"])
     data = data.reset_index(drop=True)
-
-    # Make merge to see what updated data already exists in old and what needs to be added
-    changes = data.reset_index(names="original_index").merge(update_data, on=merge_columns, how='right', indicator=True, suffixes=("_OLD", ""), sort=False)
+    old = data.loc[data["ID"].isin(update_data["ID"]), ["ID", "KEY", "INSTANCE_ID"]]
+    old = old.assign(_n=old.groupby(["ID", "KEY", "INSTANCE_ID"], observed=True, dropna=False).cumcount(), _row=old.index)
+    new = update_data.assign(_n=update_data.groupby(keys, observed=True, dropna=False).cumcount())
+    changes = new.merge(old[[*keys, "_n", "_row"]], on=[*keys, "_n"], how="left")
+    known = changes["_row"].notna()
 
     if update:
-        # Filter data that needs to be updated
-        data_to_update = changes.query("_merge == 'both'").drop_duplicates(subset="original_index")
-        data.iloc[data_to_update["original_index"].astype(int)] = data_to_update[write_columns]
-
+        data.iloc[changes.loc[known, "_row"].astype(int), data.columns.get_loc("VALUE")] = changes.loc[known, "VALUE"]
     if add:
-        # Filter data that needs to be added
-        data_to_add = changes.query("_merge == 'right_only'")[write_columns]
-        data = pandas.concat([data, data_to_add]).drop_duplicates(keep='last', ignore_index=True)
-
+        data = pandas.concat([data, changes.loc[~known, [*keys, "VALUE"]]], ignore_index=True)
     return data
 
 
