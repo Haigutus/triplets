@@ -777,15 +777,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it, and on duckdb it switched `sh:nodeKind` off for a KEY the schema does not have.
 - **An invalid `sh:pattern` no longer stops the SHACL run**: the constraint is named in
   `skipped_shapes` with the regex error, everything else is evaluated, on every engine. The same for a
-  valid pattern the engine cannot run (`\p{L}` on pyshacl). A pattern over RE2's repetition limit
+  valid pattern the engine cannot run (`\p{L}` or `sh:flags "q"` on pyshacl). A pattern over RE2's repetition limit
   (`.{1,1500}`) runs on duckdb and pandas
   ([#323](https://github.com/Haigutus/triplets/issues/323)).
 - **pandas: `$` in a `sh:pattern` is the end of the text only**, as on polars and duckdb; it also
   matched before a final newline ([#323](https://github.com/Haigutus/triplets/issues/323)).
 - **The schema validations check rows without an INSTANCE_ID**, a null one or no such column, as one
   instance, on every engine and in `validate_by_header`; polars and duckdb left them out. Their
-  findings have a null INSTANCE_ID, and `declared_profiles` keys them `None`. `shacl.validate`
-  takes a table without the column too
+  findings have a null INSTANCE_ID, for which `report.enrich` gives the file name and values of those
+  rows, and `declared_profiles` keys them `None`. `shacl.validate` and `enrich` take a table without
+  the column too
   ([#324](https://github.com/Haigutus/triplets/issues/324)).
 - **`INSTANCE_LABEL` and the run's `source` are the label of the `Distribution` only.** An
   `rdfs:label` of any other object that came first was taken as the file name
