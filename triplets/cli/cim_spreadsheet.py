@@ -124,6 +124,7 @@ import argparse
 import logging
 import zipfile
 import pandas
+from functools import partial
 from io import BytesIO
 from uuid import uuid4
 
@@ -138,7 +139,7 @@ from . import add_common_arguments, excluded_types
 TEXT_CELLS = {"keep_default_na": False, "na_values": [""]}
 
 # spreadsheet format -> file suffixes; None: any
-SUFFIXES = {"excel": (".xlsx", ".xls"), "csv": (".csv",), None: (".xlsx", ".xls", ".csv")}
+SUFFIXES = {"excel": (".xlsx", ".xlsm", ".xls"), "csv": (".csv",), None: (".xlsx", ".xlsm", ".xls", ".csv")}
 
 
 def cim_to_spreadsheet(cim_path, output_path, format=None, zip_output=None, multivalue=True,
@@ -152,7 +153,7 @@ def cim_to_spreadsheet(cim_path, output_path, format=None, zip_output=None, mult
     Parameters
     ----------
     cim_path : str
-        Path to input CIM XML file or ZIP containing XML files
+        Path to a CIM XML file, or to a directory or ZIP archive of them
     output_path : str
         Path to output file (for Excel/zipped CSV) or directory (for CSV)
     format : {'excel', 'csv'}, optional
@@ -195,6 +196,9 @@ def cim_to_spreadsheet(cim_path, output_path, format=None, zip_output=None, mult
     if zip_output is None:
         zip_output = format == "csv" or output_path.endswith(".zip")
 
+    if os.path.isdir(cim_path):
+        cim_path = [os.path.join(cim_path, name) for name, _ in _files(cim_path)
+                    if name.lower().endswith((*RDF_XML_SUFFIXES, ".zip"))]
     data = parse(cim_path)
     if data.empty:
         raise ValueError(f"no RDF/XML data in {cim_path}")
@@ -261,8 +265,9 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
     Parameters
     ----------
     input_path : str
-        Path to an Excel or CSV file, or to a directory or ZIP archive of them. Tables of
-        the same name in several files are joined.
+        Path to an Excel or CSV file, or to a directory or ZIP archive of them. The files are
+        read as one model: a value that is in several of them counts once. A table without
+        an ID column is left out.
     output_path : str
         Path to output directory where CIM XML files will be written
     format : {'excel', 'csv'}, optional
@@ -301,10 +306,8 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
     ------
     ImportError
         If openpyxl is not installed and the input is an Excel file
-    KeyError
-        If a table has no ID column, or the triplets sheet no ID, KEY or VALUE column
     ValueError
-        If the input has no tables with data
+        If the input has no tables with data, or the triplets sheet no ID, KEY or VALUE column
 
     Examples
     --------
@@ -319,10 +322,15 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
     for name in [*names, *([triplets_sheet] if triplets_sheet and raw_triplets is None else [])]:
         if name not in tables:
             logging.warning(f"Sheet '{name}' not found in {input_path}, skipping")
-    tableviews = {name: tables[name].set_index("ID") for name in names if name in tables}
+        elif "ID" not in tables[name]:
+            logging.warning(f"Sheet '{name}' has no ID column, skipping")
+    tableviews = {name: tables[name].set_index("ID") for name in names if name in tables and "ID" in tables[name]}
     data = tableviews_to_triplets(tableviews, multivalue=multivalue)
     if raw_triplets is not None:
+        if missing := [column for column in ("ID", "KEY", "VALUE") if column not in raw_triplets]:
+            raise ValueError(f"Sheet '{triplets_sheet}' of raw triplets has no column {', '.join(missing)}")
         data = pandas.concat([data, raw_triplets[["ID", "KEY", "VALUE"]]], ignore_index=True)
+    data = data.drop_duplicates(["ID", "KEY", "VALUE"])   # an object that is in several files
     if data.empty:
         raise ValueError(f"no Excel or CSV tables with data in {input_path}")
 
@@ -359,22 +367,29 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
     )
 
 
+def _files(path):
+    """[(name, open file factory)] of a file, or of every file in a directory or ZIP archive,
+    without the hidden companions Excel (``~$book.xlsx``) and macOS (``._book.xlsx``) leave there."""
+    if os.path.isdir(path):
+        found = [(name, partial(open, os.path.join(path, name), "rb")) for name in sorted(os.listdir(path))]
+    elif path.lower().endswith(".zip"):
+        archive = zipfile.ZipFile(path)
+        found = [(name, partial(archive.open, name)) for name in archive.namelist()]
+    else:
+        found = [(path, partial(open, path, "rb"))]
+    return [(name, opened) for name, opened in found if not os.path.basename(name).startswith(("~$", "._"))]
+
+
 def _read_tables(path, suffixes):
     """{sheet name or CSV base name: table} of a file, a directory or a ZIP of files with one of *suffixes*."""
-    if os.path.isdir(path):
-        sources = [(name, os.path.join(path, name)) for name in sorted(os.listdir(path))]
-    elif path.endswith(".zip"):
-        with zipfile.ZipFile(path) as archive:
-            sources = [(name, BytesIO(archive.read(name))) for name in archive.namelist()]
-    else:
-        sources = [(path, path)]
-
     tables = {}
-    for name, source in sources:
-        if not name.endswith(suffixes):
+    for name, opened in _files(path):
+        if not name.lower().endswith(suffixes):
             continue
-        found = ({os.path.basename(name)[:-4]: pandas.read_csv(source, dtype=str, **TEXT_CELLS)} if name.endswith(".csv")
-                 else pandas.read_excel(source, sheet_name=None, dtype=str, **TEXT_CELLS))
+        with opened() as source:
+            found = ({os.path.basename(name)[:-4]: pandas.read_csv(source, dtype=str, **TEXT_CELLS)}
+                     if name.lower().endswith(".csv")
+                     else pandas.read_excel(BytesIO(source.read()), sheet_name=None, dtype=str, **TEXT_CELLS))
         for table_name, table in found.items():
             tables.setdefault(table_name, []).append(table)
     return {name: pandas.concat(parts, ignore_index=True) for name, parts in tables.items()}
@@ -401,8 +416,8 @@ def detect_conversion_direction(input_path):
 
     Notes
     -----
-    An Excel or CSV file is 'to-cim', a .xml/.rdf/.owl file 'to-spreadsheet'; so is a
-    directory or ZIP archive that holds one. Excel and CSV come first when it holds both.
+    A .xml/.rdf/.owl file is 'to-spreadsheet', an Excel or CSV file 'to-cim'; so is a
+    directory or ZIP archive that holds one. RDF/XML comes first when it holds both.
 
     Examples
     --------
@@ -412,15 +427,11 @@ def detect_conversion_direction(input_path):
     'to-cim'
     """
 
-    names = [input_path]
-    if os.path.isdir(input_path):
-        names = os.listdir(input_path)
-    elif input_path.endswith(".zip"):
-        names = zipfile.ZipFile(input_path).namelist()
-    if any(name.endswith(SUFFIXES[None]) for name in names):
-        return "to-cim"
-    if any(name.endswith((*RDF_XML_SUFFIXES, ".zip")) for name in names):
-        return "to-spreadsheet"
+    names = [name.lower() for name, _ in _files(input_path)]
+    for direction, suffixes in (("to-spreadsheet", RDF_XML_SUFFIXES), ("to-cim", SUFFIXES[None]),
+                                ("to-spreadsheet", (".zip",))):   # a ZIP archive of ZIP archives
+        if any(name.endswith(suffixes) for name in names):
+            return direction
     raise ValueError("Cannot auto-detect conversion direction. "
                      "Please specify --direction (to-spreadsheet or to-cim)")
 
@@ -496,17 +507,8 @@ def main():
 
     logging.basicConfig(level=logging.WARNING)
 
-    # Detect conversion direction if not specified
-    direction = args.direction
-    if direction is None:
-        try:
-            direction = detect_conversion_direction(args.input)
-            logging.info(f"Auto-detected conversion direction: {direction}")
-        except ValueError as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
-
     try:
+        direction = args.direction or detect_conversion_direction(args.input)
         if direction == "to-spreadsheet":
             cim_to_spreadsheet(
                 args.input,
@@ -536,7 +538,9 @@ def main():
             print(f"Converted {args.input} → {args.output}")
 
     except Exception as e:
-        logging.exception("Error during conversion")
+        # an input that cannot be read needs the message only
+        logging.log(logging.DEBUG if isinstance(e, (ValueError, OSError, zipfile.BadZipFile)) else logging.ERROR,
+                    "Error during conversion", exc_info=True)
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
 
