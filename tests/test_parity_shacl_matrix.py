@@ -421,6 +421,12 @@ CASES = {
     "in_enum_slash_iri": (prop("sh:path cim:Switch.kind ; sh:in ( <http://example.org/kinds/a> )"),
                           breaker("b1", ("Switch.kind", "http://example.org/kinds/a"))
                           + breaker("b2", ("Switch.kind", "http://example.org/kinds/b"))),
+    "in_empty": (prop("sh:path cim:IdentifiedObject.name ; sh:in ()"), TRIO),
+    # patterns only Python's regex reads; every engine evaluates them
+    **{f"pattern_{name}": (prop(f'sh:path cim:IdentifiedObject.name ; sh:pattern "{pattern}"'),
+                           valued(NAME, "AB", "BB", "xx", "ab"))
+       for name, pattern in {"lookahead": "^(?!A)", "lookbehind": "(?<=A)B", "backreference": r"^(.)\\1$",
+                             "named_backreference": "^(?P<a>.)(?P=a)$", "end_of_text": r"B\\Z"}.items()},
     "equals": (prop("sh:path cim:IdentifiedObject.name ; sh:equals cim:IdentifiedObject.description"),
                breaker("b1", (NAME, "x"), (DESC, "x")) + breaker("b2", (NAME, "x"), (DESC, "y")) + breaker("b3", (NAME, "x"))),
     "disjoint": (prop("sh:path cim:IdentifiedObject.name ; sh:disjoint cim:IdentifiedObject.description"),
@@ -986,9 +992,12 @@ XFAIL = {
 def compiled(name):
     """One CompiledShapes per case for all four runs: blank-node labels (SOURCE_SHAPE
     of anonymous shapes) are new on every parse of the Turtle."""
+    return triplets.validation.shacl.compile(parsed({**CASES, **SKIPPED}[name][0]))
+
+
+def parsed(shape):
     import rdflib
-    shape = {**CASES, **SKIPPED}[name][0]
-    return triplets.validation.shacl.compile(rdflib.Graph().parse(data=PREFIX + shape, format="turtle"))
+    return rdflib.Graph().parse(data=PREFIX + shape, format="turtle")
 
 
 # every case runs with the toy schema and its class tree, unless the case says otherwise
@@ -1294,3 +1303,39 @@ def test_metadata_row_without_id(engine, monkeypatch):
             triplets.validation.shacl.validate(connection, compiled("target_class"), engine="duckdb", data_scope=["eq"])
         left = connection.execute("SELECT table_name FROM information_schema.tables WHERE table_name LIKE '_shacl%'").fetchall()
         assert left == []
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_pair_of_no_xsd_numbers_never_compares(engine):
+    """NaN and 1_0 (Python and duckdb read it as 10) compare with nothing: each is a finding."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    data = frame(paired(LEN, CUR, ("NaN", "1"), ("1", "NaN"), ("1_0", "20"), ("1", "2")))
+    shapes = parsed(prop("sh:path cim:Conductor.length ; sh:lessThan cim:Switch.ratedCurrent"))
+    found = triplets.validation.shacl.validate(data, shapes, engine=engine)
+    assert sorted(found["ID"]) == ["b0", "b1", "b2"]
+
+
+@pytest.mark.parametrize("engine", [*ENGINES, "pyshacl"])
+def test_scope_is_one_id_or_several(engine, caplog):
+    """One INSTANCE_ID, a list with a repeated one and the ID as another type give the same
+    findings; an ID the data does not hold is logged."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    data = frame(breaker("b1", instance="7") + breaker("b2", instance="8"))
+    shapes = parsed(prop("sh:path cim:IdentifiedObject.name ; sh:minCount 1"))
+    for scope in ("7", ["7", "7"], [7]):
+        assert triplets.validation.shacl.validate(data, shapes, data_scope=scope, engine=engine)["ID"].tolist() == ["b1"]
+    assert not caplog.records
+    assert triplets.validation.shacl.validate(data, shapes, data_scope=["9"], engine=engine).empty
+    assert "no INSTANCE_ID 9 in the data" in caplog.text
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_narrower_form_has_its_own_message(engine):
+    """The sh:message of a sh:datatype shape is about an invalid value; a narrower form keeps the built-in text."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    shapes = parsed(prop('sh:path cim:Conductor.length ; sh:datatype xsd:float ; sh:message "not a number"'))
+    found = triplets.validation.shacl.validate(frame(LENGTHS), shapes, engine=engine).set_index("ID")["MESSAGE"]
+    assert found["b3"] == "not a number" and "narrower" in found["b2"]

@@ -172,6 +172,15 @@ def test_targets_are_looked_up_in_the_target_instances(engine):
     assert violating(everything, "rdfs:range") == {("v2", "bay1")}
 
 
+def test_each_source_instance_has_its_own_findings(engine):
+    """Several sources in one run: a finding is reported for each instance that states the reference."""
+    rows = breaker("b1", "ghost", "eq1") + breaker("b2", "sub1", "eq2") + breaker("b1", "ghost", "eq3") + CONTAINERS
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, rdf_map_scope=["EQ"], engine=engine)
+    assert set(zip(v["ID"], v["VIOLATION_TYPE"], v["INSTANCE_ID"])) == {
+        ("b1", "triplets:missing", "eq1"), ("b1", "triplets:missing", "eq3"), ("b2", "rdfs:range", "eq2")}
+    assert len(v) == 3
+
+
 def test_target_of_an_undefined_class_is_not_judged(engine):
     """Issue #255: a referenced object typed only with classes no source or target
     profile defines cannot be decided — neither rdfs:range nor triplets:missing; one
