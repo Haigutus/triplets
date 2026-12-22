@@ -554,3 +554,21 @@ def test_data_without_the_class_gives_an_empty_result(engine):
     assert len(cgmes_tools.count_GeneratingUnit_types(frame)) == 0
     limits = cgmes_tools.get_limits(frame)
     assert len(limits) == 0 and "Equipment_Type" in (limits.columns if engine != "pyarrow" else limits.column_names)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+@pytest.mark.parametrize("links, expected", [
+    ({"s1": ("Terminal", "T"), "s2": ("Equipment", "e2")}, {"s1": "ACLineSegment", "s2": "Breaker"}),
+    ({"s2": ("Equipment", "e2")}, {"s2": "Breaker"}),
+    ({"s1": ("Terminal", "T")}, {"s1": "ACLineSegment"})])
+def test_get_limits_by_terminal_or_equipment(engine, links, expected):
+    pytest.importorskip(engine)
+    rows = [("t", "Type", "OperationalLimitType"), ("e1", "Type", "ACLineSegment"), ("e2", "Type", "Breaker"),
+            ("T", "Type", "Terminal"), ("T", "Terminal.ConductingEquipment", "e1")]
+    for limit_set, (link, target) in links.items():
+        rows += [(limit_set, "Type", "OperationalLimitSet"), (limit_set, f"OperationalLimitSet.{link}", target),
+                 (f"l{limit_set}", "Type", "CurrentLimit"), (f"l{limit_set}", "OperationalLimit.OperationalLimitSet", limit_set),
+                 (f"l{limit_set}", "OperationalLimit.OperationalLimitType", "t")]
+    data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE"]).assign(INSTANCE_ID="i")
+    limits = cgmes_tools.get_limits(data if engine == "pandas" else __import__("polars").from_pandas(data))
+    assert dict(zip(limits["ID_OperationalLimitSet"], limits["Equipment_Type"])) == expected
