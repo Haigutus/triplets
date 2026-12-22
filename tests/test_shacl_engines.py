@@ -1529,6 +1529,14 @@ def test_invalid_pattern_in_a_nested_shape(engine_name, holder):
 
 
 @pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
+def test_quoted_pattern(engine_name):
+    """sh:flags "q": the text itself, not a regex; pyshacl does not know the flag and names the constraint."""
+    found, skipped = pattern_run(PATTERN_SHAPES + 'sh:pattern "(" ; sh:flags "q" ; sh:minLength 3 .', ["A(", "Bcd"], engine_name)
+    assert found - {("b1", "sh:pattern")} == {("b0", "sh:minCount"), ("b1", "sh:minCount"), ("b0", "sh:minLength")}
+    assert (("b1", "sh:pattern") in found) == (engine_name != "pyshacl") == (not skipped)
+
+
+@pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
 def test_invalid_pattern_of_a_switched_off_shape(engine_name):
     """A switched-off shape takes its entry along; the run still works on pyshacl, which loads every shape."""
     shapes = PATTERN_SHAPES + 'sh:pattern "(" ; sh:minLength 3 .'

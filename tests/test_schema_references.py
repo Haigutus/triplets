@@ -184,8 +184,26 @@ def test_table_without_an_instance_column_is_one_instance(engine, kind):
         @prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
         cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:maxCount 0 ] .""")
     for shacl_engine in (engine, "pyshacl"):
-        v = validation.shacl.validate(data, shapes, engine=shacl_engine)
-        assert list(v["ID"]) == ["b1"] and v["INSTANCE_ID"].isna().all()
+        for scope in (None, [None]):
+            v = validation.shacl.validate(data, shapes, data_scope=scope, engine=shacl_engine)
+            assert list(v["ID"]) == ["b1"] and v["INSTANCE_ID"].isna().all()
+            v = enrich(v, data=data)
+            assert v["OBJECT_TYPE"].tolist() == ["Breaker"] and v["INSTANCE_ID"].isna().all()
+
+
+@pytest.mark.parametrize("kind", ["object", "str", "polars", "arrow", "duckdb"])
+def test_enrich_keeps_a_finding_of_the_rows_without_an_instance(engine, kind):
+    """b1 is in eq2 too: file name and duplicate values are those of the rows without an INSTANCE_ID."""
+    schema = {"EQ": {**SCHEMA["EQ"], "Equipment.EquipmentContainer": {
+        **SCHEMA["EQ"]["Equipment.EquipmentContainer"], "xsd:maxOccours": "1"}}}
+    data = frame([("d2", "Type", "Distribution", "eq2"), ("d2", "label", "two.xml", "eq2"),
+                  ("d0", "Type", "Distribution", None), ("d0", "label", "none.xml", None)]
+                 + CONTAINERS + breaker("b1", "sub1", "eq2") + breaker("b1", "bay1", None)
+                 + [("b1", "Equipment.EquipmentContainer", "vl1", None)])
+    v = validation.schema.validate_structure(as_flavor(data, kind), schema, [None], ["EQ"], engine=engine)
+    v = enrich(v[v["VIOLATION_TYPE"] == "xsd:maxOccurs"], data=as_flavor(data, kind))
+    assert v["INSTANCE_ID"].isna().all() and v["INSTANCE_LABEL"].tolist() == ["none.xml"]
+    assert v["TARGET"].tolist() == ["found 2 values: 'bay1', 'vl1'"]
 
 
 def test_by_header_groups_the_rows_without_an_instance(engine):
