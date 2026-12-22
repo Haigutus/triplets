@@ -685,6 +685,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **A null VALUE is treated the same on every engine of `triplets.tools`**: `remove_triplets_from_triplets`
+  removes such a row on polars and duckdb too, and `diff_triplets_by_instance` returns it on duckdb.
+- **Nothing found is an empty result**: `references_to_simple`, `references_from_simple` and
+  `references_simple` raised `KeyError`, polars `get_object_data` gave `None`, and `cgmes_tools.get_limits`,
+  `scale_load` and `count_GeneratingUnit_types` raised `AttributeError` on data without the class.
+  `references_to` / `references_from` always have the `level`, `ID_FROM` and `ID_TO` columns, and an ID
+  with a quote no longer raises on pandas.
+- **A missing optional package names its extra** for `export_to_excel`, `export_to_networkx`,
+  `shacl.validate` and the reports: `Install with: pip install triplets[excel]`.
 - **`update_triplets_from_triplets` keeps every value of a KEY** (`TopologicalIsland.TopologicalNodes`). The
   n-th new value replaces the n-th old one, `add` appends the values beyond, and old values the update
   does not reach stay. An update with N values lost N-1 of them on pandas, multiplied the rows on polars

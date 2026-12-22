@@ -164,6 +164,7 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
   first value only; 0.2 wrote it to all of them. `cgmes_tools.update_FullModel_from_dict` does the same,
   and `get_metadata_from_FullModel` gives the first value (0.2: the last). To remove values, use
   `remove_triplets_from_triplets`.
+- polars `get_object_data` returns an empty frame, not `None`, for an ID the data does not hold.
 - DuckDB `filter_triplets_by_type` takes `type_key` before `table`, as pandas does. Name the table by
   keyword: `filter_triplets_by_type("Terminal", table="my_table")`. By position the table name
   is read as `type_key`, and nothing matches.
