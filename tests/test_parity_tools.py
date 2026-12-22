@@ -548,3 +548,32 @@ def test_update_without_instance_reaches_every_instance(engine):
     """A value that repeats (one object in two files) counts once."""
     rows = _updated(engine, [("a", "N", "A"), ("a", "N", "A"), ("q", "N", "new")], columns=["ID", "KEY", "VALUE"])
     assert rows == [("a", "A", "i"), ("a", "n2", "i"), ("b", "x", "i"), ("a", "A", "j"), ("c", "z", None), ("q", "new", None)]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_update_of_data_without_an_instance_column(engine):
+    """tableview_to_triplets() without an instance_id gives such data."""
+    pytest.importorskip(engine)
+    data = build_engine(engine, pandas.DataFrame([("a", "N", "x"), ("b", "N", "y")], columns=["ID", "KEY", "VALUE"]))
+    update = pandas.DataFrame([("a", "N", "z"), ("q", "N", "new")], columns=["ID", "KEY", "VALUE"])
+    result = to_pandas(_result(engine, data, data.update_triplets_from_triplets(_to_engine(engine, update))))
+    assert result[["ID", "KEY", "VALUE"]].astype(str).values.tolist() == [["a", "N", "z"], ["b", "N", "y"], ["q", "N", "new"]]
+
+
+def test_update_that_adds_nothing_keeps_the_dtypes():
+    data = pandas.DataFrame(VALUES, columns=SMALL.columns).astype({"ID": "category", "KEY": "category", "VALUE": "string"})
+    for rows in ([], [("a", "N", "A", "i")]):
+        update = pandas.DataFrame(rows, columns=SMALL.columns, dtype=object)
+        assert data.update_triplets_from_triplets(update).dtypes.equals(data.dtypes)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_header_read_and_written_back_is_unchanged(engine):
+    """A header KEY with several values (Model.profile): the first is read and written."""
+    from triplets import cgmes_tools
+    pytest.importorskip(engine)
+    rows = [("m", "Type", "FullModel", "i"), *(("m", "Model.profile", value, "i") for value in ("p1", "p2", "p3"))]
+    data = build_engine(engine, pandas.DataFrame(rows, columns=SMALL.columns))
+    metadata = cgmes_tools.get_metadata_from_FullModel(data)
+    assert metadata == {"Model.profile": "p1"}
+    assert to_pandas(cgmes_tools.update_FullModel_from_dict(data, metadata))["VALUE"].tolist() == ["FullModel", "p1", "p2", "p3"]
