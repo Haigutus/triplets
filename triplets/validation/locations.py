@@ -64,90 +64,58 @@ def member_name(container, name):
     return f"{container}/{name}" if container else name
 
 
-def find_objects(wanted, sources, files=None):
-    """Find the wanted objects in the source XML.
+def find_objects(wanted, sources, files=()):
+    """Find the wanted objects in the source XML: ``{(ID, KEY, file): (uri, line, snippet)}``.
+
+    KEY None is the object's definition, its rdf:ID / rdf:about element; any other KEY
+    is the property element inside one of the object's windows. File None is the first
+    such place in read order — the plain files as given, then the members of the zips —
+    in whichever file (an SSH property of an object an EQ file defines): an rdf:about
+    element in a file read earlier wins over the rdf:ID element in a later one. An ID
+    or KEY in none of the files read has no entry.
 
     Parameters
     ----------
     wanted : dict {ID: set of KEYs}
         Objects to locate; the KEY sets name the violated properties whose
-        own lines are worth pinpointing (may be empty).
+        own lines are worth pinpointing (may be empty; Type is the definition).
     sources : str/Path to .xml/.rdf/.zip, file-like, or a list of those —
         the same shapes ``parse()``/``read_rdf`` accept.
-    files : dict {ID: set of source names}, optional
-        The files whose own positions of the ID and its KEYs are wanted too —
-        the file of the instance a finding was found in; a name that is no
-        source's is ignored.
-
-    Returns
-    -------
-    dict
-        One entry per found ID::
-
-            {ID: {"uri": str, "startLine": int, "snippet": str,
-                  "keyLines": {KEY: (uri, line, snippet)},
-                  "files": {uri: {"startLine": int, "snippet": str,
-                                  "keyLines": {KEY: (uri, line, snippet)}}}}}
-
-        "uri" is the source name as given (the path, a file-like's
+        "uri" and file are the source name as given (the path, a file-like's
         ``.name``); a zip member is ``<zip file name>/<member name>``, the
-        zip's name without directories. The position is that of the first
-        rdf:ID / rdf:about element with the ID in read order — the plain
-        files as given, then the members of the zips: an rdf:about element
-        in a file read earlier wins over the rdf:ID element in a later one.
-        A KEY's position is that of its element in the first object window
-        of the ID that holds it, in whichever file (an SSH property of an
-        object an EQ file defines). "files" holds the definition and KEY
-        positions within each of the ID's *files* that defines it, other than
-        the file of the first definition, whose positions are the top-level
-        ones. IDs not present in the sources
-        are absent from the result; a KEY in none of the ID's windows is absent
-        from "keyLines". The sources are read in that order until every wanted
-        ID, KEY and file is found; one missing makes the pass read them all.
+        zip's name without directories.
+    files : names of sources to read in any case, optional
+        The other sources are read in order until every wanted ID and KEY is found; one
+        missing makes the pass read them all. A name that is no source's is ignored.
     """
     from ..parser.utils import find_all_xml
 
     sources = [(_name(source), source) for source in find_all_xml(sources)]
     ids = {str(object_id).encode(): object_id for object_id in wanted}
-    keys = {object_id: {key for key in found if key and key != TYPE_KEY}   # the type is the definition itself
-            for object_id, found in wanted.items()}
-    missing = {object_id: set(found) for object_id, found in keys.items()}
-    files = files or {}
-    unread = {name for names in files.values() for name in names} & {name for name, _ in sources}
+    keys = {object_id: set(found) - {None, "", TYPE_KEY} for object_id, found in wanted.items()}
+    missing = {(object_id, key, None) for object_id, found in keys.items() for key in (None, *found)}
+    unread = set(files) & {uri for uri, _ in sources}
     located = {}
     for uri, source in sources:
-        if len(located) == len(ids) and not any(missing.values()) and not unread:
+        if not missing and not unread:
             break
         unread.discard(uri)
         text = _read(uri, source)
-        matches = list(_DEFINITION.finditer(text))
+        starts = [(match.start(), ids.get(match.group(1))) for match in _DEFINITION.finditer(text)]
+        ends = [start for start, _ in starts[1:]] + [len(text)]
         line, previous = 1, 0
-        for position, match in enumerate(matches):
-            line += text.count(b"\n", previous, match.start())
-            previous = match.start()
-            object_id = ids.get(match.group(1))
+        for (start, object_id), window_end in zip(starts, ends):
             if object_id is None:
                 continue
-            entry = located.get(object_id)
-            if entry is None:
-                entry = located[object_id] = {"uri": uri, "startLine": line, "snippet": _line_text(text, match.start()),
-                                              "keyLines": {}, "files": {}}
-            # an instance file other than the first definition's: its own positions
-            own = uri != entry["uri"] and uri in files.get(object_id, ())
-            if not own and not missing[object_id]:
-                continue
-            window_end = matches[position + 1].start() if position + 1 < len(matches) else len(text)
-            searched = keys[object_id] if own else missing[object_id]
-            found = {key: (uri, *found_at)
-                     for key, found_at in _key_lines(text, match.start(), window_end, line, searched).items()}
-            entry["keyLines"] |= {key: found[key] for key in missing[object_id] & found.keys()}
-            missing[object_id] -= found.keys()
-            if own:
-                in_file = entry["files"].setdefault(uri, {"startLine": line, "snippet": _line_text(text, match.start()),
-                                                          "keyLines": {}})
-                in_file["keyLines"] = found | in_file["keyLines"]          # the first window holding a KEY wins
-    if len(located) < len(ids):
-        logger.debug("%d violating object(s) not found in the sources", len(ids) - len(located))
+            line += text.count(b"\n", previous, start)
+            previous = start
+            found = _key_lines(text, start, window_end, line, keys[object_id])
+            for key, place in {None: (line, _line_text(text, start)), **found}.items():
+                for file in (uri, None):   # the first window that holds it wins
+                    located.setdefault((object_id, key, file), (uri, *place))
+        missing -= located.keys()
+    if missing:
+        logger.debug("%d violating object(s) or KEY(s) not found in the sources", len(missing))
     return located
 
 
@@ -210,29 +178,16 @@ def locate(violations, sources, targets=True):
             if instance is None and named is not None:
                 ids[row], keys[row] = named, None
     targets = text(column("TARGET_ID", targets))
-    wanted, files = {}, {}
-    for object_id, key, label in zip(ids, keys, labels):
+    wanted = {}
+    for object_id, key in [*zip(ids, keys), *((target, None) for target in targets)]:
         if object_id is not None:
             wanted.setdefault(object_id, set()).add(key)
-            if label is not None:
-                files.setdefault(object_id, set()).add(label)
-    for target in targets:
-        if target is not None:
-            wanted.setdefault(target, set())
-    located = find_objects(wanted, sources, files)
+    located = find_objects(wanted, sources, {label for object_id, label in zip(ids, labels) if object_id is not None})
 
     def position(object_id, key=None, label=None):
-        entry = located.get(object_id)
-        if entry is None:
-            return None, None, None
-        own = entry["files"].get(label)
-        if own is not None and key in own["keyLines"]:
-            return own["keyLines"][key]
-        if key in entry["keyLines"]:
-            return entry["keyLines"][key]
-        if own is not None:
-            return label, own["startLine"], own["snippet"]
-        return entry["uri"], entry["startLine"], entry["snippet"]
+        """The KEY in the row's own file, else in any file, else the definition in the same order."""
+        places = ((object_id, key, label), (object_id, key, None), (object_id, None, label), (object_id, None, None))
+        return next((located[place] for place in places if place in located), (None, None, None))
 
     frame = violations.copy()
     positions = [position(object_id, key, label) + position(target)
