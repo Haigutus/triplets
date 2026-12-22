@@ -147,7 +147,7 @@ def test_no_warning_where_nothing_is_lost(tmp_path, caplog):
     """Files in memory keep their own content; distinct names and one file for all share none."""
     pytest.importorskip("openpyxl")
     files = export.export_to_cimxml(SHARED, export_to_memory=True)
-    assert [file.name for file in files] == ["TP.zip", "other.zip", "TP.zip"]
+    assert [file.name for file in files] == ["TP.zip", "other.zip", "TP.rdf.zip"]
     export.export_to_csv(SHARED, export_to_memory=True)
     export.export_to_excel(SHARED, export_to_memory=True)
     export.export_to_csv(SHARED, path=tmp_path, single_file=True)
