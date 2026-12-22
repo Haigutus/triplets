@@ -4,6 +4,14 @@ triplets.rdfs\_tools package
 Submodules
 ----------
 
+triplets.rdfs\_tools.RDFS\_to\_AzureDTDL\_V2 module
+---------------------------------------------------
+
+.. automodule:: triplets.rdfs_tools.RDFS_to_AzureDTDL_V2
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 triplets.rdfs\_tools.cim\_rdfs\_to\_html module
 -----------------------------------------------
 

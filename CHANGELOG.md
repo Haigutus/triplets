@@ -282,6 +282,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **pyshacl has no `store` option any more**, and the `oxigraph` extra no longer installs `oxrdflib`.
   `store="oxigraph"` gave the same findings as the default and was slower when a validation is repeated
   (Svedala EQ: 4.7 against 2.3 s). `load_dataset` loses the parameter too.
+- **`rdfs_tools.RDFS_to_AzureDTDL_V2` works again**, as a function: `export_to_dtdl(path, output_path)` writes the
+  classes of a CGMES 2.4.15 profile as Azure DTDL v2 interfaces. A relation to one object has `maxMultiplicity` 1
+  (it was the minimum), one to many has none ([#334](https://github.com/Haigutus/triplets/issues/334)).
+- **`rdfs_tools.cim_rdfs_to_html.export_to_html` works again**: it raised `AttributeError` on every profile
+  with classes ([#334](https://github.com/Haigutus/triplets/issues/334)).
+- **`cim_rdfs_to_json.convert_profile` builds a parameter once**, not again for every class that inherits it:
+  the same JSON in less time ([#334](https://github.com/Haigutus/triplets/issues/334)).
 - **Breaking — `rdf_parser` parser helpers.** `load_RDF_objects_from_XML` is removed, and
   `load_RDF_to_list` has no `debug` and `keep_ns` parameters (the timings are logged when the
   `triplets.parser` logger is at DEBUG; the other had no effect). Its rows are those
