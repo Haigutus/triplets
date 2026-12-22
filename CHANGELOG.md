@@ -282,6 +282,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **pyshacl has no `store` option any more**, and the `oxigraph` extra no longer installs `oxrdflib`.
   `store="oxigraph"` gave the same findings as the default and was slower when a validation is repeated
   (Svedala EQ: 4.7 against 2.3 s). `load_dataset` loses the parameter too.
+- **The compiled CIM XML engine raises `ValueError` for a character XML cannot hold** (a control
+  character, U+FFFE, U+FFFF) in an ID, a VALUE or the comment, as the lxml engine does, and names the
+  ID and the KEY. It wrote `&#01;`, which no XML parser reads, and cut the text at a NUL
+  ([#330](https://github.com/Haigutus/triplets/issues/330)).
 - **pandas tableviews are built in one pass** (`triplets_to_tableviews`, and `multivalue=True`): the
   same tables, RealGrid (1.1 M rows) 2.6 → 0.7 s, with `multivalue=True` 16.3 → 1.4 s. The
   `multivalue=True` columns keep the data order of the KEYs (`Type` first), as without it; they were
@@ -708,6 +712,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Data without an INSTANCE_ID column updates on every engine (pandas raised `KeyError`), and
   `cgmes_tools.get_metadata_from_FullModel` gives the first value of a KEY (it gave the last), so
   a header that is read and written back does not change.
+- **Two instances with one file name give a warning** in the CIM XML, CSV and Excel exports, on disk
+  and in one ZIP archive: it names the files and the INSTANCE_IDs, as only the last one can be read
+  back. Files in memory are not affected
+  ([#329](https://github.com/Haigutus/triplets/issues/329)).
+- **The compiled CIM XML engine keeps a carriage return** in an element text (`&#13;`), as the lxml
+  engine does; it read back as a line feed
+  ([#330](https://github.com/Haigutus/triplets/issues/330)).
+- **ZIP archives from `export_to_cimxml(export_to_memory=True)` are at their start**, as the files of the
+  other exports: `.read()` returned nothing.
 - **oxigraph: a one-column SELECT keeps its unbound and empty rows** in pandas and arrow
   results. `SELECT ?name` over an `OPTIONAL` left out every object without a name.
 - **qlever: `data_scope=[]` selects nothing**, as on rdflib and oxigraph; it queried every instance.

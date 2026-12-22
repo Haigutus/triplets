@@ -59,6 +59,11 @@ Engine aliases: `performance` / `pugixml` -> `cython_pugixml`, `lxml` / `pandas`
 `rdf:datatype` from the schema's `xsd:type` (like N-Quads; `xsd:string` stays
 plain). Both engines write the same attributes.
 
+**Characters.** Tab, line feed and carriage return read back unchanged from an ID and a VALUE (a
+carriage return is written as `&#13;`; in the `comment` it becomes a line feed). XML 1.0 cannot
+hold the other control characters, U+FFFE and U+FFFF: both engines raise `ValueError` for one in
+an ID, a VALUE or the comment they write, and `cython_pugixml` names the ID and the KEY.
+
 **IDs and references.** A class entry's `attrib` gives the ID attribute and its
 `value_prefix` (`rdf:ID="_<ID>"`, `rdf:about="urn:uuid:<ID>"`), and a reference key's
 `attrib` the same for the VALUE (`rdf:resource="#_<VALUE>"`). An ID or reference VALUE that
@@ -124,6 +129,15 @@ an instance without one gets a new UUID, as in CIM XML (`<uuid>.xlsx`, `<uuid>_<
 A directory in the label is kept, under `path`, and missing directories are created, as
 `export_to_cimxml` does.
 
+## Instances with the Same File Name
+
+Two instances can have the same file name: `TP.xml` in two ZIP archives, or `TP.xml` and
+`TP.rdf`, which are both `TP.xlsx` in Excel. On disk the last one overwrites the others, and in
+one ZIP archive a reader finds only the last entry of a name. Every per-instance export logs one
+warning that names the files and the INSTANCE_IDs; it does not raise and does not rename. To keep
+all of them, give the `Distribution` objects different `label` values before the export, or take the files with
+`export_to_memory=True`, where each keeps its own content.
+
 ## Call Sequence (CIM XML)
 
 ```
@@ -168,6 +182,7 @@ data.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
 triplets/export/
 |-- __init__.py                # dispatchers: export_to_cimxml() + engine registry,
 |                              # export_to_csv(), export_to_nquads(), export_to_arrow(), ExportType
+|-- files.py                   # shared file writing: in memory, ZIP archives, disk
 |-- cimxml_utils.py            # shared per-instance config resolution (both cimxml engines)
 |-- cimxml_pandas.py           # generate_xml() via lxml (default)
 |-- cimxml_pugixml.py          # generate_xml() via compiled extension
