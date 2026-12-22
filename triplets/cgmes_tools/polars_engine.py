@@ -189,7 +189,7 @@ def get_limits(data):
     limits = data.key_tableview("OperationalLimit.OperationalLimitSet")
     limit_types = data.type_tableview("OperationalLimitType", string_to_number=False)
     terminals = data.type_tableview("Terminal", string_to_number=False)
-    if any(view is None for view in (limit_sets, limits, limit_types, terminals)):
+    if any(view is None for view in (limit_sets, limits, limit_types)):
         columns = ["ID_OperationalLimitSet", "ID_OperationalLimit", "ID_Equipment", "Equipment_Type"]
         return pl.DataFrame(schema=dict.fromkeys(columns, pl.String))
 
@@ -198,8 +198,9 @@ def get_limits(data):
                        suffixes=("_OperationalLimitSet", "_OperationalLimit"))
     limits = _pd_merge(limits, limit_types,
                        left_on="OperationalLimit.OperationalLimitType", right_on="ID")
-    limits = _pd_merge(limits, terminals,
-                       left_on="OperationalLimitSet.Terminal", right_on="ID", suffixes=("", "_Terminal"))
+    if terminals is not None and "OperationalLimitSet.Terminal" in limits.columns:   # else the set names its Equipment
+        limits = _pd_merge(limits, terminals, how="left",
+                           left_on="OperationalLimitSet.Terminal", right_on="ID", suffixes=("", "_Terminal"))
 
     fills = [pl.col(c) for c in ("Terminal.ConductingEquipment", "OperationalLimitSet.Equipment")
              if c in limits.columns]

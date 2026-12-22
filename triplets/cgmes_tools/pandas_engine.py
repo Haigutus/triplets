@@ -714,13 +714,14 @@ def get_limits(data):
     limits = data.key_tableview("OperationalLimit.OperationalLimitSet")
     limit_types = data.type_tableview("OperationalLimitType", string_to_number=False)
     terminals = data.type_tableview("Terminal", string_to_number=False)
-    if any(view is None for view in (limit_sets, limits, limit_types, terminals)):
+    if any(view is None for view in (limit_sets, limits, limit_types)):
         return pandas.DataFrame(columns=["ID_OperationalLimitSet", "ID_OperationalLimit", "ID_Equipment", "Equipment_Type"])
 
-    # Limits of each set, their types, and the link to equipment via Terminals
+    # Limits of each set, their types, and the link to equipment via Terminals (a set may name its Equipment instead)
     limits = limit_sets.reset_index().merge(limits.reset_index(), left_on="ID", right_on="OperationalLimit.OperationalLimitSet", suffixes=("_OperationalLimitSet", "_OperationalLimit"))
     limits = limits.merge(limit_types.reset_index(), right_on="ID", left_on="OperationalLimit.OperationalLimitType")
-    limits = limits.merge(terminals.reset_index(), left_on="OperationalLimitSet.Terminal", right_on="ID", suffixes=("", "_Terminal"))
+    if terminals is not None and "OperationalLimitSet.Terminal" in limits.columns:
+        limits = limits.merge(terminals.reset_index(), how="left", left_on="OperationalLimitSet.Terminal", right_on="ID", suffixes=("", "_Terminal"))
 
     limits["ID_Equipment"] = None
 
