@@ -689,6 +689,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   n-th new value replaces the n-th old one, `add` appends the values beyond, and old values the update
   does not reach stay. An update with N values lost N-1 of them on pandas, multiplied the rows on polars
   and wrote one value N times on duckdb. pandas no longer drops repeated rows of the data.
+  Data without an INSTANCE_ID column updates on every engine (pandas raised `KeyError`), and
+  `cgmes_tools.get_metadata_from_FullModel` gives the first value of a KEY (it gave the last), so
+  a header that is read and written back does not change.
 - **oxigraph: a one-column SELECT keeps its unbound and empty rows** in pandas and arrow
   results. `SELECT ?name` over an `OPTIONAL` left out every object without a name.
 - **qlever: `data_scope=[]` selects nothing**, as on rdflib and oxigraph; it queried every instance.
