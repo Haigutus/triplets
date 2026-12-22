@@ -282,6 +282,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **pyshacl has no `store` option any more**, and the `oxigraph` extra no longer installs `oxrdflib`.
   `store="oxigraph"` gave the same findings as the default and was slower when a validation is repeated
   (Svedala EQ: 4.7 against 2.3 s). `load_dataset` loses the parameter too.
+- **Breaking — `rdf_parser` parser helpers.** `load_RDF_objects_from_XML` is removed, and
+  `load_RDF_to_list` has no `debug` and `keep_ns` parameters (timings, no effect). Its rows are those
+  of the parser engines: the default namespace has the KEY `""` (it was `None`). `parser.utils.get_namespace_map_from_root`,
+  which nothing used, is removed too ([#333](https://github.com/Haigutus/triplets/issues/333)).
 - **Breaking — `export_to_cimxml` and `generate_xml` have no `debug` parameter.** The timings and the
   names that are not exported are logged when the `triplets.export` logger is at DEBUG, as the parsers do.
   Arguments after it move up by one place: pass them by keyword
