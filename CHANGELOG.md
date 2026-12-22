@@ -307,8 +307,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   DuckDB connection does not have — and replaces `df.shacl`. Unknown-keyword errors name the
   full path (`triplets.validation.schema.validate()`). Parameters are unchanged except for the schema
   validations below. In the implementation modules,
-  `locations.locate` is the frame pass and the id finder is `locations.find_objects`. The old names
-  are removed:
+  `locations.locate` is the frame pass and the id finder is `locations.find_objects`, which returns
+  `{(ID, KEY, file): (uri, line, snippet)}`. The old names are removed:
 
   | Old name in `triplets.validation` (0.2.0 or a later development version) | Module | Accessor |
   |--------|--------|----------|
