@@ -4,12 +4,15 @@ Extracted/adapted from rdf_parser.py and rdf_parser_lxml_arrow.py cues.
 """
 
 from io import BytesIO
+from itertools import chain
 import os
 import uuid
 import logging
 import zipfile
 from typing import List, Union, IO, Any
 from xml.etree import ElementTree
+
+from lxml import etree
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +117,30 @@ def base_name(label: str) -> str:
     """The file name in a source label (``nfo:fileName``): the part after the last ``/``
     or ``\\``, on any platform; ``""`` for an empty label."""
     return label.replace("\\", "/").rpartition("/")[2]
+
+
+def read_rdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS):
+    """One RDF/XML file, read with lxml → its ``(ID, KEY, VALUE)`` rows, made one at a time: the
+    ``Distribution`` object (the names of the file) and the ``NamespaceMap`` object (the prefixes and
+    the ``xml:base`` the root declares), each with a new ID, then :func:`iter_rdf_rows`."""
+    if isinstance(path_or_fileobject, (str, os.PathLike)):
+        path_or_fileobject = label = os.fspath(path_or_fileobject)
+    else:
+        label = str(getattr(path_or_fileobject, "name", ""))
+        path_or_fileobject.seek(0)
+    parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
+    root = etree.parse(path_or_fileobject, parser=parser).getroot()
+
+    distribution, namespace_map = str(uuid.uuid4()), str(uuid.uuid4())
+    metadata = [(distribution, TYPE_KEY, "Distribution"),
+                (distribution, "label", label),
+                (distribution, "fileName", base_name(label) or None),            # nfo:fileName: label without directories
+                (distribution, "belongsToContainer", getattr(path_or_fileobject, "container", None)),   # its zip (iter_all_xml)
+                (namespace_map, TYPE_KEY, "NamespaceMap"),
+                *((namespace_map, prefix or "", uri or "") for prefix, uri in root.nsmap.items()),
+                (namespace_map, "xml_base", document_base(root, None))]          # a declared absolute one only
+    return chain((row for row in metadata if row[2] is not None),
+                 iter_rdf_rows(root.iterchildren(), local_resources, document_base(root, default_base)))
 
 
 def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], debug: bool = False):
@@ -228,18 +255,3 @@ def find_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], debu
     :func:`iter_all_xml` — every zip member is read into memory up front.
     """
     return list(iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug=debug))
-
-
-def get_namespace_map_from_root(root: Any) -> dict:
-    """Best effort ns map + xml_base from element (lxml or pygixml style)."""
-    nsmap = {}
-    try:
-        # lxml style
-        if hasattr(root, "nsmap"):
-            for k, v in (root.nsmap or {}).items():
-                nsmap[k or ""] = v
-        if hasattr(root, "base") and root.base:
-            nsmap["xml_base"] = root.base
-    except Exception:
-        pass
-    return nsmap

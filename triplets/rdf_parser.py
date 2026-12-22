@@ -15,18 +15,13 @@
 import warnings
 from enum import StrEnum
 
-from lxml import etree
-
 import pandas
-import datetime
 import uuid
 
 import logging
 
-from .iri import TYPE_KEY, local_id
-from .parser.utils import base_name, iter_rdf_rows
-
-logger = logging.getLogger(__name__)
+from .iri import local_id
+from .parser.utils import read_rdf_xml
 
 # pandas.set_option("display.height", 1000)
 pandas.set_option("display.max_rows", 18)
@@ -34,35 +29,6 @@ pandas.set_option("display.max_columns", 8)
 pandas.set_option("display.width", 1000)
 
 # FUNCTIONS - go down for sample code
-
-
-def _print_duration(text, start_time):
-    """Print duration between now and start time.
-
-    Parameters
-    ----------
-    text : str
-        Description of the timed operation to include in the log message.
-    start_time : datetime.datetime
-        Start time of the operation.
-
-    Returns
-    -------
-    tuple
-        A tuple containing:
-        - duration (timedelta): Time elapsed since start_time.
-        - end_time (datetime.datetime): Current time when the function is called.
-
-    Examples
-    --------
-    >>> start = datetime.datetime.now()
-    >>> duration, end = _print_duration("Operation completed", start)
-    """
-    end_time = datetime.datetime.now()
-    duration = end_time - start_time
-    logger.debug(f"{text}  {duration}")
-
-    return duration, end_time
 
 
 def get_namespace_map(data: pandas.DataFrame):
@@ -81,58 +47,6 @@ def clean_ID(ID):
     return local_id(ID)
 
 
-def load_RDF_objects_from_XML(path_or_fileobject, debug=False):
-    """Parse an XML file and return an iterator of RDF objects with instance ID and namespace map.
-
-    Parameters
-    ----------
-    path_or_fileobject : str or file-like object
-        Path to the XML file or a file-like object containing RDF XML data.
-    debug : bool, optional
-        If True, log timing information for debugging (default is False).
-
-    Returns
-    -------
-    tuple
-        A tuple containing:
-        - RDF_objects (iterator): Iterator over RDF objects in the XML.
-        - instance_id (str): Unique UUID for the loaded instance.
-        - namespace_map (dict): Dictionary of namespace prefixes and URIs.
-
-    Examples
-    --------
-    >>> rdf_objects, instance_id, ns_map = load_RDF_objects_from_XML("file.xml")
-    """
-    # START TIMER
-    if debug:
-        start_time = datetime.datetime.now()
-
-    # LOAD XML
-    parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
-    parsed_xml = etree.parse(path_or_fileobject, parser=parser).getroot()  # TODO - add iterparse for Python3
-
-    # Get namespace map
-    namesapce_map = parsed_xml.nsmap
-    from .parser.utils import document_base
-    declared_base = document_base(parsed_xml, None)   # a declared absolute xml:base only — never the file location
-    if declared_base:
-        namesapce_map["xml_base"] = declared_base
-
-    # Get unique ID for loaded instance
-    instance_id = str(uuid.uuid4())
-
-    if debug:
-        _, start_time = _print_duration("XML loaded to tree object", start_time)
-
-    # EXTRACT RDF OBJECTS
-    RDF_objects = parsed_xml.iterchildren()
-
-    if debug:
-        _, start_time = _print_duration("All children put to a generator", start_time)
-
-    return RDF_objects, instance_id, namesapce_map
-
-
 def find_all_xml(list_of_paths_to_zip_globalzip_xml, debug=False):
     """Delegated to triplets.parser.utils. Deprecated: use triplets.parser.find_all_xml()."""
     warnings.warn(
@@ -143,17 +57,13 @@ def find_all_xml(list_of_paths_to_zip_globalzip_xml, debug=False):
     return _find_all(list_of_paths_to_zip_globalzip_xml, debug=debug)
 
 
-def load_RDF_to_list(path_or_fileobject, debug=False, keep_ns=False):
+def load_RDF_to_list(path_or_fileobject):
     """Parse a single RDF XML file into a triplestore list.
 
     Parameters
     ----------
     path_or_fileobject : str or file-like object
         Path to the XML file or a file-like object containing RDF XML data.
-    debug : bool, optional
-        If True, log timing information for debugging (default is False).
-    keep_ns : bool, optional
-        If True, retain namespace information in the output (default is False, unused).
 
     Returns
     -------
@@ -164,37 +74,8 @@ def load_RDF_to_list(path_or_fileobject, debug=False, keep_ns=False):
     --------
     >>> triples = load_RDF_to_list("file.xml")
     """
-    file_name = path_or_fileobject if isinstance(path_or_fileobject, str) else path_or_fileobject.name
-    logger.info(f"Loading {file_name}")
-
-    RDF_objects, INSTANCE_ID, namespace_map = load_RDF_objects_from_XML(path_or_fileobject, debug)
-
-    if debug:
-        start_time = datetime.datetime.now()
-
-    # Generate list for RDF data and store the original filename under rdf:label in dcat:Distribution object
-    ID = str(uuid.uuid4())
-    ID_NSMAP = str(uuid.uuid4())
-    data_list = [
-        (ID, TYPE_KEY, "Distribution", INSTANCE_ID),
-        (ID, "label", file_name, INSTANCE_ID),
-    ]
-    name = base_name(str(file_name))   # nfo:fileName: label without directories
-    if name:
-        data_list.append((ID, "fileName", name, INSTANCE_ID))
-    container = getattr(path_or_fileobject, "container", None)   # the zip this file came from (find_all_xml)
-    if container is not None:
-        data_list.append((ID, "belongsToContainer", container, INSTANCE_ID))
-    data_list.append((ID_NSMAP, TYPE_KEY, "NamespaceMap", INSTANCE_ID))
-
-    for key, value in namespace_map.items():
-        data_list.append((ID_NSMAP, key, value, INSTANCE_ID))
-
-    data_list.extend((ID, KEY, VALUE, INSTANCE_ID) for ID, KEY, VALUE in iter_rdf_rows(RDF_objects))
-
-    if debug:
-        _print_duration("All values put to data list", start_time)
-    return data_list
+    instance_id = str(uuid.uuid4())
+    return [(*row, instance_id) for row in read_rdf_xml(path_or_fileobject)]
 
 
 def load_RDF_to_dataframe(path_or_fileobject, debug=False, data_type="string"):
