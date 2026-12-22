@@ -283,6 +283,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   same tables, RealGrid (1.1 M rows) 2.6 → 0.7 s, with `multivalue=True` 16.3 → 1.4 s. The
   `multivalue=True` columns keep the data order of the KEYs (`Type` first), as without it; they were
   sorted by name. This is also the column order of `export_to_csv` and `export_to_excel`.
+- **`cim_spreadsheet.detect_conversion_direction(input_path)`** looks only at the input: a file, or
+  the files in a directory or ZIP archive. The `output_path` argument is removed.
 - **polars tableviews build each table with one `group_by`** instead of `unique` + `pivot`
   (`multivalue` keeps the pivot): the same tables, 1.4–1.5× faster on RealGrid (1.1 M rows:
   228 → 168 ms; copied 10×: 1749 → 1159 ms for `triplets_to_tableviews`).
@@ -700,6 +702,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   duckdb; it was ignored. `cgmes_tools.update_FullModel_from_dict` writes each value as text or null.
 - **DuckDB tableview columns keep the data order** of the KEYs; the order varied between runs.
 - **`get_namespace_map` gives `""` when the map has no `xml_base`** on pandas, as the other engines.
+- **`cim-spreadsheet` reads tables wherever they are.** A zipped Excel file gave an empty model
+  and exit code 0 (only `-f excel` read it, and only the first workbook), and a single `.csv` file
+  was refused. A file, a directory and a ZIP archive now take Excel and CSV alike, `-f` selects
+  one of them, and tables of the same name in several files are joined (the last one won).
+  An input without data is an error with exit code 1, an unknown `--triplets-sheet` is
+  logged, and `-o x.zip -f excel` writes a ZIP archive without `-z`.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
