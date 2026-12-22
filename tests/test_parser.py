@@ -467,3 +467,34 @@ def test_load_rdf_to_list_gives_the_rows_of_the_engines(tmp_path):
     engine = triplets.parser.parse(path, engine="python_lxml_pandas", return_type="pandas")
     assert rows(rdf_parser.load_RDF_to_list(path)) == rows(engine.itertuples(index=False, name=None))
     assert ("", "http://www.w3.org/1999/02/22-rdf-syntax-ns#") in rows(rdf_parser.load_RDF_to_list(path))
+
+
+@pytest.mark.parametrize("engine", ["python_lxml_pandas", "python_lxml_arrow"])
+def test_lxml_engines_read_a_stream(engine):
+    """A file object is read from its start; one that cannot seek, or has only read(), as it is."""
+    import io
+    from triplets import rdf_parser
+    xml = (b'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="#x"/></rdf:RDF>')
+
+    class Stream(io.BytesIO):
+        name = "a.xml"
+
+        def seekable(self):
+            return False
+
+        def seek(self, *args):
+            raise io.UnsupportedOperation("seek")
+
+    class ReadOnly:
+        name = "a.xml"
+
+        def __init__(self):
+            self.read = io.BytesIO(xml).read
+
+    partly_read = io.BytesIO(xml)
+    partly_read.name = "a.xml"
+    partly_read.read(9)
+    read = triplets.parser.get_engine(engine)[1].load_rdf_to_dataframe
+    for file_object in (Stream(xml), ReadOnly(), partly_read):
+        assert len(read(file_object)) == 6
+    assert len(rdf_parser.load_RDF_to_list(ReadOnly())) == 6
