@@ -90,8 +90,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     **kwargs
         Passed on: ``table`` / ``schema`` / ``table_name`` (the relation of
         DuckDB data) and the chosen engine's own ``validate`` parameters (e.g.
-        ``max_workers``, ``components``; pyshacl ``store``, ``inference``,
-        ``advanced``). A keyword none of them takes raises TypeError before the run.
+        ``max_workers``, ``components``; pyshacl ``inference``, ``advanced``). A keyword none of them takes raises TypeError before the run.
 
     Notes
     -----

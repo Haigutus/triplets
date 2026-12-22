@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
-             advanced=True, abort_on_first=False, store="memory", undefined_namespace=CIM_NS,
+             advanced=True, abort_on_first=False, undefined_namespace=CIM_NS,
              ancestors=None, **kwargs):
     """Validate triplet data against compiled shapes; return a violations DataFrame.
 
@@ -59,14 +59,6 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
         abort_on_first also sets ``allow_warnings``, so only a Violation stops the run.
     **kwargs : other engines' options (components, max_workers, table_name, lexical) —
         accepted and ignored, per the shared engine contract.
-    store : str, default "memory"
-        rdflib store backend for the data graph (see ``load_dataset``):
-        "oxigraph" loads through the oxigraph engine's cached store
-        (Rust N-Quads parse instead of rdflib's Python parser); "auto" picks
-        it when pyoxigraph + oxrdflib are installed. The results are the same;
-        memory is the default, as pyshacl clones the data graph into it
-        (advanced=True) and the clone costs more than the faster parse saves. The store holds the validated rows (the
-        scope, without the parser's metadata objects), cached by their content.
     """
     if compiled.graph is None:
         raise ValueError("schema-compiled (rdfs) shapes carry no SHACL graph — "
@@ -77,7 +69,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
     # filter before the export — data outside the scope and the objects the parsers
     # add to every file are never loaded
     data = without_metadata(_scoped(data, data_scope, _table_ref(data, **kwargs)))
-    data_graph = load_dataset(data, rdf_map=rdf_map, store=store, undefined_namespace=undefined_namespace)
+    data_graph = load_dataset(data, rdf_map=rdf_map, undefined_namespace=undefined_namespace)
     ont_graph = _ontology_graph(ancestors, rdf_map, undefined_namespace) if ancestors else None
 
     defective, notes = _defective_queries(compiled, dict(data_graph.namespaces()))
