@@ -27,10 +27,10 @@ def engine_or_skip(get, name):
     return name
 
 
-def cimxml(engine, object_id="line", key="name", value="L1", **options):
+def cimxml(engine, object_id="line", key="name", value="L1", type_name="Line", **options):
     """The file of one Line with one more row."""
     engine_or_skip(export.get_cimxml_engine, engine)
-    data = pandas.DataFrame([(object_id, "Type", "Line", "i"), (object_id, key, value, "i")],
+    data = pandas.DataFrame([(object_id, "Type", type_name, "i"), (object_id, key, value, "i")],
                             columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     file_object, = export.export_to_cimxml(data, **{"rdf_map": RDF_MAP, "engine": engine, "export_to_memory": True,
                                                     "export_type": "xml_per_instance", **options})
@@ -57,8 +57,9 @@ def test_carriage_return_is_a_character_reference(engine):
 @pytest.mark.parametrize("engine", ENGINES)
 @pytest.mark.parametrize("character", FORBIDDEN, ids=ascii)
 @pytest.mark.parametrize("where", [{"object_id": "a{}b"}, {"value": "a{}b"}, {"key": "Line.Region", "value": "a{}b"},
-                                   {"key": "undefined", "value": "a{}b"}, {"comment": "a{}b"}],
-                         ids=["ID", "text", "reference", "undefined KEY", "comment"])
+                                   {"key": "undefined", "value": "a{}b"}, {"comment": "a{}b"},
+                                   {"type_name": "a{}b"}, {"key": "a{}b"}],
+                         ids=["ID", "text", "reference", "undefined KEY", "comment", "class", "KEY"])
 def test_character_xml_cannot_hold_raises(engine, character, where):
     with pytest.raises(ValueError):
         cimxml(engine, export_undefined=True, **{name: text.format(character) for name, text in where.items()})
