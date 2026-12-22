@@ -736,15 +736,15 @@ COLUMNS = ["ID", "KEY", "VALUE", "INSTANCE_ID"]
 
 
 @pytest.mark.parametrize("flavor", ["pandas", "polars"])
-@pytest.mark.parametrize("write", [
-    lambda data: export.export_to_cimxml(data, engine="python_lxml", export_type="xml_per_instance", export_to_memory=True),
-    lambda data: export.export_to_cimxml(data, engine="cython_pugixml", export_type="xml_per_instance", export_to_memory=True),
-    lambda data: export.export_to_csv(data, export_to_memory=True),
-    lambda data: export.export_to_excel(data, export_to_memory=True),
+@pytest.mark.parametrize("module, write", [
+    ("lxml", lambda data: export.export_to_cimxml(data, engine="python_lxml", export_type="xml_per_instance", export_to_memory=True)),
+    ("triplets.export.cimxml_cython_pugixml", lambda data: export.export_to_cimxml(data, engine="cython_pugixml", export_type="xml_per_instance", export_to_memory=True)),
+    ("pandas", lambda data: export.export_to_csv(data, export_to_memory=True)),
+    ("openpyxl", lambda data: export.export_to_excel(data, export_to_memory=True)),
 ], ids=["lxml", "cython", "csv", "excel"])
-def test_rows_without_an_instance_are_one_file(write, flavor):
+def test_rows_without_an_instance_are_one_file(module, write, flavor):
     """A CONSTRUCT result or an N-Triples read has a null INSTANCE_ID: one instance, next to the named ones."""
-    pytest.importorskip("openpyxl")
+    pytest.importorskip(module)
     data = pandas.DataFrame(NAMED + [(f"b{n}", "Type", "Breaker", None) for n in (1, 2)], columns=COLUMNS)
     if flavor == "polars":
         data = pytest.importorskip("polars").from_pandas(data)
