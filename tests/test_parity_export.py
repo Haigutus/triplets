@@ -811,3 +811,21 @@ def test_cimxml_leaves_out_a_row_with_a_null(engine, name, row):
         return export.export_to_cimxml(data, engine=engine, export_type="xml_per_instance", export_to_memory=True)[0].getvalue()
 
     assert xml([*rows, row]) == xml(rows)
+
+
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+def test_attributes_of_unbound_namespaces_keep_the_element_namespace(engine):
+    """A schema with ID and reference attributes outside RDF, in namespaces without a prefix."""
+    try:
+        export.get_cimxml_engine(engine)
+    except Exception as error:      # extension not built in this environment
+        pytest.skip(str(error))
+    from lxml import etree
+    rdf_map = {"Line": {"type": "Class", "namespace": "http://cim#", "attrib": {"attribute": "{http://x#}ID", "value_prefix": "_"}},
+               "ref": {"type": "Association", "namespace": "http://x#", "attrib": {"attribute": "{http://eu#}resource", "value_prefix": "#_"}},
+               "ProfileNamespaceMap": {"cim": "http://cim#"}}
+    data = pandas.DataFrame([("a", "Type", "Line", "i"), ("b", "Type", "Line", "i"), ("b", "ref", "a", "i")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    file_object, = export.export_to_cimxml(data, rdf_map=rdf_map, engine=engine, export_to_memory=True, export_type="xml_per_instance")
+    reference, = etree.fromstring(file_object.getvalue()).iterfind("{http://cim#}Line/*")
+    assert reference.tag == "{http://x#}ref" and dict(reference.attrib) == {"{http://eu#}resource": "#_a"}
