@@ -628,14 +628,14 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
               ancestors, lexical, abort_on_first, **kwargs):
     """The run of ``validate`` on *connection*; its temp objects are dropped by the caller."""
     # the validated rows: the scoped instances, without the objects the parsers add to every file and
-    # rows without an ID (no triple)
+    # rows without an ID (no triple): the null in _shacl_metadata. A separate ID IS NOT NULL makes the queries slower
     scoped = "TRUE"
     if data_scope is not None:
         values = ", ".join("'" + str(instance).replace("'", "''") + "'" for instance in data_scope)
         scoped = f"INSTANCE_ID IN ({values})" if values else "FALSE"   # an empty scope loads no instance
-    connection.execute(f"CREATE OR REPLACE TEMP TABLE _shacl_metadata AS {_metadata_sql(table, scoped)}")
+    connection.execute(f"CREATE OR REPLACE TEMP TABLE _shacl_metadata AS {_metadata_sql(table, scoped)} UNION ALL SELECT NULL")
     connection.execute(f"CREATE OR REPLACE TEMP VIEW _shacl_scoped AS SELECT * FROM {table} t WHERE {scoped} "
-                       f"AND ID IS NOT NULL AND NOT EXISTS (SELECT 1 FROM _shacl_metadata m WHERE m.ID = t.ID)")
+                       f"AND NOT EXISTS (SELECT 1 FROM _shacl_metadata m WHERE m.ID IS NOT DISTINCT FROM t.ID)")
     table = '"_shacl_scoped"'
 
     if "duckdb" not in compiled.plans:   # setdefault would re-split on every call
