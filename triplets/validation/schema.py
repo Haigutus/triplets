@@ -15,11 +15,11 @@ from datetime import datetime, timezone
 
 import pandas
 
-from .._engine_detect import collected
+from .._engine_detect import collected, instances
 from .._keywords import forwards, pick
 from ..iri import load_rdf_map
 from ._core import (_TO_ENGINE, _concat_instances, _instance_triples, _instances, _present, _profile_column, _run,
-                    _schema_metadata, _table_ref, get_engine)
+                    _schema_metadata, _table_ref, _warn_absent, get_engine)
 from .context import concat_violations
 from .schema_ir import compile, compile_associations, schema_name
 from .schema_scope import scope_sections
@@ -55,7 +55,7 @@ def validate(data, rdf_map, data_scope=None, rdf_map_scope=None, structure=True,
         raise ValueError("schema.validate needs structure=True or associations=True")
     data = collected(data)                               # a LazyFrame is collected once for both runs
     loaded = load_rdf_map(rdf_map)                       # a path is parsed once for both runs
-    data_scope = None if data_scope is None else list(data_scope)   # an iterator would feed the first run only
+    data_scope = instances(data_scope)   # an iterator would feed the first run only
     frames = [run(data, loaded, data_scope, rdf_map_scope, engine=engine, severity=severity,
                   **pick(kwargs, run, engine)) for run in runs]
     violations = frames[0] if len(frames) == 1 else concat_violations(frames)
@@ -74,7 +74,7 @@ def validate_structure(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     merged into one (``triplets.validation.schema_scope``). Class rules never
     widen to subclasses; references are checked by ``validate_associations``.
 
-    data_scope : iterable of INSTANCE_ID, optional
+    data_scope : INSTANCE_ID or iterable of them, optional
         The instances to validate; None = every instance in *data*.
     rdf_map_scope : profile identifier or sequence of them
         Section keys and/or declared profile IRIs (``["EQ", "OP", "SC"]`` for a
@@ -99,10 +99,12 @@ def validate_structure(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     sections = scope_sections(rdf_map_dict, rdf_map_scope)
     table_name = _table_ref(data, **kwargs)
 
-    instances = list(data_scope) if data_scope is not None else _instances(data, table_name)
+    scope = instances(data_scope)
+    _warn_absent(data, scope, table_name)
+    scope = _instances(data, table_name) if scope is None else scope
     # one raw engine pass per instance — the presentation pass runs ONCE on the concat
     frames = [_run(data, compiled, engine_name, engine_mod, None, [instance], **kwargs)
-              .assign(INSTANCE_ID=str(instance)) for instance in instances]
+              .assign(INSTANCE_ID=str(instance)) for instance in scope]
     violations = _concat_instances(frames)
     violations["PROFILE"] = _profile_column(violations, sections)
     violations = _present(violations, compiled.ir, "rdfs")
@@ -124,11 +126,11 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     class or, with *inheritance*, one of its subclasses — the classes the source
     and *target_rdf_map_scope* profiles define. Findings are on source objects only.
 
-    data_scope : iterable of INSTANCE_ID, optional
+    data_scope : INSTANCE_ID or iterable of them, optional
         The source instances; None = every instance.
     rdf_map_scope : profile identifier or sequence of them, optional
         The source profiles — their associations are checked; None = the root entries.
-    target_data_scope : iterable of INSTANCE_ID, optional
+    target_data_scope : INSTANCE_ID or iterable of them, optional
         Instances holding the referenced objects (e.g. the EQ for an SSH);
         None = every instance, ``[]`` = none (only the source itself).
     target_rdf_map_scope : profile identifier or sequence of them, optional
@@ -161,15 +163,19 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     sections = scope_sections(rdf_map_dict, rdf_map_scope)
     table_name = _table_ref(data, **kwargs)
     loaded = _instances(data, table_name) if data_scope is None or target_data_scope is None else None
-    sources = loaded if data_scope is None else list(data_scope)
-    targets = loaded if target_data_scope is None else list(target_data_scope)
+    scope = instances(data_scope)
+    _warn_absent(data, scope, table_name)
+    sources = loaded if scope is None else scope
+    targets = loaded if target_data_scope is None else instances(target_data_scope)
     # the association triple itself must be in the source instance — an object
     # repeated in a target file (EQ and SSH share IDs) brings the target's own rows
     own_triples = _instance_triples(data, sources, compiled.ir["path"].dropna().unique().tolist(), table_name)
-    frames = []
+    passes, frames = {}, []   # sources that see the same instances (all of them, by default) share one engine pass
     for instance in sources:
-        found = _run(data, compiled, engine_name, engine_mod, None,
-                     [instance, *(target for target in targets if target != instance)], **kwargs)
+        seen = frozenset(map(str, [instance, *targets]))
+        if seen not in passes:
+            passes[seen] = _run(data, compiled, engine_name, engine_mod, None, list(seen), **kwargs)
+        found = passes[seen]
         own = own_triples.get(str(instance), set())
         mask = [triple in own for triple in zip(found["ID"], found["KEY"], found["VALUE"])]
         frames.append(found.loc[pandas.Series(mask, index=found.index, dtype=bool)].assign(INSTANCE_ID=str(instance)))

@@ -20,7 +20,7 @@ from typing import Any
 
 import pandas
 
-from .._engine_detect import collected, to_return_type
+from .._engine_detect import collected, instances, to_return_type
 from .._registry import EngineRegistry
 from ..export.nquads_utils import escape_literal
 from ..iri import CIM_NS
@@ -75,7 +75,7 @@ def query(data, query_string, rdf_map=None, data_scope=None, engine="auto", retu
         ASK → bool, CONSTRUCT/DESCRIBE → triplet DataFrame.
     rdf_map : dict or str, optional
         Export schema — enables xsd-typed literals in the queried graph (optional).
-    data_scope : iterable of INSTANCE_ID, optional
+    data_scope : INSTANCE_ID or iterable of them, optional
         Restrict the queried data to these instances' named graphs; all data
         stays loaded for reference resolution. None = full union.
     engine : str, default "auto"
@@ -109,7 +109,7 @@ def query(data, query_string, rdf_map=None, data_scope=None, engine="auto", retu
         serves every other query unchanged.
     """
     engine_name, engine_mod = get_engine(engine)
-    return engine_mod.query(collected(data), query_string, rdf_map=rdf_map, data_scope=data_scope,
+    return engine_mod.query(collected(data), query_string, rdf_map=rdf_map, data_scope=instances(data_scope),
                             return_type=return_type, data_unchanged=data_unchanged,
                             undefined_namespace=undefined_namespace, **({"terms": True} if terms else {}))
 

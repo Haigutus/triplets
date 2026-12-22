@@ -63,12 +63,9 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
         rdflib store backend for the data graph (see ``load_dataset``):
         "oxigraph" loads through the oxigraph engine's cached store
         (Rust N-Quads parse instead of rdflib's Python parser); "auto" picks
-        it when pyoxigraph + oxrdflib are installed. Measured (2026-07-12):
-        results are identical, but memory stays the default — pyshacl
-        force-clones the data graph into rdflib Memory regardless
-        (advanced=True), and the clone through the oxrdflib wrapper costs
-        more than the Rust parse saves (95k warm: 1.8 s vs 1.2 s; 1.14M
-        load+clone: 40 s vs 33 s). The store holds the validated rows (the
+        it when pyoxigraph + oxrdflib are installed. The results are the same;
+        memory is the default, as pyshacl clones the data graph into it
+        (advanced=True) and the clone costs more than the faster parse saves. The store holds the validated rows (the
         scope, without the parser's metadata objects), cached by their content.
     """
     if compiled.graph is None:

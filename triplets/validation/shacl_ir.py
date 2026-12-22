@@ -423,17 +423,22 @@ def _content_hash(shapes):
 FALLBACK_COMPONENTS = {"sh:or", "sh:and", "sh:xone", "sh:not", "sh:node", "sh:property", "sh:sparql"}
 
 
+# look-around, backreferences, conditional and atomic groups, \\Z: Python re has them, Rust regex and RE2 do not
+_PYTHON_REGEX = re.compile(r"\(\?(?:<?[=!]|P=|\(|>)|(?<!\\)(?:\\\\)*\\[1-9Z]")
+
+
 def split_rules(ir, implemented, fallback_components, engine):
     """IR rows → (vectorized, fallback, skipped components) against an
-    engine's registries.
+    engine's registries; a sh:pattern that only Python can run is a fallback.
 
     Engines cache the result in ``CompiledShapes.plans[engine]`` so the split
     runs once per compiled shapes, not once per validate call; shacl.validate()
     reads the skipped components into the report metadata.
     """
     rules = list(_distinct(ir).itertuples())
-    vectorized = [rule for rule in rules if rule.component in implemented]
-    fallback = [rule for rule in rules if rule.component in fallback_components]
+    python_only = {rule.Index for rule in rules if rule.component == "sh:pattern" and _PYTHON_REGEX.search(rule.params)}
+    vectorized = [rule for rule in rules if rule.component in implemented and rule.Index not in python_only]
+    fallback = [rule for rule in rules if rule.component in fallback_components or rule.Index in python_only]
     skipped = {rule.component for rule in rules} - set(implemented) - set(fallback_components)
     if skipped:
         logger.debug("%s engine skips components: %s (pyshacl covers them)",

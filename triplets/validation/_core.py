@@ -245,13 +245,14 @@ def _expected(violations, ir):
     params = {(rule.shape_id, rule.path, rule.component): rule.params
               for rule in ir.itertuples() if rule.component in _EXPECTED}
 
-    def lookup(shape, key, violation_type):
+    def words(shape, key, violation_type):
         component = "sh:datatype" if violation_type == "triplets:lexicalForm" else violation_type
         value = params.get((shape, key, component))
         return None if value is None else _EXPECTED[component](value)
 
-    return [lookup(shape, key, violation_type) for shape, key, violation_type in
-            zip(violations["SOURCE_SHAPE"], violations["KEY"], violations["VIOLATION_TYPE"])]
+    rules = list(zip(violations["SOURCE_SHAPE"], violations["KEY"], violations["VIOLATION_TYPE"]))
+    expected = {rule: words(*rule) for rule in set(rules)}   # worded once per rule, not per finding
+    return [expected[rule] for rule in rules]
 
 
 def _source_shapes(violations, compiled):
@@ -396,6 +397,16 @@ def _instances(data, table_name="triplets"):
     if kind == "polars":
         return data["INSTANCE_ID"].unique(maintain_order=True).to_list()
     return data["INSTANCE_ID"].unique().tolist()
+
+
+def _warn_absent(data, data_scope, table_name="triplets"):
+    """Log the INSTANCE_IDs of *data_scope* that the data does not hold: nothing is validated for them."""
+    if data_scope is None:
+        return
+    absent = set(data_scope).difference(map(str, _instances(data, table_name)))
+    if absent or not data_scope:
+        logger.warning("nothing to validate for data_scope: %s",
+                       f"no INSTANCE_ID {', '.join(sorted(absent))} in the data" if absent else "it is empty")
 
 
 def _report_metadata(violations, data, compiled, engine_name, started, table_name="triplets", notes=None):

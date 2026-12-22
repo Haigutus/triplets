@@ -33,6 +33,13 @@ def collected(data):
     return data
 
 
+def instances(data_scope):
+    """A ``data_scope`` (one INSTANCE_ID or an iterable of them) as a list, each ID once; None (every instance) stays None."""
+    if data_scope is None:
+        return None
+    return list(dict.fromkeys([data_scope] if isinstance(data_scope, str) else map(str, data_scope)))
+
+
 def as_lazy_as(frame, data):
     """A polars *frame* as a LazyFrame when *data* is one, else collected; any other value
     unchanged. polars joins only two frames of the same kind."""

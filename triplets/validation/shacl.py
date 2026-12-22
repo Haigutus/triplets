@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from .._engine_detect import collected
+from .._engine_detect import collected, instances
 from ..iri import CIM_NS, load_rdf_map, value_prefixes, value_types
 from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _per_instance, _present, _report_metadata, _run, _subjects,
-                    _table_ref, get_engine)
+                    _table_ref, _warn_absent, get_engine)
 from .schema_scope import SCOPE_KEY, _class_ancestors, require_entries, scoped_rdf_map
 from .shacl_ir import CompiledShapes, compile, without_value_sparql  # noqa: A001 — public API name
 from .shacl_report import VALIDATION_FAILURE, has_violation
@@ -38,7 +38,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         sh:nodeKind decision, the value space of the sh:lessThan /
         sh:lessThanOrEquals operands and the class inheritance (see
         ``inheritance``), from the profiles in ``rdf_map_scope``.
-    data_scope : iterable of INSTANCE_ID, optional
+    data_scope : INSTANCE_ID or iterable of them, optional
         Validate only these instances' named graphs — data outside the scope
         is not loaded, so references into unscoped instances count as absent.
         Include dependency instances in the scope (or validate the full
@@ -115,7 +115,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     engine_name, engine_mod = get_engine(engine)
     compiled = (shapes if isinstance(shapes, CompiledShapes) else compile(shapes)).active(deactivated_shapes)
     rdf_map = load_rdf_map(rdf_map)        # dict from here on — the engines and enrich take only dicts
-    data_scope = None if data_scope is None else list(data_scope)   # read more than once below
+    data_scope = instances(data_scope)   # read more than once below
     started = datetime.now(timezone.utc)   # after compile — duration is the run, cache-independent
     if not rdf_map and rdf_map_scope is not None:
         raise ValueError("rdf_map_scope names profiles of an rdf_map — pass the rdf_map too")
@@ -127,6 +127,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     if engine_name != "pyshacl":   # pyshacl binds $this to the value node itself
         compiled = without_value_sparql(compiled, types, value_prefixes(scoped[SCOPE_KEY]) if rdf_map else {})
     table_ref = _table_ref(data, **kwargs)
+    _warn_absent(data, data_scope, table_ref)
     # one step before the engines, which filter the instances: every engine reads the same IDs
     with _absolute_ids(data, scoped, **kwargs) as (stepped, tables):
         kwargs = {**kwargs, **tables}
