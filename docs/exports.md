@@ -44,7 +44,7 @@ pandas materialization) but hold the whole table in memory during the export;
 CIM XML export from a DuckDB connection is not streamed.
 
 Both engines expose the same interface:
-`generate_xml(instance_data, rdf_map, namespace_map, class_KEY, export_undefined, comment, debug, datatypes, undefined_namespace)`
+`generate_xml(instance_data, rdf_map, namespace_map, class_KEY, export_undefined, comment, datatypes, undefined_namespace)`
 returning `{"filename": str, "file": bytes}` for one instance. The dispatcher loads the
 schema once and passes its `iri.datatypes` / `iri.languages` maps to every instance through the
 engines' private `_generate_xml`. They produce
@@ -163,7 +163,7 @@ data.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
     |       |
     |       |  python_lxml                     cython_pugixml
     |       |  -----------                     --------------
-    |       |  lxml ElementMaker               Arrow string arrays (utf8/large_utf8/string_view/dict)
+    |       |  lxml elements                    Arrow string arrays (utf8/large_utf8/string_view/dict)
     |       |  per-row Python loop             C++ loop over Arrow buffers
     |       |  etree.tostring()                pugixml DOM -> serialize
     |       |        |                                |
