@@ -675,6 +675,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **oxigraph: a one-column SELECT keeps its unbound and empty rows** in pandas and arrow
+  results. `SELECT ?name` over an `OPTIONAL` left out every object without a name.
+- **qlever: `data_scope=[]` selects nothing**, as on rdflib and oxigraph; it queried every instance.
+- **qlever: a KEY's schema `language` reaches the index**, so `LANG(?value)` and `"text"@en` match
+  as on the other engines. The NC DatasetMetadata language-tag shapes reported every tagged
+  `description` and `versionNotes`.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
