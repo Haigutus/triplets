@@ -3,14 +3,10 @@
 # Purpose:     Export triplet DataFrames to CSV format
 # -------------------------------------------------------------------------------
 import os
-import logging
-
-from io import BytesIO
 
 from triplets._header import named_instances
 from triplets.tools import triplets_to_tableviews
-
-logger = logging.getLogger(__name__)
+from .files import export_files, memory_file
 
 
 def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, single_file=False, base_filename=None,
@@ -40,43 +36,10 @@ def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, sing
         only numbers to numbers first, so they are written in the number's form
         (``007`` → ``7``).
     """
-    if single_file:
-        if base_filename is None:
-            base_filename = 'export'
-        tableviews = triplets_to_tableviews(data, string_to_number=string_to_number, multivalue=multivalue)
-        exported_files = []
-        for class_type, class_data in tableviews.items():
-            file_name = '{}_{}.csv'.format(base_filename, class_type)
-            output = BytesIO()
-            output.name = file_name
-            output.write(class_data.to_csv().encode('utf-8'))
-            output.seek(0)
-            exported_files.append(output)
-    else:
-        exported_files = []
-        for label, instance_data in named_instances(data):
-            tableviews = triplets_to_tableviews(instance_data, string_to_number=string_to_number, multivalue=multivalue)
-            base_name = os.path.splitext(label)[0]
-            for class_type, class_data in tableviews.items():
-                file_name = '{}_{}.csv'.format(base_name, class_type)
-                output = BytesIO()
-                output.name = file_name
-                output.write(class_data.to_csv().encode('utf-8'))
-                output.seek(0)
-                exported_files.append(output)
-
-    if export_to_memory:
-        return exported_files
-    else:
-        if path is None:
-            path = os.getcwd()
-        exported_file_names = []
-        for file_object in exported_files:
-            export_path = os.path.join(path, file_object.name)
-            os.makedirs(os.path.dirname(export_path) or ".", exist_ok=True)
-            with open(export_path, 'wb') as f:
-                file_object.seek(0)
-                f.write(file_object.read())
-            exported_file_names.append(file_object.name)
-            logger.info(f'Saved {export_path}')
-        return exported_file_names
+    sources = ([(None, "export" if base_filename is None else base_filename, data)] if single_file
+               else ((instance_id, os.path.splitext(name)[0], frame) for instance_id, name, frame in named_instances(data)))
+    files = [(instance_id, memory_file(f"{base_name}_{class_type}.csv", tableview.to_csv().encode("utf-8")))
+             for instance_id, base_name, frame in sources
+             for class_type, tableview in triplets_to_tableviews(frame, string_to_number=string_to_number,
+                                                                 multivalue=multivalue).items()]
+    return export_files(files, path, export_to_memory)

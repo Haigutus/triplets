@@ -18,11 +18,9 @@ Engine auto-selection differs by format (by design):
 import os
 import re
 import logging
-import zipfile
 import datetime
 import functools
 
-from io import BytesIO
 from enum import StrEnum
 from concurrent.futures import ThreadPoolExecutor
 
@@ -32,6 +30,7 @@ from .excel_pandas import export_to_excel as _export_to_excel
 from .. import iri
 from ..iri import TRIPLETS_NS, TYPE_KEY, load_rdf_map
 from .cimxml_pandas import generate_xml
+from .files import export_files, memory_file, zip_file
 from .networkx_pandas import export_to_networkx as _export_to_networkx
 
 logger = logging.getLogger(__name__)
@@ -172,10 +171,9 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
             raise ValueError("streaming N-Quads export (RecordBatchReader input) requires "
                              "the polars engine. Install with: pip install triplets[polars].")
         if export_to_memory:
-            buffer = BytesIO()
+            buffer = memory_file("export.nq")
             engine_module.write_nquads_batches(data, buffer, rdf_map=rdf_map, export_undefined=export_undefined,
                                                undefined_namespace=undefined_namespace)
-            buffer.name = "export.nq"
             buffer.seek(0)
             return buffer
         with open(path, "wb") as handle:
@@ -195,16 +193,6 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
 def get_cimxml_engine(name="auto"):
     """Resolve CIM XML engine name (with aliases) and return (name, module)."""
     return _CIMXML.get(name)
-
-
-def _zipped(document):
-    """A generated document as a ZIP of its own, in memory. Only ``.xml`` is replaced in its name:
-    ``m.xml`` and ``m.rdf``, or ``grid_1.0`` and ``grid_1.1``, are different files."""
-    file_object = BytesIO()
-    file_object.name = re.sub(r"(?i)\.xml$", "", document["filename"]) + ".zip"
-    with zipfile.ZipFile(file_object, mode='w', compression=zipfile.ZIP_DEFLATED) as zip_file:
-        zip_file.writestr(document["filename"], document["file"])
-    return file_object
 
 
 class ExportType(StrEnum):
@@ -344,77 +332,27 @@ def export_to_cimxml(data,
     zip_per_xml = export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_XML
 
     def export_instance(instance):
-        """The instance's document, as its ZIP file when each XML gets one."""
+        """``(INSTANCE_ID, file)`` of the instance, the file a ZIP archive when each XML gets one."""
         document = generate(instance, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages,
                             class_KEY=class_KEY, export_undefined=export_undefined,
                             comment=comment, debug=debug, undefined_namespace=undefined_namespace)
-        return _zipped(document) if zip_per_xml else document
+        exported = next(iter(instance["INSTANCE_ID"])), memory_file(document["filename"], document["file"])
+        if zip_per_xml:
+            # only .xml is replaced: m.xml and m.rdf, or grid_1.0 and grid_1.1, are different files
+            return exported[0], zip_file(re.sub(r"(?i)\.xml$", "", document["filename"]) + ".zip", [exported])
+        return exported
 
     if max_workers and zip_per_xml:
         with ThreadPoolExecutor(max_workers) as executor:
-            exported = list(executor.map(export_instance, instances))
+            files = list(executor.map(export_instance, instances))
     else:
-        exported = [export_instance(instance) for instance in instances]
+        files = [export_instance(instance) for instance in instances]
+    if export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_ALL:
+        files = [(None, zip_file(global_zip_filename, files))]
 
     if debug:
-        _, start_time = _print_duration("All XML created in memory ", start_time)
-
-    ### Export XML ###
-    exported_files = []
-
-    if export_type == ExportType.XML_PER_INSTANCE:
-        for document in exported:
-
-            file_object = BytesIO(document["file"])
-            file_object.name = document["filename"]
-
-            exported_files.append(file_object)
-
-            logger.info(f"Exported {document['filename']} to memory")
-
-    ### Export ZIP containing all xml ###
-    elif export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_ALL:
-
-        gloabl_zip_fileobject = BytesIO()
-        gloabl_zip_fileobject.name = global_zip_filename
-
-        with zipfile.ZipFile(gloabl_zip_fileobject, "a", zipfile.ZIP_DEFLATED, False) as zip_file:
-
-            for document in exported:
-                zip_file.writestr(document["filename"], document["file"])
-                logger.info(f'Added {document["filename"]} to ZIP')
-
-        exported_files.append(gloabl_zip_fileobject)
-        logger.info(f'Exported ZIP named {global_zip_filename} to memory')
-
-    ### Each xml is in its own zip already ###
-    else:
-        exported_files = exported
-
-    if debug:
-        _print_duration("Files saved in", start_time)
         _print_duration("Whole Export done in", init_time)
-
-    # Save files to disk
-    if export_to_memory:
-        return exported_files
-
-    else:
-        exported_file_names = []
-
-        for file_object in exported_files:
-            export_path = os.path.join(export_base_path, file_object.name)
-            os.makedirs(os.path.dirname(export_path) or ".", exist_ok=True)
-            with open(export_path, 'wb') as export_file_object:
-
-                # Ensure that the read pointer is at the start of the file
-                file_object.seek(0)
-                export_file_object.write(file_object.read())
-
-            exported_file_names.append(file_object.name)
-            logger.info(f'Saved {export_path}')
-
-        return exported_file_names
+    return export_files(files, export_base_path, export_to_memory)
 
 
 def _print_duration(text, start_time):
