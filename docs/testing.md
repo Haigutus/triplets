@@ -22,7 +22,7 @@ pip install -e ".[dev]"
 
 The `dev` extra pulls in the test tooling and most engine dependencies (pytest,
 pytest-xdist, pytest-benchmark, polars, pyarrow, networkx, openpyxl, rdflib,
-pyshacl, pyoxigraph, oxrdflib, and `jsonschema>=4.0` for the SARIF
+pyshacl, pyoxigraph, and `jsonschema>=4.0` for the SARIF
 schema-conformance test against `tests/data/sarif-schema-2.1.0.json`).
 `duckdb` comes from its own extra. CI installs `dev` plus the feature extras:
 
@@ -33,7 +33,7 @@ pip install -e ".[dev,validation,oxigraph,duckdb,excel,networkx]"
 | Extra | Enables |
 |-------|---------|
 | `validation` | `pyshacl`, `rdflib` — SHACL validation tests |
-| `oxigraph` | `pyoxigraph`, `oxrdflib` — oxigraph SPARQL engine + n-quads round-trip |
+| `oxigraph` | `pyoxigraph` — oxigraph SPARQL engine + n-quads round-trip |
 | `duckdb` | `duckdb` — the duckdb tools engine (parity tests) |
 | `excel` | `openpyxl` — Excel import/export |
 | `networkx` | `networkx` — graph tools |

@@ -113,7 +113,10 @@ repeats between runs, include `INSTANCE_ID` in the key.
 0.2 accepted any keyword and ignored the ones it did not know. 0.3 raises, so a 0.2
 keyword left in a call (`scope=`, `closed=`, `profiles=`, `context=`) fails loudly instead
 of running with defaults. An engine option is accepted only by an engine whose `validate`
-names it (`max_workers` on pandas / polars / duckdb, `store` on pyshacl).
+names it (`max_workers` on pandas / polars / duckdb, `inference` on pyshacl).
+
+pyshacl has no `store` option: leave out `store="oxigraph"`. The findings are the same, and the
+rdflib store it now always uses was the faster one.
 
 ## SPARQL
 
