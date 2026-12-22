@@ -529,3 +529,16 @@ def test_dependency_on_the_null_instance_is_loaded(flavor):
     """g depends on h, loaded with a null INSTANCE_ID: one model rooted at i2 holding both."""
     models = cgmes_tools.get_loaded_models(_null_instance_headers(flavor, "h"))
     assert {instance: sorted(parts["ID"].to_list()) for instance, parts in models.items()} == {"i2": ["g", "h"]}
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "pyarrow"])
+def test_update_fullmodel_values_are_text_or_null(engine):
+    pytest.importorskip(engine)
+    data = pandas.DataFrame([("m", "Type", "FullModel", "i1"), ("m", "Model.version", "1", "i1"), ("m", "Model.description", "x", "i1")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    frame = {"pandas": lambda: data, "polars": lambda: __import__("polars").from_pandas(data),
+             "pyarrow": lambda: __import__("pyarrow").Table.from_pandas(data, preserve_index=False)}[engine]()
+    result = cgmes_tools.update_FullModel_from_dict(frame, {"Model.version": 2, "Model.description": None})
+    result = result if engine == "pandas" else result.to_pandas()
+    values = result.set_index("KEY")["VALUE"]
+    assert values["Model.version"] == "2" and pandas.isna(values["Model.description"])

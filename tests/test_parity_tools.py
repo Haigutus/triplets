@@ -9,6 +9,7 @@ Shared discovery/normalisation/comparison helpers live in ``tests/_parity.py``.
 """
 import re
 
+import numpy
 import pandas
 import pytest
 
@@ -398,3 +399,57 @@ def test_benchmark(benchmark, realgrid_data, func, engine):
     else:
         data = build_engine(engine, realgrid_data)
         benchmark(lambda: realise(data))
+
+
+# ── arguments, on every engine ────────────────────────────────────────────────
+SMALL = pandas.DataFrame([("b1", "Type", "Breaker", "i1"), ("b1", "IdentifiedObject.name", "B1", "i1"),
+                          ("b2", "Type", "Breaker", "i1"), ("b2", "IdentifiedObject.name", "B2", "i1"),
+                          ("l1", "Type", "Line", "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+ENGINES = ["pandas", "polars", "duckdb"]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_filter_by_triplets_keeps_each_row_once(engine):
+    """An ID that repeats in the filter frame does not repeat the object's rows."""
+    pytest.importorskip(engine)
+    data = build_engine(engine, SMALL)
+    assert len(to_pandas(data.filter_triplets_by_triplets(_to_engine(engine, SMALL[SMALL.ID == "b1"])))) == 2
+    assert len(to_pandas(data.filter_triplets_by_value("B", detailed=True, regex=True))) == 4
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("kind", [list, tuple, set, pandas.Series, numpy.array, pandas.Index])
+def test_several_values_in_any_container(engine, kind):
+    pytest.importorskip(engine)
+    data = build_engine(engine, SMALL)
+    ids = kind(["b1", "b2"])
+    assert len(to_pandas(data.filter_triplets(ID=ids))) == 4
+    assert len(to_pandas(data.filter_triplets_by_type(kind(["Line"])))) == 1
+    assert len(to_pandas(data.id_tableview(ids))) == 2
+    assert len(to_pandas(data.id_tableview(pandas.DataFrame({"ID": ["b1", "b2"]})))) == 2
+
+
+def test_arrow_table_runs_on_the_pandas_engine():
+    """A pyarrow Table in gives a Table out, readable by pandas."""
+    pyarrow = pytest.importorskip("pyarrow")
+    data = pyarrow.Table.from_pandas(SMALL.astype({"KEY": "category"}), preserve_index=False)
+    for result, expected in ((triplets.tools.filter_triplets_by_type(data, "Breaker"), 4),
+                             (triplets.tools.filter_triplets_by_type(data=data, type_name="Breaker"), 4),
+                             (triplets.tools.filter_triplets_by_triplets(data, data), 5),
+                             (triplets.tools.type_tableview(data, "Breaker"), 2)):
+        assert isinstance(result, pyarrow.Table) and len(result.to_pandas()) == expected
+    assert triplets.tools.types_dict(data) == {"Breaker": 2, "Line": 1}
+
+
+def test_duckdb_view_columns_keep_the_data_order():
+    pytest.importorskip("duckdb")
+    rows = [("b1", "Type", "Breaker", "i1"), *(("b1", f"K{n}", "v", "i1") for n in (7, 3, 9, 1, 5, 8, 2))]
+    data = build_engine("duckdb", pandas.DataFrame(rows, columns=SMALL.columns))
+    assert data.type_tableview("Breaker").columns == ["ID", "Type", "K7", "K3", "K9", "K1", "K5", "K8", "K2"]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_namespace_map_without_an_xml_base(engine):
+    pytest.importorskip(engine)
+    data = pandas.DataFrame([("n", "Type", "NamespaceMap", "i1"), ("n", "cim", "http://c#", "i1")], columns=SMALL.columns)
+    assert build_engine(engine, data).get_namespace_map() == ({"cim": "http://c#"}, "")
