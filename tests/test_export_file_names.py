@@ -104,3 +104,15 @@ def test_unlabelled_instance_gets_a_uuid_name(name):
     if name == "pandas":
         excel_names = [file.name for file in export.export_to_excel(data, export_to_memory=True)]
         assert excel_names[0] == "labelled.xlsx" and re.fullmatch(uuid_name.pattern + r"\.xlsx", excel_names[1])
+
+
+def test_duplicate_instance_labels_warn_with_file_and_instance_ids(caplog):
+    data = frame(instance("TP", "instance-a"), instance("TP", "instance-b"))
+    with caplog.at_level(logging.WARNING, logger="triplets.export"):
+        files = export.export_to_cimxml(
+            data, export_to_memory=True, export_type="xml_per_instance"
+        )
+    assert [file.name for file in files] == ["TP.xml", "TP.xml"]
+    assert "TP.xml" in caplog.text
+    assert "instance-a" in caplog.text
+    assert "instance-b" in caplog.text
