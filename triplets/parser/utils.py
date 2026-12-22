@@ -127,7 +127,8 @@ def read_rdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS
         path_or_fileobject = label = os.fspath(path_or_fileobject)
     else:
         label = str(getattr(path_or_fileobject, "name", ""))
-        path_or_fileobject.seek(0)
+        if getattr(path_or_fileobject, "seekable", lambda: hasattr(path_or_fileobject, "seek"))():   # a stream is read as it is
+            path_or_fileobject.seek(0)
     parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
     root = etree.parse(path_or_fileobject, parser=parser).getroot()
 
