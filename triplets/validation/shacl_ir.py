@@ -36,6 +36,7 @@ from types import SimpleNamespace
 import pandas
 
 from .._caches import register_cache
+from .._registry import require
 from ..iri import (CLASS, ENUM, LITERAL, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value, decode_iri, is_iri,
                    local_id, local_key, local_value, split_iri, value_kind)
 from .value_space import bound_space, datatype_patterns, pair_params
@@ -106,6 +107,7 @@ def compile(shapes) -> CompiledShapes:  # noqa: A001 — the public validation.s
     compiled before under the same file names (directories, order and
     duplicates do not matter).
     """
+    require("rdflib", "validation")
     content, sources = _content_hash(shapes), _source_names(shapes)
     key = (content, sources)   # the names too: a compile reports them, so it is never shared between names
     if key in _COMPILE_CACHE:

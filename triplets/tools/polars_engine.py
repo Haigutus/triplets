@@ -116,12 +116,8 @@ def types_dict(data, contains=None, case_insensitive=True):
 
 
 def get_object_data(data, object_UUID):
-    """Get all data for a specific object."""
-    obj = data.filter(pl.col("ID") == object_UUID)
-    if obj.is_empty():
-        return None
-    # Return as a simple key-value series (polars doesn't have Series.set_index like pandas)
-    return obj.select(["KEY", "VALUE"])
+    """The KEY and VALUE of every row of an object."""
+    return data.filter(pl.col("ID") == object_UUID).select("KEY", "VALUE")
 
 
 def get_namespace_map(data):
@@ -153,7 +149,8 @@ def references_to(data, reference, levels=1):
     once per reference. Each reference is followed once, at the lowest level it is
     reached, and the walk stops when a level adds nothing new."""
     data = _cast_columns_to_string(data)
-    parts = [data.filter(pl.col("ID") == reference).with_columns(pl.lit(0, dtype=pl.Int64).alias("level"))]
+    parts = [data.filter(pl.col("ID") == reference).with_columns(
+        level=pl.lit(0, dtype=pl.Int64), ID_TO=pl.lit(None, dtype=pl.String), ID_FROM=pl.lit(None, dtype=pl.String))]
     reached = frontier = {reference}
     for level in range(1, levels + 1):
         links = (data.filter(pl.col("VALUE").is_in(list(frontier)))
@@ -176,7 +173,8 @@ def references_from(data, reference, levels=1):
     reference. Each reference is followed once, at the lowest level it is reached, and
     the walk stops when a level adds nothing new."""
     data = _cast_columns_to_string(data)
-    parts = [data.filter(pl.col("ID") == reference).with_columns(pl.lit(0, dtype=pl.Int64).alias("level"))]
+    parts = [data.filter(pl.col("ID") == reference).with_columns(
+        level=pl.lit(0, dtype=pl.Int64), ID_FROM=pl.lit(None, dtype=pl.String), ID_TO=pl.lit(None, dtype=pl.String))]
     reached = frontier = {reference}
     for level in range(1, levels + 1):
         edges = (data.filter(pl.col("ID").is_in(list(frontier)))
@@ -466,7 +464,7 @@ def update_triplets_from_tableview(data, tableview, update=True, add=True, insta
 
 def remove_triplets_from_triplets(from_triplet, what_triplet, columns=["ID", "KEY", "VALUE"]):
     """Remove rows from one triplet that match another (anti-join)."""
-    return from_triplet.join(what_triplet.select(columns), on=columns, how="anti", maintain_order="left")
+    return from_triplet.join(what_triplet.select(columns), on=columns, how="anti", nulls_equal=True, maintain_order="left")
 
 
 def diff_triplets(old_data, new_data):

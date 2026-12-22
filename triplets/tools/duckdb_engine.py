@@ -643,7 +643,7 @@ def remove_triplets_from_triplets(self, what_triplet, columns=["ID", "KEY", "VAL
     """Remove rows matching `what_triplet` on `columns`. Mutates the table; returns self."""
     table_name = _resolve_table(self, table=table, schema=schema, table_name=table_name)
     _materialize(self, what_triplet, "_what_triplet")
-    on = " AND ".join(f"t.{c} = w.{c}" for c in columns)
+    on = " AND ".join(f"t.{c} IS NOT DISTINCT FROM w.{c}" for c in columns)
     self.execute(f"DELETE FROM {table_name} t "
                  f"WHERE EXISTS (SELECT 1 FROM _what_triplet w WHERE {on})")
     return self
@@ -674,11 +674,11 @@ def diff_triplets_by_instance(self, INSTANCE_ID_1, INSTANCE_ID_2, table=None, sc
     table_name = _resolve_table(self, table=table, schema=schema, table_name=table_name)
     scope = f"INSTANCE_ID IN ({_lit(INSTANCE_ID_1)}, {_lit(INSTANCE_ID_2)})"
     return self.sql(f"""
-        SELECT * FROM {table_name}
-        WHERE {scope} AND (ID, KEY, VALUE) IN (
+        SELECT t.* FROM {table_name} t SEMI JOIN (
             SELECT ID, KEY, VALUE FROM {table_name}
             WHERE {scope} GROUP BY ID, KEY, VALUE HAVING COUNT(*) = 1
-        )
+        ) one ON t.ID = one.ID AND t.KEY = one.KEY AND t.VALUE IS NOT DISTINCT FROM one.VALUE
+        WHERE t.{scope}
     """)
 
 

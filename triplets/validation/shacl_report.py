@@ -17,6 +17,7 @@ import numpy
 import pandas
 
 from .._engine_detect import to_pandas
+from .._registry import require
 from .locations import check_source_root, locate_missing, relative_sources
 from ..iri import (DCTERMS_NS, PROV_NS, RDFS_NS, SCHEMA_ORG_NS, SH_NS, TRIPLETS_NS, TYPE_KEY,
                    XSD_NS, CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, absolute_key, absolute_name, absolute_value, decode_iri,
@@ -137,10 +138,9 @@ def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefine
     ``sh:sparql`` result keeps the term kind (:data:`~triplets.iri.TERM_KINDS`) of its
     ``sh:value`` in VALUE_KIND, as the engines write it; a report with a literal
     ``sh:focusNode`` has ID_KIND (``literal``, ``reference`` on the other rows)."""
-    import rdflib
-
     from .shacl_ir import _resolve_path
 
+    rdflib = require("rdflib", "validation")
     sh = rdflib.Namespace(SH_NS)
     names = (namespaces(rdf_map), value_types(rdf_map), value_prefixes(rdf_map), undefined_namespace) if rdf_map else None
     details = set(report_graph.objects(None, sh.detail))
@@ -305,8 +305,8 @@ def violations_to_report_graph(violations, report_source=None, report_references
     relative to it — SOURCE_URI, ``dcterms:source``, ``dcterms:references``
     (locations.relative_sources).
     """
-    import rdflib
     import triplets
+    rdflib = require("rdflib", "validation")
     from .shacl_ir import _resolve_path, _term as _shape_term
 
     meta = violations.attrs.get("validation", {})
@@ -632,6 +632,7 @@ def to_excel(violations, path="violations.xlsx", export_to_memory=False):
     violations = to_pandas(violations, plain=True)
     path = os.fspath(path)
     meta = violations.attrs.get("validation")
+    require("openpyxl", "excel")
     buffer = io.BytesIO()
     with pandas.ExcelWriter(buffer, engine="openpyxl") as writer:
         _with_profile_text(violations).to_excel(writer, sheet_name="violations", index=False)

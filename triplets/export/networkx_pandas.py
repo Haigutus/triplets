@@ -2,6 +2,7 @@
 # Name:        export/networkx_pandas.py
 # Purpose:     Export triplet DataFrames to NetworkX graph format
 # -------------------------------------------------------------------------------
+from .._registry import require
 
 
 def export_to_networkx(data):
@@ -23,9 +24,9 @@ def export_to_networkx(data):
 
     Examples
     --------
-    >>> graph = data.to_networkx()
+    >>> graph = data.export_to_networkx()
     """
-    import networkx
+    networkx = require("networkx", "networkx")
 
     #  TODO - Add all node data
     #  TODO - Add all supported graph export formats

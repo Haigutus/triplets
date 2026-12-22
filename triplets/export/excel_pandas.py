@@ -10,6 +10,7 @@ from io import BytesIO
 import pandas
 
 from triplets._header import named_instances
+from triplets._registry import require
 from triplets.tools import triplets_to_tableviews
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,7 @@ def _write_sheets(output, tableviews, apply_formatting):
     """One sheet per tableview into *output*. A text that starts with ``=`` and an
     Excel error word (``#N/A``, ``#REF!``, ``#DIV/0!``) stay text cells: openpyxl
     writes them as a formula and an error, which read back as no value."""
-    from openpyxl.utils import get_column_letter
+    get_column_letter = require("openpyxl", "excel").utils.get_column_letter
 
     with pandas.ExcelWriter(output, engine='openpyxl') as writer:
         for class_type, class_data in tableviews.items():
