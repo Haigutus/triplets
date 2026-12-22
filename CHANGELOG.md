@@ -693,6 +693,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Nothing found is an empty result**: `references_to_simple`, `references_from_simple` and
   `references_simple` raised `KeyError`, polars `get_object_data` gave `None`, and `cgmes_tools.get_limits`,
   `scale_load` and `count_GeneratingUnit_types` raised `AttributeError` on data without the class.
+  The three `*_simple` functions leave out an asked column the data lacks, as on polars and duckdb.
   `references_to` / `references_from` always have the `level`, `ID_FROM` and `ID_TO` columns, and an ID
   with a quote no longer raises on pandas.
 - **A missing optional package names its extra** for `export_to_excel`, `export_to_networkx`,
