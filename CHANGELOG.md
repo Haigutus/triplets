@@ -283,7 +283,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `store="oxigraph"` gave the same findings as the default and was slower when a validation is repeated
   (Svedala EQ: 4.7 against 2.3 s). `load_dataset` loses the parameter too.
 - **The compiled CIM XML engine raises `ValueError` for a character XML cannot hold** (a control
-  character, U+FFFE, U+FFFF) in an ID, a VALUE or the comment, as the lxml engine does, and names the
+  character, U+FFFE, U+FFFF) in an ID, a KEY, a VALUE or the comment, as the lxml engine does, and names the
   ID and the KEY. It wrote `&#01;`, which no XML parser reads, and cut the text at a NUL
   ([#330](https://github.com/Haigutus/triplets/issues/330)).
 - **pandas tableviews are built in one pass** (`triplets_to_tableviews`, and `multivalue=True`): the
