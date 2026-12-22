@@ -284,7 +284,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (Svedala EQ: 4.7 against 2.3 s). `load_dataset` loses the parameter too.
 - **Breaking — `rdf_parser` parser helpers.** `load_RDF_objects_from_XML` is removed, and
   `load_RDF_to_list` has no `debug` and `keep_ns` parameters (timings, no effect). Its rows are those
-  of the parser engines: the default namespace has the KEY `""` (it was `None`). `parser.utils.get_namespace_map_from_root`,
+  of the parser engines: the default namespace has the KEY `""` (it was `None`) and a `Path` input its
+  whole path as `label` (it was the file name). `parser.utils.get_namespace_map_from_root`,
   which nothing used, is removed too ([#333](https://github.com/Haigutus/triplets/issues/333)).
 - **Breaking — `export_to_cimxml` and `generate_xml` have no `debug` parameter.** The timings and the
   names that are not exported are logged when the `triplets.export` logger is at DEBUG, as the parsers do.

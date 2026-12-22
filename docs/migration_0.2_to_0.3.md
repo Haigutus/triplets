@@ -144,7 +144,7 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
 
 `rdf_parser.load_RDF_objects_from_XML` is removed: use `parse`, or `rdf_parser.load_RDF_to_list(path)`
 for a list of rows. `load_RDF_to_list` has no `debug` and `keep_ns` parameters, and gives the default
-namespace the KEY `""` (0.2: `None`).
+namespace the KEY `""` (0.2: `None`) and a `Path` input its whole path as `label` (0.2: the file name).
 
 ## Tableviews and exports
 
