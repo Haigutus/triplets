@@ -12,8 +12,8 @@ RDF objects have no text coordinates, so results point at the model through
 ``artifactLocation`` when the enrichment pass can trace it. Passing
 data/shapes/rdf_map runs that pass automatically (see context.enrich).
 """
+import functools
 import hashlib
-import io
 import os
 import json
 import logging
@@ -25,7 +25,7 @@ import pandas
 from .._engine_detect import collected, flavor, to_pandas
 from .context import ENRICHMENT_COLUMNS, REFERENCED_OBJECT, enrich
 from .locations import LOCATION_COLUMNS, check_source_root, locate_missing, relative_sources
-from .shacl_report import SCHEMA_SHAPES, SCHEMA_SHAPE_STARTS, UNEXPORTED, _expand, message_prefix, profile_names, profile_text, run_language
+from .shacl_report import SCHEMA_SHAPES, SCHEMA_SHAPE_STARTS, UNEXPORTED, _expand, message_lines, profile_names, profile_text, records as _records, run_language, save
 from ..iri import split_iri
 
 logger = logging.getLogger(__name__)
@@ -113,16 +113,7 @@ def to_sarif(violations, data=None, shapes=None, rdf_map=None, group=True,
 
     payload = json.dumps(build_sarif(violations, group=group, sources=sources, source_root=source_root),
                          ensure_ascii=False, indent=2).encode("utf-8")
-    if export_to_memory:
-        buffer = io.BytesIO(payload)
-        buffer.name = "report.sarif"
-        return buffer
-
-    path = "report.sarif" if path is None else os.fspath(path)
-    with open(path, "wb") as file:
-        file.write(payload)
-    logger.info("Saved %s", path)
-    return path
+    return save(payload, "report.sarif" if path is None else os.fspath(path), export_to_memory)
 
 
 def _single(violations):
@@ -179,8 +170,9 @@ def _run(violations, group, sources, source_root):
     # and so is an anonymous shape parsed twice (its stable name, not its blank-node label)
     anonymous = meta.get("anonymous_shapes") or {}
     groups = {}
-    for (shape, constraint), rows in frame.groupby(["SOURCE_SHAPE", "VIOLATION_TYPE"], dropna=False, sort=False):
-        groups.setdefault(_rule_id(shape, constraint, anonymous), []).extend(rows.to_dict("records"))
+    rule_ids = functools.cache(lambda shape, constraint: _rule_id(shape, constraint, anonymous))
+    for record in _records(frame):
+        groups.setdefault(rule_ids(record["SOURCE_SHAPE"], record["VIOLATION_TYPE"]), []).append(record)
 
     rules, results = [], []
     for identifier, records in groups.items():
@@ -379,7 +371,7 @@ def _grouped_result(rule_id, rule_index, records, language="shacl"):
     # so they carry no [context_count]/[context_examples] blocks.
     context, related = _context_message(samples)
     blocks = _message_blocks(records[0], context, language=language)
-    ids = {record["ID"] for record in records if not pandas.isna(record["ID"])}
+    ids = {record["ID"] for record in records if record["ID"] is not None}
     if ids:
         blocks.append(f"[context_count] {total} finding(s), {len(ids)} object(s)")
         if described:
@@ -399,9 +391,9 @@ def _grouped_result(rule_id, rule_index, records, language="shacl"):
             "count": total,
             "profile": profile_text(records[0].get("PROFILE")),
             "key": _value(records[0]["KEY"]),
-            "sampleIDs": [record["ID"] for record in samples if not pandas.isna(record["ID"])] or None,
+            "sampleIDs": [record["ID"] for record in samples if record["ID"] is not None] or None,
             "sampleValues": sorted({str(record["VALUE"]) for record in samples
-                                    if not pandas.isna(record["VALUE"])}) or None,
+                                    if record["VALUE"] is not None}) or None,
             "violationType": _value(records[0]["VIOLATION_TYPE"]),
             "sourceShape": _value(records[0]["SOURCE_SHAPE"]),
             "schemaDescription": _value(records[0]["SCHEMA_DESCRIPTION"]),
@@ -445,34 +437,19 @@ def _message_blocks(record, context=None, language="shacl", value=False):
     object's state (*context*, the [context_message] line — see _context_message) and
     the schema definition ([schema_property]) when enriched — file position and snippet
     go to physicalLocation, shape description to the rule."""
-    blocks = [f"{message_prefix(record['VIOLATION_TYPE'], record.get('MESSAGE_SOURCE'), language)} "
-              f"{_message(record)}"]
-    if profile_text(record.get("PROFILE")) is not None:
-        blocks.append(f"[{language}_profile] {profile_text(record['PROFILE'])}")
-    if not pandas.isna(record["KEY"]):
-        blocks.append(f"[{language}_path] {record['KEY']}")
-    if value and not pandas.isna(record["VALUE"]):       # grouped: values ride the examples
-        blocks.append(f"[context_value] {record['VALUE']}")
-    if not pandas.isna(record.get("EXPECTED")):
-        blocks.append(f"[{language}_expected] {record['EXPECTED']}")
-    if context:
-        blocks.append(context)
-    if not pandas.isna(record["SCHEMA_DESCRIPTION"]):
-        multiplicity = (f" [{record['SCHEMA_MULTIPLICITY']}]"
-                        if not pandas.isna(record["SCHEMA_MULTIPLICITY"]) else "")
-        blocks.append(f"[schema_property] {record['SCHEMA_DESCRIPTION']}{multiplicity}")
-    if not pandas.isna(record["CLASS_DESCRIPTION"]):
-        blocks.append(f"[schema_class] {record['CLASS_DESCRIPTION']}")
-    return blocks
+    shown = {f"{language}_path", f"{language}_profile", f"{language}_expected", "schema_property", "schema_class",
+             *(["context_value"] if value else [])}
+    message, *_ = lines = message_lines({**record, "MESSAGE": _message(record), "TARGET": context}, language)
+    return [f"[{tag}] {text}" for tag, text in lines.items() if tag in shown or tag in (message, "context_message")]
 
 
 def _message(record):
-    if not pandas.isna(record["MESSAGE"]) and record["MESSAGE"]:
+    if record["MESSAGE"] is not None and record["MESSAGE"]:
         return str(record["MESSAGE"])
     key = _value(record["KEY"])
     text = f"{key}: " if key else ""
     text += f"{record['VIOLATION_TYPE']} constraint violated"
-    if not pandas.isna(record["VALUE"]):
+    if record["VALUE"] is not None:
         text += f" — value '{record['VALUE']}'"
     return text
 
@@ -480,15 +457,15 @@ def _message(record):
 def _describe(record):
     """One grouped-example entry: object identity plus the offending value —
     the validator sees WHICH object carries WHICH bad value."""
-    if pandas.isna(record["ID"]):
+    if record["ID"] is None:
         return None
     parts = []
-    if not pandas.isna(record["OBJECT_TYPE"]):
+    if record["OBJECT_TYPE"] is not None:
         parts.append(str(record["OBJECT_TYPE"]))
     parts.append(str(record["ID"]))
-    if not pandas.isna(record["OBJECT_NAME"]):
+    if record["OBJECT_NAME"] is not None:
         parts.append(f"({record['OBJECT_NAME']})")
-    if not pandas.isna(record["VALUE"]):
+    if record["VALUE"] is not None:
         parts.append(f"= '{record['VALUE']}'")
     return " ".join(parts)
 
@@ -505,10 +482,10 @@ def _location(record):
     if object_id is not None:
         location["logicalLocations"] = [_logical(object_id, _value(record.get("OBJECT_TYPE")),
                                                  _value(record.get("OBJECT_NAME")))]
-    if not pandas.isna(record["SOURCE_URI"]):
+    if record["SOURCE_URI"] is not None:
         location["physicalLocation"] = _physical(record["SOURCE_URI"], record["SOURCE_LINE"],
                                                  record.get("SOURCE_SNIPPET"))
-    elif not pandas.isna(record.get("INSTANCE_LABEL")):
+    elif record.get("INSTANCE_LABEL") is not None:
         location["physicalLocation"] = _artifact_location(str(record["INSTANCE_LABEL"]))
     return location or None
 
@@ -537,13 +514,13 @@ def _context_message(records):
     texts show, so every related location is linked from the line."""
     shown = {}
     for record in records:
-        if not pandas.isna(record["TARGET"]):
+        if record["TARGET"] is not None:
             shown.setdefault(str(record["TARGET"]), record)
     related = _related(list(shown.values())[:_TARGETS])
     targets = [_target(record, related) for record in list(shown.values())[:_TARGETS]]
     if len(shown) > _TARGETS:
         targets.append(f"… ({len(shown)} distinct)")
-    return (f"[context_message] {'; '.join(targets)}" if targets else None), related
+    return "; ".join(targets) or None, related
 
 
 def _related(records):
@@ -556,7 +533,7 @@ def _related(records):
     related = {}
     for record in records:
         target = _value(record["TARGET_ID"])
-        if target is not None and target not in related and not pandas.isna(record["TARGET_URI"]):
+        if target is not None and target not in related and record["TARGET_URI"] is not None:
             related[target] = {
                 "id": len(related) + 1, "message": {"text": str(record["TARGET"])},
                 "logicalLocations": [_logical(target, _value(record.get("TARGET_TYPE")))],
