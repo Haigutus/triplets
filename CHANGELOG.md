@@ -282,7 +282,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **pandas tableviews are built in one pass** (`triplets_to_tableviews`, and `multivalue=True`): the
   same tables, RealGrid (1.1 M rows) 2.6 → 0.7 s, with `multivalue=True` 16.3 → 1.4 s. The
   `multivalue=True` columns keep the data order of the KEYs (`Type` first), as without it; they were
-  sorted by name.
+  sorted by name. This is also the column order of `export_to_csv` and `export_to_excel`.
 - **polars tableviews build each table with one `group_by`** instead of `unique` + `pivot`
   (`multivalue` keeps the pivot): the same tables, 1.4–1.5× faster on RealGrid (1.1 M rows:
   228 → 168 ms; copied 10×: 1749 → 1159 ms for `triplets_to_tableviews`).
@@ -690,9 +690,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   run with the schema, gain the same.
 - **`filter_triplets_by_triplets` keeps each row once on pandas.** An ID that repeats in the
   filter frame repeated the object's rows (a frame of whole objects always does); also in
-  `filter_triplets_by_value(detailed=True)`. polars and duckdb were right.
-- **pyarrow input of `triplets.tools`** works, and gives a pyarrow Table back: the
-  functions raised `AttributeError`.
+  `filter_triplets_by_value(detailed=True)`. polars and duckdb were right. The rows keep their index.
+- **pyarrow input of `triplets.tools`** works, and gives a pyarrow Table back (a dict of Tables for
+  the tableviews): the functions raised `AttributeError`. `set_value_at_key` and
+  `set_value_at_key_and_id` return the data on pandas too, where they still change it in place.
 - **Several IDs, types or values come in any container** (list, tuple, set, Series, array, Index, or
   a frame with an ID column for `id_tableview`) on every engine; some raised or matched nothing.
 - **A null update clears the VALUE on polars** in `update_triplets_from_triplets`, as on pandas and
