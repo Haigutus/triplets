@@ -1,6 +1,6 @@
 """Per-instance Excel / CSV file names: the instance's ``Distribution`` label, as CIM XML
 names its files, with the extension replaced and any directory kept."""
-import re
+import logging; import re
 
 import pandas
 import pytest
