@@ -144,6 +144,8 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
   only, after `multivalue` (0.2 had `string_to_number, multivalue` by position).
 - `export_to_excel` and `export_to_csv` write every VALUE as its text by default; pass
   `string_to_number=True` for number cells.
+- With `multivalue=True`, the default of the CSV and Excel exports, the columns of a pandas tableview
+  are in the order of the data, `Type` first; 0.2 sorted them by name.
 - `export_to_nquads` writes a name the schema does not list, and every name when no `rdf_map` is
   given, under `http://triplets#`; 0.2 wrote `http://iec.ch/TC57/CIM100#`. For the old names pass
   `undefined_namespace="http://iec.ch/TC57/CIM100#"`. `sparql.query` keeps CIM100, so `cim:`
