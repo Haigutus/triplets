@@ -135,7 +135,7 @@ data.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
     |   try cython_pugixml -> ImportError (not compiled)
     |   fall back python_lxml -> always works
     |
-    |-> _split_instances(data)        # one XML document per instance,
+    |-> split_instances(data)         # one XML document per instance,
     |                                 # in the input's own flavor (polars partition_by / pandas groupby)
     |
     |-> for each instance:
