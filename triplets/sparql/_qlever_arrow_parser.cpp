@@ -14,7 +14,7 @@
 #include <unordered_map>
 
 #include "absl/strings/str_cat.h"
-#include "parser/Tokenizer.h"
+#include "parser/TokenizerCtre.h"
 #include "util/ExceptionHandling.h"
 
 namespace {
@@ -203,7 +203,7 @@ class RangeConverter {
         // Strict by design: an ill-typed value is a data-vs-schema error to be
         // fixed in the instance data or the schema — name the offender.
         try {
-          return TurtleParser<Tokenizer>::literalAndDatatypeToTripleComponent(
+          return TurtleParser<TokenizerCtre>::literalAndDatatypeToTripleComponent(
               value, key.datatype.value(), encodedIriManager_);
         } catch (const std::exception& error) {
           throw std::runtime_error(absl::StrCat(
