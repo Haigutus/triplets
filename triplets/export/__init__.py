@@ -18,7 +18,6 @@ Engine auto-selection differs by format (by design):
 import os
 import re
 import logging
-import datetime
 import functools
 
 from enum import StrEnum
@@ -208,7 +207,6 @@ def export_to_cimxml(data,
                      export_undefined=False,
                      export_type=ExportType.XML_PER_INSTANCE_ZIP_PER_XML,
                      global_zip_filename="Export.zip",
-                     debug=False,
                      export_to_memory=False,
                      export_base_path="",
                      comment=None,
@@ -249,8 +247,6 @@ def export_to_cimxml(data,
         Any other value raises ``ValueError``.
     global_zip_filename : str, default "Export.zip"
         Filename for the global ZIP archive (used with ``ZIP_PER_ALL``).
-    debug : bool, default False
-        Enable detailed timing and debug logging.
     export_to_memory : bool, default False
         If True, return file-like objects (``BytesIO``); if False, save to disk.
     export_base_path : str, default ""
@@ -296,10 +292,6 @@ def export_to_cimxml(data,
     - A file is named by the ``label`` of the instance's ``Distribution`` object (the source
       file name the parsers write); an instance without one gets ``<uuid>.xml``.
     """
-    if debug:
-        start_time = datetime.datetime.now()
-        init_time = start_time
-
     data = _collected(data)
     _check_columns(data)
     export_type = ExportType(export_type)    # ValueError for an unsupported value, before any work
@@ -315,9 +307,6 @@ def export_to_cimxml(data,
         data = data.to_pandas(use_pyarrow_extension_array=True)
 
     instances = split_instances(data)
-
-    if debug:
-        _, start_time = _print_duration("All file instance ID-s identified", start_time)
 
     # the schema and its KEY maps serve every instance; the header config stays per instance
     rdf_map = load_rdf_map(rdf_map)
@@ -335,7 +324,7 @@ def export_to_cimxml(data,
         """``(INSTANCE_ID, file)`` of the instance, the file a ZIP archive when each XML gets one."""
         document = generate(instance, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages,
                             class_KEY=class_KEY, export_undefined=export_undefined,
-                            comment=comment, debug=debug, undefined_namespace=undefined_namespace)
+                            comment=comment, undefined_namespace=undefined_namespace)
         exported = next(iter(instance["INSTANCE_ID"])), memory_file(document["filename"], document["file"])
         if zip_per_xml:
             # only .xml is replaced: m.xml and m.rdf, or grid_1.0 and grid_1.1, are different files
@@ -349,18 +338,7 @@ def export_to_cimxml(data,
         files = [export_instance(instance) for instance in instances]
     if export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_ALL:
         files = [(None, zip_file(global_zip_filename, files))]
-
-    if debug:
-        _print_duration("Whole Export done in", init_time)
     return export_files(files, export_base_path, export_to_memory)
-
-
-def _print_duration(text, start_time):
-    """Log duration since start_time; return (duration, now)."""
-    end_time = datetime.datetime.now()
-    duration = end_time - start_time
-    logger.info(f"{text} {duration}")
-    return duration, end_time
 
 
 __all__ = [

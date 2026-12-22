@@ -455,18 +455,18 @@ def _get_qname(namespace, tag=None):
     return _fn(namespace, tag=tag)
 
 
-def generate_xml(instance_data, rdf_map=None, namespace_map=None, class_KEY="Type", export_undefined=True, comment=None, debug=False):
+def generate_xml(instance_data, rdf_map=None, namespace_map=None, class_KEY="Type", export_undefined=True, comment=None):
     """Deprecated: use triplets.export.generate_xml()"""
     warnings.warn("rdf_parser.generate_xml is deprecated, use triplets.export.generate_xml()", DeprecationWarning, stacklevel=2)
     from .export import generate_xml as _fn
-    return _fn(instance_data, rdf_map=rdf_map, namespace_map=namespace_map, class_KEY=class_KEY, export_undefined=export_undefined, comment=comment, debug=debug)
+    return _fn(instance_data, rdf_map=rdf_map, namespace_map=namespace_map, class_KEY=class_KEY, export_undefined=export_undefined, comment=comment)
 
 
-def export_to_cimxml(data, rdf_map=None, namespace_map=None, class_KEY="Type", export_undefined=True, export_type=ExportType.XML_PER_INSTANCE_ZIP_PER_XML, global_zip_filename="Export.zip", debug=False, export_to_memory=False, export_base_path="", comment=None, max_workers=None):
+def export_to_cimxml(data, rdf_map=None, namespace_map=None, class_KEY="Type", export_undefined=True, export_type=ExportType.XML_PER_INSTANCE_ZIP_PER_XML, global_zip_filename="Export.zip", export_to_memory=False, export_base_path="", comment=None, max_workers=None):
     """Deprecated: use triplets.export.export_to_cimxml()"""
     warnings.warn("rdf_parser.export_to_cimxml is deprecated, use triplets.export.export_to_cimxml()", DeprecationWarning, stacklevel=2)
     from .export import export_to_cimxml as _fn
-    return _fn(data, rdf_map=rdf_map, namespace_map=namespace_map, class_KEY=class_KEY, export_undefined=export_undefined, export_type=export_type, global_zip_filename=global_zip_filename, debug=debug, export_to_memory=export_to_memory, export_base_path=export_base_path, comment=comment, max_workers=max_workers)
+    return _fn(data, rdf_map=rdf_map, namespace_map=namespace_map, class_KEY=class_KEY, export_undefined=export_undefined, export_type=export_type, global_zip_filename=global_zip_filename, export_to_memory=export_to_memory, export_base_path=export_base_path, comment=comment, max_workers=max_workers)
 
 
 def export_to_networkx(data):

@@ -2,13 +2,11 @@
 # Name:        export/cimxml_pandas.py
 # Purpose:     Export triplet DataFrames to CIM RDF XML format
 # -------------------------------------------------------------------------------
-import datetime
 import logging
 
 from functools import lru_cache
 
 from lxml import etree
-from lxml.builder import ElementMaker
 from lxml.etree import QName
 
 from .. import iri
@@ -17,29 +15,7 @@ from .cimxml_utils import declared_namespaces, load_rdf_map, resolve_instance_co
 
 logger = logging.getLogger(__name__)
 
-
-
-def _print_duration(text, start_time):
-    """Print duration between now and start time.
-
-    Parameters
-    ----------
-    text : str
-        Description of the timed operation to include in the log message.
-    start_time : datetime.datetime
-        Start time of the operation.
-
-    Returns
-    -------
-    tuple
-        A tuple containing:
-        - duration (timedelta): Time elapsed since start_time.
-        - end_time (datetime): The current time after the operation.
-    """
-    end_time = datetime.datetime.now()
-    duration = end_time - start_time
-    logger.info(f"{text} {duration}")
-    return duration, end_time
+RDF_ABOUT = f"{{{RDF_NS}}}about"
 
 
 @lru_cache(maxsize=250)  # Adjust maxsize based on the number of unique QName combinations
@@ -62,9 +38,7 @@ def _get_qname(namespace, tag=None):
     --------
     >>> qname = _get_qname("http://www.w3.org/1999/02/22-rdf-syntax-ns#", "RDF")
     """
-    qname = QName(namespace or None, tag)   # "" is no namespace
-    #logger.debug(f"Cache info: {get_qname.cache_info()}")
-    return qname
+    return QName(namespace or None, tag)   # "" is no namespace
 
 
 def _annotate(tag, datatype, language):
@@ -81,7 +55,6 @@ def generate_xml(instance_data,
                  class_KEY=TYPE_KEY,
                  export_undefined=False,
                  comment=None,
-                 debug=False,
                  datatypes=False,
                  undefined_namespace=TRIPLETS_NS):
     """
@@ -121,8 +94,6 @@ def generate_xml(instance_data,
             If True, annotate literal elements with rdf:datatype from the schema's
             xsd:type (like the N-Quads export); xsd:string stays unannotated.
             A schema ``language`` writes ``xml:lang`` either way.
-        debug : bool, default False
-            If True, log detailed timing and debug information during processing.
 
         Returns
         -------
@@ -144,8 +115,7 @@ def generate_xml(instance_data,
         >>> result = generate_xml(
         ...     instance,
         ...     rdf_map="config/eq_profile.json",
-        ...     comment="Exported on 2025-11-11",
-        ...     debug=True
+        ...     comment="Exported on 2025-11-11"
         ... )
         >>> with open(result["filename"], "wb") as f:
         ...     f.write(result["file"])
@@ -155,7 +125,6 @@ def generate_xml(instance_data,
         - Exports against every profile the instance header declares (``Model.profile``,
           ``Model.messageType``, ``keyword``, ``conformsTo``), merged: a CGMES 3.0 EQ file
           declaring EQ, OP and SC writes the keys of all three.
-        - Uses ``lxml.etree`` with ``ElementMaker`` for XML construction.
         - Undefined classes are exported with ``rdf:about="urn:uuid:<ID>"`` when ``export_undefined=True``.
         """
     rdf_map = load_rdf_map(rdf_map)
@@ -163,174 +132,93 @@ def generate_xml(instance_data,
     # KEY → xml:lang tag, written whatever datatypes says (part of the value, not an annotation)
     return _generate_xml(instance_data, rdf_map, namespace_map, iri.namespaces(rdf_map),
                          iri.datatypes(rdf_map) if datatypes else {}, iri.languages(rdf_map), class_KEY=class_KEY, export_undefined=export_undefined,
-                         comment=comment, debug=debug, undefined_namespace=undefined_namespace)
+                         comment=comment, undefined_namespace=undefined_namespace)
+
+
+def _class_form(name, entry, export_undefined, undefined_namespace):
+    """``(namespace, ID attribute, ID prefix)`` a class is written with, None when it is not written.
+
+    A name the schema gives a namespace but no Class entry (an enumeration value as rdf:type) has that
+    namespace, as export_to_nquads writes it, and the ID form of an undefined class. ``Description``
+    is "no shorthand type", not a class: undefined, it is written back as rdf:Description."""
+    entry = entry if isinstance(entry, dict) else {}
+    if entry.get("type") == "Class":
+        return entry["namespace"], entry["attrib"]["attribute"], entry["attrib"]["value_prefix"]
+    if entry.get("namespace"):
+        return entry["namespace"], RDF_ABOUT, UUID_PREFIX
+    if export_undefined:
+        return RDF_NS if name == DESCRIPTION_TYPE else undefined_namespace, RDF_ABOUT, UUID_PREFIX
+    return None
 
 
 def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages,
-                  class_KEY=TYPE_KEY, export_undefined=False, comment=None, debug=False, undefined_namespace=TRIPLETS_NS):
+                  class_KEY=TYPE_KEY, export_undefined=False, comment=None, undefined_namespace=TRIPLETS_NS):
     """:func:`generate_xml` on a loaded *rdf_map* with its KEY maps built:
     :func:`triplets.export.export_to_cimxml` builds them once for every instance."""
-    # TODO - Use if logger debug
-    if debug:
-        start_time = datetime.datetime.now()
-
     file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)
-
     namespace_map = declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undefined_namespace)
 
-    # Create element builder; the prefix "" is the default namespace (None for lxml)
-    E = ElementMaker(nsmap={prefix or None: uri for prefix, uri in namespace_map.items()})
-
-    # Create xml root element
-    RDF = E(QName(RDF_NS, "RDF"))
-
-    # Add comment
+    nsmap = {prefix or None: uri for prefix, uri in namespace_map.items()}   # None: lxml's default namespace
+    root = etree.Element(_get_qname(RDF_NS, "RDF"), nsmap=nsmap)
     if comment:
-        RDF.addprevious(etree.Comment(str(comment)))
+        root.addprevious(etree.Comment(str(comment)))
 
-    # Store created xml rdf class elements
-    objects = {}
-    # TODO ensure that the Header class is serialised first
+    rows = instance_data[["ID", "KEY", "VALUE"]].dropna()
+    is_type = rows["KEY"] == class_KEY
 
-    if debug:
-        _, start_time = _print_duration("File root generated", start_time)
+    bound = set(nsmap.values())
 
-    # Generate objects (Class instance)
-    # TODO: Maybe group by class name: less lookups
-    for class_data in (instance_data[instance_data["KEY"] == class_KEY]).itertuples():
+    def append(parent, tag, attrib=None):
+        """A new child element. One of an unbound namespace is made on its own: the prefixes lxml
+        generates start at ns0 in each."""
+        if tag.namespace in bound:
+            return etree.SubElement(parent, tag, attrib)
+        element = etree.Element(tag, attrib, nsmap)
+        parent.append(element)
+        return element
 
-        ID = class_data.ID
-        class_name = class_data.VALUE
+    objects = {}                         # ID → its element
+    for object_id, class_name in rows.loc[is_type, ["ID", "VALUE"]].itertuples(index=False, name=None):
+        form = _class_form(class_name, instance_rdf_map.get(class_name), export_undefined, undefined_namespace)
+        if form is None:
+            continue
+        namespace, attribute, prefix = form
+        if iri.is_iri(object_id):        # an absolute IRI is the ID itself
+            attribute, prefix = RDF_ABOUT, ""
+        objects[object_id] = append(root, _get_qname(namespace, class_name), {attribute: f"{prefix}{object_id}"})
 
-        # Get class export definition
-        class_def = instance_rdf_map.get(class_name, None)
+    def name_namespace(value, entry_type):
+        """Namespace of a VALUE that is a schema name: from the instance's profiles, for an Association
+        (a schema term) from any profile, else the undefined one; None: the row is not written."""
+        entry = instance_rdf_map.get(value)
+        return (isinstance(entry, dict) and entry.get("namespace")
+                or entry_type == "Association" and schema_namespaces.get(value)
+                or (undefined_namespace if export_undefined else None))
 
-        if isinstance(class_def, dict) and class_def.get("type") == "Class":
-
-            class_namespace = class_def["namespace"]
-            id_name = class_def["attrib"]["attribute"]
-            id_value_prefix = class_def["attrib"]["value_prefix"]
-
-        elif isinstance(class_def, dict) and class_def.get("namespace"):
-            # a name the schema gives a namespace but no Class entry (an enumeration value as rdf:type):
-            # that namespace, as export_to_nquads writes it, and the ID form of an undefined class
-            class_namespace = class_def["namespace"]
-            id_name = f"{{{RDF_NS}}}about"
-            id_value_prefix = UUID_PREFIX
-
-        else:
-            logger.debug("Definition missing for class: {} with {}: ".format(class_name, ID))
-
-            if export_undefined:
-                # rdf:Description is "no shorthand type", not a class: written back as rdf:Description
-                class_namespace = RDF_NS if class_name == DESCRIPTION_TYPE else undefined_namespace
-                id_name = f"{{{RDF_NS}}}about"
-                id_value_prefix = UUID_PREFIX   # undefined-class fallback; defined classes use the schema value_prefix
-            else:
-                logger.debug(f"{class_name} not Exported")
-                continue
-
-        if iri.is_iri(ID):                                   # an absolute IRI is the ID itself
-            id_name, id_value_prefix = f"{{{RDF_NS}}}about", ""
-
-        # Create class element
-        # logger.debug(class_namespace, class_name) # DEBUG
-        rdf_object = E(_get_qname(class_namespace, class_name))
-        # Add ID attribute
-        rdf_object.attrib[_get_qname(id_name)] = f"{id_value_prefix}{ID}"
-        # Add object to RDF
-        RDF.append(rdf_object)
-        # Add object with it's ID to dict (later we use it to add attributes to that class)
-        objects[ID] = rdf_object
-
-    if debug:
-        _, start_time = _print_duration("Objects added", start_time)
-
-    # Add attribute to objects
-    # TODO - maybe make work que here, all Objects are generated, we now need to just add attributes to them, but we are going object by object
-    # TODO - maybe group by KEY: avoid all prefix building lookups
-    # TODO - maybe filter out all rows without Type before: avoid checking in the loop
+    undefined_entry = {"namespace": undefined_namespace} if export_undefined else None
     undefined_enums = set()
-    for attribute_data in instance_data[instance_data["KEY"] != class_KEY].dropna(subset=["VALUE"]).itertuples():
-    #for attribute_data in instance_data[instance_data["KEY"] != class_KEY].itertuples():
-
-        ID = attribute_data.ID
-        KEY = attribute_data.KEY
-        VALUE = attribute_data.VALUE
-
-        _object = objects.get(ID, None)
-
-        if _object is not None:
-
-        #if not pandas.isna(VALUE):
-
-            tag_def = instance_rdf_map.get(KEY, None)
-
-            # a KEY is defined by a namespaced entry that is no Class
-            if isinstance(tag_def, dict) and tag_def.get("type") != "Class" and tag_def.get("namespace"):
-                tag = E(_get_qname(tag_def["namespace"], KEY))
-                attrib = tag_def.get("attrib", None)
-                text_prefix = tag_def.get("text", "")
-
-                if attrib:
-
-                    value_prefix = attrib.get("value_prefix", "")
-
-                    if iri.is_iri(VALUE):                    # an absolute IRI is the reference itself
-                        value_prefix = ""
-                    elif not value_prefix:                   # enumeration: namespace from the resolved profile (same as the cython exporter)
-                        enum_def = instance_rdf_map.get(VALUE)
-                        value_prefix = enum_def.get("namespace") if isinstance(enum_def, dict) else None
-                        if not value_prefix and tag_def.get("type") == "Association":   # a schema term: any profile's entry
-                            value_prefix = schema_namespaces.get(VALUE)
-                        if not value_prefix:                 # undefined enum value: same switch as undefined classes / keys
-                            if not export_undefined:
-                                undefined_enums.add(str(VALUE))
-                                continue
-                            value_prefix = undefined_namespace
-
-                    tag.attrib[_get_qname(attrib["attribute"])] = f"{value_prefix}{VALUE}"
-                else:
-                    tag.text = f"{text_prefix}{VALUE}"
-                    _annotate(tag, key_datatypes.get(KEY), key_languages.get(KEY))
-
-                _object.append(tag)
-
-            else:
-                logger.debug("Definition missing for tag: " + KEY)
-
-                if export_undefined:
-                    tag = E(_get_qname(undefined_namespace, KEY))
-                    tag.text = str(VALUE)
-                    # key_datatypes / key_languages span all schema profiles, so annotation
-                    # works even when instance profile resolution fell through
-                    _annotate(tag, key_datatypes.get(KEY), key_languages.get(KEY))
-
-                    _object.append(tag)
-
-
-        #else:
-        #    logger.debug("Attribute VALUE is None, thus not exported: ID: {} KEY: {}".format(ID, KEY))
-        #    pass
-
-        else:
-            logger.debug("No Object with ID: {}".format(ID))
-            pass
+    for object_id, key, value in rows.loc[~is_type].itertuples(index=False, name=None):
+        parent, entry = objects.get(object_id), instance_rdf_map.get(key)
+        if not isinstance(entry, dict) or entry.get("type") == "Class" or not entry.get("namespace"):
+            entry = undefined_entry      # a KEY is defined by a namespaced entry that is no Class
+        if parent is None or entry is None:
+            continue
+        tag = _get_qname(entry["namespace"], key)
+        attrib = entry.get("attrib")
+        if not attrib:
+            element = append(parent, tag)
+            element.text = f"{entry.get('text', '')}{value}"
+            _annotate(element, key_datatypes.get(key), key_languages.get(key))
+            continue
+        # an absolute IRI is the reference itself
+        prefix = "" if iri.is_iri(value) else attrib.get("value_prefix") or name_namespace(value, entry.get("type"))
+        if prefix is None:
+            undefined_enums.add(str(value))
+            continue
+        append(parent, tag, {attrib["attribute"]: f"{prefix}{value}"})
     warn_undefined_enums(file_name, undefined_enums)
 
-    # etree.tostring(RDF, pretty_print=True, xml_declaration=True, encoding='UTF-8')
-    # logger.debug(etree.tostring(RDF, pretty_print=True).decode())
-    if debug:
-        _, start_time = _print_duration("Attributes added", start_time)
-
-    # Convert to XML
+    logger.info("Exporting RDF to %s", file_name)
     # the tree, not the element: a comment before the root is a sibling of RDF
-    xml = etree.tostring(RDF.getroottree(), pretty_print=True, xml_declaration=True, encoding="UTF-8")
-    # TODO - clean namespaces
-
-    logger.info("Exporting RDF to {}".format(file_name))
-
-    if debug:
-        _, start_time = _print_duration("XML created", start_time)
-
+    xml = etree.tostring(root.getroottree(), pretty_print=True, xml_declaration=True, encoding="UTF-8")
     return {"filename": file_name, "file": xml}
