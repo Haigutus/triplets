@@ -1342,3 +1342,20 @@ def test_narrower_form_has_its_own_message(engine):
     shapes = parsed(prop('sh:path cim:Conductor.length ; sh:datatype xsd:float ; sh:message "not a number"'))
     found = triplets.validation.shacl.validate(frame(LENGTHS), shapes, engine=engine).set_index("ID")["MESSAGE"]
     assert found["b3"] == "not a number" and "narrower" in found["b2"]
+
+
+@pytest.mark.parametrize("engine", [*ENGINES, "pyshacl"])
+def test_rows_with_a_null_id_or_value_change_no_finding(engine):
+    """A null is no ID to refer to, no focus node and no value to compare."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    shapes = parsed(f'''{B} sh:property [ sh:path cim:Local.kind ; sh:nodeKind sh:IRI ] ,
+        [ sh:path cim:IdentifiedObject.aliasName ; sh:hasValue "x" ] ,
+        [ sh:path cim:IdentifiedObject.name ; sh:equals cim:IdentifiedObject.description ] ,
+        [ sh:path cim:Conductor.length ; sh:lessThan cim:Switch.ratedCurrent ] .''')
+    rows = breaker("b1", ("Local.kind", "plain"), (NAME, "a"), (DESC, "b"), (LEN, "3"), (CUR, "2"))
+    nulls = [(None, "Type", "Breaker", "eq"), (None, NAME, "n", "eq")] + breaker("b2", (ALIAS, "x"), (NAME, None), (LEN, None), (CUR, "1"))
+    for data in (rows, rows + nulls):
+        found = triplets.validation.shacl.validate(frame(data), shapes, engine=engine, **NO_SCHEMA)
+        assert {(row.ID, row.VIOLATION_TYPE) for row in found.itertuples()} == {
+            ("b1", "sh:nodeKind"), ("b1", "sh:hasValue"), ("b1", "sh:equals"), ("b1", "sh:lessThan")}

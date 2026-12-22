@@ -157,9 +157,11 @@ def test_data_scope_selects_sources_but_references_see_every_instance(engine):
         *SCHEMA["SSH"]["Breaker"]["parameters"], "Equipment.EquipmentContainer"]},
         "Equipment.EquipmentContainer": SCHEMA["EQ"]["Equipment.EquipmentContainer"],
         "VoltageLevel": SCHEMA["EQ"]["VoltageLevel"]}}
-    v = cgmes_tools.validate_by_header(frame(rows), schema, data_scope=["ssh"], engine=engine)
-    assert v.empty
-    assert v.attrs["validation"]["profiles"] == ["SSH"]
+    for scope in (["ssh"], "ssh"):
+        v = cgmes_tools.validate_by_header(frame(rows), schema, data_scope=scope, engine=engine)
+        assert v.empty
+        assert v.attrs["validation"]["profiles"] == ["SSH"]
+        assert cgmes_tools.declared_profiles(frame(rows), schema, data_scope=scope) == {"ssh": ["SSH"]}
 
 
 def test_schema_and_reference_runs_count_their_own_rules(engine):

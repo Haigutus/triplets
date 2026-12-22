@@ -124,9 +124,20 @@ def test_scope_is_one_id_or_several(engine, caplog):
     assert validation.schema.validate(data, SCHEMA, ["ghost"], ["EQ"], engine=engine).empty
     assert [record.getMessage() for record in caplog.records] == ["not validated: no INSTANCE_ID ghost in the data"]
     caplog.clear()
+    validation.schema.validate_associations(data, SCHEMA, ["eq"], ["EQ"], target_data_scope="gost", engine=engine)
+    assert [record.getMessage() for record in caplog.records] == ["not validated: no INSTANCE_ID gost in the data"]
+    caplog.clear()
     data.loc[data["INSTANCE_ID"] == "eq2", "INSTANCE_ID"] = None
     assert set(validation.schema.validate(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine)["INSTANCE_ID"]) == {"eq"}
     assert [record.getMessage() for record in caplog.records] == ["not validated: rows without an INSTANCE_ID"]
+
+
+def test_a_source_does_not_see_another_source(engine):
+    """target_data_scope=[]: each source instance is looked up in itself only, also when several run."""
+    data = frame(breaker("b1", "bay2") + breaker("b2", "bay1", "eq2") + [("bay1", "Type", "Bay", "eq"), ("bay2", "Type", "Bay", "eq2")])
+    v = validation.schema.validate_associations(data, SCHEMA, ["eq", "eq2"], ["EQ"], target_data_scope=[], engine=engine)
+    assert violating(v, "triplets:missing") == {("b1", "bay2"), ("b2", "bay1")}
+    assert validation.schema.validate_associations(data, SCHEMA, ["eq", "eq2"], ["EQ"], engine=engine).empty
 
 
 def test_unknown_ignored_reference_is_logged(caplog):
