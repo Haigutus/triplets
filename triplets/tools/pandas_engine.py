@@ -70,7 +70,7 @@ def get_namespace_map(data: pandas.DataFrame):
     if owners.empty:
         return {}, ""
 
-    rows = data.loc[data["ID"].isin(owners)]
+    rows = data.loc[data["ID"].isin(owners.tolist())]     # a list: arrow takes no Series of another dictionary
     namespace_map = dict(zip(rows["KEY"], rows["VALUE"]))
     namespace_map.pop("Type", None)
     xml_base = namespace_map.pop("xml_base", "")

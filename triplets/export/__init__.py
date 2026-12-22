@@ -16,6 +16,7 @@ Engine auto-selection differs by format (by design):
 """
 
 import os
+import re
 import logging
 import zipfile
 import datetime
@@ -197,9 +198,10 @@ def get_cimxml_engine(name="auto"):
 
 
 def _zipped(document):
-    """A generated document as a ZIP of its own, in memory."""
+    """A generated document as a ZIP of its own, in memory. Only ``.xml`` is replaced in its name:
+    ``m.xml`` and ``m.rdf``, or ``grid_1.0`` and ``grid_1.1``, are different files."""
     file_object = BytesIO()
-    file_object.name = os.path.splitext(document["filename"])[0] + ".zip"
+    file_object.name = re.sub(r"(?i)\.xml$", "", document["filename"]) + ".zip"
     with zipfile.ZipFile(file_object, mode='w', compression=zipfile.ZIP_DEFLATED) as zip_file:
         zip_file.writestr(document["filename"], document["file"])
     return file_object

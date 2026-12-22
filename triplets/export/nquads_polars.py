@@ -28,7 +28,7 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
 
     # stringify (KEY/INSTANCE_ID may be Categorical), drop rows with a null ID, KEY or VALUE (no statement)
     rows = (data.lazy()
-            .with_columns(pl.col("ID", "KEY", "VALUE", "INSTANCE_ID").cast(pl.Utf8))
+            .select(pl.col("ID", "KEY", "VALUE", "INSTANCE_ID").cast(pl.Utf8))
             .filter(pl.all_horizontal(pl.col("ID", "KEY", "VALUE").is_not_null()))
             # Type "Description" is an rdf:Description element — not a class, so no rdf:type
             .filter(~((pl.col("KEY") == TYPE_KEY) & (pl.col("VALUE") == DESCRIPTION_TYPE)))
