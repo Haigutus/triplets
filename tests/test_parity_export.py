@@ -752,10 +752,41 @@ def test_rows_without_an_instance_are_one_file(module, write, flavor):
     assert len(write(data[2:])) == 1
 
 
-@pytest.mark.parametrize("label, name", [("m.xml", "m.zip"), ("m.XML", "m.zip"), ("m.rdf", "m.zip"), ("a.xml.d/m.Xml", "a.xml.d/m.zip")])
+@pytest.mark.parametrize("label, name", [("m.xml", "m.zip"), ("m.XML", "m.zip"), ("m.rdf", "m.rdf.zip"), ("a.xml.d/m.Xml", "a.xml.d/m.zip")])
 def test_zip_per_xml_replaces_the_extension(label, name):
     data = pandas.DataFrame(NAMED + [("d", "Type", "Distribution", "i1"), ("d", "label", label, "i1")], columns=COLUMNS)
     archive, = export.export_to_cimxml(data, export_to_memory=True)
     assert archive.name == name
     archive.seek(0)
     assert "Breaker" in set(triplets.parse(archive)["VALUE"])
+
+
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+def test_cimxml_of_a_dictionary_id_column(engine):
+    pyarrow = pytest.importorskip("pyarrow")
+    if engine == "cython_pugixml":
+        pytest.importorskip("triplets.export.cimxml_cython_pugixml")
+    data = pandas.DataFrame([("n", "Type", "NamespaceMap", "i1"), ("n", "cim", "http://c#", "i1"), ("d", "Type", "Distribution", "i1"),
+                             ("d", "label", "a.xml", "i1"), ("b", "Type", "Breaker", "i1"), ("b", "Switch.open", "true", "i1")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    options = dict(engine=engine, export_type="xml_per_instance", export_to_memory=True, export_undefined=True)
+    [expected] = triplets.export.export_to_cimxml(data, **options)
+    encoded = data.astype({"ID": pandas.ArrowDtype(pyarrow.dictionary(pyarrow.int32(), pyarrow.string()))})
+    [result] = triplets.export.export_to_cimxml(encoded, **options)
+    assert result.getvalue() == expected.getvalue() and b"Breaker" in result.getvalue()
+
+
+def test_polars_nquads_ignores_extra_columns():
+    """Also columns with the names the plan uses."""
+    polars = pytest.importorskip("polars")
+    data = polars.DataFrame({"ID": ["a"], "KEY": ["n"], "VALUE": ["v"], "INSTANCE_ID": ["i"]})
+    expected = triplets.export.export_to_nquads(data, export_to_memory=True).getvalue()
+    extra = data.with_columns(polars.lit("EXTRA").alias(name) for name in ("p", "g", "_rules", "_close"))
+    assert triplets.export.export_to_nquads(extra, export_to_memory=True).getvalue() == expected
+
+
+def test_zip_per_xml_of_labels_that_differ_after_the_dot():
+    rows = [row for n, label in enumerate(["m.xml", "m.rdf", "grid_1.0", "grid_1.1"])
+            for row in ((f"b{n}", "Type", "Breaker", f"i{n}"), (f"d{n}", "Type", "Distribution", f"i{n}"), (f"d{n}", "label", label, f"i{n}"))]
+    archives = export.export_to_cimxml(pandas.DataFrame(rows, columns=COLUMNS), export_to_memory=True)
+    assert sorted(archive.name for archive in archives) == ["grid_1.0.zip", "grid_1.1.zip", "m.rdf.zip", "m.zip"]
