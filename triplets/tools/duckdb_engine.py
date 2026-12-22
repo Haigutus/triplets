@@ -588,8 +588,10 @@ def _apply_update(self, has_instance, update, add, table_name):
     """
     keys = ["ID", "KEY"] + (["INSTANCE_ID"] if has_instance else [])
     once = "" if has_instance else "QUALIFY row_number() OVER (PARTITION BY ID, KEY, VALUE ORDER BY rowid) = 1"
-    old = (f"(SELECT rowid AS _row, ID, KEY, INSTANCE_ID, "
-           f"row_number() OVER (PARTITION BY ID, KEY, INSTANCE_ID ORDER BY rowid) AS _n "
+    columns = self.sql(f"SELECT * FROM {table_name}").columns
+    place = [column for column in ("ID", "KEY", "INSTANCE_ID") if column in columns]
+    old = (f"(SELECT rowid AS _row, {', '.join(place)}, "
+           f"row_number() OVER (PARTITION BY {', '.join(place)} ORDER BY rowid) AS _n "
            f"FROM {table_name} WHERE ID IN (SELECT ID FROM _update_data))")
     new = (f"(SELECT *, row_number() OVER (PARTITION BY {', '.join(keys)} ORDER BY _row) AS _n "
            f"FROM (SELECT *, rowid AS _row FROM _update_data {once}))")
@@ -597,7 +599,7 @@ def _apply_update(self, has_instance, update, add, table_name):
     if update:
         self.execute(f"UPDATE {table_name} t SET VALUE = u.VALUE FROM {old} o JOIN {new} u ON {on} WHERE t.rowid = o._row")
     if add:
-        self.execute(f"INSERT INTO {table_name} BY NAME SELECT u.ID, u.KEY, u.VALUE, u.INSTANCE_ID "
+        self.execute(f"INSERT INTO {table_name} BY NAME SELECT {', '.join(f'u.{column}' for column in [*place, 'VALUE'])} "
                      f"FROM {new} u ANTI JOIN {old} o ON {on} ORDER BY u._row")
     return self
 

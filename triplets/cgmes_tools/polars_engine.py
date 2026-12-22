@@ -61,7 +61,7 @@ def get_metadata_from_FullModel(data):
     """Metadata dict of the first FullModel, read within its own instance (KEY→VALUE, 'Type' dropped)."""
     header = data.filter((pl.col("KEY") == "Type") & (pl.col("VALUE") == "FullModel")).row(0, named=True)
     own = (pl.col("ID") == header["ID"]) & pl.col("INSTANCE_ID").eq_missing(header["INSTANCE_ID"])   # null-safe
-    obj = data.filter(own).select(["KEY", "VALUE"])
+    obj = data.filter(own).select(["KEY", "VALUE"]).unique("KEY", keep="first", maintain_order=True)
     metadata = dict(zip(obj["KEY"].cast(pl.Utf8).to_list(), obj["VALUE"].cast(pl.Utf8).to_list()))
     metadata.pop("Type", None)
     return metadata

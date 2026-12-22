@@ -438,11 +438,11 @@ def update_triplets_from_triplets(data, update_data, update=True, add=True):
     if "INSTANCE_ID" not in update_data.collect_schema():
         keys = ["ID", "KEY"]
         update_data = update_data.unique([*keys, "VALUE"], keep="first", maintain_order=True)
-    text = pl.col("ID", "KEY", "INSTANCE_ID").cast(pl.Utf8)
-    data = data.with_columns(text).with_row_index("_row")
+    place = [column for column in ("ID", "KEY", "INSTANCE_ID") if column in data.collect_schema()]
+    data = data.with_columns(pl.col(place).cast(pl.Utf8)).with_row_index("_row")
     new = update_data.with_columns(pl.col(keys).cast(pl.Utf8)).with_columns(_n=pl.int_range(pl.len()).over(keys))
     old = (data.join(new.select("ID"), on="ID", how="semi", maintain_order="left")
-           .select("_row", *keys, _n=pl.int_range(pl.len()).over("ID", "KEY", "INSTANCE_ID")))
+           .select("_row", *keys, _n=pl.int_range(pl.len()).over(place)))
     same = {"on": [*keys, "_n"], "nulls_equal": True}
 
     result = data

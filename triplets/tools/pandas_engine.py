@@ -701,7 +701,8 @@ def update_triplets_from_triplets(data, update_data, update=True, add=True):
         Original triplet dataset to update.
     update_data : pandas.DataFrame
         Triplet dataset containing updates or new data. Without an INSTANCE_ID column
-        it updates the object in every instance, and a value it repeats counts once.
+        it updates the object in every instance, and a value it repeats counts once: keep
+        the column when the rows come from several instances.
     update : bool, optional
         If True, replace the values that exist (default is True).
     add : bool, optional
@@ -721,15 +722,16 @@ def update_triplets_from_triplets(data, update_data, update=True, add=True):
         keys = ["ID", "KEY"]
         update_data = update_data.drop_duplicates([*keys, "VALUE"])
     data = data.reset_index(drop=True)
-    old = data.loc[data["ID"].isin(update_data["ID"]), ["ID", "KEY", "INSTANCE_ID"]]
-    old = old.assign(_n=old.groupby(["ID", "KEY", "INSTANCE_ID"], observed=True, dropna=False).cumcount(), _row=old.index)
+    place = [column for column in ("ID", "KEY", "INSTANCE_ID") if column in data.columns]
+    old = data.loc[data["ID"].isin(update_data["ID"]), place]
+    old = old.assign(_n=old.groupby(place, observed=True, dropna=False).cumcount(), _row=old.index)
     new = update_data.assign(_n=update_data.groupby(keys, observed=True, dropna=False).cumcount())
     changes = new.merge(old[[*keys, "_n", "_row"]], on=[*keys, "_n"], how="left")
     known = changes["_row"].notna()
 
     if update:
         data.iloc[changes.loc[known, "_row"].astype(int), data.columns.get_loc("VALUE")] = changes.loc[known, "VALUE"]
-    if add:
+    if add and not known.all():
         data = pandas.concat([data, changes.loc[~known, [*keys, "VALUE"]]], ignore_index=True)
     return data
 
