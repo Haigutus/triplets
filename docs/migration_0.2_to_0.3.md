@@ -132,8 +132,11 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
 - `True` (default): a reference without an underscore, `rdf:resource="#SS1"`, now gives the VALUE
   `SS1`, the ID of `rdf:ID="SS1"` (0.2 kept `#SS1`, which matched nothing).
 - `False` now gives absolute IRIs, resolved against the document's `xml:base` (else
-  `parse(default_base=...)`). It needs `engine="python_lxml_arrow"`: the compiled engine, which
-  `engine="auto"` picks, raises `ValueError`.
+  `parse(default_base=...)`). As in 0.2 it needs a `python_lxml_*` engine (`parse_batches`:
+  `python_lxml_arrow`): the compiled engine, which `engine="auto"` picks, raises `ValueError`.
+
+`parse` of a file that does not exist logs a warning and gives no rows for it; 0.2 raised
+`FileNotFoundError`.
 
 ## Tableviews and exports
 
@@ -145,6 +148,10 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
   given, under `http://triplets#`; 0.2 wrote `http://iec.ch/TC57/CIM100#`. For the old names pass
   `undefined_namespace="http://iec.ch/TC57/CIM100#"`. `sparql.query` keeps CIM100, so `cim:`
   queries work as before.
+- With an `rdf_map`, an Attribute whose value is an IRI (`Model.profile`,
+  `Model.modelingAuthoritySet`) is a literal in `export_to_nquads` and `sparql.query`; 0.2 made it a
+  resource. A query that matches `<http://…>` finds nothing: match `"http://…"^^xsd:anyURI`, or
+  `FILTER(STR(?value) = "http://…")`.
 
 ## Tools and CGMES tools
 
@@ -155,16 +162,28 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
   `stat`: name it by keyword too. On every engine it returns the number of differing
   triplets.
 - `cgmes_tools.get_loaded_models` is keyed by the root header's `INSTANCE_ID`, not its ID: two files
-  can have the same header ID. For the ID, read it in the frame:
-  `models[instance_id]["ID"]`.
+  can have the same header ID. For the ID, read it in the frame, which holds every part of the model:
+  `models[i].loc[models[i]["INSTANCE_ID"] == i, "ID"]`.
 - `cgmes_tools.get_loaded_model_parts` has an `INSTANCE_ID` column.
 
 ## Command line
 
 - `cim-spreadsheet` leaves out `NamespaceMap` and `Distribution`; `--keep-metadata` keeps them.
-- `cim-diff --no-default-exclusions` is `--keep-metadata`.
-- `cim-diff -ex` takes one comma-separated list, `-ex Terminal,Substation`, not a space-separated one.
-- `cim-diff` exits with 1 when the files differ and 2 on an error.
+- `triplets.cli.cim_spreadsheet.detect_conversion_direction` takes the input path only.
+- `cim-diff` failed on every input in 0.2.0. It exits with 1 when the files differ and 2 on an error;
+  `-ex` takes one comma-separated list (`-ex Terminal,Substation`), and `--keep-metadata` replaces
+  `--no-default-exclusions`.
+
+## SARIF
+
+The rule IDs, the shape IRIs of schema findings and the tool name of schema runs
+(`triplets-rdfs`, was `triplets-shacl`) are new. Stored baselines and open GitHub code scanning
+alerts do not match the new results: make the baseline again.
+
+## Requirements
+
+- The `polars` extra needs polars 1.28 or later.
+- pandas 2.2 and 2.3 are excluded. Python 3.13 and later need pandas 3; 3.11 and 3.12 also take 2.1.
 
 ## Helpers that moved
 
