@@ -148,7 +148,8 @@ def match_flavor(result, template):
     if kind == "pyarrow":
         import pyarrow
         keep_index = not isinstance(result.index, pandas.RangeIndex)
-        return pyarrow.Table.from_pandas(result, preserve_index=keep_index)
+        # the pandas metadata names dtypes pandas cannot read back (a dictionary ArrowDtype)
+        return pyarrow.Table.from_pandas(result, preserve_index=keep_index).replace_schema_metadata(None)
     return result
 
 

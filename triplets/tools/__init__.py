@@ -22,7 +22,7 @@ import inspect
 import functools
 import warnings
 
-from .._engine_detect import as_lazy_as, collected, flavor
+from .._engine_detect import as_lazy_as, collected, flavor, match_flavor, to_pandas
 from .._registry import EngineRegistry
 
 logger = logging.getLogger(__name__)
@@ -97,8 +97,12 @@ def _dispatcher(name, target, reference):
         if target_fn is None:
             engine_name = module.__name__.rsplit(".", 1)[-1].removesuffix("_engine")
             raise NotImplementedError(f"tools.{name} has no {engine_name} engine")
-        prepare = functools.partial(as_lazy_as, data=data) if name in _LAZY else collected
-        return target_fn(*map(prepare, args), **{key: prepare(value) for key, value in kwargs.items()})
+        if flavor(data) == "pyarrow":        # arrow rides the pandas engine
+            prepare = lambda value: to_pandas(value) if flavor(value) == "pyarrow" else value
+        else:
+            prepare = functools.partial(as_lazy_as, data=data) if name in _LAZY else collected
+        result = target_fn(*map(prepare, args), **{key: prepare(value) for key, value in kwargs.items()})
+        return match_flavor(result, data) if flavor(data) == "pyarrow" else result
 
     dispatcher.__name__ = dispatcher.__qualname__ = name
     dispatcher.__module__ = __name__  # else pydoc/Sphinx hide it as an imported name
@@ -131,7 +135,7 @@ for _alias, _target in ALIASES.items():
     globals()[_alias] = globals()[_target]
 
 
-# ── Deprecated names (renamed in 0.1; removal in 0.2) ───────────────────────
+# ── Deprecated names (renamed in 0.1) ───────────────────────────────────────
 # Old name → new name; old names keep working but emit DeprecationWarning.
 DEPRECATED_ALIASES = {
     "filter_by_type": "filter_triplets_by_type",

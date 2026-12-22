@@ -21,7 +21,7 @@ from uuid import uuid4
 from lxml import etree
 from builtins import str
 from triplets import tools as rdf_parser  # backwards compat alias; tools replaces rdf_parser
-from triplets.tools.pandas_engine import _tableview
+from triplets.tools.pandas_engine import _string_or_none, _tableview
 from triplets._header import PROFILE_KEYS, PROFILE_URL_MAP, REFERENCE_KEYS, HEADER_TYPES, distribution_labels
 from triplets.parser import parse as load_all_to_dataframe
 
@@ -304,7 +304,7 @@ def update_FullModel_from_dict(data, metadata, update=True, add=False):
 
     for row in data.query("KEY == 'Type' and VALUE == 'FullModel'").itertuples():
         for key in metadata:
-            additional_meta_list.append({"ID": row.ID, "KEY": key, "VALUE": metadata[key], "INSTANCE_ID": row.INSTANCE_ID})
+            additional_meta_list.append({"ID": row.ID, "KEY": key, "VALUE": _string_or_none(metadata[key]), "INSTANCE_ID": row.INSTANCE_ID})
 
     update_data = pandas.DataFrame(additional_meta_list, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
 
@@ -344,7 +344,7 @@ def update_FullModel_from_filename(data, parser=get_metadata_from_filename, upda
         # Create triplets form parsed metadata
         for row in data.query("KEY == 'Type' and VALUE == 'FullModel' and INSTANCE_ID == '{}'".format(label.INSTANCE_ID)).itertuples():
             for key in metadata:
-                additional_meta_list.append({"ID": row.ID, "KEY": key, "VALUE": metadata[key], "INSTANCE_ID": row.INSTANCE_ID})
+                additional_meta_list.append({"ID": row.ID, "KEY": key, "VALUE": _string_or_none(metadata[key]), "INSTANCE_ID": row.INSTANCE_ID})
 
     update_data = pandas.DataFrame(additional_meta_list, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
 

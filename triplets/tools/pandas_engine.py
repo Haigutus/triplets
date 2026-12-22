@@ -16,6 +16,7 @@ import logging
 import pandas
 
 from ._diff_report import print_diff
+from ._shared import as_list, types_containing
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ def get_namespace_map(data: pandas.DataFrame):
 
     namespace_map = namespace_map_data.set_index("KEY")["VALUE"].to_dict()
     namespace_map.pop("Type", None)
-    xml_base = namespace_map.pop("xml_base", None)
+    xml_base = namespace_map.pop("xml_base", "")
     return namespace_map, xml_base
 
 
@@ -103,18 +104,14 @@ def _tableview(rows, data, string_to_number, multivalue, label, index=("ID",)):
     # the selected IDs' rows first: the merge then runs on them, not on the whole frame
     object_data = pandas.merge(selected, data[data["ID"].isin(selected["ID"])], on=index)
 
-    if multivalue:
-        def _aggregate(x):
-            x_list = list(x)
-            if len(x_list) == 1:
-                return x_list[0]
-            return x_list
-
-        # groupby + unstack keeps a null INSTANCE_ID group (pivot_table drops it)
-        data_view = (object_data.groupby([*index, "KEY"], dropna=False, observed=True)["VALUE"]
-                     .agg(_aggregate).unstack("KEY"))
-    else:
-        data_view = object_data.drop_duplicates([*index, "KEY"]).pivot(index=index, columns="KEY")["VALUE"]
+    cell = [*index, "KEY"]
+    first = ~object_data.duplicated(cell)
+    if multivalue:      # only a repeated KEY becomes a list
+        repeated = object_data.duplicated(cell, keep=False)
+        lists = object_data[repeated].groupby(cell, sort=False, dropna=False, observed=True)["VALUE"].agg(lambda values: values.tolist())
+        object_data = object_data.astype({"VALUE": object})
+        object_data.loc[repeated & first, "VALUE"] = pandas.Series(lists.to_list(), index=object_data.index[repeated & first], dtype=object)
+    data_view = object_data[first].pivot(index=index, columns="KEY", values="VALUE")
 
     return _numeric_columns(data_view) if string_to_number else data_view
 
@@ -149,7 +146,7 @@ def type_tableview(data, type_name, string_to_number=True, type_key="Type", mult
     >>> table = data.type_tableview("ACLineSegment", multivalue=True)
     >>> headers = data.type_tableview(("FullModel", "Dataset"), string_to_number=False)
     """
-    types = [type_name] if isinstance(type_name, str) else list(type_name)
+    types = as_list(type_name)
     rows = data[(data["KEY"] == type_key) & (data["VALUE"].isin(types))]
     return _tableview(rows, data, string_to_number, multivalue, "/".join(types))
 
@@ -212,13 +209,8 @@ def id_tableview(data, id, string_to_number=True, multivalue=False, *, sort=True
     >>> table = id_tableview(data, ['UUID_1', 'UUID_2'])
     >>> table = id_tableview(data, pandas.DataFrame({"ID": ['UUID_1', 'UUID_2']}))
     """
-    if isinstance(id, str):
-        id = [id]
-    if isinstance(id, list):
-        id = pandas.DataFrame({"ID": id})
-
-    rows = data[data["ID"].isin(id["ID"])]
-    return _tableview(rows, data, string_to_number, multivalue, list(id["ID"]))
+    ids = as_list(id, "ID")
+    return _tableview(data[data["ID"].isin(ids)], data, string_to_number, multivalue, ids)
 
 
 def references_to_simple(data, reference, columns=["Type"]):
@@ -501,11 +493,7 @@ def types_dict(data, contains=None, case_insensitive=True):
     types_dictionary = (counts.sort_index(key=lambda names: names.astype(str))   # by name, not category
                         .sort_values(ascending=False, kind="stable").to_dict())
 
-    if contains is None:
-        return types_dictionary
-    needle = contains.casefold() if case_insensitive else contains
-    key = (lambda t: t.casefold()) if case_insensitive else (lambda t: t)
-    return {t: n for t, n in types_dictionary.items() if needle in key(t)}
+    return types_containing(types_dictionary, contains, case_insensitive)
 
 
 def _string_or_none(value):
@@ -579,14 +567,11 @@ def triplets_to_tableviews(triplet_df, multivalue=False, *, string_to_number=Tru
     dict
         {class_name: tableview_df}
     """
-    types = types_dict(triplet_df)
-    tableviews = {}
-    for class_name in types:
-        table_view = type_tableview(triplet_df, class_name, string_to_number=string_to_number,
-                                    multivalue=multivalue)
-        if table_view is not None:
-            tableviews[class_name] = table_view
-    return tableviews
+    types = (triplet_df.loc[(triplet_df["KEY"] == "Type") & triplet_df["VALUE"].notna(), ["ID", "VALUE"]]
+             .drop_duplicates().rename(columns={"VALUE": "_TYPE"}))
+    parts = dict(tuple(triplet_df[["ID", "KEY", "VALUE"]].merge(types, on="ID").groupby("_TYPE", observed=True)))
+    return {name: _tableview(parts[name], parts[name][["ID", "KEY", "VALUE"]], string_to_number, multivalue, name)
+            for name in types_dict(triplet_df)}
 
 
 def _tableviews_to_triplets(tableviews, multivalue=False):
@@ -818,7 +803,7 @@ def filter_triplets_by_triplets(data, filter_triplet):
     >>> filtered = filter_triplets_by_triplets(data, filter_triplet)
     """
 
-    return data.merge(filter_triplet[["ID"]], on="ID", how="inner")
+    return data[data["ID"].isin(filter_triplet["ID"])]
 
 
 def filter_triplets_by_type(data, type_name, type_key="Type"):
@@ -843,7 +828,7 @@ def filter_triplets_by_type(data, type_name, type_key="Type"):
     >>> filtered = filter_triplets_by_type(data, "ACLineSegment")
     >>> filtered = filter_triplets_by_type(data, ["ACLineSegment", "Terminal"])
     """
-    type_names = [type_name] if isinstance(type_name, str) else [str(name) for name in type_name]
+    type_names = as_list(type_name)
     return data[data.ID.isin(data.ID[(data.KEY == type_key) & data.VALUE.isin(type_names)])]
 
 
@@ -874,18 +859,9 @@ def filter_triplets(data, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None, regex
     for col, val in [("ID", ID), ("KEY", KEY), ("VALUE", VALUE), ("INSTANCE_ID", INSTANCE_ID)]:
         if val is None:
             continue
-        column = data[col].astype(str)
-        if isinstance(val, (list, tuple, set, pandas.Series)):
-            values = [str(v) for v in val]
-            if regex and values:
-                pattern = "|".join(f"(?:{v})" for v in values)
-                data = data[column.str.contains(pattern, regex=True, na=False)]
-            else:
-                data = data[column.isin(values)]
-        elif regex:
-            data = data[column.str.contains(val, regex=True, na=False)]
-        else:
-            data = data[column == val]
+        values, column = as_list(val), data[col].astype(str)
+        data = data[column.str.contains("|".join(f"(?:{v})" for v in values), na=False) if regex and values
+                    else column.isin(values)]
     return data
 
 

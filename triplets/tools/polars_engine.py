@@ -10,6 +10,7 @@ import logging
 import polars as pl
 
 from ._diff_report import print_diff
+from ._shared import as_list, types_containing
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,7 @@ def type_tableview(data, type_name, string_to_number=True, type_key="Type", mult
     *type_name* is a string or a sequence of strings; a plain string is treated as a one-item list.
     ``sort=False`` skips sorting the rows by ID (faster; the row order is then not fixed).
     """
-    types = [type_name] if isinstance(type_name, str) else list(type_name)
+    types = as_list(type_name)
     ids = data.filter((pl.col("KEY") == type_key) & pl.col("VALUE").is_in(types))
     return _tableview(ids, data, string_to_number, multivalue, "/".join(types), sort=sort)
 
@@ -95,13 +96,8 @@ def key_tableview(data, key, string_to_number=True, multivalue=False, *, sort=Tr
 def id_tableview(data, id, string_to_number=True, multivalue=False, *, sort=True):
     """Create a table view of objects by ID (single ID, list of IDs, or DataFrame with ID column).
     ``sort=False`` skips sorting the rows by ID (faster; the row order is then not fixed)."""
-    if isinstance(id, str):
-        id = [id]
-    if isinstance(id, list):
-        id = pl.DataFrame({"ID": id})
-
-    ids = data.join(id.select("ID"), on="ID", how="semi")
-    return _tableview(ids, data, string_to_number, multivalue, id["ID"].to_list(), sort=sort)
+    ids = as_list(id, "ID")
+    return _tableview(data.filter(pl.col("ID").cast(pl.Utf8).is_in(ids)), data, string_to_number, multivalue, ids, sort=sort)
 
 
 def types_dict(data, contains=None, case_insensitive=True):
@@ -116,11 +112,7 @@ def types_dict(data, contains=None, case_insensitive=True):
              .sort(["count", "VALUE"], descending=[True, False], nulls_last=True))
     types_dictionary = dict(zip(types["VALUE"].to_list(), types["count"].to_list()))
 
-    if contains is None:
-        return types_dictionary
-    needle = contains.casefold() if case_insensitive else contains
-    key = (lambda t: t.casefold()) if case_insensitive else (lambda t: t)
-    return {t: n for t, n in types_dictionary.items() if needle in key(t)}
+    return types_containing(types_dictionary, contains, case_insensitive)
 
 
 def get_object_data(data, object_UUID):
@@ -251,7 +243,7 @@ def references_simple(data, reference, columns=None, levels=1):
 
 def filter_triplets_by_type(data, type_name, type_key="Type"):
     """Filter triplet data to only include objects of a specific type (str or list-like of str)."""
-    type_names = [type_name] if isinstance(type_name, str) else [str(name) for name in type_name]
+    type_names = as_list(type_name)
     type_ids = data.filter((pl.col("KEY") == type_key) & pl.col("VALUE").is_in(type_names)).select("ID")
     return data.join(type_ids, on="ID", how="semi", maintain_order="left")
 
@@ -282,17 +274,9 @@ def filter_triplets(data, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None, regex
     for col, val in [("ID", ID), ("KEY", KEY), ("VALUE", VALUE), ("INSTANCE_ID", INSTANCE_ID)]:
         if val is None:
             continue
-        column = pl.col(col).cast(pl.Utf8)
-        if isinstance(val, (list, tuple, set, pl.Series)):
-            values = [str(v) for v in val]
-            if regex and values:
-                data = data.filter(column.str.contains("|".join(f"(?:{v})" for v in values)))
-            else:
-                data = data.filter(column.is_in(values))
-        elif regex:
-            data = data.filter(column.str.contains(val))
-        else:
-            data = data.filter(column == val)
+        values, column = as_list(val), pl.col(col).cast(pl.Utf8)
+        data = data.filter(column.str.contains("|".join(f"(?:{v})" for v in values)) if regex and values
+                           else column.is_in(values))
     return data
 
 
@@ -459,10 +443,10 @@ def update_triplets_from_triplets(data, update_data, update=True, add=True):
     if update:
         # overwrite only VALUE on matched (ID,KEY[,INSTANCE_ID]); keep other columns
         # (e.g. INSTANCE_ID) of the original row, matching the pandas engine.
-        new_value = update_data.select(merge_cols + ["VALUE"]).rename({"VALUE": "_new_value"})
+        new_value = update_data.select(*merge_cols, pl.col("VALUE").alias("_new_value"), pl.lit(True).alias("_matched"))
         data = (data.join(new_value, on=merge_cols, how="left", maintain_order="left")
-                .with_columns(pl.coalesce(["_new_value", "VALUE"]).alias("VALUE"))
-                .drop("_new_value"))
+                .with_columns(pl.when("_matched").then("_new_value").otherwise("VALUE").alias("VALUE"))
+                .drop("_new_value", "_matched"))
     if add:
         new = update_data.join(data.select(merge_cols), on=merge_cols, how="anti", maintain_order="left")
         data = pl.concat([data, new], how="diagonal_relaxed")
