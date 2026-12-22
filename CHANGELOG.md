@@ -685,6 +685,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **`cgmes_tools.get_limits` keeps limit sets that name their equipment directly**
+  (`OperationalLimitSet.Equipment`). They were left out, and data without any
+  `OperationalLimitSet.Terminal` raised `KeyError`.
 - **A null VALUE is treated the same on every engine of `triplets.tools`**: `remove_triplets_from_triplets`
   removes such a row on polars and duckdb too, and `diff_triplets_by_instance` returns it on duckdb.
 - **Nothing found is an empty result**: `references_to_simple`, `references_from_simple` and
