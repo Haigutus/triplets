@@ -107,7 +107,7 @@ def test_unlabelled_instance_gets_a_uuid_name(name):
 
 
 def test_duplicate_instance_labels_warn_with_file_and_instance_ids(caplog):
-    data = frame(instance("TP", "instance-a"), instance("TP", "instance-b"))
+    data = frame(instance("TP.xml", "instance-a"), instance("TP.xml", "instance-b"))
     with caplog.at_level(logging.WARNING, logger="triplets.export"):
         files = export.export_to_cimxml(
             data, export_to_memory=True, export_type="xml_per_instance"
