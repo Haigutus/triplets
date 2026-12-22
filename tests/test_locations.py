@@ -86,21 +86,21 @@ def test_finding_is_located_in_its_instance_file(tmp_path):
   </cim:ACLineSegment>
 </rdf:RDF>
 """)
-    violations = pandas.DataFrame({"ID": ["aaaa"] * 4,
+    violations = pandas.DataFrame({"ID": ["aaaa"] * 5,
                                    "KEY": ["IdentifiedObject.name", "Conductor.length", "Absent.key",
-                                           "IdentifiedObject.name"],
-                                   "VIOLATION_TYPE": [None, None, "xsd:minOccurs", None],
-                                   "INSTANCE_LABEL": [str(ssh)] * 3 + [None]})
+                                           "Key.of.no.file", "IdentifiedObject.name"],
+                                   "VIOLATION_TYPE": [None, None, "xsd:minOccurs", None, None],
+                                   "INSTANCE_LABEL": [str(ssh)] * 4 + [None]})
     located = locate(violations, [str(eq), str(ssh)], targets=False)
     assert list(zip(located["SOURCE_URI"], located["SOURCE_LINE"])) \
-        == [(str(ssh), 4), (str(eq), 5), (str(ssh), 3), (str(eq), 4)]
+        == [(str(ssh), 4), (str(eq), 5), (str(ssh), 3), (str(ssh), 3), (str(eq), 4)]
     archive = tmp_path / "grid.zip"
     with zipfile.ZipFile(archive, "w") as bundle:
         bundle.writestr("EQ.xml", eq.read_bytes())
         bundle.writestr("SSH.xml", ssh.read_bytes())
     located = locate(violations.assign(INSTANCE_LABEL="grid.zip/SSH.xml"), [str(archive)], targets=False)
     assert located["SOURCE_URI"].tolist() == ["grid.zip/SSH.xml", "grid.zip/EQ.xml", "grid.zip/SSH.xml",
-                                              "grid.zip/SSH.xml"]
+                                              "grid.zip/SSH.xml", "grid.zip/SSH.xml"]
 
 
 def test_absent_key_finding_is_located_at_its_definition():
