@@ -452,3 +452,18 @@ def test_parse_batches_parallel_prefetch(tmp_path):
     parallel = list(triplets.parser.parse_batches(archive, max_workers=3))
     assert len(parallel) == len(sequential) == 6
     assert [b.num_rows for b in parallel] == [b.num_rows for b in sequential]
+
+
+def test_load_rdf_to_list_gives_the_rows_of_the_engines(tmp_path):
+    """A default namespace has the KEY "" and a Path its whole text as the label."""
+    from triplets import rdf_parser
+    path = tmp_path / "a.xml"
+    path.write_text('<RDF xmlns="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xml:base="http://base/">'
+                    '<Description about="x"/></RDF>')
+
+    def rows(data):
+        return [row[1:3] for row in data]
+
+    engine = triplets.parser.parse(path, engine="python_lxml_pandas", return_type="pandas")
+    assert rows(rdf_parser.load_RDF_to_list(path)) == rows(engine.itertuples(index=False, name=None))
+    assert ("", "http://www.w3.org/1999/02/22-rdf-syntax-ns#") in rows(rdf_parser.load_RDF_to_list(path))
