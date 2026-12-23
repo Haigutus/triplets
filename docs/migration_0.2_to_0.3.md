@@ -162,8 +162,9 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
   resource. A query that matches `<http://…>` finds nothing: match `"http://…"^^xsd:anyURI`, or
   `FILTER(STR(?value) = "http://…")`.
 
-- `export_to_cimxml` and `generate_xml` have no `debug` parameter: leave it out, and pass the
-  parameters that came after it (`export_to_memory`, `export_base_path`, `comment`, …) by keyword.
+- `export_to_cimxml` and `generate_xml` have no `debug` parameter: leave it out and set the logger
+  to DEBUG (`logging.getLogger("triplets.export").setLevel(logging.DEBUG)`). Pass the parameters that came
+  after it (`export_to_memory`, `export_base_path`, `comment`, …) by keyword.
 
 ## Tools and CGMES tools
 

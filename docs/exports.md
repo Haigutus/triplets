@@ -138,6 +138,18 @@ warning that names the files and the INSTANCE_IDs; it does not raise and does no
 all of them, give the `Distribution` objects different `label` values before the export, or take the files with
 `export_to_memory=True`, where each keeps its own content.
 
+## Debug Output
+
+The CIM XML export follows the Python logging level. At DEBUG it logs the time of each step, and
+`python_lxml` logs each class and KEY it leaves out because the schema has no definition:
+
+```python
+import logging
+
+logging.basicConfig()
+logging.getLogger("triplets.export").setLevel(logging.DEBUG)
+```
+
 ## Call Sequence (CIM XML)
 
 ```

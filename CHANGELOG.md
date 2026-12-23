@@ -282,8 +282,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **pyshacl has no `store` option any more**, and the `oxigraph` extra no longer installs `oxrdflib`.
   `store="oxigraph"` gave the same findings as the default and was slower when a validation is repeated
   (Svedala EQ: 4.7 against 2.3 s). `load_dataset` loses the parameter too.
-- **Breaking — `export_to_cimxml` and `generate_xml` have no `debug` parameter.** It only logged
-  timings. Arguments after it move up by one place: pass them by keyword
+- **Breaking — `export_to_cimxml` and `generate_xml` have no `debug` parameter.** The timings and the
+  names that are not exported are logged when the `triplets.export` logger is at DEBUG, as the parsers do.
+  Arguments after it move up by one place: pass them by keyword
   ([#331](https://github.com/Haigutus/triplets/issues/331)).
 - **The lxml CIM XML engine takes about half the time**, the files are the same
   ([#331](https://github.com/Haigutus/triplets/issues/331)).
