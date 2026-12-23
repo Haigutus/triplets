@@ -283,7 +283,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `store="oxigraph"` gave the same findings as the default and was slower when a validation is repeated
   (Svedala EQ: 4.7 against 2.3 s). `load_dataset` loses the parameter too.
 - **Breaking — `rdf_parser` parser helpers.** `load_RDF_objects_from_XML` is removed, and
-  `load_RDF_to_list` has no `debug` and `keep_ns` parameters (timings, no effect). Its rows are those
+  `load_RDF_to_list` has no `debug` and `keep_ns` parameters (the timings are logged when the
+  `triplets.parser` logger is at DEBUG; the other had no effect). Its rows are those
   of the parser engines: the default namespace has the KEY `""` (it was `None`) and a `Path` input its
   whole path as `label` (it was the file name). `parser.utils.get_namespace_map_from_root`,
   which nothing used, is removed too ([#333](https://github.com/Haigutus/triplets/issues/333)).
