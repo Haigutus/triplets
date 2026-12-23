@@ -18,6 +18,7 @@ Engine auto-selection differs by format (by design):
 import os
 import re
 import logging
+import time
 import functools
 
 from enum import StrEnum
@@ -38,6 +39,7 @@ logger = logging.getLogger(__name__)
 from .._abi import check_pyarrow as _check_pyarrow
 from .._engine_detect import collected as _collected, flavor as _flavor, to_arrow as _to_arrow, to_pandas as _to_pandas
 from .._header import split_instances
+from .._timing import log_duration as _log_duration
 from .._registry import EngineRegistry
 
 # ── per-format engine registries ─────────────────────────────────────────────
@@ -292,6 +294,7 @@ def export_to_cimxml(data,
     - A file is named by the ``label`` of the instance's ``Distribution`` object (the source
       file name the parsers write); an instance without one gets ``<uuid>.xml``.
     """
+    start_time = init_time = time.perf_counter()
     data = _collected(data)
     _check_columns(data)
     export_type = ExportType(export_type)    # ValueError for an unsupported value, before any work
@@ -307,6 +310,7 @@ def export_to_cimxml(data,
         data = data.to_pandas(use_pyarrow_extension_array=True)
 
     instances = split_instances(data)
+    start_time = _log_duration(logger, "All file instance ID-s identified", start_time)
 
     # the schema and its KEY maps serve every instance; the header config stays per instance
     rdf_map = load_rdf_map(rdf_map)
@@ -338,7 +342,12 @@ def export_to_cimxml(data,
         files = [export_instance(instance) for instance in instances]
     if export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_ALL:
         files = [(None, zip_file(global_zip_filename, files))]
-    return export_files(files, export_base_path, export_to_memory)
+    start_time = _log_duration(logger, "All XML created in memory", start_time)
+
+    exported_files = export_files(files, export_base_path, export_to_memory)
+    _log_duration(logger, "Files saved", start_time)
+    _log_duration(logger, "Whole export done", init_time)
+    return exported_files
 
 
 __all__ = [

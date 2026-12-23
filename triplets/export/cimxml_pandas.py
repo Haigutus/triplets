@@ -3,6 +3,7 @@
 # Purpose:     Export triplet DataFrames to CIM RDF XML format
 # -------------------------------------------------------------------------------
 import logging
+import time
 
 from functools import lru_cache
 
@@ -10,6 +11,7 @@ from lxml import etree
 from lxml.etree import QName
 
 from .. import iri
+from .._timing import log_duration
 from ..iri import DESCRIPTION_TYPE, RDF_NS, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, XML_NS
 from .cimxml_utils import declared_namespaces, load_rdf_map, resolve_instance_config, warn_undefined_enums
 
@@ -140,6 +142,9 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
                   class_KEY=TYPE_KEY, export_undefined=False, comment=None, undefined_namespace=TRIPLETS_NS):
     """:func:`generate_xml` on a loaded *rdf_map* with its KEY maps built:
     :func:`triplets.export.export_to_cimxml` builds them once for every instance."""
+    debug = logger.isEnabledFor(logging.DEBUG)               # the messages for single rows
+    start_time = time.perf_counter()
+
     file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)
     namespace_map = declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undefined_namespace)
 
@@ -163,6 +168,7 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
 
     rows = instance_data[["ID", "KEY", "VALUE"]].dropna()
     is_class = rows["KEY"] == class_KEY
+    start_time = log_duration(logger, f"[{file_name}] File root generated", start_time)
 
     # ---------------------------------------------------------------- Classes
     # One element per Type row, stored by ID: the attributes are added to it below
@@ -189,6 +195,8 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
             id_name, id_value_prefix = RDF_ABOUT, UUID_PREFIX
 
         else:
+            if debug:
+                logger.debug("[%s] Not exported, no definition for class %s: ID %s", file_name, class_name, ID)
             continue
 
         # An absolute IRI is the ID itself
@@ -196,19 +204,24 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
             id_name, id_value_prefix = RDF_ABOUT, ""
 
         objects[ID] = add_element(RDF, _get_qname(class_namespace, class_name), {id_name: f"{id_value_prefix}{ID}"})
+    start_time = log_duration(logger, f"[{file_name}] Objects added", start_time)
 
     # ------------------- Attributes: literals, associations and enumerations
     undefined_enums = set()
     for ID, KEY, VALUE in rows.loc[~is_class].itertuples(index=False, name=None):
 
         rdf_object = objects.get(ID)
-        if rdf_object is None:           # its class is not exported
+        if rdf_object is None:           # it has no Type, or its class is not exported
+            if debug:
+                logger.debug("[%s] Not exported, no object with ID %s: KEY %s", file_name, ID, KEY)
             continue
 
         # Get attribute export definition: an entry with a namespace that is no Class
         tag_def = instance_rdf_map.get(KEY)
         if not isinstance(tag_def, dict) or tag_def.get("type") == "Class" or not tag_def.get("namespace"):
             if not export_undefined:
+                if debug:
+                    logger.debug("[%s] Not exported, no definition for KEY %s: ID %s", file_name, KEY, ID)
                 continue
             tag_def = {"namespace": undefined_namespace}     # undefined KEY: a literal
 
@@ -242,9 +255,11 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
         add_element(rdf_object, tag, {attrib["attribute"]: f"{value_prefix}{VALUE}"})
 
     warn_undefined_enums(file_name, undefined_enums)
+    start_time = log_duration(logger, f"[{file_name}] Attributes added", start_time)
 
     # Convert to XML
     # the tree, not the element: a comment before the root is a sibling of RDF
     logger.info("Exporting RDF to %s", file_name)
     xml = etree.tostring(RDF.getroottree(), pretty_print=True, xml_declaration=True, encoding="UTF-8")
+    log_duration(logger, f"[{file_name}] XML created", start_time)
     return {"filename": file_name, "file": xml}
