@@ -302,7 +302,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `locations.locate` is the frame pass and the id finder is `locations.find_objects`. The old names
   are removed:
 
-  | Name on main before (never released) | Module | Accessor |
+  | Old name in `triplets.validation` (0.2.0 or a later development version) | Module | Accessor |
   |--------|--------|----------|
   | `validate_shacl` | `shacl.validate` | `df.validation.shacl.validate` |
   | `compile`, `CompiledShapes` | `shacl.compile`, `shacl.CompiledShapes` | – |
@@ -602,8 +602,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and non-ASCII allowed; controls, space, DEL, ``<>"{}|^`\`` and a `%` not
   followed by two hex digits violate. Before, anyURI was never checked.
 - **`parse(shorten_resources=)` is renamed `local_resources=`**, in the
-  `triplets.iri` local / absolute vocabulary. No alias. `True` (default) is
-  unchanged. `False` is now the absolute form: IDs and references are resolved
+  `triplets.iri` local / absolute vocabulary. No alias. `False` is now the absolute form: IDs and references are resolved
   against the document's declared absolute `xml:base` at parse time — without one
   against `parse(default_base=…)` (`http://triplets#`), never the file location
   (the NamespaceMap `xml_base` row, which the schema generator copies to
@@ -709,6 +708,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   won), and a value that is in several files counts once. A directory of CIM XML files works too.
   An input without data is an error with exit code 1; an unknown `--triplets-sheet` and a table without
   an ID column are logged and left out, and `-o x.zip -f excel` writes a ZIP archive without `-z`.
+- **pandas 2.3 is excluded** (`pandas>=2.0,!=2.2.*,!=2.3.*`): with pyarrow installed, the
+  tableviews crash on it as on 2.2 (`'Series' object has no attribute '_pa_array'`). Fixed
+  upstream in pandas 3.0; Python 3.13 and later need pandas 3.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
@@ -1368,10 +1370,6 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the to-cim direction failed for Excel and CSV (`rdf_parser.tableviews_to_triplets`
   does not exist); it now uses `triplets.tools.tableviews_to_triplets`. Spreadsheets
   are read as text, so `false` no longer comes back as `False`.
-- **Exclude pandas 2.3.3**: `pivot()` on ArrowDtype dictionary columns still
-  crashes with `'Series' object has no attribute '_pa_array'` (same bug as
-  2.2.x, which is already excluded). Constraint is now
-  `pandas>=2.0,!=2.2.*,!=2.3.3`. Fixed upstream in pandas 3.0.
 - N-Quads / SPARQL ingest expand class and enum IRIs from the schema namespace
   when `rdf_map` is passed (`Class.namespace` / `EnumerationValue.namespace`);
   CIM100 is only the no-schema fallback. The inverse (`read_nquads`, CONSTRUCT,
