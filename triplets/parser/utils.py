@@ -181,7 +181,7 @@ def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPL
     log_duration(logger, f"[{file_name}] Extraction", start_time)
 
 
-def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], debug: bool = False):
+def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any]):
     """Yield XML file objects and/or str paths, one at a time (lazy).
 
     Supports str paths, file-like, .xml/.rdf/.owl, .zip (recursive). Same items and
@@ -199,14 +199,14 @@ def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], debu
     yields nothing and logs a warning.
     """
     found = False
-    for xml_file in _iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug):
+    for xml_file in _iter_all_xml(list_of_paths_to_zip_globalzip_xml):
         found = True
         yield xml_file
     if not found:
         logger.warning("No RDF/XML file found in %r", list_of_paths_to_zip_globalzip_xml)
 
 
-def _iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug):
+def _iter_all_xml(list_of_paths_to_zip_globalzip_xml):
     items = list_of_paths_to_zip_globalzip_xml
     if isinstance(items, (str, bytes, os.PathLike)) or hasattr(items, "read"):
         items = [items]
@@ -228,12 +228,10 @@ def _iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug):
         elif is_rdf_xml(item_lower):
             # str paths stay str (no open fd; enables the cython mmap fast path)
             yield item
-            if debug:
-                logger.debug("Added: %s", getattr(item, "name", item))
+            logger.debug("Added: %s", getattr(item, "name", item))
         elif ".zip" in item_lower:
             pending_zips.append(item)
-            if debug:
-                logger.debug("Added for zip processing: %s", getattr(item, "name", item))
+            logger.debug("Added for zip processing: %s", getattr(item, "name", item))
         else:
             logger.warning("Not supported file: %s", getattr(item, "name", item))
 
@@ -269,8 +267,7 @@ def _iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug):
                         if zipped_file_lower.endswith(".owl") and not opens_as_rdf_xml(content):
                             logger.warning("Skipped in zip, not RDF/XML: %s", zipped_file)
                             continue
-                        if debug:
-                            logger.debug("Added from zip: %s", zipped_file)
+                        logger.debug("Added from zip: %s", zipped_file)
                         yield file_object
                     elif ".zip" in zipped_file_lower:
                         try:
@@ -279,17 +276,17 @@ def _iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug):
                             pending_zips.append(inner_zip)
                         except Exception:
                             pass
-                    elif debug:
+                    else:
                         logger.debug("Skipped in zip: %s", zipped_file)
         finally:
             if opened is not None:
                 opened.close()
 
 
-def find_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], debug: bool = False) -> List:
+def find_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any]) -> List:
     """Returns list of XML file objects and/or paths in ZIP file.
 
     Supports str paths, file-like, .xml/.rdf/.owl, .zip (recursive). Eager form of
     :func:`iter_all_xml` — every zip member is read into memory up front.
     """
-    return list(iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug=debug))
+    return list(iter_all_xml(list_of_paths_to_zip_globalzip_xml))

@@ -46,10 +46,15 @@ from pyarrow.lib cimport pyarrow_wrap_batch, pyarrow_wrap_array
 
 from cpython.buffer cimport PyObject_GetBuffer, PyBuffer_Release, PyBUF_SIMPLE
 
+import logging
 import mmap
 import os
+import time
 
+from .._timing import log_duration
 from .utils import base_name
+
+logger = logging.getLogger(__name__)
 
 cdef extern from "arrow/type.h" namespace "arrow":
     shared_ptr[CDataType] utf8()
@@ -328,7 +333,7 @@ cdef unsigned int PARSE_FLAGS = parse_minimal | parse_embed_pcdata | parse_escap
 _STRING_TYPE_LAYOUTS = {"utf8": 0, "large_utf8": 1, "string_view": 2}
 
 
-def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
+def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     """Parse RDF XML and return a PyArrow RecordBatch directly.
 
     The entire pipeline — XML parse, element iteration, Arrow building —
@@ -367,16 +372,7 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
     else:
         file_name = getattr(path_or_fileobject, 'name', '<file-like>')
 
-    # Debug timing and per-file identity
-    cdef object start_time
-    cdef object _dt  # lazy datetime module, only when debug=True
-    cdef object _logger = None
-    if debug:
-        import datetime as _dt_mod
-        import logging as _logging_mod
-        _dt = _dt_mod
-        _logger = _logging_mod.getLogger("triplets.parser.cython_pugixml_arrow")
-        start_time = _dt.datetime.now()
+    start_time = time.perf_counter()
 
     # Per-file identity (used for INSTANCE_ID column and for metadata rows).
     # We generate the UUIDs here (once per XML file) rather than on every row.
@@ -443,17 +439,14 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
     if not <bool>result:
         raise ValueError(f"Failed to parse XML: {file_name}")
 
-    if debug:
-        end = _dt.datetime.now()
-        _logger.debug("[%s] XML parse: %s", file_name, end - start_time)
-        start_time = end
+    start_time = log_duration(logger, f"[{file_name}] XML parse", start_time)
 
     # pugixml does not expand entities a DTD declares: the lxml engine reads such a file
     if strstr(doc.first_child().value(), b"<!ENTITY") != NULL:
         import pyarrow as pa
         from .python_lxml_arrow import load_rdf_to_dataframe as load_with_lxml
         text, names = pa.type_for_alias(string_type), pa.dictionary(pa.int32(), pa.string())
-        return load_with_lxml(path_or_fileobject, debug).cast(pa.schema(
+        return load_with_lxml(path_or_fileobject).cast(pa.schema(
             [("ID", text), ("KEY", names), ("VALUE", text), ("INSTANCE_ID", names)]))
     cdef xml_node root = doc.document_element()
 
@@ -617,10 +610,7 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
 
             rdf_object = to_element(rdf_object.next_sibling())
 
-        if debug:
-            end = _dt.datetime.now()
-            _logger.debug("[%s] Extraction: %s", file_name, end - start_time)
-            start_time = end
+        start_time = log_duration(logger, f"[{file_name}] Extraction", start_time)
 
         # ── Build Arrow RecordBatch ──────────────────────────────────────
         id_b.Finish(&id_arr)
@@ -655,10 +645,7 @@ def load_rdf_to_dataframe(path_or_fileobject, debug=False, string_type="utf8"):
             names=["ID", "KEY", "VALUE", "INSTANCE_ID"],
         )
 
-        if debug:
-            end = _dt.datetime.now()
-            _logger.debug("[%s] Arrow finalize: %s", file_name, end - start_time)
-
+        log_duration(logger, f"[{file_name}] Arrow finalize", start_time)
         return batch_py
 
     finally:

@@ -47,14 +47,14 @@ def clean_ID(ID):
     return local_id(ID)
 
 
-def find_all_xml(list_of_paths_to_zip_globalzip_xml, debug=False):
+def find_all_xml(list_of_paths_to_zip_globalzip_xml):
     """Delegated to triplets.parser.utils. Deprecated: use triplets.parser.find_all_xml()."""
     warnings.warn(
         "rdf_parser.find_all_xml is deprecated, use triplets.parser.find_all_xml()",
         DeprecationWarning, stacklevel=2,
     )
     from .parser import find_all_xml as _find_all
-    return _find_all(list_of_paths_to_zip_globalzip_xml, debug=debug)
+    return _find_all(list_of_paths_to_zip_globalzip_xml)
 
 
 def load_RDF_to_list(path_or_fileobject):
@@ -78,14 +78,14 @@ def load_RDF_to_list(path_or_fileobject):
     return [(ID, KEY, VALUE, INSTANCE_ID) for ID, KEY, VALUE in read_cimrdf_xml(path_or_fileobject)]
 
 
-def load_RDF_to_dataframe(path_or_fileobject, debug=False, data_type="string"):
+def load_RDF_to_dataframe(path_or_fileobject, data_type="string"):
     """Parse single file via triplets.parser. Deprecated: use triplets.parser.parse() directly."""
     warnings.warn(
         "load_RDF_to_dataframe is deprecated, use triplets.parser.parse()",
         DeprecationWarning, stacklevel=2,
     )
     from .parser import parse as _parse
-    df = _parse(path_or_fileobject, debug=debug, engine="auto", return_type="pandas")
+    df = _parse(path_or_fileobject, engine="auto", return_type="pandas")
     if data_type and data_type != "string":
         try:
             df = df.astype(data_type)
@@ -94,7 +94,7 @@ def load_RDF_to_dataframe(path_or_fileobject, debug=False, data_type="string"):
     return df
 
 
-def load_all_to_dataframe(list_of_paths_to_zip_globalzip_xml, debug=False, data_type="string", max_workers=None, engine="auto", return_type="pandas", categorical_columns=("INSTANCE_ID", "KEY"), **kw):
+def load_all_to_dataframe(list_of_paths_to_zip_globalzip_xml, data_type="string", max_workers=None, engine="auto", return_type="pandas", categorical_columns=("INSTANCE_ID", "KEY"), **kw):
     """Parse via triplets.parser. Deprecated: use triplets.parser.parse() directly.
 
     Supports:
@@ -106,7 +106,6 @@ def load_all_to_dataframe(list_of_paths_to_zip_globalzip_xml, debug=False, data_
     from .parser import parse as _parse
     df = _parse(
         list_of_paths_to_zip_globalzip_xml,
-        debug=debug,
         max_workers=max_workers,
         engine=engine,
         return_type=return_type or "pandas",
@@ -398,8 +397,7 @@ if __name__ == '__main__':
     from triplets.parser import parse
     path = "../test_data/TestConfigurations_packageCASv2.0/RealGrid/CGMES_v2.4.15_RealGridTestConfiguration_v2.zip"
 
-    # logger is in DEBUG state above; the debug= param is no longer required (auto-detected from logger level)
-    data = parse([path])  # exercises new auto debug behavior (no explicit debug=True)
+    data = parse([path])  # the logger is at DEBUG: files and step times are logged
 
     print("Loaded types")
     print(data.query("KEY == 'Type'")["VALUE"].value_counts())
