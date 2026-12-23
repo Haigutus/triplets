@@ -498,3 +498,15 @@ def test_lxml_engines_read_a_stream(engine):
     for file_object in (Stream(xml), ReadOnly(), partly_read):
         assert len(read(file_object)) == 6
     assert len(rdf_parser.load_RDF_to_list(ReadOnly())) == 6
+
+
+@pytest.mark.parametrize("engine", ["python_lxml_pandas", "python_lxml_arrow"])
+def test_lxml_reader_logs_its_steps_at_debug(engine, caplog):
+    if engine == "python_lxml_arrow":
+        pytest.importorskip("pyarrow")
+    with caplog.at_level("INFO", logger="triplets.parser"):
+        parse(MINIMAL, engine=engine)
+    assert "XML parse" not in caplog.text
+    with caplog.at_level("DEBUG", logger="triplets.parser"):
+        parse(MINIMAL, engine=engine)
+    assert "XML parse: " in caplog.text and "Extraction: " in caplog.text
