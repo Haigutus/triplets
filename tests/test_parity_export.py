@@ -829,3 +829,28 @@ def test_attributes_of_unbound_namespaces_keep_the_element_namespace(engine):
     file_object, = export.export_to_cimxml(data, rdf_map=rdf_map, engine=engine, export_to_memory=True, export_type="xml_per_instance")
     reference, = etree.fromstring(file_object.getvalue()).iterfind("{http://cim#}Line/*")
     assert reference.tag == "{http://x#}ref" and dict(reference.attrib) == {"{http://eu#}resource": "#_a"}
+
+
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+def test_debug_log(engine, caplog):
+    """At DEBUG the export logs its steps; the lxml engine also what the schema does not define."""
+    if engine == "cython_pugixml":
+        pytest.importorskip("triplets.export.cimxml_cython_pugixml")
+    data = pandas.DataFrame([("m", "Type", "FullModel", "i"), ("m", "Model.profile", "http://entsoe.eu/CIM/EquipmentCore/3/1", "i"),
+                             ("a", "Type", "ACLineSegment", "i"), ("a", "noSuchKey", "v", "i"),
+                             ("b", "Type", "NoSuchClass", "i"), ("b", "IdentifiedObject.name", "n", "i")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+
+    def messages(level):
+        caplog.clear()
+        with caplog.at_level(level, logger="triplets.export"):
+            triplets.export.export_to_cimxml(data, rdf_map=schemas.ENTSOE_CGMES_2_4_15_552_ED2, engine=engine, export_to_memory=True)
+        return "\n".join(record.getMessage() for record in caplog.records if record.levelname == "DEBUG")
+
+    assert messages("INFO") == ""
+    log = messages("DEBUG")
+    assert "All XML created in memory: " in log and "Whole export done: " in log
+    if engine == "python_lxml":
+        assert "Attributes added: " in log
+        assert "no definition for class NoSuchClass: ID b" in log
+        assert "no definition for KEY noSuchKey: ID a" in log
+        assert "no object with ID b: KEY IdentifiedObject.name" in log
