@@ -15,7 +15,7 @@ Three parser engines with automatic fallback (fastest available):
 
 Fallback order: `cython_pugixml_arrow` -> `python_lxml_arrow` -> `python_lxml_pandas`
 
-Every engine exposes `load_rdf_to_dataframe(path_or_fileobject, debug=False, …)`: the python
+Every engine exposes `load_rdf_to_dataframe(path_or_fileobject, …)`: the python
 engines add `local_resources` / `default_base`, the cython engine adds `string_type` (see below)
 and supports the local form only. It hands a file whose DTD declares entities to `python_lxml_arrow`,
 which expands them. White space alone between two comments, CDATA sections or processing
@@ -413,7 +413,7 @@ Deviations between the importers and exporters that are known and not planned:
 ## Debug Output
 
 Debug output (file discovery, per-file parse timings, engine selection) follows the
-Python logging level — no `debug=True` needed:
+Python logging level; no function has a `debug` parameter:
 
 ```python
 import logging
@@ -423,10 +423,10 @@ data = pandas.read_RDF(["grid_EQ.xml"])  # debug output because logger is at DEB
 ```
 
 An explicit `engine=` is logged as `DEBUG triplets._registry: parser_cimxml engine: python_lxml_pandas`;
-per-file timings come from the engine module:
+per-file timings come from the engine module (`triplets.parser.utils` for the lxml engines):
 
 ```
-DEBUG triplets.parser.cython_pugixml_arrow: [grid_EQ.xml] XML parse: 0:00:00.052368
+DEBUG triplets.parser.cython_pugixml_arrow: [grid_EQ.xml] XML parse: 0.052 s
 ```
 
 ## Building the Cython Engine

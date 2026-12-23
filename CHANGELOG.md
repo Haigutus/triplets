@@ -290,13 +290,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`cim_rdfs_to_json.convert_profile` builds a parameter once**, not again for every class that inherits it:
   the same JSON in less time ([#334](https://github.com/Haigutus/triplets/issues/334)).
 - **Breaking — `rdf_parser` parser helpers.** `load_RDF_objects_from_XML` is removed, and
-  `load_RDF_to_list` has no `debug` and `keep_ns` parameters (the timings are logged when the
-  `triplets.parser` logger is at DEBUG; the other had no effect). Its rows are those
+  `load_RDF_to_list` has no `keep_ns` parameter (it had no effect). Its rows are those
   of the parser engines: the default namespace has the KEY `""` (it was `None`) and a `Path` input its
   whole path as `label` (it was the file name). `parser.utils.get_namespace_map_from_root`,
   which nothing used, is removed too ([#333](https://github.com/Haigutus/triplets/issues/333)).
-- **Breaking — `export_to_cimxml` and `generate_xml` have no `debug` parameter.** The timings and the
-  names that are not exported are logged when the `triplets.export` logger is at DEBUG, as the parsers do.
+- **Breaking — no function has a `debug` parameter.** The logger level decides: with `triplets.parser` or
+  `triplets.export` at DEBUG, the files, the step times and the names that are not exported are logged. The
+  parameter is gone from `parse` (`pandas.read_RDF`, `polars.read_rdf`, …), `parse_batches`, `find_all_xml`,
+  `iter_all_xml` and the parser engines, where it had no effect, and from `export_to_cimxml` and `generate_xml`.
   Arguments after it move up by one place: pass them by keyword
   ([#331](https://github.com/Haigutus/triplets/issues/331)).
 - **The lxml CIM XML engine takes about half the time**, the files are the same
