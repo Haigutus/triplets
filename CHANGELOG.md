@@ -711,6 +711,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **pandas 2.3 is excluded** (`pandas>=2.0,!=2.2.*,!=2.3.*`): with pyarrow installed, the
   tableviews crash on it as on 2.2 (`'Series' object has no attribute '_pa_array'`). Fixed
   upstream in pandas 3.0; Python 3.13 and later need pandas 3.
+- **`report.enrich` names the class of a referenced object** that one file states as
+  `rdf:Description` and another as its class: `TARGET_TYPE` and `TARGET` gave `Description` when that
+  file came last (`OBJECT_TYPE` was right). Both read the first file that states the object, as
+  `OBJECT_TYPE` does; they read the last one.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`

@@ -111,12 +111,9 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
         stepped_map = (_run_schema(violations, rdf_map, rdf_map_scope)
                        if rdf_map is not None and run_language(violations) == "shacl" else None)
         with _absolute_ids(data, stepped_map, **tables) as (data, stepped):
-            relation = _table_ref(data, **{**tables, **stepped})
-            if data_scope is not None:
-                data, relation = _scoped(data, data_scope, relation), "triplets"
+            data = to_pandas(_scoped(data, data_scope, _table_ref(data, **{**tables, **stepped})))
             ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
-            _add_target(enriched, own, data, ir, value_types(rdf_map), relation)
-            data = _to_pandas(_scoped(data, None, relation))
+            _add_target(enriched, own, data, ir, value_types(rdf_map))
             _warn_unknown_instances(own, data)
             _add_instance_context(enriched, own, data)
             _add_named_object(enriched, data)
@@ -234,7 +231,7 @@ def _row_scopes(violations, rdf_map_scope):
     return own.where(own.notna(), given)
 
 
-def _add_target(violations, own, data, ir, value_kinds, table_name="triplets"):
+def _add_target(violations, own, data, ir, value_kinds):
     """TARGET: what was actually found in the data — the raw MESSAGE stays verbatim
     (exporters emit TARGET as its own [context_message] entry), so the error is
     self-contained:
@@ -270,16 +267,18 @@ def _add_target(violations, own, data, ir, value_kinds, table_name="triplets"):
         violations.loc[via, "TARGET"] = ("association target found, of type "
                                          + violations.loc[via, "VALUE"].astype(str))
     if of_class.any():
-        _describe_objects(violations, of_class, _type_map(data, table_name), _name_map(data, table_name))
+        _describe_objects(violations, of_class, data)
     if over_count.any():
         violations.loc[over_count, "TARGET"] = _found_values(
-            violations.loc[over_count, ["ID", "KEY", "VIOLATION_TYPE"]].assign(INSTANCE_ID=own[over_count]),
-            data, table_name)
+            violations.loc[over_count, ["ID", "KEY", "VIOLATION_TYPE"]].assign(INSTANCE_ID=own[over_count]), data)
 
 
-def _describe_objects(violations, rows, types, names):
+def _describe_objects(violations, rows, data):
     """TARGET, TARGET_ID and TARGET_TYPE of the *rows* whose VALUE is an ID: the object's
-    id, Type and name, or that it is not in the data (*types* has no such ID)."""
+    id, Type and name, or that it is not in the data."""
+    refs = violations.loc[rows, "VALUE"].astype(str)
+    types, names = (_first_values(data, key, refs) for key in (TYPE_KEY, "IdentifiedObject.name"))
+
     def describe(ref):
         found = types.get(ref)
         if found is None:
@@ -287,7 +286,6 @@ def _describe_objects(violations, rows, types, names):
         name = names.get(ref)
         return f'{REFERENCED_OBJECT}{ref} found — {found}' + (f' "{name}"' if name else "")
 
-    refs = violations.loc[rows, "VALUE"].astype(str)
     violations.loc[rows, "TARGET"] = refs.map(describe)
     violations.loc[rows, "TARGET_ID"] = refs.map(lambda ref: ref if ref in types else None)
     violations.loc[rows, "TARGET_TYPE"] = refs.map(types.get)
@@ -300,9 +298,9 @@ def _add_named_object(violations, data):
     about, which ``locate`` places it at."""
     rows = violations["INSTANCE_ID"].isna() & violations["VALUE"].notna() & violations["TARGET"].isna()
     if rows.any():
-        types = _type_map(data)
-        rows &= violations["VALUE"].astype(str).isin(types)
-        _describe_objects(violations, rows, types, _name_map(data))
+        values = violations["VALUE"].astype(str)
+        rows &= values.isin(_first_values(data, TYPE_KEY, values[rows]))
+        _describe_objects(violations, rows, data)
 
 
 def file_names(data, table_name="triplets"):
@@ -329,46 +327,14 @@ def file_names(data, table_name="triplets"):
     return names
 
 
-def _name_map(data, table_name="triplets"):
-    """{ID: IdentifiedObject.name} from the data (any input flavor)."""
-    kind = flavor(data)
-    if kind == "duckdb":
-        return dict(data.execute(
-            f"SELECT ID, VALUE FROM {table_name} "
-            f"WHERE KEY = 'IdentifiedObject.name'").fetchall())
-    if kind == "pyarrow":
-        data = data.to_pandas(types_mapper=pandas.ArrowDtype)
-        kind = "pandas"
-    if kind == "polars":
-        rows = data.filter(data["KEY"] == "IdentifiedObject.name")
-        return dict(zip(rows["ID"].to_list(), rows["VALUE"].to_list()))
-    rows = data.loc[data["KEY"] == "IdentifiedObject.name"]
-    return dict(zip(rows["ID"].astype(str), rows["VALUE"]))
-
-
-def _found_values(pairs, data, table_name="triplets", cap=5):
+def _found_values(pairs, data, cap=5):
     """Per violated (ID, KEY): "found N values: 'a', 'b', …" — the validator
     sees WHICH duplicates to remove without opening the instance data. The
     values are what the count counted: those of the row's INSTANCE_ID when it
     names one, else those of every instance; for ``sh:maxCount`` each value once
     (a set of value nodes), for ``xsd:maxOccurs`` every element; a row without a
     VALUE is none."""
-    kind = flavor(data)
-    keys = list(pairs["KEY"].astype(str).unique())
-    columns = ["ID", "KEY", "VALUE", "INSTANCE_ID"]
-    if kind == "duckdb":
-        placeholders = ", ".join("?" for _ in keys)
-        rows = pandas.DataFrame(data.execute(
-            f"SELECT {', '.join(columns)} FROM {table_name} WHERE KEY IN ({placeholders})",
-            keys).fetchall(), columns=columns)
-    else:
-        if kind == "pyarrow":
-            data = data.to_pandas(types_mapper=pandas.ArrowDtype)
-            kind = "pandas"
-        if kind == "polars":
-            rows = data.filter(data["KEY"].is_in(keys)).select(columns).to_pandas()
-        else:
-            rows = data.loc[data["KEY"].isin(keys), columns]
+    rows = data.loc[data["KEY"].isin(pairs["KEY"].astype(str)), ["ID", "KEY", "VALUE", "INSTANCE_ID"]]
     rows = rows.loc[rows["VALUE"].notna() & rows["ID"].astype(str).isin(set(pairs["ID"].astype(str)))]
     rows = rows.astype({"ID": str, "KEY": str, "INSTANCE_ID": str})
     every = rows.groupby(["ID", "KEY"], observed=True)["VALUE"].apply(list)
@@ -389,20 +355,19 @@ def _found_values(pairs, data, table_name="triplets", cap=5):
                          index=pairs.index, dtype=object)
 
 
-def _type_map(data, table_name="triplets"):
-    """{ID: Type} from the data's Type rows (any input flavor)."""
-    kind = flavor(data)
-    if kind == "duckdb":
-        return dict(data.execute(
-            f"SELECT ID, VALUE FROM {table_name} WHERE KEY = '{TYPE_KEY}'").fetchall())
-    if kind == "pyarrow":
-        data = data.to_pandas(types_mapper=pandas.ArrowDtype)
-        kind = "pandas"
-    if kind == "polars":
-        rows = data.filter(data["KEY"] == TYPE_KEY)
-        return dict(zip(rows["ID"].to_list(), rows["VALUE"].to_list()))
-    rows = data.loc[data["KEY"] == TYPE_KEY]
-    return dict(zip(rows["ID"].astype(str), rows["VALUE"]))
+def _stated(data, key, ids):
+    """The ID, VALUE, INSTANCE_ID rows of *ids* that state a value at *key*, as text; an rdf:Description node (Type
+    "Description") names no class: its Type row comes after every other."""
+    rows = data.loc[(data["KEY"] == key) & data["VALUE"].notna(), ["ID", "VALUE", "INSTANCE_ID"]]
+    rows = rows[rows["ID"].astype(str).isin(ids)].astype({"ID": str, "INSTANCE_ID": str})
+    described = (rows["VALUE"].astype(str) == "Description") & (key == TYPE_KEY)
+    return rows[~described], rows[described]
+
+
+def _first_values(data, key, ids):
+    """{ID: VALUE} of the first row at *key* (:func:`_stated`'s order), for *ids*."""
+    rows = pandas.concat(_stated(data, key, ids)).drop_duplicates("ID")
+    return dict(zip(rows["ID"], rows["VALUE"]))
 
 
 def _warn_unknown_instances(own, data):
@@ -455,16 +420,12 @@ def _add_instance_context(violations, own, data):
     violations["INSTANCE_LABEL"] = violations["INSTANCE_ID"].map(file_names(data))
 
     # the row's own instance's value, else the first instance's
-    pairs = pandas.MultiIndex.from_arrays([violations["ID"].astype(str), violations["INSTANCE_ID"].astype(str)])
+    ids = violations["ID"].astype(str)
+    pairs = pandas.MultiIndex.from_arrays([ids, violations["INSTANCE_ID"].astype(str)])
     for column, key in (("OBJECT_TYPE", TYPE_KEY), ("OBJECT_NAME", "IdentifiedObject.name")):
-        rows = data.loc[data["KEY"] == key, ["ID", "VALUE", "INSTANCE_ID"]].astype({"ID": str, "INSTANCE_ID": str})
-        # an rdf:Description node (Type "Description") names no class: another instance's Type is the object's
-        stated = rows[rows["VALUE"].astype(str) != "Description"] if key == TYPE_KEY else rows
-        first = pandas.concat([stated, rows]).drop_duplicates("ID")
-        own_value = (stated.drop_duplicates(["ID", "INSTANCE_ID"]).set_index(["ID", "INSTANCE_ID"])["VALUE"]
+        own_value = (_stated(data, key, ids)[0].drop_duplicates(["ID", "INSTANCE_ID"]).set_index(["ID", "INSTANCE_ID"])["VALUE"]
                      .reindex(pairs).set_axis(violations.index))
-        violations[column] = own_value.where(own_value.notna(),
-                                             violations["ID"].astype(str).map(first.set_index("ID")["VALUE"]))
+        violations[column] = own_value.where(own_value.notna(), ids.map(_first_values(data, key, ids)))
 
 
 def _add_shape_context(violations, ir):
@@ -504,8 +465,3 @@ def _scoped(data, data_scope, table_name="triplets"):
     if kind == "polars":
         return data.filter(data["INSTANCE_ID"].is_in(instances))
     return data[data["INSTANCE_ID"].astype(str).isin(instances)]
-
-
-def _to_pandas(data):
-    from .._engine_detect import to_pandas
-    return to_pandas(data)

@@ -297,3 +297,34 @@ def test_enrich_unknown_instance_warning_says_the_list_is_cut(caplog):
     with caplog.at_level("WARNING", logger="triplets.validation"):
         enrich(violations, data=DATA)
     assert "7 finding(s) name INSTANCE_ID(s) the data lacks (m0, m1, m2, m3, m4, … (2 more))" in caplog.text
+
+
+def test_target_type_is_a_class_before_a_description():
+    """A target that one file states as rdf:Description and another as its class has the class."""
+    data = pandas.DataFrame([("x1", "Type", "VoltageLevel", "i1"), ("x1", "Type", "Description", "i2"),
+                             ("b1", "Type", "Breaker", "i2"), ("b1", "Equipment.EquipmentContainer", "x1", "i2")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    violations = pandas.DataFrame([{"ID": "b1", "KEY": "Equipment.EquipmentContainer", "VALUE": "x1",
+                                    "VIOLATION_TYPE": "sh:class", "MESSAGE": "m", "SEVERITY": "Violation",
+                                    "SOURCE_SHAPE": None}])
+    found = enrich(violations, data=data).iloc[0]
+    assert (found["TARGET_TYPE"], found["TARGET"]) == ("VoltageLevel", "referenced object x1 found — VoltageLevel")
+
+
+@pytest.mark.parametrize("to_flavor", [
+    lambda frame: frame,
+    lambda frame: frame.astype("string"),
+    lambda frame: pytest.importorskip("pyarrow").Table.from_pandas(frame, preserve_index=False),
+    lambda frame: pytest.importorskip("polars").from_pandas(frame),
+], ids=["pandas", "pandas string", "pyarrow", "polars"])
+@pytest.mark.parametrize("other_name, target", [(None, "VoltageLevel"), ("N2", 'VoltageLevel "N2"')])
+def test_target_name_that_is_null(to_flavor, other_name, target):
+    """A null VALUE (a cleared name) states nothing: another file's name counts, else the class alone."""
+    name = "IdentifiedObject.name"
+    data = pandas.DataFrame([("x1", "Type", "VoltageLevel", "i1"), ("x1", name, None, "i1"), ("x1", name, other_name, "i2"),
+                             ("b1", "Type", "Breaker", "i1"), ("b1", "Equipment.EquipmentContainer", "x1", "i1")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    violations = pandas.DataFrame([{"ID": "b1", "KEY": "Equipment.EquipmentContainer", "VALUE": "x1",
+                                    "VIOLATION_TYPE": "sh:class", "MESSAGE": "m", "SEVERITY": "Violation",
+                                    "SOURCE_SHAPE": None}])
+    assert enrich(violations, data=to_flavor(data))["TARGET"].tolist() == [f"referenced object x1 found — {target}"]

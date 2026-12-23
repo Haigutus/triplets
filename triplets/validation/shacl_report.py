@@ -6,6 +6,7 @@ engines, so the later vectorized engines can produce it natively)::
 
     [ID, KEY, VALUE, VIOLATION_TYPE, MESSAGE, SEVERITY, SOURCE_SHAPE]
 """
+import functools
 import io
 import logging
 import re
@@ -17,7 +18,7 @@ import pandas
 
 from .._engine_detect import to_pandas
 from .locations import check_source_root, locate_missing, relative_sources
-from ..iri import (DCTERMS_NS, PROV_NS, RDFS_NS, RDF_TYPE, SCHEMA_ORG_NS, SH_NS, TRIPLETS_NS, TYPE_KEY,
+from ..iri import (DCTERMS_NS, PROV_NS, RDFS_NS, SCHEMA_ORG_NS, SH_NS, TRIPLETS_NS, TYPE_KEY,
                    XSD_NS, CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, absolute_key, absolute_name, absolute_value, decode_iri,
                    is_iri, load_rdf_map, local_id, local_key, local_value, name_kind, namespaces, split_iri, value_kind,
                    value_prefixes, value_types)
@@ -233,20 +234,16 @@ def _term_value(term, key=None, names=None):
     return name if named and absolute_name(name, schema_namespaces, undefined_namespace) == str(term) else local_id(iri)
 
 
+# violation-type prefix → the vocabulary it stands for (sh: components: _COMPONENT_MAP)
+_VOCABULARIES = {"triplets": TRIPLETS_NS, "rdfs": RDFS_NS, "xsd": XSD_NS, "schema": SCHEMA_ORG_NS}
+
+
 def _component(term):
     if term is None:
         return "sh:unknown"
-    value = str(term)
-    suffix = split_iri(value)[1]
-    if value.startswith(TRIPLETS_NS):
-        return f"triplets:{suffix}"
-    if value.startswith(RDFS_NS):
-        return f"rdfs:{suffix}"
-    if value.startswith(XSD_NS):
-        return f"xsd:{suffix}"
-    if value.startswith(SCHEMA_ORG_NS):    # schema.org has no '#' — suffix is the path tail
-        return f"schema:{value[len(SCHEMA_ORG_NS):]}"
-    return _COMPONENT_MAP.get(suffix, f"sh:{suffix}")
+    value, suffix = str(term), split_iri(term)[1]
+    short = [f"{prefix}:{value[len(namespace):]}" for prefix, namespace in _VOCABULARIES.items() if value.startswith(namespace)]
+    return short[0] if short else _COMPONENT_MAP.get(suffix, f"sh:{suffix}")
 
 
 # short violation type → sh:sourceConstraintComponent URI (inverse of _COMPONENT_MAP)
@@ -328,44 +325,24 @@ def violations_to_report_graph(violations, report_source=None, report_references
     schema_value_prefixes = value_prefixes(rdf_map)
     expand = lambda value: _expand(value, schema_namespaces, undefined_namespace)  # noqa: E731
 
-    paths = {}   # SOURCE_SHAPE → (its sh:path node, (KEY, inverse, via_type)) in the embedded definitions
-
-    def shape_path(shape):
-        if shape not in paths:
-            path = None if pandas.isna(shape) else graph.value(_shape_term(str(shape)), sh.path)
-            paths[shape] = path, _resolve_path(graph, sh, path)
-        return paths[shape]
-
-    def kind(row, column):
-        value = getattr(row, column, None)
-        return None if value is None or pandas.isna(value) else value
-
-    def own_path(row):
-        """The shape's sh:path node when the row's KEY is that path (or no KEY decides it),
-        else None — sh:closed reports another property it found; with its flags."""
-        path, (key, inverse, via_type) = shape_path(row.SOURCE_SHAPE)
-        own = path is not None and key in (None, local_key(row.KEY))
-        return (path, inverse, via_type) if own else (None, False, False)
-
-    def row_kind(row):
-        """What the shape's own path (``own_path``) and the schema entry of the KEY give
-        (``literal`` for a KEY the schema lacks)."""
-        key = local_key(row.KEY)                      # a KEY given as an IRI has the entry of its name
-        _, inverse, via_type = own_path(row)
-        if inverse:                                   # the values of an inverse path are subjects: nodes
-            return REFERENCE
-        if via_type or key == TYPE_KEY:               # ( association rdf:type ): the VALUE is the object's class
-            return CLASS
-        return schema_value_types.get(key, LITERAL)
-
-    def value_key(row):
-        """The KEY whose ``value_prefix`` spells the VALUE: None for an inverse path's VALUE (an
-        ID), the class of a ``( association rdf:type )`` path and a ``sh:sparql`` term."""
-        _, inverse, via_type = own_path(row)
-        none = inverse or via_type or kind(row, "VALUE_KIND") or pandas.isna(row.KEY)
-        return None if none else local_key(row.KEY)
+    @functools.cache
+    def rule(shape, key):
+        """What the findings of one shape and KEY share: the ``sh:resultPath`` node, the term kind
+        of the VALUE and the KEY whose ``value_prefix`` spells it. The shape's own path decides
+        when the KEY is that path (``sh:closed`` reports another property), else the schema entry."""
+        path = None if shape is None else graph.value(_shape_term(str(shape)), sh.path)
+        own_key, inverse, via_type = _resolve_path(graph, sh, path)
+        name = local_key(key)                         # a KEY given as an IRI has the entry of its name
+        if path is None or own_key not in (None, name):
+            path, inverse, via_type = key and rdflib.URIRef(expand(key)), False, False
+        kind = (REFERENCE if inverse                  # the values of an inverse path are subjects: nodes
+                else CLASS if via_type or name == TYPE_KEY   # ( association rdf:type ): the object's class
+                else schema_value_types.get(name, LITERAL))
+        return path, kind, None if inverse or via_type else name
 
     def term(value, kind, key=None):
+        if value is None:
+            return None
         form, iri = absolute_value(key, str(value), schema_namespaces, schema_value_types,
                                    undefined_namespace=undefined_namespace, kind=kind,
                                    value_prefixes=schema_value_prefixes)
@@ -400,26 +377,25 @@ def violations_to_report_graph(violations, report_source=None, report_references
     for value in names["references"]:
         graph.add((report, dcterms.references, rdflib.Literal(value)))
 
-    for row in violations.itertuples(index=False):
+    def add(subject, predicate, value):
+        if value is not None:
+            graph.add((subject, predicate, value))
+
+    for row in records(violations):
+        path, value_kind, value_key = rule(row["SOURCE_SHAPE"], row["KEY"])
+        own_kind = row.get("VALUE_KIND")              # a sh:sparql term
         result = rdflib.BNode()
-        graph.add((report, sh.result, result))
-        graph.add((result, rdflib.RDF.type, sh.ValidationResult))
-        graph.add((result, sh.resultSeverity, sh[row.SEVERITY if pandas.notna(row.SEVERITY) else "Violation"]))
-        if pandas.notna(row.ID):
-            graph.add((result, sh.focusNode, term(row.ID, kind(row, "ID_KIND") or REFERENCE)))
-        if pandas.notna(row.KEY):   # the shape's own sh:path (a blank node for a sequence, inverse, … path)
-            path = own_path(row)[0]                   # else sh:closed: the predicate found
-            graph.add((result, sh.resultPath, path if path is not None else rdflib.URIRef(expand(row.KEY))))
-        if pandas.notna(row.VALUE):
-            graph.add((result, sh.value, term(row.VALUE, kind(row, "VALUE_KIND") or row_kind(row), value_key(row))))
-        if pandas.notna(row.VIOLATION_TYPE):
-            graph.add((result, sh.sourceConstraintComponent, rdflib.URIRef(expand(row.VIOLATION_TYPE))))
-        for message in _messages(row, language):
-            graph.add((result, sh.resultMessage, rdflib.Literal(message)))
-        if pandas.notna(row.SOURCE_SHAPE):
-            shape = str(row.SOURCE_SHAPE)   # anonymous property shapes stay blank nodes
-            graph.add((result, sh.sourceShape,
-                       rdflib.URIRef(shape) if is_iri(shape) else rdflib.BNode(shape)))
+        add(report, sh.result, result)
+        add(result, rdflib.RDF.type, sh.ValidationResult)
+        add(result, sh.resultSeverity, sh[row["SEVERITY"] or "Violation"])
+        add(result, sh.focusNode, term(row["ID"], row.get("ID_KIND") or REFERENCE))
+        add(result, sh.resultPath, row["KEY"] and path)
+        add(result, sh.value, term(row["VALUE"], own_kind or value_kind, None if own_kind else value_key))
+        add(result, sh.sourceConstraintComponent, row["VIOLATION_TYPE"] and rdflib.URIRef(expand(row["VIOLATION_TYPE"])))
+        add(result, sh.sourceShape, row["SOURCE_SHAPE"] and _shape_term(str(row["SOURCE_SHAPE"])))
+        for tag, text in message_lines(row, language).items():
+            if not tag.endswith("_path"):
+                add(result, sh.resultMessage, rdflib.Literal(f"[{tag}] {text}"))
 
     return graph
 
@@ -433,58 +409,50 @@ def _as_list(value):
     return tuple(v.decode() if isinstance(v, bytes) else os.fspath(v) for v in values)
 
 
-def _messages(row, language="shacl"):
-    """The result's message set — one entry per fact, each prefixed with
-    what it is: the constraint message verbatim ([shacl_message] when authored,
-    [engine_message] when the engine worded it — exactly one of the two), what the
-    constraint requires ([shacl_expected]), the referenced object's state
+def records(violations):
+    """The rows as dicts, None for every missing cell."""
+    return violations.astype(object).where(violations.notna(), None).to_dict("records")
+
+
+def message_lines(record, language="shacl"):
+    """{tag: text} — a finding's facts in report order, the ones it has: the constraint message
+    verbatim ([shacl_message] when authored, [engine_message] when the engine worded it — exactly
+    one of the two), what the constraint requires ([shacl_expected]), the referenced object's state
     ([context_message]), the validated object ([context_object] — context.enrich), the shape
     and schema descriptions ([shacl_description]/[schema_property]), the source position
     and line text ([context_location]/[context_snippet] — locations.locate)."""
-    def cell(name):
-        value = getattr(row, name, None)
-        return None if value is None or pandas.isna(value) else value
+    fact = record.get
 
-    messages = []
-    if cell("MESSAGE") is not None:
-        messages.append(f"{message_prefix(row.VIOLATION_TYPE, cell('MESSAGE_SOURCE'), language)} "
-                        f"{row.MESSAGE}")
-    if profile_text(getattr(row, "PROFILE", None)) is not None:
-        messages.append(f"[{language}_profile] {profile_text(row.PROFILE)}")
-    if cell("VALUE") is not None:
-        messages.append(f"[context_value] {row.VALUE}")
-    if cell("EXPECTED") is not None:
-        messages.append(f"[{language}_expected] {row.EXPECTED}")
-    if cell("TARGET") is not None:
-        messages.append(f"[context_message] {row.TARGET}")
-    if cell("OBJECT_TYPE") is not None or cell("OBJECT_NAME") is not None:
-        label = " ".join(str(part) for part in (cell("OBJECT_TYPE"), cell("OBJECT_NAME"))
-                         if part is not None)
-        messages.append(f"[context_object] {label}")
-    if cell("SHAPE_DESCRIPTION") is not None:
-        messages.append(f"[{language}_description] {row.SHAPE_DESCRIPTION}")
-    if cell("SCHEMA_DESCRIPTION") is not None:
-        multiplicity = f" [{row.SCHEMA_MULTIPLICITY}]" if cell("SCHEMA_MULTIPLICITY") is not None else ""
-        messages.append(f"[schema_property] {row.SCHEMA_DESCRIPTION}{multiplicity}")
-    if cell("CLASS_DESCRIPTION") is not None:
-        messages.append(f"[schema_class] {row.CLASS_DESCRIPTION}")
-    if cell("SOURCE_URI") is not None:
-        messages.append(f"[context_location] {row.SOURCE_URI} line {int(row.SOURCE_LINE)}")
-    if cell("SOURCE_SNIPPET") is not None:
-        messages.append(f"[context_snippet] {row.SOURCE_SNIPPET}")
-    return messages
+    def joined(*parts):
+        return " ".join(str(part) for part in parts if part is not None) or None
+
+    lines = {
+        message_tag(fact("VIOLATION_TYPE"), fact("MESSAGE_SOURCE"), language): fact("MESSAGE"),
+        f"{language}_profile": profile_text(fact("PROFILE")),
+        f"{language}_path": fact("KEY"),
+        "context_value": fact("VALUE"),
+        f"{language}_expected": fact("EXPECTED"),
+        "context_message": fact("TARGET"),
+        "context_object": joined(fact("OBJECT_TYPE"), fact("OBJECT_NAME")),
+        f"{language}_description": fact("SHAPE_DESCRIPTION"),
+        "schema_property": fact("SCHEMA_DESCRIPTION") and joined(
+            fact("SCHEMA_DESCRIPTION"), fact("SCHEMA_MULTIPLICITY") and f"[{fact('SCHEMA_MULTIPLICITY')}]"),
+        "schema_class": fact("CLASS_DESCRIPTION"),
+        "context_location": fact("SOURCE_URI") and joined(
+            fact("SOURCE_URI"), fact("SOURCE_LINE") and f"line {int(fact('SOURCE_LINE'))}"),
+        "context_snippet": fact("SOURCE_SNIPPET"),
+    }
+    return {tag: text for tag, text in lines.items() if text is not None}
 
 
-def message_prefix(violation_type, source=None, language="shacl"):
+def message_tag(violation_type, source=None, language="shacl"):
     """[<language>_message] = the text is the shape's/schema's own message;
     [engine_message] = the engine worded it. the validation functions stamp MESSAGE_SOURCE
     on every row; frames without it fall back to the violation-type namespace
     (triplets:* → engine). The constraint language ("shacl"; "rdfs" for
     schema-compiled runs) names the whole tag family in both report formats."""
-    if source is not None and not pandas.isna(source):
-        return f"[{language}_message]" if source == "shacl" else "[engine_message]"
-    return ("[engine_message]" if str(violation_type).startswith("triplets:")
-            else f"[{language}_message]")
+    engine = source != "shacl" if source is not None else str(violation_type).startswith("triplets:")
+    return "engine_message" if engine else f"{language}_message"
 
 
 def _expand(value, namespaces=None, undefined_namespace=CIM_NS):
@@ -498,16 +466,9 @@ def _expand(value, namespaces=None, undefined_namespace=CIM_NS):
         return value
     if value in _COMPONENT_URI:
         return _COMPONENT_URI[value]
-    if value.startswith("rdfs:"):        # schema-validation types are real vocabulary terms
-        return f"{RDFS_NS}{value[5:]}"
-    if value.startswith("xsd:"):
-        return f"{XSD_NS}{value[4:]}"
-    if value.startswith("schema:"):
-        return f"{SCHEMA_ORG_NS}{value[7:]}"
-    if value.startswith("sh:"):
-        return f"{SH_NS}{value[3:]}"
-    if value.startswith("triplets:"):
-        return f"{TRIPLETS_NS}{value[len('triplets:'):]}"
+    prefix, _, name = value.partition(":")
+    if name and prefix in {**_VOCABULARIES, "sh": SH_NS}:
+        return {**_VOCABULARIES, "sh": SH_NS}[prefix] + name
     return absolute_key(value, namespaces, undefined_namespace)
 
 
@@ -592,15 +553,7 @@ def to_shacl_report(violations, sources=None, path=None, export_to_memory=False,
                                           undefined_namespace=undefined_namespace,
                                           source_root=source_root)
                .serialize(format=fmt).encode("utf-8"))
-    if export_to_memory:
-        buffer = io.BytesIO(payload)
-        buffer.name = os.path.basename(path)
-        return buffer
-
-    with open(path, "wb") as file:
-        file.write(payload)
-    logger.info("Saved %s", path)
-    return path
+    return save(payload, path, export_to_memory)
 
 
 # ── tabular exports (csv / excel) — same metadata as the RDF/SARIF reports ───
@@ -620,11 +573,16 @@ def _meta_rows(meta):
             for item in ((value or ("",)) if isinstance(value, (list, tuple)) else (value,))]
 
 
-def _buffer(name, payload):
-    """BytesIO with .name — the in-memory file convention every export shares."""
-    buffer = io.BytesIO(payload)
-    buffer.name = name
-    return buffer
+def save(payload, path, export_to_memory):
+    """The one tail of every report export: a BytesIO with .name, or *path* after writing it."""
+    if export_to_memory:
+        buffer = io.BytesIO(payload)
+        buffer.name = os.path.basename(path)
+        return buffer
+    with open(path, "wb") as file:
+        file.write(payload)
+    logger.info("Saved %s", path)
+    return path
 
 
 def profile_names(value):
@@ -659,21 +617,12 @@ def to_csv(violations, path="violations.csv", export_to_memory=False):
     same convention as the other exports."""
     violations = to_pandas(violations, plain=True)
     path = os.fspath(path)
-    stem, suffix = os.path.splitext(os.path.basename(path))
-    files = [_buffer(os.path.basename(path), _with_profile_text(violations).to_csv(index=False).encode("utf-8"))]
-    meta = violations.attrs.get("validation")
-    if meta:
-        files.append(_buffer(f"{stem}_meta{suffix}",
-                             _meta_frame(meta).to_csv(index=False).encode("utf-8")))
-    if export_to_memory:
-        return files
-    directory = os.path.dirname(path)
-    for file in files:
-        target = os.path.join(directory, file.name)
-        with open(target, "wb") as handle:
-            handle.write(file.getvalue())
-        logger.info("Saved %s", target)
-    return path
+    stem, suffix = os.path.splitext(path)
+    files = {path: _with_profile_text(violations)}
+    if violations.attrs.get("validation"):
+        files[f"{stem}_meta{suffix}"] = _meta_frame(violations.attrs["validation"])
+    saved = [save(frame.to_csv(index=False).encode("utf-8"), target, export_to_memory) for target, frame in files.items()]
+    return saved if export_to_memory else path
 
 
 def to_excel(violations, path="violations.xlsx", export_to_memory=False):
@@ -688,11 +637,4 @@ def to_excel(violations, path="violations.xlsx", export_to_memory=False):
         _with_profile_text(violations).to_excel(writer, sheet_name="violations", index=False)
         if meta:
             _meta_frame(meta).to_excel(writer, sheet_name="metadata", index=False)
-    buffer.name = os.path.basename(path)
-    buffer.seek(0)
-    if export_to_memory:
-        return buffer
-    with open(path, "wb") as handle:
-        handle.write(buffer.getvalue())
-    logger.info("Saved %s", path)
-    return path
+    return save(buffer.getvalue(), path, export_to_memory)
