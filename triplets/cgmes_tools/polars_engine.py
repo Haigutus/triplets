@@ -13,6 +13,7 @@ import math
 import polars as pl
 
 from triplets import tools as rdf_parser
+from triplets.tools.pandas_engine import _string_or_none
 from triplets.tools.polars_engine import _tableview
 from triplets._header import PROFILE_KEYS, REFERENCE_KEYS, HEADER_TYPES, distribution_labels
 from .pandas_engine import (  # pure, engine-agnostic helpers
@@ -69,7 +70,8 @@ def get_metadata_from_FullModel(data):
 def update_FullModel_from_dict(data, metadata, update=True, add=False):
     """Stamp each metadata key onto every FullModel object."""
     fm = _u(data).filter((pl.col("KEY") == "Type") & (pl.col("VALUE") == "FullModel")).select(["ID", "INSTANCE_ID"])
-    meta = pl.DataFrame({"KEY": list(metadata.keys()), "VALUE": [str(v) for v in metadata.values()]})
+    meta = pl.DataFrame({"KEY": list(metadata.keys()), "VALUE": list(map(_string_or_none, metadata.values()))},
+                        schema={"KEY": pl.Utf8, "VALUE": pl.Utf8})
     update_data = fm.join(meta, how="cross").select(["ID", "KEY", "VALUE", "INSTANCE_ID"])
     return data.update_triplets_from_triplets(update_data, update, add)
 
@@ -84,7 +86,7 @@ def update_FullModel_from_filename(data, parser=get_metadata_from_filename, upda
                       & (pl.col("INSTANCE_ID") == label["INSTANCE_ID"]))
         for r in fm.iter_rows(named=True):
             for key, val in metadata.items():
-                records.append({"ID": r["ID"], "KEY": key, "VALUE": str(val), "INSTANCE_ID": r["INSTANCE_ID"]})
+                records.append({"ID": r["ID"], "KEY": key, "VALUE": _string_or_none(val), "INSTANCE_ID": r["INSTANCE_ID"]})
     return data.update_triplets_from_triplets(_records(records), update, add)
 
 

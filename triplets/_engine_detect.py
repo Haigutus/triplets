@@ -134,21 +134,21 @@ def match_flavor(result, template):
     """If *result* is a pandas DataFrame, convert it to *template*'s flavor.
 
     polars / pyarrow templates convert; duckdb and pandas leave pandas as-is.
-    Non-DataFrame results pass through unchanged.
+    A named index (the ID of a tableview) becomes a column. Non-DataFrame results pass through unchanged.
     """
     import pandas
 
     if not isinstance(result, pandas.DataFrame):
         return result
     kind = flavor(template)
+    keep_index = result.index.names != [None]
     if kind == "polars":
         import polars
-        keep_index = not isinstance(result.index, pandas.RangeIndex)
         return polars.from_pandas(result, include_index=keep_index)
     if kind == "pyarrow":
         import pyarrow
-        keep_index = not isinstance(result.index, pandas.RangeIndex)
-        return pyarrow.Table.from_pandas(result, preserve_index=keep_index)
+        # the pandas metadata names dtypes pandas cannot read back (a dictionary ArrowDtype)
+        return pyarrow.Table.from_pandas(result, preserve_index=keep_index).replace_schema_metadata(None)
     return result
 
 

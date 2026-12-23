@@ -22,7 +22,7 @@ import inspect
 import functools
 import warnings
 
-from .._engine_detect import as_lazy_as, collected, flavor
+from .._engine_detect import as_lazy_as, collected, flavor, match_flavor, to_pandas
 from .._registry import EngineRegistry
 
 logger = logging.getLogger(__name__)
@@ -86,6 +86,11 @@ _LAZY = frozenset({
 })
 
 
+def _each(convert, value):
+    """*convert* of the value, or of each value of a dict (tableviews)."""
+    return {key: convert(item) for key, item in value.items()} if isinstance(value, dict) else convert(value)
+
+
 def _dispatcher(name, target, reference):
     first_param = next(iter(inspect.signature(reference).parameters))
 
@@ -93,12 +98,18 @@ def _dispatcher(name, target, reference):
     def dispatcher(*args, engine="auto", **kwargs):
         data = args[0] if args else kwargs.get(first_param)
         module = _get_engine(engine, data)
+        if isinstance(data, dict):           # tableviews: all of the first one's flavor
+            data = next(iter(data.values()), None)
         target_fn = getattr(module, target, None)
         if target_fn is None:
             engine_name = module.__name__.rsplit(".", 1)[-1].removesuffix("_engine")
             raise NotImplementedError(f"tools.{name} has no {engine_name} engine")
-        prepare = functools.partial(as_lazy_as, data=data) if name in _LAZY else collected
-        return target_fn(*map(prepare, args), **{key: prepare(value) for key, value in kwargs.items()})
+        if flavor(data) == "pyarrow":        # arrow rides the pandas engine
+            prepare = lambda value: _each(to_pandas, value)
+        else:
+            prepare = functools.partial(as_lazy_as, data=data) if name in _LAZY else collected
+        result = target_fn(*map(prepare, args), **{key: prepare(value) for key, value in kwargs.items()})
+        return _each(functools.partial(match_flavor, template=data), result) if flavor(data) == "pyarrow" else result
 
     dispatcher.__name__ = dispatcher.__qualname__ = name
     dispatcher.__module__ = __name__  # else pydoc/Sphinx hide it as an imported name
@@ -131,7 +142,7 @@ for _alias, _target in ALIASES.items():
     globals()[_alias] = globals()[_target]
 
 
-# ── Deprecated names (renamed in 0.1; removal in 0.2) ───────────────────────
+# ── Deprecated names (renamed in 0.1) ───────────────────────────────────────
 # Old name → new name; old names keep working but emit DeprecationWarning.
 DEPRECATED_ALIASES = {
     "filter_by_type": "filter_triplets_by_type",

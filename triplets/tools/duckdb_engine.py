@@ -26,6 +26,7 @@ import logging
 from weakref import WeakKeyDictionary
 
 from ._diff_report import print_diff
+from ._shared import any_pattern, as_list, types_containing
 
 logger = logging.getLogger(__name__)
 
@@ -197,7 +198,8 @@ def _pivot_view(self, view_name, id_predicate, table_name, ord_expr, schema=None
     """
     order = " ORDER BY ID" if sort else ""
     keys = [row[0] for row in self.execute(
-        f"SELECT DISTINCT KEY FROM {table_name} WHERE ID IN ({id_predicate})").fetchall()]
+        f"SELECT KEY FROM (SELECT KEY, {ord_expr} AS _view_ord FROM {table_name} WHERE ID IN ({id_predicate})) "
+        "GROUP BY KEY ORDER BY min(_view_ord)").fetchall()]
     if not keys:
         return _create_view(self, view_name,
                             f"SELECT ID FROM {table_name} WHERE ID IN ({id_predicate}){order}", schema)
@@ -236,11 +238,7 @@ def types_dict(self, contains=None, case_insensitive=True, table=None, schema=No
     """).fetchall()
     types_dictionary = dict(rows)
 
-    if contains is None:
-        return types_dictionary
-    needle = contains.casefold() if case_insensitive else contains
-    key = (lambda t: t.casefold()) if case_insensitive else (lambda t: t)
-    return {t: n for t, n in types_dictionary.items() if needle in key(t)}
+    return types_containing(types_dictionary, contains, case_insensitive)
 
 
 def type_tableview(self, type_name, table=None, schema=None, table_name=None, view_name=None,
@@ -253,12 +251,18 @@ def type_tableview(self, type_name, table=None, schema=None, table_name=None, vi
     string_to_number is accepted for signature parity but not implemented.
     ``sort=False`` leaves the view's rows in no fixed order (no ORDER BY ID)."""
     _check_string_to_number(string_to_number)
-    types = [type_name] if isinstance(type_name, str) else list(type_name)
+    types = as_list(type_name)
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
     ref = _sql_name(sch, tbl)
     ids = f"SELECT DISTINCT ID FROM {ref} WHERE KEY = 'Type' AND VALUE IN ({_in_list(types)})"
     return _pivot_view(self, view_name or "/".join(types), ids, ref, _ord_expr(self, sch, tbl), sch,
                        multivalue=multivalue, sort=sort)
+
+
+def _matches(column, value, regex):
+    """SQL condition: *column* has (regex: matches) one of the value(s)."""
+    values = as_list(value)
+    return f"regexp_matches({column}, {_lit(any_pattern(values))})" if regex and values else f"{column} IN ({_in_list(values)})"
 
 
 def filter_triplets(self, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None,
@@ -274,18 +278,7 @@ def filter_triplets(self, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None,
     for col, val in [("ID", ID), ("KEY", KEY), ("VALUE", VALUE), ("INSTANCE_ID", INSTANCE_ID)]:
         if val is None:
             continue
-        if isinstance(val, (list, tuple, set)):
-            values = list(val)
-            if not values:
-                conditions.append("FALSE")
-            elif regex:
-                conditions.append("(" + " OR ".join(f"regexp_matches({col}, {_lit(v)})" for v in values) + ")")
-            else:
-                conditions.append(f"{col} IN ({_in_list(values)})")
-        elif regex:
-            conditions.append(f"regexp_matches({col}, {_lit(val)})")
-        else:
-            conditions.append(f"{col} = {_lit(val)}")
+        conditions.append(_matches(col, val, regex))
     where = " AND ".join(conditions) if conditions else "TRUE"
     return self.sql(f"SELECT * FROM {table_name} WHERE {where}")
 
@@ -293,7 +286,7 @@ def filter_triplets(self, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None,
 def filter_triplets_by_type(self, type_name, type_key="Type", table=None, schema=None, table_name=None):
     """Filter to only objects of a specific type (str or list-like of str). Returns DuckDBPyRelation (lazy)."""
     table_name = _resolve_table(self, table=table, schema=schema, table_name=table_name)
-    type_names = [type_name] if isinstance(type_name, str) else list(type_name)
+    type_names = as_list(type_name)
     return self.sql(f"""
         SELECT d.* FROM {table_name} d
         WHERE d.ID IN (
@@ -314,7 +307,7 @@ def filter_triplets_by_value(self, VALUE, detailed=False, type_key="Type",
     row first within each ID.
     """
     table_name = _resolve_table(self, table=table, schema=schema, table_name=table_name)
-    match = f"regexp_matches(VALUE, {_lit(VALUE)})" if regex else f"VALUE = {_lit(VALUE)}"
+    match = _matches("VALUE", VALUE, regex)
     probe_ids = f"SELECT DISTINCT ID FROM {table_name} WHERE {match}"
     if detailed:
         return self.sql(f"SELECT * FROM {table_name} WHERE ID IN ({probe_ids})")
@@ -446,7 +439,7 @@ def id_tableview(self, id, table=None, schema=None, table_name=None, view_name=N
     ``sort=False`` leaves the view's rows in no fixed order (no ORDER BY ID)."""
     _check_string_to_number(string_to_number)
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
-    ids = [id] if isinstance(id, str) else list(id)
+    ids = as_list(id, "ID")
     if view_name is None:
         view_name = ids[0] if len(ids) == 1 else "id_tableview"
     return _pivot_view(self, view_name, _in_list(ids), _sql_name(sch, tbl),
