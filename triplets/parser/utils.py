@@ -7,6 +7,7 @@ from io import BytesIO
 import os
 import uuid
 import logging
+import time
 import zipfile
 from typing import List, Union, IO, Any
 from xml.etree import ElementTree
@@ -15,6 +16,7 @@ from lxml import etree
 
 logger = logging.getLogger(__name__)
 
+from .._timing import log_duration
 from ..iri import RDF_NS, TRIPLETS_NS, TYPE_KEY, is_absolute, local_id, local_value, resolve_iri
 
 RDF_ID = f"{{{RDF_NS}}}ID"
@@ -150,8 +152,10 @@ def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPL
             path_or_fileobject.seek(0)
 
     # Load XML
+    start_time = time.perf_counter()
     parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
     root = etree.parse(path_or_fileobject, parser=parser).getroot()
+    start_time = log_duration(logger, f"[{file_name}] XML parse", start_time)
 
     # Distribution: where the data comes from
     ID = str(uuid.uuid4())
@@ -174,6 +178,7 @@ def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPL
 
     # RDF objects: classes and their attributes
     yield from iter_rdf_rows(root.iterchildren(), local_resources, document_base(root, default_base))
+    log_duration(logger, f"[{file_name}] Extraction", start_time)
 
 
 def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], debug: bool = False):
