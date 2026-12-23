@@ -10,7 +10,6 @@ import triplets
 from triplets.cli import cim_spreadsheet
 from triplets.export_schema import schemas
 
-pytestmark = pytest.mark.skipif(not SVEDALA_DIR.exists(), reason=SKIP_REASON)
 
 RDF_MAP = str(schemas.ENTSOE_CGMES_3_0_0_552_ED1)
 
@@ -34,6 +33,8 @@ def reference():
 @pytest.fixture
 def source(tmp_path, monkeypatch):
     """The EQ copied into the test directory, so the to-cim output stays in tmp_path."""
+    if not SVEDALA_DIR.exists():
+        pytest.skip(SKIP_REASON)
     monkeypatch.chdir(tmp_path)
     return shutil.copy(EQ, Path(EQ).name)
 
@@ -195,3 +196,141 @@ def test_round_trip_keeps_texts_that_read_as_missing_or_formula(tmp_path, monkey
     cim_spreadsheet.spreadsheet_to_cim(spreadsheet, "out", format=fmt, zip_output=False)
     back = triplets.parse([str(path) for path in Path("out").glob("*.xml")])
     assert sorted(back.loc[back["KEY"] == "IdentifiedObject.name", "VALUE"]) == sorted(texts)
+
+
+# ── input: every place a table can be in, on a two-object model (no test data needed) ──
+BREAKER = "ID,Type,IdentifiedObject.name\nb1,Breaker,B1\n"
+LINE = "ID,Type,IdentifiedObject.name\nl1,Line,L1\n"
+
+
+def to_cim(monkeypatch, source, *options):
+    """{ID: name} of the model that the command writes."""
+    monkeypatch.setattr(sys, "argv", ["cim-spreadsheet", "-i", str(source), "-o", "out", "--no-zip", *options])
+    cim_spreadsheet.main()
+    data = triplets.parse([str(path) for path in Path("out").glob("*.xml")])
+    names = data[data["KEY"] == "IdentifiedObject.name"]
+    return dict(zip(names["ID"], names["VALUE"]))
+
+
+def zipped(name, **files):
+    import zipfile
+    with zipfile.ZipFile(name, "w") as archive:
+        for member, content in files.items():
+            archive.writestr(member.replace("__", "/").replace("_dot_", "."), content)
+    return name
+
+
+def workbook(**tables):
+    import io
+    import pandas
+    pytest.importorskip("openpyxl")
+    buffer = io.BytesIO()
+    with pandas.ExcelWriter(buffer) as writer:
+        for name, text in tables.items():
+            pandas.read_csv(io.StringIO(text)).to_excel(writer, sheet_name=name, index=False)
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def here(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def test_to_cim_from_a_zipped_workbook(here, monkeypatch):
+    source = zipped("book.zip", book_dot_xlsx=workbook(Breaker=BREAKER, Line=LINE))
+    assert to_cim(monkeypatch, source) == {"b1": "B1", "l1": "L1"}
+
+
+def test_to_cim_from_csv_file_directory_and_zip(here, monkeypatch):
+    (here / "Breaker.csv").write_text(BREAKER)
+    assert to_cim(monkeypatch, "Breaker.csv") == {"b1": "B1"}
+    shutil.rmtree("out")
+    assert to_cim(monkeypatch, here) == {"b1": "B1"}
+    shutil.rmtree("out")
+    # the same table name in two folders: both are read
+    source = zipped("two.zip", a__Breaker_dot_csv=BREAKER, b__Breaker_dot_csv=BREAKER.replace("b1", "b2"))
+    assert to_cim(monkeypatch, source) == {"b1": "B1", "b2": "B1"}
+
+
+def test_to_cim_format_selects_the_files(here, monkeypatch):
+    source = zipped("both.zip", book_dot_xlsx=workbook(Line=LINE), Breaker_dot_csv=BREAKER)
+    assert to_cim(monkeypatch, source, "-f", "csv") == {"b1": "B1"}
+
+
+def test_to_cim_triplets_sheet(here, monkeypatch, caplog):
+    raw = "ID,KEY,VALUE\nl1,Type,Line\nl1,IdentifiedObject.name,L1\n"
+    source = zipped("raw.zip", Breaker_dot_csv=BREAKER, Raw_dot_csv=raw)
+    assert to_cim(monkeypatch, source, "-t", "Raw") == {"b1": "B1", "l1": "L1"}
+    shutil.rmtree("out")
+    assert to_cim(monkeypatch, source, "--sheets", "Breaker", "Missing", "-t", "Absent") == {"b1": "B1"}
+    assert "'Missing' not found" in caplog.text and "'Absent' not found" in caplog.text
+
+
+@pytest.mark.parametrize("direction", ["to-cim", "to-spreadsheet"])
+def test_input_without_data_is_an_error(here, monkeypatch, capsys, direction):
+    monkeypatch.setattr(sys, "argv", ["cim-spreadsheet", "-i", zipped("empty.zip", readme_dot_txt="x"), "-o", "out.xlsx", "-d", direction])
+    with pytest.raises(SystemExit) as stop:
+        cim_spreadsheet.main()
+    assert stop.value.code == 1 and "empty.zip" in capsys.readouterr().err
+    assert not Path("out.xlsx").exists()
+
+
+def test_direction_comes_from_the_input(here):
+    (here / "xml").mkdir()
+    (here / "xml" / "a.xml").write_text("<x/>")
+    detect = cim_spreadsheet.detect_conversion_direction
+    assert detect("model.xml") == detect(str(here / "xml")) == detect(zipped("m.zip", a_dot_xml="<x/>")) == "to-spreadsheet"
+    assert detect("data.xlsx") == detect("DATA.XLSM") == detect(zipped("t.ZIP", a_dot_csv=BREAKER)) == "to-cim"
+    assert detect(zipped("both.zip", a_dot_xml="<x/>", notes_dot_csv=BREAKER)) == "to-spreadsheet"
+    with pytest.raises(ValueError, match="--direction"):
+        detect("data.txt")
+
+
+def test_to_cim_reads_the_files_as_one_model(here, monkeypatch):
+    """The same table as CSV and Excel, and one object in two files: every value once."""
+    more = "ID,Type,Switch.open\nb1,Breaker,true\n"
+    source = zipped("model.zip", Breaker_dot_csv=BREAKER, book_dot_xlsx=workbook(Breaker=BREAKER),
+                    ssh_dot_xlsx=workbook(Breaker=more))
+    assert to_cim(monkeypatch, source) == {"b1": "B1"}
+    [written] = Path("out").glob("*.xml")
+    back = triplets.parse(str(written))
+    assert sorted(back.loc[back["ID"] == "b1", "KEY"]) == ["IdentifiedObject.name", "Switch.open", "Type"]
+
+
+def test_to_cim_leaves_out_what_is_no_table(here, monkeypatch, caplog):
+    """The lock file of Excel, the companions of a macOS archive, a sheet without an ID column."""
+    book = workbook(Breaker=BREAKER, Notes="text\nhello\n")
+    source = zipped("book.zip", **{"~$book_dot_xlsx": "x", "__MACOSX/._book_dot_xlsx": "x", "book_dot_XLSX": book})
+    assert to_cim(monkeypatch, source) == {"b1": "B1"}
+    assert "'Notes' has no ID column" in caplog.text
+
+
+@pytest.mark.parametrize("name, content", [("absent.zip", None), ("broken.zip", "x")])
+def test_unreadable_input_is_a_message(here, monkeypatch, capsys, caplog, name, content):
+    if content:
+        (here / name).write_text(content)
+    monkeypatch.setattr(sys, "argv", ["cim-spreadsheet", "-i", name, "-o", "out"])
+    with pytest.raises(SystemExit) as stop:
+        cim_spreadsheet.main()
+    assert stop.value.code == 1 and "Error: " in capsys.readouterr().err and "Traceback" not in caplog.text
+
+
+def test_triplets_sheet_without_a_column_names_it(here, monkeypatch, capsys):
+    source = zipped("raw.zip", Raw_dot_csv="ID,VALUE\nl1,Line\n")
+    monkeypatch.setattr(sys, "argv", ["cim-spreadsheet", "-i", source, "-o", "out", "-t", "Raw"])
+    with pytest.raises(SystemExit):
+        cim_spreadsheet.main()
+    assert "'Raw' of raw triplets has no column KEY" in capsys.readouterr().err
+
+
+def test_directory_to_a_zipped_workbook(source, reference, monkeypatch):
+    """A directory of CIM XML in; ``-o x.zip -f excel`` writes the workbook in a ZIP archive."""
+    import zipfile
+    Path("xml").mkdir()
+    shutil.move(source, "xml")
+    monkeypatch.setattr(sys, "argv", ["cim-spreadsheet", "-i", "xml", "-o", "model.zip", "-f", "excel"])
+    cim_spreadsheet.main()
+    assert zipfile.ZipFile("model.zip").namelist() == ["model.xlsx"]
+    cim_spreadsheet.spreadsheet_to_cim("model.zip", "out", rdf_map=RDF_MAP, zip_output=False)
+    assert triples([str(path) for path in Path("out").glob("*.xml")]) == reference
