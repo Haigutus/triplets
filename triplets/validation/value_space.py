@@ -191,6 +191,5 @@ def pair_space(rule, entries, prefixes):
     as do two in no space (``xsd:string``)."""
     other, shaped = pair_operands(rule.params)
     path = key_space(rule.path, entries, prefixes) if shaped is None else shaped
-    # an instance datatype per value (#145) would answer between the shape and the schema
     known = {space for space in (path, key_space(other, entries, prefixes)) if space is not None}
     return other, None if len(known) > 1 else next(iter(known), "") or "number"

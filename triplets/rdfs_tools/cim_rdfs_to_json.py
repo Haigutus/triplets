@@ -477,7 +477,7 @@ BUNDLES = {
                                 exclude={"DatasetMetadata-AP-Voc-RDFS2020.rdf"},
                                 external_values="ENTSOE_ERD/PropertyReference_NCP_5.0.0.rdf",
                                 index=index_by_keyword),
-    # DatasetMetadata class linkage via schema:domainIncludes (application-profiles-library#99, fixes #92)
+    # DatasetMetadata class linkage via schema:domainIncludes
     "ENTSOE_NC_2.5.0":     dict(rdfs_dir="ENTSOE_NC_2.5.0",
                                 header="ENTSOE_NC_2.5.0/DatasetMetadata-AP-Voc-RDFS2020.rdf",
                                 exclude={"DatasetMetadata-AP-Voc-RDFS2020.rdf"},

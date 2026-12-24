@@ -30,7 +30,7 @@ SOURCES = {
     "ENTSOE_CGMES_3.0.0": {"repo": UPSTREAM, "ref": "f256fdb119b57737d086db47425285c248d8ca1e",
                            "prof_path": "CGMES/PROF"},
     "ENTSOE_NC_2.4.1": {"repo": UPSTREAM, "ref": "ncp-v2-4-1", "path": "NCP/RDFS", "prof_path": "NCP/PROF"},
-    # DatasetMetadata class linkage via schema:domainIncludes (application-profiles-library#99, fixes #92)
+    # DatasetMetadata class linkage via schema:domainIncludes
     "ENTSOE_NC_2.5.0": {"repo": UPSTREAM, "ref": "ncp-v2-5-0", "path": "NCP/RDFS", "prof_path": "NCP/PROF"},
 }
 
