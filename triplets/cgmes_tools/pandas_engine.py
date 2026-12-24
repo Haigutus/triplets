@@ -907,6 +907,9 @@ def draw_references_to(data, UUID, notebook=False, open_browser=True):
         UUID of the object to visualize incoming references for.
     notebook : bool, optional
         If True, render the graph for Jupyter notebook (default is False).
+    open_browser : bool, optional
+        If True, open the generated HTML file in the default browser
+        (default is True; only applies when notebook=False).
 
     Returns
     -------
@@ -934,6 +937,9 @@ def draw_references_from(data, UUID, notebook=False, open_browser=True):
         UUID of the object to visualize outgoing references for.
     notebook : bool, optional
         If True, render the graph for Jupyter notebook (default is False).
+    open_browser : bool, optional
+        If True, open the generated HTML file in the default browser
+        (default is True; only applies when notebook=False).
 
     Returns
     -------
@@ -963,6 +969,9 @@ def draw_references(data, UUID, notebook=False, levels=2, open_browser=True):
         If True, render the graph for Jupyter notebook (default is False).
     levels : int, optional
         Number of levels to traverse (default is 2).
+    open_browser : bool, optional
+        If True, open the generated HTML file in the default browser
+        (default is True; only applies when notebook=False).
 
     Returns
     -------

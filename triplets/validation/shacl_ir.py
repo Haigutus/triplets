@@ -3,7 +3,7 @@
 rdflib is the definitive shapes parser: shapes are parsed exactly once into
 ``CompiledShapes`` — the shapes graph (consumed by the pyshacl reference
 engine) plus a flat constraint table (consumed by the pandas/polars/duckdb
-executors, which never touch rdflib). Compilation is cached by content hash
+executors; only their SPARQL can need rdflib). Compilation is cached by content hash
 and file names, and each engine caches its own compiled artifact (LazyFrame plan builders,
 SQL) in ``CompiledShapes.plans`` — re-validating new data against the same
 shapes never recompiles anything.
@@ -1027,8 +1027,8 @@ def _without_path(graph, SH):
 
 
 def _incomplete_qualified(graph, SH):
-    """{triple: the skip reason} of each sh:qualifiedValueShape without a count and each count
-    without a well-formed shape: pyshacl stops its run for them."""
+    """{triple: the skip reason} of the sh:qualified* triples of each shape that has some, but no
+    count or no well-formed sh:qualifiedValueShape: pyshacl stops its run for them."""
     unusable = {}
     terms = (SH.qualifiedValueShape, SH.qualifiedMinCount, SH.qualifiedMaxCount, SH.qualifiedValueShapesDisjoint)
     for shape in {shape for term in terms for shape in graph.subjects(term)}:
@@ -1079,9 +1079,8 @@ KNOWN_COMPONENTS = {
     "sh:closed", "sh:sparql", "sh:or", "sh:and", "sh:xone", "sh:not",
     "sh:property",      # a property shape's own property shapes, reported on its value nodes
     "triplets:range",   # schema references: the target's ANY type in the allowed
-                        # set; a target
-                        # without a Type row is left to triplets:missing, one
-                        # typed with no known class is not judged
+                        # set; a target without a Type row is left to
+                        # triplets:missing, one typed with no known class is not judged
     "triplets:missing",  # schema references: the target has no Type row in the data
 }
 

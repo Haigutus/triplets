@@ -8,9 +8,8 @@
 # Copyright:   (c) kristjan.vilgo 2018
 # Licence:     MIT
 #
-# NOTE: This file is now a thin deprecation shim.  Canonical implementations
-#       live in triplets.tools (query/transform) and triplets.export (export).
-#       Parser functions that are still the canonical location are kept as-is.
+# NOTE: Most functions here are deprecated: use triplets.tools (query/transform) and
+#       triplets.export (export).
 # -------------------------------------------------------------------------------
 import warnings
 from enum import StrEnum
@@ -357,7 +356,7 @@ def export_to_networkx(data):
 
 
 # =============================================================================
-# Monkey-patching — backwards compat during transition
+# The deprecated functions as methods of pandas.DataFrame
 # =============================================================================
 
 pandas.DataFrame.type_tableview = type_tableview

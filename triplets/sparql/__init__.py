@@ -50,7 +50,7 @@ _REGISTRY = EngineRegistry(
 
 
 def register_engine(name: str, module: Any) -> None:
-    """Register a custom SPARQL engine for future extensibility."""
+    """Register a custom SPARQL engine."""
     _REGISTRY.register(name, module)
 
 
@@ -74,12 +74,12 @@ def query(data, query_string, rdf_map=None, data_scope=None, engine="auto", retu
     rdf_map : dict or str, optional
         Export schema — enables xsd-typed literals in the queried graph (optional).
     data_scope : INSTANCE_ID or iterable of them, optional
-        Restrict the queried data to these instances' named graphs; all data
-        stays loaded for reference resolution. None = full union.
+        Query only these instances; the objects of other instances are not
+        visible. None = all.
     engine : str, default "auto"
-        "qlever" (performance, embedded C++), "oxigraph" (portable
-        performance, embedded Rust) or "rdflib" (reference). "auto" picks
-        the first available in that order.
+        "qlever" (the fastest; built from source), "oxigraph" (fast; the
+        pyoxigraph wheel) or "rdflib" (reference). "auto" picks the first
+        available in that order.
     return_type : str, default "auto"
         Output flavor for data results: "auto" matches the input (polars in →
         polars out; pandas/duckdb → pandas), or explicit "pandas" / "polars" /
@@ -88,7 +88,8 @@ def query(data, query_string, rdf_map=None, data_scope=None, engine="auto", retu
     data_unchanged : bool, default False
         True says that `data` and the `rdf_map` dict did not change since the last
         query with these same objects: the engine then skips the check of their
-        content. On the first query it has no effect.
+        content. If they did change, the answer comes from the old data. On the
+        first query it has no effect.
     undefined_namespace : str, default CIM100
         Namespace for names the schema does not declare — every name when no
         rdf_map is given — so schema-less data answers ``cim:`` queries. The

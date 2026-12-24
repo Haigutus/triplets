@@ -8,8 +8,8 @@ one (``triplets.validation.schema_scope``): a CGMES 3.0 EQ file is
 ``["EQ", "OP", "SC"]``. One profile = that profile's own rules.
 
 The IR keeps the engines' ``sh:*`` dispatch keys (registries stay shared);
-results present with vocabulary-accurate types instead — schema validation
-does not masquerade as SHACL (constraint language ``"rdfs"``):
+the findings name the schema term instead, and their constraint language
+is ``"rdfs"``, not ``"shacl"``:
 
     sh:minCount → xsd:minOccurs      sh:maxCount → xsd:maxOccurs
     sh:datatype → xsd:type           sh:in       → rdfs:range

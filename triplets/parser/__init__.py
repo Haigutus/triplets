@@ -1,11 +1,12 @@
 """CIM/RDF XML parser package.
 
 Provides pluggable engines for parsing CIM RDF/XML to DataFrames or Arrow tables:
-- python_lxml_pandas  (pure Python + lxml → pd.DataFrame, always available, default)
+- python_lxml_pandas  (pure Python + lxml → pandas.DataFrame, always available)
 - python_lxml_arrow   (pure Python + lxml → Arrow RecordBatch, needs pyarrow)
 - cython_pugixml_arrow (Cython + pugixml C++ → Arrow RecordBatch, needs build + pyarrow)
 
-Fallback: cython_pugixml_arrow → python_lxml_arrow → python_lxml_pandas
+"auto" (the default) takes the first available of cython_pugixml_arrow, python_lxml_arrow,
+python_lxml_pandas.
 
 Usage:
     from triplets.parser import parse, read_rdf
@@ -52,7 +53,7 @@ _ARROW_ENGINES = {"python_lxml_arrow", "cython_pugixml_arrow"}
 
 
 def register_engine(name: str, module_or_factory: Any) -> None:
-    """Register a custom engine for future extensibility."""
+    """Register a custom parser engine."""
     _REGISTRY.register(name, module_or_factory)
 
 
@@ -82,6 +83,12 @@ def parse(
 
     Parameters
     ----------
+    list_of_paths_to_zip_globalzip_xml : str, path, file object, or a list of them
+        ``.xml`` / ``.rdf`` / ``.owl`` files and ``.zip`` files, whose members are read too (also
+        a zip in a zip). A file object needs a ``.name`` with the extension. A missing or other
+        file is skipped with a warning.
+    max_workers : int, optional
+        Number of threads that parse the files. None = one file after the other.
     engine : str, default "auto"
         Parser engine. "auto" picks best available.
         Options: "python_lxml_pandas", "python_lxml_arrow", "cython_pugixml_arrow".
@@ -97,7 +104,7 @@ def parse(
         False is the absolute form: IDs and resource references are resolved against the
         document's declared absolute ``xml:base`` at parse time, ``triplets.iri.resolve_iri``
         (``rdf:ID="X"`` → ``base#X``; e.g. RDFS schema parsing); only the python engines
-        support this.
+        support this: name one, because "auto" takes cython_pugixml_arrow when it is built.
     string_type : str, default "auto"
         Arrow layout of the string columns that are not in *categorical_columns* (arrow/polars output,
         and pandas via ArrowDtype): "utf8" (32-bit offsets), "large_utf8"
@@ -109,6 +116,17 @@ def parse(
     default_base : str, default "http://triplets#"
         Base for ``local_resources=False`` when the document declares no absolute ``xml:base``
         (the file location is never used as a base).
+
+    Returns
+    -------
+    pandas.DataFrame, pyarrow.Table or polars.DataFrame
+        Triplets of all files with columns ID, KEY, VALUE, INSTANCE_ID (one INSTANCE_ID per
+        file); empty when no file is found.
+
+    Raises
+    ------
+    ValueError
+        ``local_resources=False`` with the cython_pugixml_arrow engine.
     """
     engine_name, engine_mod = get_engine(engine)
     is_arrow_engine = engine_name in _ARROW_ENGINES

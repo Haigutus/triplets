@@ -4,7 +4,7 @@ The data is loaded into an rdflib Dataset through the N-Quads export. A loaded d
 process and used again for the same content (see _rdflib_loader). The scope is applied after loading
 (named graphs), so one dataset serves every scope.
 
-Results are the same as with the other engines: every SELECT value is a string. The ``rdf_map``
+Every SELECT value is a string. An unbound variable and an empty string are both null. The ``rdf_map``
 gives the literals their types, which decide comparisons and ORDER BY inside the query.
 """
 import io
@@ -68,6 +68,7 @@ def _graph_to_triplets(graph):
     'Type'), local_value on IRI objects (kind ``class`` on type rows; a guessed
     value that is a subject shortens like its ID), literals verbatim.
     INSTANCE_ID is None (a constructed graph has no source instance).
+    This loop is faster than writing N-Triples and reading them with read_nquads.
     """
     subjects = {str(subject) for subject in graph.subjects()}
     rows = []
@@ -84,6 +85,6 @@ def _graph_to_triplets(graph):
                      value,                                     # VALUE
                      None))                                     # INSTANCE_ID — constructed graph has no source instance
 
-    # return_type conversion happens in _finalize
+    # query converts it to the return_type (to_return_type)
     return pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
 

@@ -69,7 +69,7 @@ def generate_xml(instance_data,
         Parameters
         ----------
         instance_data : pandas.DataFrame
-            Triplet dataset for a single instance, with columns [''ID', 'KEY', 'VALUE', INSTANCE_ID'].
+            Triplet dataset for a single instance, with columns ['ID', 'KEY', 'VALUE', 'INSTANCE_ID'].
             Must contain at least one row with ``KEY == class_KEY`` to define object types.
         rdf_map : dict or str, optional
             Dictionary mapping CIM classes and attributes to RDF namespaces and export rules.

@@ -193,7 +193,7 @@ def is_absolute(text):
 
 
 def resolve_iri(reference, base):
-    """RDF/XML reference → absolute IRI against *base* (``xml:base``, else the document URI),
+    """RDF/XML reference → absolute IRI against *base* (``xml:base``, else the document URI).
     An absolute IRI passes through, ``#frag`` / ``""`` → base without its fragment
     + reference, else a relative-path join. No *base* → unchanged. None → None."""
     if reference is None or not base or is_iri(reference):

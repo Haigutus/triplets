@@ -1,7 +1,4 @@
-"""Shared utilities for CIM/RDF XML parsers (python_lxml and cython_pugixml).
-
-Extracted/adapted from rdf_parser.py and rdf_parser_lxml_arrow.py cues.
-"""
+"""Shared utilities for CIM/RDF XML parsers (python_lxml and cython_pugixml)."""
 
 from io import BytesIO
 import os

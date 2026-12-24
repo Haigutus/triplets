@@ -70,7 +70,7 @@ def list_of_files(root_path, file_extension, deep=False):
 
 
 def get_class_parameters(data, class_name):
-    """Returns parameters of the class and all the class names it extends"""
+    """Returns the parameters of the class itself and the names of its direct parent classes"""
 
     class_data = {"name": class_name}
 
@@ -133,9 +133,9 @@ def parameters_tableview_all(data, class_name):
 
 
 def parameters_tableview(data, class_name):
-    """Provide class name to get table of class parameters and names of classes it extends"""
+    """Provide class name to get table of the class's own parameters and names of its direct parent classes"""
 
-    # Get All parameter names of class (natural and inherited)
+    # Get the class's own parameter names (not the inherited ones)
     class_data = get_class_parameters(data, class_name)
 
     #print(class_data)
@@ -193,7 +193,8 @@ def get_namespace_and_name(uri, default_namespace=None):
 
 
 def parse_multiplicity(uri):
-    """Converts multiplicity defined in extended RDFS to XSD minOccurs and maxOccurs"""
+    """Converts multiplicity defined in extended RDFS (``M:0..n``) to XSD minOccurs and maxOccurs.
+    An unbounded maximum stays ``n``."""
 
     multiplicity = str(uri).split("M:")[1]
 
@@ -287,13 +288,3 @@ if __name__ == '__main__':
 
     print(validation_view(data, "#ACLineSegment"))
     print(validation_view(data, "#PowerTransformerEnd"))
-
-
-
-
-
-
-
-
-#print(validation_view("#ACLineSegment"))
-#print(validation_view("#PowerTransformerEnd"))

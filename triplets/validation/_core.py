@@ -48,7 +48,7 @@ _LEXICAL_BUILTIN = {"polars", "pandas", "duckdb"}
 
 
 def register_engine(name: str, module: Any) -> None:
-    """Register a custom validation engine for future extensibility."""
+    """Register a custom validation engine."""
     _REGISTRY.register(name, module)
 
 

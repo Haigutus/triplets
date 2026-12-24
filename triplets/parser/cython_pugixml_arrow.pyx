@@ -49,16 +49,13 @@ cdef extern from "arrow/type.h" namespace "arrow":
     shared_ptr[CDataType] utf8()
     shared_ptr[CDataType] int32()
 
-# --- Low-level Arrow dictionary builder for the hot path ---
-# We define a thin wrapper entirely inside an inline C++ block so the Cython
-# layer never mentions the internal "StringDictionary32Builder" name or its
-# header directly. This improves maintainability if pyarrow/Arrow internals shift.
+# --- Arrow column builders ---
+# The wrapper classes are in an inline C++ block, so the Cython code does not name the
+# Arrow builder classes or their headers.
 #
-# The wrapper just forwards to arrow::StringDictionary32Builder which does:
-#   - hash lookup on the dictionary for the string
-#   - appends an int32 index instead of the string data
-# This is what gives us dictionary-encoded KEY "for free" during extraction
-# (no post-hoc pa.compute.dictionary_encode on 1M+ rows).
+# KeyDictBuilder forwards to arrow::StringDictionary32Builder, which looks up the string in
+# the dictionary and appends its int32 index. So KEY is dictionary-encoded while the rows
+# are read, and no pa.compute.dictionary_encode is needed after it.
 cdef extern from *:
     """
     #include <stdexcept>
@@ -71,7 +68,7 @@ cdef extern from *:
     // arrow::StringViewBuilder exists since Arrow C++ 16.
     #define TRIPLETS_HAS_STRING_VIEW (ARROW_VERSION_MAJOR >= 16)
 
-    // Thin wrapper so Cython code stays readable and insulated from Arrow internals.
+    // Dictionary builder of the KEY column.
     class KeyDictBuilder {
     public:
         explicit KeyDictBuilder(arrow::MemoryPool* pool) : inner_(pool) {}
@@ -131,12 +128,9 @@ cdef extern from *:
     };
 
     // ------------------------------------------------------------------
-    // Ergonomic Append helpers
-    // These let us write Append(builder, some_string) or Append(builder, b"Literal")
-    // without manually spelling out lengths or .c_str() + .size() everywhere.
-    // This is purely for readability in the non-hot paths (metadata, etc.).
-    // The hot loop still often passes explicit lengths when we already have them
-    // from strlen(local_name(...)).
+    // Append helpers: Append(builder, some_string) or Append(builder, b"Literal")
+    // without a length. The loop over the rows passes the length where it has it
+    // already.
     // ------------------------------------------------------------------
 
     // std::string version - length comes from the string itself
@@ -148,7 +142,6 @@ cdef extern from *:
     }
 
     // const char* version - for C string literals (b"Type" etc.).
-    // strlen on a string literal is basically free (often constant-folded).
     inline arrow::Status Append(StringColBuilder* b, const char* s) {
         return b->Append(s, (int)strlen(s));
     }
@@ -184,8 +177,7 @@ cdef extern from *:
         CStatus Append(const char* value, int length)
         CStatus Finish(shared_ptr[CArray]* out)
 
-    # Overloads for the ergonomic Append helpers defined above.
-    # Cython has decent support for C++ overload resolution here.
+    # Overloads of the Append helpers defined above.
     CStatus Append(StringColBuilder* b, const string& s)
     CStatus Append(KeyDictBuilder* b, const string& s)
 
@@ -198,7 +190,7 @@ cdef extern from *:
     # Overload for Python bytes (so we can write Append(val_b, file_name_bytes) directly)
     CStatus Append(StringColBuilder* b, object pybytes)
 
-# pugixml C++ types (compiled from source via setup_cython.py)
+# pugixml C++ types (compiled from source via setup_cython_parser.py)
 cdef extern from "pugixml.hpp" namespace "pugi":
     const unsigned int parse_minimal
     const unsigned int parse_embed_pcdata
@@ -333,8 +325,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     KEY and INSTANCE_ID are always dictionary-encoded here (triplets.parser.parse decodes
     a column that is not in categorical_columns).
 
-    A path is memory-mapped, so the file is not copied into memory first. A file object is
-    read as a whole.
+    A path is memory-mapped, not read into Python bytes; pugixml makes its own copy. A file
+    object is read as a whole.
     """
     layout_py = _STRING_TYPE_LAYOUTS.get(string_type)
     if layout_py is None:
@@ -381,7 +373,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     _mmap_keepalive = None   # keep mmap and file open while we parse + build
 
     if isinstance(path_or_fileobject, str):
-        # mmap path for real local files (the optimization)
+        # a local file: memory-mapped
         try:
             f = open(path_or_fileobject, "rb")
             mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
@@ -622,9 +614,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         del key_b
         del val_b
 
-        # Always release mmap resources (even on exception paths).
-        # We kept the reference in _mmap_keepalive so the memory stayed valid
-        # during pugixml load + our walking + Arrow builder appends.
+        # Always release the mmap and the file, also after an exception.
         if _mmap_keepalive is not None:
             f, mm = _mmap_keepalive
             try:

@@ -5,8 +5,9 @@ DuckDB connection (its configured table). The type of the input chooses the engi
 
 - polars: polars_engine.py, the result is polars;
 - pandas: pandas_engine.py;
-- pyarrow, DuckDB: converted to pandas and run on pandas_engine.py. The result is
-  pyarrow for pyarrow, pandas for DuckDB.
+- pyarrow, DuckDB: converted to pandas and run on pandas_engine.py. A table result is
+  a pyarrow Table for pyarrow, pandas for DuckDB. Tables inside a dict
+  (``get_loaded_models``) stay pandas.
 
 The draw_references_* functions find the references in the engine of the input and
 draw them with the same pandas function.

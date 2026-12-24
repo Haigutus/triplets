@@ -1,11 +1,13 @@
 """SHACL polars engine.
 
-Every constraint is one LazyFrame plan on a shared base; one ``polars.collect_all`` runs all of them in
+The rules become LazyFrame plans on a shared base: one or a few plans for all rules of a component in
+``BATCH_BUILDERS``, one plan per rule for the others. One ``polars.collect_all`` runs them all in
 parallel. The IDs of each class and the set of all IDs are made once and used by all plans. Keep it
 so: no Python function per value, no collect per constraint.
 
-The findings are the same as with the pandas engine. sh:or, sh:and, sh:not, sh:node and sh:sparql run in
-the pandas engine. The IDs of a SPARQL target come from ``shacl_pandas.sparql_targets``, once per run.
+The findings are the same as with the pandas engine. sh:or, sh:and, sh:xone, sh:not, sh:node, sh:property
+and sh:sparql (``FALLBACK_COMPONENTS``) run in the pandas engine. The IDs of a SPARQL target come from
+``shacl_pandas.sparql_targets``, once per run.
 
 The split rules are cached in ``CompiledShapes.plans["polars"]`` — the
 IR is split and normalized once per compiled shapes, then only re-bound to
@@ -520,7 +522,7 @@ def _batch_in(context, rules):
 
 
 def _batch_range(context, rules):
-    """triplets:range — ANY of the target's types in the allowed set conforms
+    """triplets:range — ANY of the target's types in the allowed set conforms;
     a target without a Type row is left to triplets:missing, one
     typed with no known class (``known_classes``) is not judged."""
     rule_key = ["KEY", "CLASS", "SOURCE_SHAPE"]
@@ -565,7 +567,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     """Validate triplet data against the compiled constraint table (lazy polars).
 
     Parameters mirror shacl_pandas.validate. Vectorized components run as one
-    ``polars.collect_all`` over per-constraint LazyFrame plans; the nested and
+    ``polars.collect_all`` over their LazyFrame plans; the nested and
     query components (FALLBACK_COMPONENTS) are delegated to the pandas engine
     so results are identical across both. With *abort_on_first*, a Violation
     from the vectorized pass skips the delegated components.

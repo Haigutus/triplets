@@ -1,12 +1,13 @@
 """Exact source locations for violations — one grep-style pass over the CIM/XML.
 
 RDF objects carry no text coordinates through the triplets frame, so locations
-are recovered from the original files at *export* time: each source file is
-read once and every ``rdf:ID`` / ``rdf:about`` definition is indexed with its
-line number — one sequential pass per file, cost independent of how many IDs
-are wanted. For each violation, the violated property's own position is then
-searched inside that object's text window, so the annotation lands on the
-offending property element, not just the object.
+are recovered from the original files at *export* time. The files are read one
+after the other, each at most once, until every wanted object and KEY is found; a file
+that a finding names (INSTANCE_LABEL) is read in any case. In each file the
+``rdf:ID`` / ``rdf:about`` definitions of the wanted objects get their line
+number, and the violated property's own position is searched inside that object's
+text window, so the annotation lands on the offending property element, not just
+the object.
 
 ``locate`` is the public pass: it stamps ``LOCATION_COLUMNS``
 (SOURCE_URI, SOURCE_LINE, SOURCE_SNIPPET — the located line's text — and the
@@ -22,7 +23,7 @@ for the SOURCE_* columns only. ``relative_sources`` is the one pass both
 report exports run for ``source_root=``: every file name they write goes
 through ``relative_name``.
 
-Nothing here runs unless sources are given. A finding whose instance file is known
+The source files are read only when ``sources`` is given. A finding whose instance file is known
 (INSTANCE_LABEL) is located in that file. Otherwise, when the same object is
 defined in several files (``rdf:about`` continuation across profiles), the first
 definition is the object's position, and a violated KEY is located at its

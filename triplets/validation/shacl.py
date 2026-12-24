@@ -55,7 +55,9 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         Report valid-but-narrower datatype forms (``"1"`` for xsd:float) as
         triplets:lexicalForm Warnings, on every engine (pyshacl itself has no
         such check). False leaves them out. A value that is no value of the
-        datatype (``"abc"``) is an sh:datatype violation either way.
+        datatype (``"abc"`` for xsd:float) is an sh:datatype violation. With False,
+        pyshacl runs only its own datatype check, which misses some of them
+        (``"1e5"`` for xsd:decimal).
     undefined_namespace : str, default CIM100
         Namespace for names the schema does not declare (every name without
         an rdf_map) in the graph the sh:sparql constraints and pyshacl see.
@@ -72,9 +74,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         The shapes to switch off for this run — replaces the set the graph
         declares (``compiled.deactivated``): None = the declared set, ``[]`` =
         every shape runs, the declared ones included; extend or reduce it
-        freely. The NC validation aggregates switch off different shapes of a
-        shared base this way, and one compile serves every aggregate
-        (``CompiledShapes.active``).
+        freely. One compile serves every such set (``CompiledShapes.active``).
     abort_on_first : bool, default False
         Stop at the first Violation — for a yes/no gate, not a full report.
         Warning and Info findings and ``triplets:invalidSparql`` / ``triplets:validationFailure`` rows never
@@ -86,7 +86,8 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     **kwargs
         Passed on: ``table`` / ``schema`` / ``table_name`` (the relation of
         DuckDB data) and the chosen engine's own ``validate`` parameters (e.g.
-        ``max_workers``, ``components``; pyshacl ``inference``, ``advanced``). A keyword none of them takes raises TypeError before the run.
+        ``max_workers``, ``components``; pyshacl ``inference``, ``advanced``). A keyword
+        none of them takes raises TypeError before the run.
 
     Notes
     -----
@@ -104,9 +105,8 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     ``violations.attrs["validation"]`` (start/end timestamps and duration,
     engine, tool version, data/shape file names, shape and constraint counts,
     any shapes/components the run skipped, and ``aborted``: True when
-    ``abort_on_first`` met a Violation) — every report exporter reads
-    it, so SARIF, the sh:ValidationReport and the csv/excel exports tell the
-    same story.
+    ``abort_on_first`` met a Violation). Every report exporter reads it
+    (SARIF, the sh:ValidationReport, csv, excel).
     """
     data = with_instance_id(data, **kwargs)
     engine_name, engine_mod = get_engine(engine)

@@ -1,8 +1,7 @@
 """Map a pyshacl/SHACL ValidationReport graph to the canonical violations DataFrame,
 and the inverse: export a violations DataFrame as a standard sh:ValidationReport.
 
-Canonical violations schema (identical across all current and future SHACL
-engines, so the later vectorized engines can produce it natively)::
+Canonical violations schema (the same for every engine)::
 
     [ID, KEY, VALUE, VIOLATION_TYPE, MESSAGE, SEVERITY, SOURCE_SHAPE]
 """
@@ -447,7 +446,7 @@ def message_lines(record, language="shacl"):
 
 def message_tag(violation_type, source=None, language="shacl"):
     """[<language>_message] = the text is the shape's/schema's own message;
-    [engine_message] = the engine worded it. the validation functions stamp MESSAGE_SOURCE
+    [engine_message] = the engine worded it. The validation functions stamp MESSAGE_SOURCE
     on every row; frames without it fall back to the violation-type namespace
     (triplets:* → engine). The constraint language ("shacl"; "rdfs" for
     schema-compiled runs) names the whole tag family in both report formats."""

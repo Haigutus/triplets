@@ -560,9 +560,8 @@ def _target(record, related):
 
 
 def _artifact_location(uri):
-    """Whole-file physicalLocation — GitHub requires a region.startLine, and
-    line 1 is the whole-file convention (verified against the SARIF support
-    docs: a result without a location does not display at all)."""
+    """Whole-file physicalLocation: line 1. GitHub needs a region.startLine and
+    does not show a result without a location."""
     return {"artifactLocation": {"uri": quote(str(uri), safe="/")},
             "region": {"startLine": 1, "endLine": 1}}
 

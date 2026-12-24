@@ -3,8 +3,6 @@
 # Purpose:     Pandas-based query, filter, diff, transform and mutate tools
 #              for triplet (ID, KEY, VALUE, INSTANCE_ID) DataFrames.
 #
-# Extracted from rdf_parser.py
-#
 # Author:      kristjan.vilgo
 #
 # Copyright:   (c) kristjan.vilgo 2018
@@ -38,7 +36,6 @@ def get_namespace_map(data: pandas.DataFrame):
     ----------
     data : pandas.DataFrame
         Triplet dataset with columns ['INSTANCE_ID', 'ID', 'KEY', 'VALUE'].
-        Must contain a `NamespaceMap` instance for successful extraction.
 
     Returns
     -------
@@ -62,9 +59,8 @@ def get_namespace_map(data: pandas.DataFrame):
 
     Notes
     -----
-    - The function is **idempotent** and safe to call on any dataset.
-    - Uses inner merge on ``ID`` to scope entries to the correct `NamespaceMap` instance.
-    - Always returns a tuple of length 2: ``(dict, str)``.
+    - Without a `NamespaceMap` object the result is ``({}, "")``.
+    - With several `NamespaceMap` objects their prefixes go into one map; the last row of a prefix wins.
     """
     owners = data.loc[(data["KEY"] == "Type") & (data["VALUE"] == "NamespaceMap"), "ID"]
     if owners.empty:
@@ -591,7 +587,8 @@ def _tableviews_to_triplets(tableviews, multivalue=False):
     Returns
     -------
     pandas.DataFrame
-        Triplet DataFrame with columns [ID, KEY, VALUE, INSTANCE_ID].
+        Triplet DataFrame with columns [ID, KEY, VALUE] (and INSTANCE_ID when
+        *tableviews* is empty).
     """
     all_triplets = []
     for class_name, df in tableviews.items():
@@ -782,19 +779,19 @@ def remove_triplets_from_triplets(from_triplet, what_triplet, columns=["ID", "KE
 
 
 def filter_triplets_by_triplets(data, filter_triplet):
-    """Filter riplet DataFrame using IDs from another DataFrame.
+    """Filter triplet DataFrame using IDs from another DataFrame.
 
     Parameters
     ----------
     data : pandas.DataFrame
         Triplet dataset containing CGMES data.
     filter_triplet : pandas.DataFrame
-        DataFrame containing atleast colum ID to filter by.
+        DataFrame containing at least the column ID to filter by.
 
     Returns
     -------
     pandas.DataFrame
-        Filtered DataFrame with columns ['ID, 'KEY', 'VALUE', 'INSTANCE_ID'].
+        Filtered DataFrame with columns ['ID', 'KEY', 'VALUE', 'INSTANCE_ID'].
 
     Examples
     --------
@@ -932,12 +929,12 @@ def diff_triplets(old_data, new_data):
     return old_data.merge(new_data, on=["ID", "KEY", "VALUE"], how='outer', indicator=True, suffixes=("_OLD", "_NEW"), sort=False).query("_merge != 'both'")
 
 def diff_triplets_by_instance(data, INSTANCE_ID_1, INSTANCE_ID_2):
-    """Identify differences between two loaded INSTANCES, by thier INSTACE_ID in the same Triplet DataFrame.
+    """Identify differences between two loaded instances, by their INSTANCE_ID in the same triplet DataFrame.
 
     Parameters
     ----------
     data : pandas.DataFrame
-        Triplet dataset containing two or more INSTANCE.
+        Triplet dataset containing two or more instances.
     INSTANCE_ID_1 : str
         UUID of the first INSTANCE.
     INSTANCE_ID_2 : str

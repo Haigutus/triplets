@@ -11,9 +11,11 @@ names.
 Profile identity — which schema section a header declaration identifies —
 also lives here: the schema's own ProfileMetadata is the authority
 (_profile_identity_index). A header without such an identity (CGMES 2.4)
-is matched by a part of its profile URL (PROFILE_URL_MAP). So does the merge of several profiles into one schema
-(merge_sections), shared by the CIM XML export and validation's
-rdf_map_scope. It imports only the standard library.
+is matched by a part of its profile URL (PROFILE_URL_MAP). The merge of several
+profiles into one schema (merge_sections) is here too; the CIM XML export and
+validation's rdf_map_scope use it.
+
+At import it needs only the standard library, ``triplets.iri`` and ``triplets._engine_detect``.
 """
 import uuid
 

@@ -1,7 +1,7 @@
 """SHACL pandas engine.
 
-It works on the triplet DataFrame, without rdflib. The datatype check reads the text of
-the VALUE and has two levels:
+It works on the triplet DataFrame. Only sh:sparql and SPARQL targets can need rdflib. The datatype
+check reads the text of the VALUE and has two levels:
 
 - value outside the declared type's lexical space ("abc" for xsd:float)
   → VIOLATION_TYPE sh:datatype, the shape's declared severity
@@ -271,8 +271,8 @@ def _max_count(context, rule):
 def _datatype(context, rule):
     """sh:datatype — lexical-form check on the raw VALUE strings.
 
-    A text that is no value of the datatype is reported as sh:datatype, a valid text in
-    another form than the usual one as triplets:lexicalForm.
+    A text that is no value of the datatype is reported as sh:datatype, a valid but
+    narrower text (``1`` for xsd:float) as triplets:lexicalForm.
     """
     spec = datatype_spec(rule, context.value_types, context.lexical)
     if spec is None:
@@ -911,8 +911,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         From ``triplets.validation.shacl.compile`` — this engine executes the IR.
     rdf_map : dict, optional
         Scoped export schema (``schema_scope.scoped_rdf_map``): typed literals for
-        the sh:sparql graph and the IRI/literal decision for sh:nodeKind. Every
-        other component reads the raw lexical forms.
+        the sh:sparql graph, and how the components read the VALUE of a KEY: IRI or
+        literal, datatype, namespace.
     data_scope : iterable of INSTANCE_ID, optional
         Validate only rows of these instances. The objects the parsers add to
         every file (``iri.METADATA_TYPES``) are never validated.

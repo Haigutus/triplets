@@ -7,14 +7,15 @@ An engine is available when ``importlib.util.find_spec`` finds its module and it
 ``requires`` (the optional libraries that the module imports). This check imports
 nothing and is done once. The engine module is imported on first use. If that import
 raises ``ImportError``, "auto" takes the next engine; a named engine raises the error
-with the install hint.
+with the install hint. So an engine module must raise ``ImportError`` when its library or
+extension is missing.
 
 ``policy`` says how "auto" chooses:
 
 - ``"auto"``: the first available engine of the order. For results that do not depend
   on the type of the input: parsed files, exported files, query results, findings.
 - ``"input"``: the engine of the input (tools, csv): pandas for pandas, polars for
-  polars. :func:`set_engine` cannot change it.
+  polars, duckdb for a DuckDB connection (tools). :func:`set_engine` cannot change it.
 
 ``engine=`` in a call goes before :func:`set_engine`, and that before the order.
 ``set_engine`` changes the whole process: code that runs in several threads uses

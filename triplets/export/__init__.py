@@ -141,6 +141,9 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
 
     Parameters
     ----------
+    data : pandas or polars DataFrame, pyarrow Table, RecordBatch or RecordBatchReader
+        Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID]. A RecordBatchReader is
+        written batch by batch and needs the polars engine.
     path : str or Path, optional
         Output file path (.nq); defaults to "export.nq" in the current
         directory. Ignored when export_to_memory=True.

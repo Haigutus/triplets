@@ -6,13 +6,13 @@ store is kept in the process and used again for the same content.
 ``data_scope`` names the default graphs of the query; the query text is not changed, and one store
 serves every scope. It takes precedence over a FROM in the query. A triple that is in several scoped
 instances gives one solution for each of them: use DISTINCT. Without a scope each triple counts once:
-a store with one named graph queries that graph, any other store has a default graph with the
-triples of all named graphs, made after loading.
+a store with one named graph and no row without an INSTANCE_ID queries that graph, any other store has
+a default graph with the triples of all named graphs, made after loading.
 
-Results are the same as with the other engines:
+Results:
 
 - SELECT: every value is a string. IRIs without brackets, literals without quotes. An unbound
-  variable and an empty string are both null.
+  variable and an empty string are both null (qlever keeps the empty string).
 - CONSTRUCT / DESCRIBE: triplets, read back with read_nquads.
 - ASK: a bool.
 """
@@ -42,16 +42,16 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     """Execute query_string over data; shape the result by query type.
 
     Queries are executed exactly as given — the text is never modified.
-    A rejected query raises ValueError carrying oxigraph's message plus the
-    query text, so the failure is directly actionable. ``data_scope`` travels
-    beside the query as SPARQL-protocol default and named graphs: the query runs
-    against exactly the union of the scoped instances' named graphs on the
-    one shared store, a GRAPH pattern sees only these, and per the protocol they
-    take precedence over any FROM inside the query. None → the deduplicated union of all named
-    graphs: a single-graph store runs it with its one graph as the protocol
-    default graph — which, as with data_scope, takes precedence over any
-    FROM; other stores run against the projected default graph. *terms*: SELECT
-    values as N-Triples terms, from the JSON results.
+    A rejected query raises ValueError with oxigraph's message and the query
+    text. ``data_scope`` travels beside the query as SPARQL-protocol default
+    and named graphs: the query runs against exactly the union of the scoped
+    instances' named graphs on the one shared store, a GRAPH pattern sees only
+    these, and per the protocol they take precedence over any FROM inside the
+    query. None → the deduplicated union of all named graphs: a single-graph
+    store runs it with its one graph as the protocol default graph — which, as
+    with data_scope, takes precedence over any FROM; other stores run against
+    the projected default graph. *terms*: SELECT values as N-Triples terms,
+    from the JSON results.
     """
     store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace)
     scope = None if data_scope is None else [NamedNode(absolute_id(instance)) for instance in data_scope]

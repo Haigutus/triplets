@@ -2,15 +2,16 @@
 
 Every constraint compiles to one SQL query against the connection's configured triplets table
 (``[ID, KEY, VALUE, INSTANCE_ID]``); the rules of a class and one KEY of the ``_TABLE_COMPONENTS``
-(cardinality, datatype, sh:in, the schema reference checks) compile together, to one query per
+(cardinality, datatype, sh:nodeKind, sh:in, the schema reference checks) compile together, to one query per
 component over a table of their rules.
 Validation streams through DuckDB's vectorized executor and spills to disk instead of
 requiring the dataset in RAM. Input is a DuckDB connection holding the table (``con.read_rdf(...)``);
 any other flavor (pandas/polars/arrow) is registered into an in-memory
 connection, so the engine takes the same inputs as the others.
 
-The findings are the same as with the pandas and polars engines. sh:or, sh:and, sh:not, sh:node and
-sh:sparql run in the pandas engine and load the (scoped) table into memory. So do SPARQL targets:
+The findings are the same as with the pandas and polars engines. sh:or, sh:and, sh:xone, sh:not, sh:node,
+sh:property and sh:sparql (``FALLBACK_COMPONENTS``) and a sh:pattern that DuckDB's regex does not know run
+in the pandas engine and load the (scoped) table into memory. So do SPARQL targets:
 ``shacl_pandas.sparql_targets`` gives their focus IDs, which the SQL reads from the ``_shacl_targets``
 table.
 
@@ -114,7 +115,7 @@ def _max_count(rule, table, context):
 
 
 def _datatype(rule, table, context):
-    """Two-level lexical check (same deviation as the other vectorized engines)."""
+    """Two-level lexical check (as in the pandas and polars engines)."""
     spec = datatype_spec(rule, context.value_types, context.lexical)
     if spec is None:
         return None
@@ -526,8 +527,8 @@ def _metadata_sql(table, scoped):
 
 def _create_types_table(connection, table, ancestors):
     """Temp ``_shacl_types`` (ID, VALUE): each object's Type rows, and its ancestor
-    classes from *ancestors* ``(Type, ancestor)`` pairs. A native table: a registered
-    pandas frame scanned by thousands of subqueries is several times slower."""
+    classes from *ancestors* ``(Type, ancestor)`` pairs. A native table: many
+    subqueries scan it, and a scan of a registered pandas frame is slower."""
     types = f"SELECT ID, VALUE FROM {table} WHERE KEY = '{TYPE_KEY}'"
     if ancestors:
         connection.register("_shacl_type_ancestors", pandas.DataFrame(ancestors, columns=["VALUE", "ANCESTOR"]))
@@ -648,8 +649,7 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
         built.extend(_table_statements(connection, by_table, table, context))
 
     # every builder emits the same 7-column shape, so constraints batch into
-    # UNION ALL statements — round-trip/planner overhead per rule was the
-    # dominant in-memory cost (~4,700 statements on the real profiles)
+    # UNION ALL statements: fewer statements to plan and to fetch
     frames = []
     for start in range(0, len(built), _BATCH_SIZE):
         batch = built[start:start + _BATCH_SIZE]
@@ -665,8 +665,7 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     violations = pandas.concat([violations, notes], ignore_index=True)
 
     if fallback and not (abort_on_first and has_violation(violations)):
-        # nested/query components run on the materialized (already scoped) table —
-        # a handful of rows even in real profiles, and sh:sparql needs rdflib anyway
+        # nested/query components run on the materialized (already scoped) table
         rules = replace(compiled, ir=compiled.ir.loc[[rule.Index for rule in fallback]])
         supplement = shacl_pandas.validate(frame, rules, rdf_map=rdf_map,
                                            max_workers=max_workers, undefined_namespace=undefined_namespace,

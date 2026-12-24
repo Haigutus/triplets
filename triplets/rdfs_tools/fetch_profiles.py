@@ -6,7 +6,7 @@ with only ``prof_path`` refreshes PROF/ alone (CGMES) and keeps its SOURCE.json 
 a release branch, or a commit when no release branch has the files.
 
 Each snapshot is committed to this repository with a SOURCE.json: the source repository, ref,
-commit and date. The schemas are generated from the snapshots, without network access.
+commit and fetch date. The schemas are generated from the snapshots, without network access.
 
 Usage: python -m triplets.rdfs_tools.fetch_profiles [bundle ...]   (default: all)
 """
@@ -30,7 +30,7 @@ SOURCES = {
     "ENTSOE_CGMES_3.0.0": {"repo": UPSTREAM, "ref": "f256fdb119b57737d086db47425285c248d8ca1e",
                            "prof_path": "CGMES/PROF"},
     "ENTSOE_NC_2.4.1": {"repo": UPSTREAM, "ref": "ncp-v2-4-1", "path": "NCP/RDFS", "prof_path": "NCP/PROF"},
-    # DatasetMetadata class linkage via schema:domainIncludes
+    # 2.5.0 binds the DatasetMetadata attributes to their class with schema:domainIncludes
     "ENTSOE_NC_2.5.0": {"repo": UPSTREAM, "ref": "ncp-v2-5-0", "path": "NCP/RDFS", "prof_path": "NCP/PROF"},
 }
 

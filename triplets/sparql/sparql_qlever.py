@@ -26,7 +26,7 @@ import pandas
 import pyarrow
 import pyarrow.compute
 
-from . import _qlever  # ImportError here → the registry falls back to rdflib
+from . import _qlever  # ImportError here → the registry falls back to oxigraph
 from .._caches import register_cache
 from .._content_key import content_key
 from .._engine_detect import flavor, to_pandas, to_return_type

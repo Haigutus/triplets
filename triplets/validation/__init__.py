@@ -15,15 +15,15 @@ Each input has its scope: ``data`` + ``data_scope`` (INSTANCE_IDs), ``rdf_map`` 
 (profiles, merged into one schema). The instance headers are not read here:
 ``triplets.cgmes_tools.validate_by_header`` does that.
 
-Engines of ``shacl.validate``:
+Engines (the schema validations have the same ones, without pyshacl):
 
 - polars — the fastest; "auto" picks it when it is installed
 - pandas — the same findings as polars
 - duckdb — for data larger than the memory; only with ``engine="duckdb"``
-- pyshacl — the reference; it runs every SHACL constraint
+- pyshacl — the reference; it has every SHACL constraint component
 
 ``shacl.compile(shapes)`` reads the shapes once into ``CompiledShapes`` (the shapes graph and a table
-of constraints). pyshacl uses the graph, the other engines the table. An engine is a function::
+of constraints). pyshacl uses the graph, the other engines the table. An engine is a module with this function::
 
     validate(data, compiled, rdf_map=None, data_scope=None, ancestors=None, **kwargs) → findings
 

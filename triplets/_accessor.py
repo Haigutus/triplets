@@ -151,12 +151,11 @@ if duckdb:
     def _duckdb_export_fn(name):
         """A connection-first export callable: fetch the triplets table, run the export.
 
-        N-Quads streams through duckdb's record-batch reader (one ~1M-row
-        batch in memory at a time — works larger-than-RAM; needs the polars
+        N-Quads streams through duckdb's record-batch reader (one batch of
+        _STREAM_BATCH_ROWS rows in memory at a time — works larger-than-RAM; needs the polars
         engine, so it runs only when the nquads registry resolves to polars —
         an explicit engine="pandas" gets the whole-table path). The other
-        formats fetch the table through duckdb's native arrow result path
-        (~4x cheaper than materialising pandas), whole-table in memory.
+        formats fetch the whole table into memory as arrow.
         """
         function = getattr(export, name)
         signature = inspect.signature(function)
