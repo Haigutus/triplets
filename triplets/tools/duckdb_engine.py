@@ -581,25 +581,33 @@ def set_value_at_key_and_id(self, key, value, id, table=None, schema=None, table
 
 def _apply_update(self, has_instance, update, add, table_name):
     """Merge the normalized TEMP TABLE _update_data (ID, KEY, VALUE, INSTANCE_ID)
-    into table_name. Merge keys are ID+KEY, plus INSTANCE_ID when has_instance.
-
-    Like pandas, update overwrites only VALUE on matched rows (preserving their
-    original INSTANCE_ID); add appends rows with no existing match. UPDATE runs
-    before INSERT so updated rows are never re-inserted.
+    into table_name, as the pandas engine does: the n-th value of a KEY replaces the
+    object's n-th value of that KEY, and add appends the rows with no value to replace.
+    Unless has_instance the object changes in every instance, and a repeated value
+    counts once. UPDATE runs before INSERT, so an updated row is not inserted too.
     """
-    on = "u.ID = t.ID AND u.KEY = t.KEY" + (" AND u.INSTANCE_ID = t.INSTANCE_ID" if has_instance else "")
+    keys = ["ID", "KEY"] + (["INSTANCE_ID"] if has_instance else [])
+    once = "" if has_instance else "QUALIFY row_number() OVER (PARTITION BY ID, KEY, VALUE ORDER BY rowid) = 1"
+    columns = self.sql(f"SELECT * FROM {table_name}").columns
+    place = [column for column in ("ID", "KEY", "INSTANCE_ID") if column in columns]
+    old = (f"(SELECT rowid AS _row, {', '.join(place)}, "
+           f"row_number() OVER (PARTITION BY {', '.join(place)} ORDER BY rowid) AS _n "
+           f"FROM {table_name} WHERE ID IN (SELECT ID FROM _update_data))")
+    new = (f"(SELECT *, row_number() OVER (PARTITION BY {', '.join(keys)} ORDER BY _row) AS _n "
+           f"FROM (SELECT *, rowid AS _row FROM _update_data {once}))")
+    on = " AND ".join(f"u.{key} IS NOT DISTINCT FROM o.{key}" for key in [*keys, "_n"])
     if update:
-        self.execute(f"UPDATE {table_name} t SET VALUE = u.VALUE FROM _update_data u WHERE {on}")
+        self.execute(f"UPDATE {table_name} t SET VALUE = u.VALUE FROM {old} o JOIN {new} u ON {on} WHERE t.rowid = o._row")
     if add:
-        self.execute(f"INSERT INTO {table_name} BY NAME "
-                     f"SELECT u.ID, u.KEY, u.VALUE, u.INSTANCE_ID FROM _update_data u "
-                     f"WHERE NOT EXISTS (SELECT 1 FROM {table_name} t WHERE {on})")
+        self.execute(f"INSERT INTO {table_name} BY NAME SELECT {', '.join(f'u.{column}' for column in [*place, 'VALUE'])} "
+                     f"FROM {new} u ANTI JOIN {old} o ON {on} ORDER BY u._row")
     return self
 
 
 def update_triplets_from_triplets(self, update_data, update=True, add=True, table=None, schema=None, table_name=None):
-    """Update existing and/or add new rows from another triplet dataset. Merges on
-    ID+KEY (plus INSTANCE_ID when update_data has it). Mutates the table; returns self."""
+    """Update values and/or add new rows from another triplet dataset. Merges on
+    ID+KEY (plus INSTANCE_ID when update_data has it) and the position of the value
+    among the object's values of that KEY. Mutates the table; returns self."""
     table_name = _resolve_table(self, table=table, schema=schema, table_name=table_name)
     self.register("_reg_update", update_data)
     has_instance = "INSTANCE_ID" in self.sql("SELECT * FROM _reg_update").columns

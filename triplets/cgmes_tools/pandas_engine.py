@@ -270,6 +270,7 @@ def get_metadata_from_FullModel(data):
     instance = data["INSTANCE_ID"]
     own = instance.isna() if pandas.isna(header["INSTANCE_ID"]) else instance == header["INSTANCE_ID"]   # null-safe
     rows = data.loc[(data["ID"] == header["ID"]) & own]
+    rows = rows.drop_duplicates("KEY")      # the first value, as in a tableview
     metadata = dict(zip(rows["KEY"], rows["VALUE"]))
     metadata.pop("Type", None)  # Remove Type form metadata
 

@@ -510,3 +510,70 @@ def test_null_value_is_no_text(value):
     data = SMALL.copy()
     assert data.set_value_at_key("Type", value) is data
     assert data.loc[data["KEY"] == "Type", "VALUE"].isna().all()
+
+
+# ── update by position ────────────────────────────────────────────────────────
+VALUES = [("a", "N", "n1", "i"), ("a", "N", "n2", "i"), ("b", "N", "x", "i"), ("a", "N", "m1", "j"), ("c", "N", "z", None)]
+
+
+def _updated(engine, rows, columns=SMALL.columns, **options):
+    """ID, VALUE and INSTANCE_ID of VALUES after an update with *rows*, in data order."""
+    pytest.importorskip(engine)
+    data = build_engine(engine, pandas.DataFrame(VALUES, columns=SMALL.columns))
+    update = pandas.DataFrame(rows, columns=columns, dtype=object)
+    result = to_pandas(_result(engine, data, data.update_triplets_from_triplets(_to_engine(engine, update), **options)))
+    result = result[["ID", "VALUE", "INSTANCE_ID"]].astype(object)
+    return [tuple(row) for row in result.where(result.notna(), None).to_numpy()]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("rows, options, changed", [
+    (VALUES, {}, {}),                                                                       # itself: no change
+    ([("a", "N", "A", "i")], {}, {0: ("a", "A", "i")}),                                     # fewer: the rest stays
+    ([("a", "N", v, "i") for v in "ABC"], {}, {0: ("a", "A", "i"), 1: ("a", "B", "i"), 5: ("a", "C", "i")}),
+    ([("a", "N", v, "i") for v in "ABC"], {"add": False}, {0: ("a", "A", "i"), 1: ("a", "B", "i")}),
+    ([("a", "N", v, "i") for v in "ABC"], {"update": False}, {5: ("a", "C", "i")}),
+    ([("b", "N", None, "i")], {}, {2: ("b", None, "i")}),
+    ([("c", "N", "Z", None)], {}, {4: ("c", "Z", None)}),                                   # no INSTANCE_ID on both sides
+    ([("q", "N", "2", "i"), ("q", "N", "1", "i")], {}, {5: ("q", "2", "i"), 6: ("q", "1", "i")}),
+])
+def test_update_by_position(engine, rows, options, changed):
+    """The n-th new value of a KEY replaces the n-th old one; what has none is added."""
+    expected = dict(enumerate((ID, VALUE, INSTANCE_ID) for ID, _, VALUE, INSTANCE_ID in VALUES)) | changed
+    assert _updated(engine, rows, **options) == list(expected.values())
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_update_without_instance_reaches_every_instance(engine):
+    """A value that repeats (one object in two files) counts once."""
+    rows = _updated(engine, [("a", "N", "A"), ("a", "N", "A"), ("q", "N", "new")], columns=["ID", "KEY", "VALUE"])
+    assert rows == [("a", "A", "i"), ("a", "n2", "i"), ("b", "x", "i"), ("a", "A", "j"), ("c", "z", None), ("q", "new", None)]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_update_of_data_without_an_instance_column(engine):
+    """tableview_to_triplets() without an instance_id gives such data."""
+    pytest.importorskip(engine)
+    data = build_engine(engine, pandas.DataFrame([("a", "N", "x"), ("b", "N", "y")], columns=["ID", "KEY", "VALUE"]))
+    update = pandas.DataFrame([("a", "N", "z"), ("q", "N", "new")], columns=["ID", "KEY", "VALUE"])
+    result = to_pandas(_result(engine, data, data.update_triplets_from_triplets(_to_engine(engine, update))))
+    assert result[["ID", "KEY", "VALUE"]].astype(str).values.tolist() == [["a", "N", "z"], ["b", "N", "y"], ["q", "N", "new"]]
+
+
+def test_update_that_adds_nothing_keeps_the_dtypes():
+    data = pandas.DataFrame(VALUES, columns=SMALL.columns).astype({"ID": "category", "KEY": "category", "VALUE": "string"})
+    for rows in ([], [("a", "N", "A", "i")]):
+        update = pandas.DataFrame(rows, columns=SMALL.columns, dtype=object)
+        assert data.update_triplets_from_triplets(update).dtypes.equals(data.dtypes)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_header_read_and_written_back_is_unchanged(engine):
+    """A header KEY with several values (Model.profile): the first is read and written."""
+    from triplets import cgmes_tools
+    pytest.importorskip(engine)
+    rows = [("m", "Type", "FullModel", "i"), *(("m", "Model.profile", value, "i") for value in ("p1", "p2", "p3"))]
+    data = build_engine(engine, pandas.DataFrame(rows, columns=SMALL.columns))
+    metadata = cgmes_tools.get_metadata_from_FullModel(data)
+    assert metadata == {"Model.profile": "p1"}
+    assert to_pandas(cgmes_tools.update_FullModel_from_dict(data, metadata))["VALUE"].tolist() == ["FullModel", "p1", "p2", "p3"]

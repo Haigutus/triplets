@@ -428,29 +428,34 @@ def tableview_to_triplets(data, multivalue=False, instance_id=None):
 
 
 def update_triplets_from_triplets(data, update_data, update=True, add=True):
-    """Update existing and/or add new rows from another triplet dataset.
+    """Update values and/or add new rows from another triplet dataset: the n-th value of
+    a KEY replaces the object's n-th value of that KEY, as on the pandas engine.
 
-    Merge keys are ID+KEY (plus INSTANCE_ID when update_data carries it), matching
-    the pandas engine. Join keys are cast to Utf8 so a Categorical KEY in `data`
-    joins cleanly with a string KEY in `update_data`.
+    Merge keys are ID+KEY (plus INSTANCE_ID when update_data carries it), cast to Utf8
+    so a Categorical KEY in `data` joins a string KEY in `update_data`.
     """
-    merge_cols = ["ID", "KEY"]
-    if "INSTANCE_ID" in update_data.collect_schema():
-        merge_cols = ["ID", "KEY", "INSTANCE_ID"]
-    data = data.with_columns([pl.col(c).cast(pl.Utf8) for c in merge_cols])
-    update_data = update_data.with_columns([pl.col(c).cast(pl.Utf8) for c in merge_cols])
+    keys = ["ID", "KEY", "INSTANCE_ID"]
+    if "INSTANCE_ID" not in update_data.collect_schema():
+        keys = ["ID", "KEY"]
+        update_data = update_data.unique([*keys, "VALUE"], keep="first", maintain_order=True)
+    place = [column for column in ("ID", "KEY", "INSTANCE_ID") if column in data.collect_schema()]
+    data = data.with_columns(pl.col(place).cast(pl.Utf8)).with_row_index("_row")
+    new = update_data.with_columns(pl.col(keys).cast(pl.Utf8)).with_columns(_n=pl.int_range(pl.len()).over(keys))
+    old = (data.join(new.select("ID"), on="ID", how="semi", maintain_order="left")
+           .select("_row", *keys, _n=pl.int_range(pl.len()).over(place)))
+    same = {"on": [*keys, "_n"], "nulls_equal": True}
 
+    result = data
     if update:
-        # overwrite only VALUE on matched (ID,KEY[,INSTANCE_ID]); keep other columns
-        # (e.g. INSTANCE_ID) of the original row, matching the pandas engine.
-        new_value = update_data.select(*merge_cols, pl.col("VALUE").alias("_new_value"), pl.lit(True).alias("_matched"))
-        data = (data.join(new_value, on=merge_cols, how="left", maintain_order="left")
-                .with_columns(pl.when("_matched").then("_new_value").otherwise("VALUE").alias("VALUE"))
-                .drop("_new_value", "_matched"))
+        # only the VALUE changes, to null too; the other columns of the row stay
+        changed = old.join(new.select(*keys, "_n", _new_value="VALUE"), **same).select("_row", "_new_value", _matched=True)
+        result = (data.join(changed, on="_row", how="left", maintain_order="left")
+                  .with_columns(VALUE=pl.when("_matched").then("_new_value").otherwise("VALUE"))
+                  .drop("_new_value", "_matched"))
     if add:
-        new = update_data.join(data.select(merge_cols), on=merge_cols, how="anti", maintain_order="left")
-        data = pl.concat([data, new], how="diagonal_relaxed")
-    return data
+        added = new.join(old, how="anti", maintain_order="left", **same).drop("_n")
+        result = pl.concat([result, added], how="diagonal_relaxed")
+    return result.drop("_row")
 
 
 def update_triplets_from_tableview(data, tableview, update=True, add=True, instance_id=None):
