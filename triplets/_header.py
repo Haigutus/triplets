@@ -208,7 +208,7 @@ def parser_metadata_ids(data):
     types = data.loc[(data["KEY"] == TYPE_KEY) & data["VALUE"].isin(METADATA_TYPES) & data["ID"].notna()]
     if types.empty:
         return []
-    rows = data.loc[data["ID"].isin(types["ID"])]
+    rows = data.loc[data["ID"].isin(types["ID"].tolist())]
     distributions = set(types.loc[types["VALUE"] == "Distribution", "ID"])
     labelled = set(rows.loc[rows["KEY"] == "label", "ID"])
     foreign = set(rows.loc[~rows["KEY"].isin(DISTRIBUTION_KEYS), "ID"])
@@ -233,7 +233,8 @@ def without_metadata(data):
 def distribution_labels(data, label_key="label"):
     """The *label_key* rows of the ``Distribution`` objects, in the frame's own flavor (pandas
     or polars) — the source file name the parsers write for each instance. Without one, those of the
-    objects without a Type row: *data* can be some rows of a file, such as its header and its label.
+    objects without a Type row: *data* can be some rows of a file, such as its header and its label
+    (asked once for the whole of *data*, not per instance).
     A ``label`` row of an object of another type is data, and a null label is no label."""
     if flavor(data) == "polars":
         import polars

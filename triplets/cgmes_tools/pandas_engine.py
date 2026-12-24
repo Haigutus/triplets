@@ -21,7 +21,7 @@ from uuid import uuid4
 from lxml import etree
 from builtins import str
 from triplets import tools as rdf_parser
-from triplets.tools.pandas_engine import _string_or_none, _tableview
+from triplets.tools.pandas_engine import _id_in, _string_or_none, _tableview
 from triplets._header import PROFILE_KEYS, PROFILE_URL_MAP, REFERENCE_KEYS, HEADER_TYPES, distribution_labels
 from triplets.parser import parse as load_all_to_dataframe
 
@@ -598,7 +598,7 @@ def get_loaded_profiles(data, profile_keys=PROFILE_KEYS):
     >>> profiles[profiles.KEY == "keyword"]
     """
     hints = data.loc[data["KEY"].isin(profile_keys) & data["VALUE"].notna() & (data["VALUE"] != ""), ["ID", "KEY", "VALUE", "INSTANCE_ID"]].rename(columns={"ID": "HEADER_ID"})
-    types = (data.loc[(data["KEY"] == "Type") & data["ID"].isin(hints["HEADER_ID"]), ["ID", "INSTANCE_ID", "VALUE"]]
+    types = (data.loc[(data["KEY"] == "Type") & _id_in(data, hints["HEADER_ID"]), ["ID", "INSTANCE_ID", "VALUE"]]
              .drop_duplicates(["ID", "INSTANCE_ID"]).rename(columns={"ID": "HEADER_ID", "VALUE": "HEADER"}))
     labels = distribution_labels(data)[["INSTANCE_ID", "VALUE"]].drop_duplicates("INSTANCE_ID").rename(columns={"VALUE": "label"})
     return hints.merge(types, on=["HEADER_ID", "INSTANCE_ID"], how="left").merge(labels, on="INSTANCE_ID", how="left")[["INSTANCE_ID", "label", "HEADER", "HEADER_ID", "KEY", "VALUE"]]

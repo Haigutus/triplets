@@ -11,6 +11,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   label ([#359](https://github.com/Haigutus/triplets/issues/359)). In 0.3.0rc1 the exports gave such a file
   a UUID as its name, and `cgmes_tools.update_FullModel_from_filename` changed nothing, without a warning.
   The `label` of an object of another type is still data.
+- **`ArrowTypeError` on pandas with an ID column of Arrow dictionary type**
+  ([#361](https://github.com/Haigutus/triplets/issues/361)), in `type_tableview`, the filters by type and by
+  triplets, `update_triplets_from_triplets`, `print_triplets_diff`, `content_hash`,
+  `cgmes_tools.get_loaded_profiles`, the CSV and Excel exports and validation. In the filters and the update
+  a null ID matches nothing, as on polars.
 
 ### Documentation
 - The migration guide names three changes it did not have: the `label` that is the file name, the IDs
