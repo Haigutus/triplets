@@ -112,7 +112,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     engine_name, engine_mod = get_engine(engine)
     compiled = shapes if isinstance(shapes, CompiledShapes) else compile(shapes)
     if hasattr(engine_mod, "pattern_error"):
-        compiled = compiled.runnable(engine_name, engine_mod.pattern_error)
+        compiled = compiled.runnable(engine_name, engine_mod.pattern_error, getattr(engine_mod, "query_error", None))
     compiled = compiled.active(deactivated_shapes)
     rdf_map = load_rdf_map(rdf_map)        # dict from here on — the engines and enrich take only dicts
     started = datetime.now(timezone.utc)   # after compile — duration is the run, cache-independent

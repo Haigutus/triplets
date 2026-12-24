@@ -16,7 +16,7 @@ from importlib.util import find_spec
 import pandas
 
 from .._engine_detect import flavor, to_return_type
-from .._rdflib_loader import load_dataset, scoped_graph
+from .._rdflib_loader import literals_as_written, load_dataset, scoped_graph
 from ..iri import CIM_NS, CLASS, RDF_TYPE, decode_iri, local_id, local_key, local_value
 from . import json_terms
 
@@ -36,7 +36,7 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     values as N-Triples terms, from the JSON results)."""
     dataset = load_dataset(data, rdf_map=rdf_map, data_unchanged=data_unchanged, undefined_namespace=undefined_namespace)
     graph = scoped_graph(dataset, data_scope)
-    with _PARSER_LOCK:
+    with _PARSER_LOCK, literals_as_written():   # a literal of the query as the data has it
         result = graph.query(query_string)
     if return_type == "auto":
         return_type = "polars" if flavor(data) == "polars" else "pandas"

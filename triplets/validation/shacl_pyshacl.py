@@ -1,8 +1,8 @@
 """SHACL engine — pyshacl, the reference. It has every SHACL constraint component.
 
 The data is loaded into an rdflib graph through the N-Quads export. The shapes are ``CompiledShapes.graph``
-without the malformed shapes, the sh:pattern values pyshacl cannot run (both named in ``skipped_shapes``)
-and the SPARQL it cannot run (a ``triplets:invalidSparql`` finding).
+without the malformed shapes, the sh:pattern values and the SERVICE queries pyshacl does not run (named in
+``skipped_shapes``) and the SPARQL it cannot run (a ``triplets:invalidSparql`` finding).
 """
 import logging
 import re
@@ -33,6 +33,17 @@ def pattern_error(regex, nested=False, flags=""):
     if "q" in flags:                             # pyshacl would read the quoted text as a regex
         return "pyshacl does not support the q of sh:flags"
     return regex_error(re.compile, regex)
+
+
+def query_error(select):
+    """Why pyshacl refuses the text of a sh:sparql query that SPARQL allows, or None. pyshacl would
+    stop the whole run."""
+    from pyshacl.helper.sparql_query_helper import SPARQLQueryHelper
+
+    if SPARQLQueryHelper.has_service_regex.search(select):   # https://github.com/RDFLib/pySHACL/issues/329
+        return ("pyshacl does not run a query with SERVICE and takes a name that ends with it, "
+                "such as cim:Equipment.inService, for one")
+    return None
 
 
 def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",

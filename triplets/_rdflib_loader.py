@@ -11,6 +11,9 @@ applies scope after loading (``scoped_graph``), so one cached dataset serves
 all its scopes; the SHACL engine loads only the scoped rows.
 """
 import logging
+import threading
+
+from contextlib import contextmanager
 
 from ._caches import register_cache
 from ._content_key import content_key
@@ -21,6 +24,22 @@ from .iri import CIM_NS, absolute_id
 logger = logging.getLogger(__name__)
 
 _DATASETS = register_cache({})   # content key → loaded rdflib.Dataset
+_LITERALS_LOCK = threading.RLock()
+
+
+@contextmanager
+def literals_as_written():
+    """rdflib keeps the text of a typed literal it reads in this block. Its default writes
+    ``"30"^^xsd:float`` as ``30.0`` and the ``Z`` of a dateTime as ``+00:00``. The switch is one for
+    the process, so one thread at a time has the block."""
+    import rdflib
+
+    with _LITERALS_LOCK:
+        normalize, rdflib.NORMALIZE_LITERALS = rdflib.NORMALIZE_LITERALS, False
+        try:
+            yield
+        finally:
+            rdflib.NORMALIZE_LITERALS = normalize
 
 
 def load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=CIM_NS):
@@ -45,7 +64,7 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=C
     Returns
     -------
     rdflib.Dataset
-        Queries/validation see the deduplicated union across the
+        A literal has the text of the VALUE. Queries/validation see the deduplicated union across the
         per-INSTANCE_ID named graphs (default_union=True). Treat as read-only
         (cached, shared).
     """
@@ -67,7 +86,8 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=C
                               undefined_namespace=undefined_namespace)
     buffer.seek(0)
     dataset = rdflib.Dataset(default_union=True)
-    dataset.parse(source=buffer, format="nquads")
+    with literals_as_written():
+        dataset.parse(source=buffer, format="nquads")
     logger.debug("loaded rdflib Dataset: %d quads", len(dataset))
     _DATASETS[key] = dataset
     return dataset

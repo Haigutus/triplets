@@ -36,6 +36,7 @@ from types import SimpleNamespace
 import pandas
 
 from .._caches import register_cache
+from .._rdflib_loader import literals_as_written
 from .._registry import require
 from ..iri import (CLASS, ENUM, LITERAL, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value, decode_iri,
                    is_absolute, is_iri, local_id, local_key, local_value, split_iri, value_kind)
@@ -97,17 +98,19 @@ class CompiledShapes:
             base._active[chosen] = _switched_off(base, chosen)
         return base._active[chosen]
 
-    def runnable(self, engine_name, pattern_error):
-        """This rule set without the sh:pattern constraints the engine cannot run, each named in
-        ``skipped_shapes`` with the reason; cached per engine on the full compile, the same
+    def runnable(self, engine_name, pattern_error, query_error=None):
+        """This rule set without the sh:pattern and sh:sparql constraints the engine cannot run, each
+        named in ``skipped_shapes`` with the reason; cached per engine on the full compile, the same
         rules when the engine runs them all. *pattern_error*: ``(regex text, nested, sh:flags) → why the
         engine cannot run it, or None``, *nested* for a regex that a logical operator, sh:node or
-        sh:property holds."""
+        sh:property holds. *query_error*: the same for the text of a sh:sparql query."""
         base = self.base or self
         if base.graph is None:
             return self
         if engine_name not in base._runnable:
             unusable = _unusable_patterns(base, engine_name, pattern_error)
+            if query_error:
+                unusable.update(_unusable_queries(base, query_error))
             base._runnable[engine_name] = (_compiled(base.graph, base.hash, base.sources, unusable) if unusable
                                            else base)
         return base._runnable[engine_name].active(self.deactivated)
@@ -163,6 +166,16 @@ def _unusable_patterns(compiled, engine_name, pattern_error):
             unusable[shape, SH.pattern, pattern] = (f"{shape}: the sh:pattern value {pattern} is not a regular expression "
                                                     f"the {engine_name} engine can run ({errors[regex, flags]})")
     return unusable
+
+
+def _unusable_queries(compiled, query_error):
+    """{sh:sparql triple of the shapes graph: the skip reason} for each query the engine cannot run."""
+    import rdflib
+
+    SH = rdflib.Namespace(SH_NS)
+    return {(shape, SH.sparql, sparql): f"{shape}: sh:sparql not evaluated, {error}"
+            for shape, sparql in compiled.graph.subject_objects(SH.sparql)
+            if (error := query_error(compiled.graph.value(sparql, SH.select, default="")))}
 
 
 def regex_error(run, *args):
@@ -438,7 +451,8 @@ def _parsed_graph(path):
     if key not in _GRAPH_CACHE:
         suffix = str(path)[str(path).rfind("."):].lower()
         graph = rdflib.Graph()
-        graph.parse(str(path), format=_SHAPE_FORMATS.get(suffix, "turtle"))
+        with literals_as_written():   # as the data graph
+            graph.parse(str(path), format=_SHAPE_FORMATS.get(suffix, "turtle"))
         _GRAPH_CACHE[key] = graph
     return _GRAPH_CACHE[key]
 
@@ -514,7 +528,7 @@ def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
     IDs the query projects as ``?this``, resolved per run; ``target_on`` is the
     executable query text). *skipped* collects what the IR cannot express as
     (lineage, text, drop) entries, for the run metadata (see CompiledShapes._skipped).
-    *unusable*: the sh:pattern triples to leave out, each with its reason (``_unusable_patterns``);
+    *unusable*: the sh:pattern and sh:sparql triples to leave out, each with its reason (``CompiledShapes.runnable``);
     what lacks a sh:path (``_without_path``) or a part of its sh:qualifiedValueShape
     (``_incomplete_qualified``) is left out in the same way.
     """
@@ -650,7 +664,7 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
             "focus_path": (path, inverse, via_type) if path is not None else focus_path,
             "literal_focus": literal_focus and path is None, "unusable": unusable}
     rows = [*_component_rows(graph, SH, shape_uri, meta, unknown_focus and focus_path is None, skipped, unusable),
-            *_sparql_rows(graph, SH, shape_uri, meta, literal_focus, skipped),
+            *_sparql_rows(graph, SH, shape_uri, meta, literal_focus, skipped, unusable),
             *_logical_rows(graph, SH, shape_uri, meta, **walk),
             *_node_rows(graph, SH, shape_uri, meta, **walk)]
 
@@ -679,7 +693,7 @@ def _component_rows(graph, SH, shape, meta, unknown_focus, skipped, unusable):
     stated = set(graph.predicates(shape))
     for triple in graph.triples((shape, None, None)):
         if triple in unusable:
-            _skip(skipped, meta["shapes"], unusable[triple], triple)
+            _skip(skipped, (*meta["shapes"], str(triple[2])), unusable[triple], triple)
     for term, component, transform in _components(SH, shape):
         for value in sorted(graph.objects(shape, term), key=str) if term in stated else ():
             if (shape, term, value) in unusable:
@@ -804,7 +818,7 @@ def _skip(skipped, lineage, reason, drop=None):
     logger.warning("%s%s", reason, "" if drop else '; use engine="pyshacl" for coverage')
 
 
-def _sparql_rows(graph, SH, shape_uri, meta, literal_focus, skipped):
+def _sparql_rows(graph, SH, shape_uri, meta, literal_focus, skipped, unusable):
     """sh:sparql constraints. params carries everything an engine needs to run
     the query without rdflib:
 
@@ -814,12 +828,13 @@ def _sparql_rows(graph, SH, shape_uri, meta, literal_focus, skipped):
     The sparql node's own sh:message overrides the shape's. A constraint on a literal
     sh:targetNode (*literal_focus*) is skipped, and one whose query reads a variable that has no
     value here: $currentShape, $shapesGraph (pyshacl has only the first), $PATH without a sh:path.
+    The *unusable* ones are left out (``_component_rows`` names them).
     """
     rows = []
     path = graph.value(shape_uri, SH.path)
     for sparql in graph.objects(shape_uri, SH.sparql):
         select = graph.value(sparql, SH.select)
-        if select is None:
+        if select is None or (shape_uri, SH.sparql, sparql) in unusable:
             continue
         select = str(select) if path is None else re.sub(r"[$?]PATH\b", lambda _: _sparql_path(graph, SH, path), select)
         unbound = sorted(set(re.findall(r"[$?](currentShape|shapesGraph|PATH)\b", NOT_CODE.sub("", select))))
