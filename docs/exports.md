@@ -23,10 +23,10 @@ table one at a time, and `append=True` keeps the rows that are there.
 
 ## CIM XML Engines
 
-| Engine | Requires | RealGrid, 1.14M rows |
+| Engine | Requires | Speed |
 |--------|----------|------|
-| `cython_pugixml` | the compiled extension and pyarrow: `pip install triplets[arrow]` | 0.5 s |
-| `python_lxml` | lxml and pandas, always installed | 4.9 s |
+| `cython_pugixml` | the compiled extension and pyarrow: `pip install triplets[arrow]` | about 8 times faster |
+| `python_lxml` | lxml and pandas, always installed | the core engine |
 
 Short names: `performance` and `pugixml` mean `cython_pugixml`, `lxml` and `pandas` mean `python_lxml`.
 
@@ -120,8 +120,14 @@ The files go to `path` (`export_base_path` for CIM XML), and a directory in the 
 directories are created. **An absolute `label` ignores `path`.** A file parsed as `/data/x.xml` is exported to `/data/`, and
 CIM XML with `export_type="xml_per_instance"` then replaces the source file. To write somewhere else, change the `label`.
 
-`export_to_excel` writes no file for an instance without a `Type` row, and logs a warning with its `INSTANCE_ID`. With
-`single_file=True` it returns `None` when no object has a `Type`. `export_to_csv` then returns an empty list, with a warning.
+Rows of an object without a `Type` row are left out:
+
+| | `export_to_excel` | `export_to_csv` |
+|---|---|---|
+| an instance without a `Type` row | no file, and a warning with its `INSTANCE_ID` | no file |
+| no object at all has a `Type` | a warning, returns `[]`, or `None` with `single_file=True` | a warning, returns `[]` |
+
+Without the column `INSTANCE_ID` both need `single_file=True`, else they raise `ValueError`.
 
 ## Instances with the Same File Name
 
