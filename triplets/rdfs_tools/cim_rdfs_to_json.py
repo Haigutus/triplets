@@ -465,12 +465,17 @@ def index_largest_per_keyword(merged_profiles):
             for index, profile in enumerate(merged_profiles) if index in largest}
 
 
+# The CGMES header files and the ENTSO-E SHACL shapes have an integer, the header file 2.3.5 a string
+CGMES_HEADER_DATATYPES = {"Model.version": "Integer"}
+
 BUNDLES = {
     "ENTSOE_CGMES_2.4.15": dict(rdfs_dir="ENTSOE_CGMES_2.4.15",
                                 header="ENTSOE_FH/Header-AP-Voc-RDFS2020_v2-3-5.rdf",
+                                header_datatypes=CGMES_HEADER_DATATYPES,
                                 index=index_largest_per_keyword),
     "ENTSOE_CGMES_3.0.0":  dict(rdfs_dir="ENTSOE_CGMES_3.0.0",
                                 header="ENTSOE_FH/Header-AP-Voc-RDFS2020_v2-3-5.rdf",
+                                header_datatypes=CGMES_HEADER_DATATYPES,
                                 index=index_by_keyword),
     "ENTSOE_NC_2.4.1":     dict(rdfs_dir="ENTSOE_NC_2.4.1",
                                 header="ENTSOE_NC_2.4.1/DatasetMetadata-AP-Voc-RDFS2020.rdf",
@@ -523,6 +528,8 @@ def build_bundle(name, spec, serialization_versions=("552_ED1", "552_ED2")):
     header_profile = convert_profile(header_data, serialization_version="552_ED2")
     header_profile.pop("ProfileXMLBase")
     header_namespace_map = header_profile.pop("ProfileNamespaceMap")
+    for key, datatype in spec.get("header_datatypes", {}).items():
+        header_profile[key].update({"dataType": datatype, "xsd:type": cgmes_data_types_map[datatype]})
 
     # Identity of the header profile injected into each section
     header_metadata = {key: value for key, value in get_metadata(header_data).to_dict().items()

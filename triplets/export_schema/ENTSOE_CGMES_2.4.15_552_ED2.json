@@ -1035,8 +1035,8 @@
             "xsd:minOccours": "0",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
                 "attribute",
                 "md"
@@ -54110,8 +54110,8 @@
             "xsd:minOccours": "0",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
                 "attribute",
                 "md"
@@ -55767,8 +55767,8 @@
             "xsd:minOccours": "0",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
                 "attribute",
                 "md"
@@ -70327,8 +70327,8 @@
             "xsd:minOccours": "0",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
                 "attribute",
                 "md"
@@ -72721,8 +72721,8 @@
             "xsd:minOccours": "0",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
                 "attribute",
                 "md"
@@ -74613,8 +74613,8 @@
             "xsd:minOccours": "0",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
                 "attribute",
                 "md"
@@ -78043,8 +78043,8 @@
             "xsd:minOccours": "0",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
                 "attribute",
                 "md"
@@ -79465,8 +79465,8 @@
             "xsd:minOccours": "0",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
                 "attribute",
                 "md"
@@ -80984,8 +80984,8 @@
             "xsd:minOccours": "0",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
                 "attribute",
                 "md"
