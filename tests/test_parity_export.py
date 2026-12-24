@@ -486,8 +486,8 @@ def test_cimxml_name_without_a_namespace_under_a_default_namespace(cimxml_engine
 
 def test_cimxml_file_name_is_the_distribution_label(cimxml_engine):
     """The file is named by the label of the Distribution object, not by a label row of another
-    object that comes first; an instance without a Distribution gets <uuid>.xml. An object without
-    a Type row is a Distribution."""
+    object that comes first; without a Distribution by the label of an object without a Type row,
+    else <uuid>.xml."""
     rows = [("g1", "Type", "Collection", "i1"), ("g1", "label", "Group name", "i1"),
             ("d1", "Type", "Distribution", "i1"), ("d1", "label", "out/x.rdf", "i1"),
             ("g2", "Type", "Collection", "i2"), ("g2", "label", "Other group", "i2"),
