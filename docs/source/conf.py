@@ -50,7 +50,7 @@ autodoc_default_options = {
 # ``None`` that Sphinx 9.1+ autodoc crashes on while documenting members.
 autodoc_mock_imports = [
     "polars", "duckdb", "pyarrow", "rdflib", "pyshacl",
-    "pyoxigraph", "oxrdflib", "networkx", "openpyxl",
+    "pyoxigraph", "networkx", "openpyxl",
     # compiled extensions (built only in wheels / local qlever build)
     "triplets.sparql._qlever",
     "triplets.parser.cython_pugixml_arrow",

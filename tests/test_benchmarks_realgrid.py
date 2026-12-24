@@ -227,29 +227,6 @@ def test_rdflib_load(benchmark, realgrid_serializations, kind):
 
 
 @pytest.mark.benchmark(group="rdflib-load")
-@pytest.mark.parametrize("kind", ["untyped", "typed", "nquads"])
-def test_oxrdflib_load(benchmark, realgrid_serializations, kind):
-    """rdflib API with the oxigraph (Rust) storage backend — parsing still
-    happens in rdflib's Python parsers, so gains are modest (~10-15%)."""
-    pytest.importorskip("oxrdflib")
-    import rdflib
-
-    def load():
-        if kind == "nquads":
-            graph = rdflib.Dataset(store="Oxigraph")
-            graph.parse(realgrid_serializations[kind][0], format="nquads")
-        else:
-            graph = rdflib.Graph(store="Oxigraph")
-            for path in realgrid_serializations[kind]:
-                graph.parse(path, format="xml")
-        return graph
-
-    benchmark.extra_info.update({"serialization": kind, "store": "oxigraph"})
-    graph = benchmark.pedantic(load, rounds=1, iterations=1)
-    assert len(graph) > 1_000_000
-
-
-@pytest.mark.benchmark(group="rdflib-load")
 @pytest.mark.parametrize("kind", ["untyped-strict", "typed-strict", "nquads"])
 def test_pyoxigraph_bulk_load(benchmark, realgrid_serializations, kind):
     """Pure pyoxigraph bulk_load — Rust parser end to end, ~10x faster than

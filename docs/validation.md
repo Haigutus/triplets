@@ -34,7 +34,7 @@ the violations frame for `report` (so a DuckDB connection has no `report`):
 Keywords a validation does not read itself go to the functions it calls:
 `table` / `schema` / `table_name` (the relation of DuckDB data), the chosen
 engine's own options (the named parameters of its `validate`: e.g.
-`max_workers`, `components`; pyshacl `store`, `inference`, `advanced`) and, for
+`max_workers`, `components`; pyshacl `inference`, `advanced`) and, for
 the schema validations, `lexical`. Each is checked against those signatures
 before the run, so a keyword no receiver takes raises `TypeError` and one a
 receiver adds is accepted with no other change (`triplets._keywords.forwards`).
@@ -324,7 +324,7 @@ touching the public API:
 
 | Engine | File | Requires | Role |
 |--------|------|----------|------|
-| `pyshacl` | `validation/shacl_pyshacl.py` | pyshacl + rdflib (`pip install triplets[validation]`) | **reference** — spec-complete, rdflib-based. `store="oxigraph"` loads the data graph through the oxigraph SPARQL engine's cached store (identical results; opt in only when the store is already loaded for SPARQL) |
+| `pyshacl` | `validation/shacl_pyshacl.py` | pyshacl + rdflib (`pip install triplets[validation]`) | **reference** — spec-complete, rdflib-based. |
 | `pandas` | `validation/shacl_pandas.py` | core (+`sparql` extra for sh:sparql rules) | compiled-IR executor for debugging; **complete registry** — `sh:sparql` delegated to `triplets.sparql` (`max_workers` runs those queries on threads, on oxigraph and qlever), `sh:node` expanded at compile time and run against the referenced value nodes (the focus node on a node shape), `sh:nodeKind` decided by the rdf_map schema (value form when schema is silent). Explicit `engine="pandas"` |
 | `polars` | `validation/shacl_polars.py` | polars | compiled-IR executor for performance: one LazyFrame plan per constraint, single `polars.collect_all` (parallel, common subplans eliminated). Same semantics as pandas; nested/query components delegate to the pandas implementations. The fast in-memory default |
 | `duckdb` | `validation/shacl_duckdb.py` | duckdb | compiled-IR executor for **larger-than-memory** data: one SQL query per constraint against the connection's triplets table (streams/spills via DuckDB's executor; SPARQL targets and the delegated components materialize the scoped table). Defaults come from the connection (`duckdb.connect(table=..., schema=...)`); call keywords `table`/`schema`/`table_name` override. Accepts a connection or registers any frame. Constraints batch 100-per-`UNION ALL` statement — explicit choice (`engine="duckdb"`, not in auto) when the data does not fit in memory |
@@ -1004,7 +1004,7 @@ loading, so data outside the scope is never exported or parsed:
 
 | Function | Produces |
 |----------|----------|
-| `load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undefined_namespace=CIM_NS)` | `rdflib.Dataset` seeing the deduplicated union, one named graph per `INSTANCE_ID` (`urn:uuid:{INSTANCE_ID}`). `store="oxigraph"` backs it with the oxigraph SPARQL engine's cached store via oxrdflib (`"auto"`: oxigraph when installed) |
+| `load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=CIM_NS)` | `rdflib.Dataset` seeing the deduplicated union, one named graph per `INSTANCE_ID` (`urn:uuid:{INSTANCE_ID}`). |
 | `scoped_graph(dataset, data_scope=None)` | full union when `data_scope is None`; otherwise a concrete `Graph` holding just the scoped instances' named graphs (`sparql.query`'s `data_scope`, rdflib engine) |
 
 ## Call Sequence
@@ -1103,10 +1103,6 @@ data.validation.shacl.validate("shapes.ttl", engine="pyshacl")      # or "polars
 triplets.validation.shacl.validate(con, "shapes.ttl")          # DuckDB connection
 violations = data.validation.shacl.validate("shapes.ttl", lexical=False)   # no triplets:lexicalForm Warnings (pyshacl: the pure report)
 
-# pyshacl on the oxigraph engine's cached store (identical results; opt in
-# when the store is already loaded for SPARQL — Memory is faster otherwise)
-data.validation.shacl.validate("shapes.ttl", engine="pyshacl", store="oxigraph")
-
 # the context pass, a separate call — TARGET (what was found), instance/file,
 # object type/name, shape sh:name/sh:description and schema definition columns
 violations = violations.validation.report.enrich(data=data, shapes=compiled, rdf_map=rdf_map, rdf_map_scope=["EQ"])
@@ -1151,7 +1147,7 @@ violations.validation.report.to_excel(path="report.xlsx")
 violations = violations.validation.report.locate(sources=["grid.zip"])
 ```
 
-pyshacl pass-through options (`inference`, `advanced`, `store`) are forwarded
+pyshacl pass-through options (`inference`, `advanced`) are forwarded
 as keyword arguments. Names the schema does not declare (every name without an
 `rdf_map`) are written under `undefined_namespace=` (default CIM100, so
 schema-less `cim:` shapes keep working; the same parameter on

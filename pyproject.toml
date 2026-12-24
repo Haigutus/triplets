@@ -58,11 +58,9 @@ networkx = [
 sparql = [
     "rdflib>=7.6.0",
 ]
-# portable performance SPARQL engine (embedded Rust) + the oxrdflib bridge
-# that lets the pyshacl engine run on an oxigraph-backed rdflib store
+# portable performance SPARQL engine (embedded Rust)
 oxigraph = [
     "pyoxigraph>=0.5",
-    "oxrdflib>=0.5",
 ]
 validation = [
     "pyshacl>=0.30",
@@ -79,7 +77,6 @@ dev = [
     "rdflib>=7.6.0",
     "pyshacl>=0.30",
     "pyoxigraph>=0.5",
-    "oxrdflib>=0.5",
     "jsonschema>=4.0",   # SARIF output validated against the official 2.1.0 schema
 ]
 # vis-network JS is vendored in triplets/cgmes_tools/static — graph drawing needs no extra deps
