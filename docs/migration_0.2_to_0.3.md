@@ -148,8 +148,8 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
 
 - `True` (default): a reference without an underscore, `rdf:resource="#SS1"`, now gives the VALUE
   `SS1`, the ID of `rdf:ID="SS1"` (0.2 kept `#SS1`, which matched nothing).
-  An `rdf:about="#Name"` gives the ID `Name` (0.2: `#Name`), so the classes of an RDFS file have no `#`:
-  code that does `id.split("#")` fails on them.
+  An `rdf:about="#Name"` gives the ID `Name` (0.2: `#Name`), so `namespace, name = id.split("#")` raises
+  `ValueError` on such a class of an RDFS file. An absolute `rdf:about` keeps its `#`.
 - `False` now gives absolute IRIs, resolved against the document's `xml:base` (else
   `parse(default_base=...)`). As in 0.2 it needs a `python_lxml_*` engine (`parse_batches`:
   `python_lxml_arrow`): the compiled engine, which `engine="auto"` picks, raises `ValueError`.
@@ -189,10 +189,12 @@ namespace the KEY `""` (0.2: `None`) and a `Path` input its whole path as `label
   first value only; 0.2 wrote it to all of them. `cgmes_tools.update_FullModel_from_dict` does the same,
   and `get_metadata_from_FullModel` gives the first value (0.2: the last). To remove values, use
   `remove_triplets_from_triplets`.
-- `update_triplets_from_triplets` on pandas keeps repeated rows of the data; 0.2 removed them all when
-  `add=True`. For the old result call `data.drop_duplicates(ignore_index=True)`.
-- The file name of an instance is the `label` of its `Distribution`. The `label` of an object of another
-  type (`rdfs:label`) is data: the exports and the `cgmes_tools` functions do not use it as a file name.
+- `update_triplets_from_triplets` on pandas keeps repeated rows of the data; 0.2 kept one of each when
+  `add=True`. For the old result call `data = data.drop_duplicates(keep="last", ignore_index=True)` before
+  the update.
+- The file name of an instance is the `label` of its `Distribution`, else the `label` of an object without a
+  `Type` row. The `label` of an object of another type (`rdfs:label`) is data: the exports and the
+  `cgmes_tools` functions do not use it as a file name.
 - polars `get_object_data` returns an empty frame, not `None`, for an ID the data does not hold.
 - `references_to_simple`, `references_from_simple` and `references_simple` leave out an asked column that
   the data lacks; pandas raised `KeyError`, so a typing error in `columns` no longer shows.

@@ -7,9 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Fixed
-- **The `label` of an object without a Type row is the file name again**
-  ([#359](https://github.com/Haigutus/triplets/issues/359)). In 0.3.0rc1 the exports named such a file
-  `<uuid>.xml`, and `cgmes_tools.update_FullModel_from_filename` changed nothing, without a warning.
+- **The `label` of an object without a Type row is the file name again**, when there is no `Distribution`
+  label ([#359](https://github.com/Haigutus/triplets/issues/359)). In 0.3.0rc1 the exports gave such a file
+  a UUID as its name, and `cgmes_tools.update_FullModel_from_filename` changed nothing, without a warning.
   The `label` of an object of another type is still data.
 
 ### Documentation
