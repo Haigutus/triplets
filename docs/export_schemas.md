@@ -34,6 +34,29 @@ The file header (`md:FullModel` or `dcat:Dataset`) has the `ED2` form in both.
 
 Only the CIM XML export depends on the edition. N-Quads, SPARQL and the validation give the same result with both.
 
+## The File Header
+
+Every section also has the classes and KEYs of the file header:
+
+| Bundles | Header profile | Class |
+|---|---|---|
+| CGMES 2.4.15, CGMES 3.0.0 | the CGMES File Header (`FH`) of IEC 61970-600-2 | `FullModel`, `DifferenceModel` |
+| NC 2.4.1, NC 2.5.0 | Dataset Metadata (`DM`) 3.0 | `Dataset` |
+
+The CGMES header has no `dcterms` and `dcat` KEYs. In a `FullModel` that has them they are
+[undefined names](exports.md#names-that-the-schema-does-not-have). Add their entries from an NC bundle to export them:
+
+```python
+import triplets
+from triplets.export_schema import schemas
+
+rdf_map = triplets.iri.load_rdf_map(schemas.ENTSOE_CGMES_3_0_0_552_ED2)
+dataset = triplets.iri.load_rdf_map(schemas.ENTSOE_NC_2_5_0_552_ED2)["AE"]
+for section in rdf_map.values():
+    for key in dataset["Dataset"]["parameters"]:
+        section.setdefault(key, dataset[key])
+```
+
 ## Anatomy of a Bundle
 
 A bundle has one section for each profile. A section has one entry for each class, KEY, enumeration value and datatype.
@@ -231,8 +254,7 @@ are copied by hand.
   logged as a warning.
 - An association that is not used (`AssociationUsed` is `No`) is left out.
 - A CIM datatype gets the `xsd:type` of its `.value`, and a primitive the one in `cgmes_data_types_map`.
-- An RDFS file without a `keyword` is left out and logged as an error. The header file in `rdfs/ENTSOE_CGMES_3.0.0/`
-  always gives this error.
+- An RDFS file without a `keyword` is left out and logged as an error.
 
 The same RDFS files always give the same JSON. This must show no difference:
 
