@@ -6,6 +6,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0rc1] - 2026-12-24
+
+First release candidate of the 0.3 line. Validation has three submodules (`validation.shacl`,
+`validation.schema`, `validation.report`), `triplets.iri` is the one place that turns triplets into
+IRIs and back, and the pandas, polars and duckdb engines give the same findings in the same order.
+What a 0.2 caller changes is in [docs/migration_0.2_to_0.3.md](docs/migration_0.2_to_0.3.md).
+
 ### Added
 - **`sort` keyword on the tableview functions** (`type_tableview`, `key_tableview`, `id_tableview`,
   `triplets_to_tableviews`, all engines). `sort=True` (default) orders the rows by ID, now also in
@@ -2071,6 +2078,7 @@ See [docs/migration_0.0_to_0.1.md](docs/migration_0.0_to_0.1.md) for full upgrad
   modules. Several `tools` and `cgmes_tools` functions were renamed; the old names keep
   working with a warning. All of these will be removed in 0.2.
 
+[0.3.0rc1]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc1
 [0.2.0]: https://github.com/Haigutus/triplets/releases/tag/0.2.0
 [0.2.0rc6]: https://github.com/Haigutus/triplets/releases/tag/0.2.0rc6
 [0.2.0rc5]: https://github.com/Haigutus/triplets/releases/tag/0.2.0rc5
