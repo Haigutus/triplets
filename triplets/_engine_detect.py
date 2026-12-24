@@ -33,11 +33,39 @@ def collected(data):
     return data
 
 
+def instance_text(instance):
+    """An INSTANCE_ID as text; None for a null one, the instance of the rows without an ID."""
+    import pandas
+    return None if pandas.isna(instance) else str(instance)
+
+
 def instances(data_scope):
-    """A ``data_scope`` (one INSTANCE_ID or an iterable of them) as a list, each ID once; None (every instance) stays None."""
+    """A ``data_scope`` (one INSTANCE_ID or an iterable of them) as a list of :func:`instance_text`, each ID once;
+    None (every instance) stays None."""
     if data_scope is None:
         return None
-    return list(dict.fromkeys([data_scope] if isinstance(data_scope, str) else map(str, data_scope)))
+    return list(dict.fromkeys([data_scope] if isinstance(data_scope, str) else map(instance_text, data_scope)))
+
+
+def with_instance_id(data, table=None, schema=None, table_name=None, **_other):
+    """*data* collected (:func:`collected`), a table without an INSTANCE_ID column with a null one:
+    its rows are one instance. A DuckDB table without the column is read as an arrow table."""
+    data = collected(data)
+    kind = flavor(data)
+    if kind == "duckdb":
+        relation = data.sql(f"SELECT * FROM {_duckdb_ref(data, table, schema, table_name)}")
+        if "INSTANCE_ID" in relation.columns:
+            return data
+        data = relation.to_arrow_table()
+    elif "INSTANCE_ID" in (data.schema.names if kind == "pyarrow" else data.columns):
+        return data
+    if kind == "polars":
+        import polars
+        return data.with_columns(INSTANCE_ID=polars.lit(None, dtype=polars.Utf8))
+    if kind == "pandas":
+        return data.assign(INSTANCE_ID=None)
+    import pyarrow
+    return data.append_column("INSTANCE_ID", pyarrow.nulls(len(data), pyarrow.string()))
 
 
 def as_lazy_as(frame, data):

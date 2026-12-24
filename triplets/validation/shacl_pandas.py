@@ -45,14 +45,14 @@ from types import SimpleNamespace
 import numpy
 import pandas
 
-from .._header import without_metadata
+from .._header import of_instances, without_metadata
 from ..export.nquads_utils import make_subject
 from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_pandas, name_kind,
                    namespaces, prefixes, rdf_map_entries, split_iri, value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
 from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, member_values, path_kind,
-                       path_prefix, value_node_kind, value_text)
+                       path_prefix, regex_error, value_node_kind, value_text)
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from . import value_space
 
@@ -315,11 +315,27 @@ def _text(context, rule, values):
     return values
 
 
+# an unescaped $ outside a character class
+_TEXT_END = re.compile(r"(\\.|\[\^?\]?(?:\\.|[^\]\\])*\])|\$", re.DOTALL)
+
+
+def _matches(texts, regex):
+    """Whether *regex* matches a part of each text (fn:matches; count, not contains, which warns
+    on a group): by Python's re, or — for what only RE2 knows, ``\\p{L}`` — by an arrow string
+    column. ``$`` without the m flag is the end of the text, not also a last newline's start."""
+    if not re.search(r"\(\?[a-zA-Z]*m", regex):
+        regex = _TEXT_END.sub(lambda part: part[1] or r"\Z", regex)
+    return texts.astype(str if regex_error(re.compile, regex) else object).str.count(regex) > 0
+
+
+def pattern_error(regex, nested=False, flags=""):
+    """Why this engine cannot run the sh:pattern text *regex*, or None."""
+    return regex_error(_matches, pandas.Series([""]), regex)
+
+
 def _pattern(context, rule):
     rows = context.path_rows(rule)
-    # SHACL pattern is a partial match (fn:matches), like pyshacl — not anchored; count, not
-    # contains: contains warns on every pattern with a group
-    bad = _text(context, rule, rows["PATH_VALUE"]).str.count(rule.params) == 0
+    bad = ~_matches(_text(context, rule, rows["PATH_VALUE"]), rule.params)
     return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
                   f"value does not match pattern '{rule.params}'")
 
@@ -946,7 +962,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     data = _to_pandas(data, table=kwargs.get("table"), schema=kwargs.get("schema"),
                       table_name=kwargs.get("table_name"))
     if data_scope is not None:
-        data = data[data["INSTANCE_ID"].astype(str).isin([str(instance) for instance in data_scope])]
+        data = of_instances(data, data_scope)
     data = without_metadata(data.dropna(subset=["ID"]))   # a row without an ID is no triple
 
     rules = compiled.ir

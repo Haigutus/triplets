@@ -20,19 +20,19 @@ Per-rule plan builders are cached in ``CompiledShapes.plans["polars"]`` — the
 IR is split and normalized once per compiled shapes, then only re-bound to
 new data.
 
-sh:pattern runs on Rust regex; a pattern with look-around, a backreference or
-another Python-only form runs in the pandas engine (``shacl_ir.split_rules``).
+sh:pattern runs on Rust regex; a pattern it does not know (look-around, a
+backreference) runs in the pandas engine (``shacl_ir.split_rules``).
 """
 from dataclasses import replace
 
 import pandas
 import polars
 
-from .._header import without_metadata
+from .._header import of_instances, without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from .shacl_ir import (datatype_spec, has_value_message, holds_names, member_values,  # noqa: F401 — re-exported
-                       path_kind, path_prefix, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
+                       path_kind, path_prefix, regex_error, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
 from ..iri import (CIM_NS, CLASS, ENUM, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_polars, namespaces, prefixes,
                    rdf_map_entries, value_prefixes, value_types)
 from . import shacl_pandas, value_space
@@ -628,6 +628,16 @@ BATCH_BUILDERS = {
 }
 
 
+def _own_regex_error(regex):
+    return regex_error(polars.Series([""]).str.contains, regex)
+
+
+def pattern_error(regex, nested=False, flags=""):
+    """Why neither polars nor the pandas fallback, which runs every *nested* pattern, can run
+    the sh:pattern text *regex*, or None."""
+    return shacl_pandas.pattern_error(regex) if nested or _own_regex_error(regex) else None
+
+
 def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max_workers=None,
              undefined_namespace=CIM_NS, ancestors=None, lexical=True, abort_on_first=False, **kwargs):
     """Validate triplet data against the compiled constraint table (lazy polars).
@@ -641,11 +651,11 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     frame = _to_polars(data, table=kwargs.get("table"), schema=kwargs.get("schema"),
                        table_name=kwargs.get("table_name"))
     if data_scope is not None:
-        frame = frame.filter(polars.col("INSTANCE_ID").is_in([str(s) for s in data_scope]))
+        frame = of_instances(frame, data_scope)
     frame = without_metadata(frame.drop_nulls("ID"))   # a row without an ID is no triple
 
     if "polars" not in compiled.plans:   # setdefault would re-split on every call
-        compiled.plans["polars"] = split_rules(compiled.ir, PLAN_BUILDERS, FALLBACK_COMPONENTS, "polars")
+        compiled.plans["polars"] = split_rules(compiled.ir, PLAN_BUILDERS, FALLBACK_COMPONENTS, "polars", _own_regex_error)
     vectorized, fallback, _ = compiled.plans["polars"]
     if components is not None:
         vectorized = [rule for rule in vectorized if rule.component in components]

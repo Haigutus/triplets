@@ -253,6 +253,24 @@ def split_instances(data):
     return (frame for _, frame in data.groupby("INSTANCE_ID", observed=True, sort=False, dropna=False) if len(frame))
 
 
+def of_instances(data, instances):
+    """The rows of the *instances* (INSTANCE_IDs; None: the rows without one), pandas or polars."""
+    texts = [str(instance) for instance in instances if instance is not None]
+    if flavor(data) == "polars":
+        import polars
+        instance = polars.col("INSTANCE_ID")
+        own = instance.cast(polars.Utf8).is_in(texts)
+        return data.filter(own | instance.is_null() if None in instances else own)
+    own = data["INSTANCE_ID"].astype(str).isin(texts)
+    return data.loc[own | data["INSTANCE_ID"].isna() if None in instances else own]
+
+
+def instances_sql(instances):
+    """The rows :func:`of_instances` keeps, as a DuckDB condition."""
+    texts = ", ".join("'" + str(instance).replace("'", "''") + "'" for instance in instances if instance is not None)
+    return f"(INSTANCE_ID IN ({texts or 'NULL'}){' OR INSTANCE_ID IS NULL' if None in instances else ''})"
+
+
 def named_instances(data):
     """``(file name, frame)`` per instance, as CIM XML names its files: the ``label`` of the
     instance's first ``Distribution`` object (:func:`distribution_labels`), else a new ``<uuid>.xml``.

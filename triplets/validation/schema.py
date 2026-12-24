@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 import pandas
 
-from .._engine_detect import collected
+from .._engine_detect import with_instance_id
 from .._keywords import forwards, pick
 from ..iri import load_rdf_map
 from ._core import (_TO_ENGINE, _concat_instances, _instance_triples, _instances, _present, _profile_column, _run,
@@ -53,7 +53,7 @@ def validate(data, rdf_map, data_scope=None, rdf_map_scope=None, structure=True,
     runs = [run for run, wanted in ((validate_structure, structure), (validate_associations, associations)) if wanted]
     if not runs:
         raise ValueError("schema.validate needs structure=True or associations=True")
-    data = collected(data)                               # a LazyFrame is collected once for both runs
+    data = with_instance_id(data, **kwargs)              # a LazyFrame is collected once for both runs
     loaded = load_rdf_map(rdf_map)                       # a path is parsed once for both runs
     data_scope = _scope(data, data_scope, _table_ref(data, **kwargs))   # looked up, and what is absent logged, once
     frames = [run(data, loaded, data_scope, rdf_map_scope, engine=engine, severity=severity,
@@ -75,7 +75,8 @@ def validate_structure(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     widen to subclasses; references are checked by ``validate_associations``.
 
     data_scope : INSTANCE_ID or iterable of them, optional
-        The instances to validate; None = every instance in *data*.
+        The instances to validate; None = every instance in *data*, the rows without an
+        INSTANCE_ID as one (their findings have a null INSTANCE_ID).
     rdf_map_scope : profile identifier or sequence of them
         Section keys and/or declared profile IRIs (``["EQ", "OP", "SC"]`` for a
         CGMES 3.0 EQ file); ``"*"`` = every section; None = the root entries.
@@ -92,7 +93,7 @@ def validate_structure(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     INSTANCE_ID column, the instance the finding was found in.
     """
     started = datetime.now(timezone.utc)
-    data = collected(data)
+    data = with_instance_id(data, **kwargs)
     engine_name, engine_mod = get_engine(engine)
     rdf_map_dict = load_rdf_map(rdf_map)
     compiled = compile(rdf_map_dict, rdf_map_scope, report_undefined_keys, severity)
@@ -101,7 +102,7 @@ def validate_structure(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
 
     # one raw engine pass per instance — the presentation pass runs ONCE on the concat
     frames = [_run(data, compiled, engine_name, engine_mod, None, [instance], **kwargs)
-              .assign(INSTANCE_ID=str(instance)) for instance in _scope(data, data_scope, table_name)]
+              .assign(INSTANCE_ID=instance) for instance in _scope(data, data_scope, table_name)]
     violations = _concat_instances(frames)
     violations["PROFILE"] = _profile_column(violations, sections)
     violations = _present(violations, compiled.ir, "rdfs")
@@ -124,7 +125,7 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     and *target_rdf_map_scope* profiles define. Findings are on source objects only.
 
     data_scope : INSTANCE_ID or iterable of them, optional
-        The source instances; None = every instance.
+        The source instances; None = every instance, the rows without an INSTANCE_ID as one.
     rdf_map_scope : profile identifier or sequence of them, optional
         The source profiles — their associations are checked; None = the root entries.
     target_data_scope : INSTANCE_ID or iterable of them, optional
@@ -152,7 +153,7 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     The INSTANCE_ID column names the source instance of each finding.
     """
     started = datetime.now(timezone.utc)
-    data = collected(data)
+    data = with_instance_id(data, **kwargs)
     engine_name, engine_mod = get_engine(engine)
     rdf_map_dict = load_rdf_map(rdf_map)
     compiled = compile_associations(rdf_map_dict, rdf_map_scope, target_rdf_map_scope, report_missing_targets,
@@ -166,13 +167,13 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     own_triples = _instance_triples(data, sources, compiled.ir["path"].dropna().unique().tolist(), table_name)
     passes, frames = {}, []   # sources that see the same instances (all of them, by default) share one engine pass
     for instance in sources:
-        seen = frozenset(map(str, [instance, *targets]))
+        seen = frozenset([instance, *targets])
         if seen not in passes:
             passes[seen] = _run(data, compiled, engine_name, engine_mod, None, list(seen), **kwargs)
         found = passes[seen]
-        own = own_triples.get(str(instance), set())
+        own = own_triples.get(instance, set())
         mask = [triple in own for triple in zip(found["ID"], found["KEY"], found["VALUE"])]
-        frames.append(found.loc[pandas.Series(mask, index=found.index, dtype=bool)].assign(INSTANCE_ID=str(instance)))
+        frames.append(found.loc[pandas.Series(mask, index=found.index, dtype=bool)].assign(INSTANCE_ID=instance))
     violations = _concat_instances(frames)
     violations["PROFILE"] = _profile_column(violations, sections)
     violations = _present(violations, compiled.ir, "rdfs")

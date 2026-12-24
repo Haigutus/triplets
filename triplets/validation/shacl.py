@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from .._engine_detect import collected
+from .._engine_detect import with_instance_id
 from ..iri import CIM_NS, load_rdf_map, value_prefixes, value_types
 from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _per_instance, _present, _report_metadata, _run, _subjects,
                     _scope, _table_ref, get_engine)
@@ -112,9 +112,12 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     it, so SARIF, the sh:ValidationReport and the csv/excel exports tell the
     same story.
     """
-    data = collected(data)
+    data = with_instance_id(data, **kwargs)
     engine_name, engine_mod = get_engine(engine)
-    compiled = (shapes if isinstance(shapes, CompiledShapes) else compile(shapes)).active(deactivated_shapes)
+    compiled = shapes if isinstance(shapes, CompiledShapes) else compile(shapes)
+    if hasattr(engine_mod, "pattern_error"):
+        compiled = compiled.runnable(engine_name, engine_mod.pattern_error)
+    compiled = compiled.active(deactivated_shapes)
     rdf_map = load_rdf_map(rdf_map)        # dict from here on — the engines and enrich take only dicts
     started = datetime.now(timezone.utc)   # after compile — duration is the run, cache-independent
     if not rdf_map and rdf_map_scope is not None:

@@ -1426,6 +1426,7 @@ MALFORMED_OWNER = {
     ('sh:maxLength "abc"', "the sh:maxLength value abc is not a non-negative xsd:integer"),
     ('sh:maxCount "1"', "the sh:maxCount value 1 is not a non-negative xsd:integer"),
     ("sh:maxCount -1", "the sh:maxCount value -1 is not a non-negative xsd:integer"),
+    ("sh:pattern cim:Text", f"the sh:pattern value {CIM}Text is not a literal"),
 ])
 def test_malformed_shape_skipped(engine_name, owner, flaw, reason):
     """A malformed shape (the compile's load checks): the engines name exactly
@@ -1484,6 +1485,103 @@ def test_time_range_bound_skips_only_its_constraint(engine_name):
     time_finding = {("b1", "sh:minInclusive")} if engine_name == "pyshacl" else set()
     assert findings(violations) == {("b1", "sh:minCount"), ("b2", "sh:maxCount"), *time_finding}
     assert violations.attrs["validation"]["skipped_shapes"] == ([] if engine_name == "pyshacl" else skipped)
+
+
+def pattern_run(shapes, names, engine_name, deactivated_shapes=None):
+    """(ID, violation type) findings and skipped_shapes of *shapes* on one breaker per name: b0, b1, …"""
+    pytest.importorskip(engine_name)
+    rows = [row for number, name in enumerate(names) for row in breaker(f"b{number}", ("IdentifiedObject.name", name))]
+    violations = switched_off(rows, compiled_shapes(shapes), engine_name, deactivated_shapes)
+    return findings(violations), violations.attrs["validation"]["skipped_shapes"]
+
+
+PATTERN_SHAPES = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
+        sh:property [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ; sh:property cim:P .
+    cim:P sh:path cim:IdentifiedObject.name ; """
+
+
+@pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
+@pytest.mark.parametrize("pattern", ["(", r"\\i", "[z-a]"])
+def test_invalid_pattern_skips_only_its_constraint(engine_name, pattern):
+    """A sh:pattern no regex engine knows (#323) is named in skipped_shapes; the other constraints
+    of its shape, a second pattern included, and the other shapes are evaluated."""
+    found, skipped = pattern_run(PATTERN_SHAPES + f'sh:pattern "{pattern}", "^A" ; sh:minLength 3 .', ["AB", "Bcd"], engine_name)
+    assert found == {("b0", "sh:minCount"), ("b1", "sh:minCount"), ("b0", "sh:minLength"), ("b1", "sh:pattern")}
+    text = pattern.replace(r"\\", "\\")
+    assert len(skipped) == 1 and skipped[0].startswith(
+        f"{CIM}P: the sh:pattern value {text} is not a regular expression the {engine_name} engine can run (")
+
+
+@pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
+@pytest.mark.parametrize("holder", [
+    'sh:or ( [ sh:pattern "(" ] [ sh:minLength 9 ] )',
+    'sh:not [ sh:pattern "(" ]',
+    'sh:not [ sh:or ( [ sh:pattern "(" ] [ sh:minLength 1 ] ) ]',
+    'sh:node [ sh:pattern "(" ]',
+])
+def test_invalid_pattern_in_a_nested_shape(engine_name, holder):
+    """A logical operator over an invalid pattern, or a sh:node target with nothing else, is not
+    evaluated and named too: it would fire, or conform, on every value."""
+    found, skipped = pattern_run(PATTERN_SHAPES + f"{holder} ; sh:minLength 3 .", ["AB"], engine_name)
+    assert found == {("b0", "sh:minCount"), ("b0", "sh:minLength")}
+    assert sum("the sh:pattern value ( is not a regular expression" in entry for entry in skipped) == 1
+    assert any(entry.startswith(f"{CIM}P: {holder.split()[0]} ") and entry.endswith("not evaluated") for entry in skipped)
+
+
+@pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
+def test_quoted_pattern(engine_name):
+    """sh:flags "q": the text itself, not a regex; pyshacl does not know the flag and names the constraint."""
+    found, skipped = pattern_run(PATTERN_SHAPES + 'sh:pattern "(" ; sh:flags "q" ; sh:minLength 3 .', ["A(", "Bcd"], engine_name)
+    assert found - {("b1", "sh:pattern")} == {("b0", "sh:minCount"), ("b1", "sh:minCount"), ("b0", "sh:minLength")}
+    assert (("b1", "sh:pattern") in found) == (engine_name != "pyshacl") == (not skipped)
+
+
+@pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
+def test_invalid_pattern_of_a_switched_off_shape(engine_name):
+    """A switched-off shape takes its entry along; the run still works on pyshacl, which loads every shape."""
+    shapes = PATTERN_SHAPES + 'sh:pattern "(" ; sh:minLength 3 .'
+    assert pattern_run(shapes, ["AB"], engine_name, ["P"]) == ({("b0", "sh:minCount")}, [])
+    found, skipped = pattern_run(shapes, ["AB"], engine_name)
+    assert found == {("b0", "sh:minCount"), ("b0", "sh:minLength")} and len(skipped) == 1
+
+
+@pytest.mark.parametrize("engine_name", ENGINES)
+@pytest.mark.parametrize("nested", [False, True])
+@pytest.mark.parametrize("pattern, name, other", [
+    (r"^\\p{L}+$", "Äb", "A1"),            # Rust regex and RE2, not Python's re
+    ("^(?!A)", "Bc", "Ab"),                # Python's re only
+    ("^a++b$", "aab", "ba"),               # Python's re and Rust regex, not RE2
+    ("^.{2,1500}$", "ab", "a"),            # beyond RE2's repetition limit
+])
+def test_pattern_of_one_regex_engine_is_evaluated(engine_name, nested, pattern, name, other):
+    """A pattern one of the regex engines knows is evaluated, on its own and in a nested shape."""
+    pytest.importorskip("pyarrow")
+    constraint = f'sh:pattern "{pattern}"'
+    constraint = f"sh:and ( [ {constraint} ] )" if nested else constraint
+    found, skipped = pattern_run(PATTERN_SHAPES + f"{constraint} .", [name, other], engine_name)
+    assert found - {("b0", "sh:minCount"), ("b1", "sh:minCount")} == {("b1", "sh:and" if nested else "sh:pattern")}
+    assert skipped == []
+
+
+def test_pattern_pyshacl_cannot_run_is_skipped():
+    """pyshacl runs patterns on Python's re, which has no \\p{L}: the constraint is named, the run goes on."""
+    found, skipped = pattern_run(PATTERN_SHAPES + r'sh:pattern "^\\p{L}+$" ; sh:minLength 3 .', ["A1"], "pyshacl")
+    assert found == {("b0", "sh:minCount"), ("b0", "sh:minLength")}
+    assert skipped == [f"{CIM}P: the sh:pattern value ^\\p{{L}}+$ is not a regular expression the pyshacl engine can run "
+                       r"(bad escape \p at position 1)"]
+
+
+@pytest.mark.parametrize("engine_name", ENGINES)
+@pytest.mark.parametrize("pattern, flags, matching", [
+    ("^.*$", "", {"B"}), ("^A$", "m", {"A\n", "A\nB"}), (r"^A\\$?[$]?\n$", "", {"A\n"}), ("^(?!B)A$", "", set()),
+])
+def test_dollar_is_the_end_of_the_text(engine_name, pattern, flags, matching):
+    """$ matches at the end of the text, not before a last newline (XPath regex), and at every
+    line end with the m flag; an escaped $ and one in a character class are the character."""
+    names = ["B", "A\n", "A\nB"]
+    found, skipped = pattern_run(PATTERN_SHAPES + f'sh:pattern "{pattern}" ; sh:flags "{flags}" .', names, engine_name)
+    assert {name for number, name in enumerate(names) if (f"b{number}", "sh:pattern") not in found} == matching
+    assert skipped == []
 
 
 # a malformed shape reached in other ways, next to the valid sibling of MALFORMED_OWNER:

@@ -70,6 +70,7 @@ class CompiledShapes:
     deactivated: frozenset = frozenset()
     base: object = field(default=None, repr=False)   # the full compile this one was filtered from
     _active: dict = field(default_factory=dict, repr=False, compare=False)   # switched-off set → filtered
+    _runnable: dict = field(default_factory=dict, repr=False, compare=False)   # engine name → without its unusable patterns
     # what the IR cannot express, as (lineage, text, drop): a switched-off shape takes its entries
     # along; drop — what pyshacl's graph loses for a malformed shape (_malformed), else None
     _skipped: frozenset = field(default=frozenset(), repr=False, compare=False)
@@ -95,6 +96,21 @@ class CompiledShapes:
             base._active[chosen] = _switched_off(base, chosen)
         return base._active[chosen]
 
+    def runnable(self, engine_name, pattern_error):
+        """This rule set without the sh:pattern constraints the engine cannot run, each named in
+        ``skipped_shapes`` with the reason; cached per engine on the full compile, the same
+        rules when the engine runs them all. *pattern_error*: ``(regex text, nested, sh:flags) → why the
+        engine cannot run it, or None``, *nested* for a regex that a logical operator, sh:node or
+        sh:property holds."""
+        base = self.base or self
+        if base.graph is None:
+            return self
+        if engine_name not in base._runnable:
+            unusable = _unusable_patterns(base, engine_name, pattern_error)
+            base._runnable[engine_name] = (_compiled(base.graph, base.hash, base.sources, unusable) if unusable
+                                           else base)
+        return base._runnable[engine_name].active(self.deactivated)
+
 
 _COMPILE_CACHE: dict = register_cache({})  # (content hash, file names) → CompiledShapes
 _GRAPH_CACHE: dict = register_cache({})    # file content digest → parsed rdflib.Graph
@@ -114,15 +130,47 @@ def compile(shapes) -> CompiledShapes:  # noqa: A001 — the public validation.s
         logger.debug("shapes compile cache hit: %s", content[:12])
         return _COMPILE_CACHE[key]
 
-    graph = _load_shapes(shapes)
+    _COMPILE_CACHE[key] = _compiled(_load_shapes(shapes), content, sources)
+    return _COMPILE_CACHE[key]
+
+
+def _compiled(graph, content, sources, unusable=None):
+    """The compile of a shapes *graph*; *unusable*: ``parse_ir``'s."""
     skipped = set()
-    ir = parse_ir(graph, skipped)
+    ir = parse_ir(graph, skipped, unusable)
     logger.debug("compiled %d constraint rows from %d shape triples", len(ir), len(graph))
-    compiled = CompiledShapes(graph=graph, ir=ir, hash=content, sources=sources,
-                              stats=_shape_stats(graph, ir, skipped), deactivated=_declared_deactivated(graph),
-                              _skipped=frozenset(skipped))
-    _COMPILE_CACHE[key] = compiled
-    return compiled
+    return CompiledShapes(graph=graph, ir=ir, hash=content, sources=sources,
+                          stats=_shape_stats(graph, ir, skipped), deactivated=_declared_deactivated(graph),
+                          _skipped=frozenset(skipped))
+
+
+def _unusable_patterns(compiled, engine_name, pattern_error):
+    """{sh:pattern triple of the shapes graph: the skip reason} for each one the engine cannot run
+    (``CompiledShapes.runnable``)."""
+    import rdflib
+
+    SH = rdflib.Namespace(SH_NS)
+    nested = {inner["params"] for row in compiled.ir.to_dict("records") for member in _nested(row["component"], row["params"])
+              for inner in every_row(member) if inner["component"] == "sh:pattern"}
+    errors, unusable = {}, {}
+    for shape, pattern in compiled.graph.subject_objects(SH.pattern):
+        flags = str(compiled.graph.value(shape, SH.flags) or "")
+        regex = _regex(pattern, flags)
+        if (regex, flags) not in errors:
+            errors[regex, flags] = pattern_error(regex, regex in nested, flags)
+        if errors[regex, flags]:
+            unusable[shape, SH.pattern, pattern] = (f"{shape}: the sh:pattern value {pattern} is not a regular expression "
+                                                    f"the {engine_name} engine can run ({errors[regex, flags]})")
+    return unusable
+
+
+def regex_error(run, *args):
+    """Why ``run(*args)`` rejects a regex (the first line of its error), None when it takes it."""
+    try:
+        run(*args)
+    except Exception as error:                            # noqa: BLE001 — every regex engine has its own type
+        return str(error).splitlines()[0]
+    return None
 
 
 def _shape_stats(graph, ir, skipped, off=frozenset()):
@@ -147,14 +195,17 @@ def _unknown_components(ir):
     return sorted(_components_in(ir.to_dict("records")) - KNOWN_COMPONENTS)
 
 
+def every_row(rows):
+    """The IR row dicts *rows* and every row nested in them."""
+    for row in rows:
+        yield row
+        for member in _nested(row["component"], row["params"]):
+            yield from every_row(member)
+
+
 def _components_in(rows):
     """Every component in *rows*, the nested ones included."""
-    found = set()
-    for row in rows:
-        found.add(row["component"])
-        for member in _nested(row["component"], row["params"]):
-            found |= _components_in(member)
-    return found
+    return {row["component"] for row in every_row(rows)}
 
 
 def _declared_deactivated(graph):
@@ -425,22 +476,20 @@ def _content_hash(shapes):
 FALLBACK_COMPONENTS = {"sh:or", "sh:and", "sh:xone", "sh:not", "sh:node", "sh:property", "sh:sparql"}
 
 
-# look-around, backreferences, conditional and atomic groups, \\Z: Python re has them, Rust regex and RE2 do not
-_PYTHON_REGEX = re.compile(r"\(\?(?:<?[=!]|P=|\(|>)|(?<!\\)(?:\\\\)*\\[1-9Z]")
-
-
-def split_rules(ir, implemented, fallback_components, engine):
+def split_rules(ir, implemented, fallback_components, engine, own_regex_error):
     """IR rows → (vectorized, fallback, skipped components) against an
-    engine's registries; a sh:pattern that only Python can run is a fallback.
+    engine's registries; a sh:pattern the engine's own regex does not know
+    (*own_regex_error*: regex text → error or None) is a fallback.
 
     Engines cache the result in ``CompiledShapes.plans[engine]`` so the split
     runs once per compiled shapes, not once per validate call; shacl.validate()
     reads the skipped components into the report metadata.
     """
     rules = list(_distinct(ir).itertuples())
-    python_only = {rule.Index for rule in rules if rule.component == "sh:pattern" and _PYTHON_REGEX.search(rule.params)}
-    vectorized = [rule for rule in rules if rule.component in implemented and rule.Index not in python_only]
-    fallback = [rule for rule in rules if rule.component in fallback_components or rule.Index in python_only]
+    errors = {regex: own_regex_error(regex) for regex in {rule.params for rule in rules if rule.component == "sh:pattern"}}
+    foreign = {rule.Index for rule in rules if rule.component == "sh:pattern" and errors[rule.params]}
+    vectorized = [rule for rule in rules if rule.component in implemented and rule.Index not in foreign]
+    fallback = [rule for rule in rules if rule.component in fallback_components or rule.Index in foreign]
     skipped = {rule.component for rule in rules} - set(implemented) - set(fallback_components)
     if skipped:
         logger.debug("%s engine skips components: %s (pyshacl covers them)",
@@ -458,7 +507,7 @@ def _distinct(ir):
 
 # ── shapes graph → constraint table ──────────────────────────────────────────
 
-def parse_ir(graph, skipped=None) -> pandas.DataFrame:
+def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
     """Walk the targeted NodeShapes → one IR row per constraint component.
 
     A NodeShape may declare several targets (the ENTSO-E profiles do); every
@@ -469,11 +518,13 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
     IDs the query projects as ``?this``, resolved per run; ``target_on`` is the
     executable query text). *skipped* collects what the IR cannot express as
     (lineage, text, drop) entries, for the run metadata (see CompiledShapes._skipped).
+    *unusable*: the sh:pattern triples to leave out, each with its reason (``_unusable_patterns``).
     """
     import rdflib
 
     SH = rdflib.Namespace(SH_NS)
     skipped = set() if skipped is None else skipped
+    unusable = unusable or {}
     targets = ((SH.targetClass, "Type", lambda node: local_value(node, CLASS)),
                (SH.targetSubjectsOf, "KEY", local_key),
                (SH.targetObjectsOf, "VALUE", local_key),
@@ -486,7 +537,7 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
         for term, target_by, name in targets:
             for target in graph.objects(shape, term):
                 # a literal sh:targetNode reads like an ID: the rows cannot tell its term kind
-                rows.extend(_shape_rows(graph, SH, shape, name(target), target_by=target_by, skipped=skipped,
+                rows.extend(_shape_rows(graph, SH, shape, name(target), target_by=target_by, skipped=skipped, unusable=unusable,
                                         unknown_focus=_literal(target), literal_focus=_literal(target)))
         # sh:select makes a SPARQL target whatever the declared type (pyshacl's rule)
         for target in graph.objects(shape, SH.target):
@@ -498,7 +549,7 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
                 continue
             # a SPARQL target projects nodes and literals alike
             rows.extend(_shape_rows(graph, SH, shape, _prefixes(graph, SH, target) + str(select),
-                                    target_by="SPARQL", skipped=skipped, unknown_focus=True))
+                                    target_by="SPARQL", skipped=skipped, unusable=unusable, unknown_focus=True))
     # pyshacl (advanced=True) applies SPARQLRule inference; the IR does not
     skipped |= {((str(subject),), f"{subject}: sh:rule not applied", None) for subject, _ in graph.subject_objects(SH.rule)}
     # a malformed shape the walk never reaches still makes pyshacl refuse the whole graph
@@ -506,6 +557,7 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
     for shape in {subject for subject, predicate in graph.subject_predicates() if predicate in SH} - walked:
         if reason := _malformed(graph, SH, shape):
             skipped.add(((str(shape),), f"{shape}: {reason}", shape))
+    skipped |= {((str(triple[0]),), reason, triple) for triple, reason in unusable.items() if triple not in walked}
 
     ir = pandas.DataFrame(rows, columns=IR_COLUMNS)
     # object dtype: the str dtype would turn an all-text params column into plain text and lose
@@ -533,7 +585,7 @@ def parse_ir(graph, skipped=None) -> pandas.DataFrame:
 
 def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=None,
                 target_by="Type", skipped=None, shapes=(), judged=False, unknown_focus=False, focus_path=None,
-                literal_focus=False):
+                literal_focus=False, unusable=None):
     """One shape → IR rows (one per constraint component present): the targeted
     NodeShape, each of its property shapes, a shape referenced through sh:node,
     a member of sh:or / sh:and / sh:xone / sh:not — one walker for all of them.
@@ -560,6 +612,7 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     sh:path — so it is skipped.
     *literal_focus*: the focus nodes are a literal sh:targetNode, which a sh:sparql would
     bind as an object IRI: its sh:sparql is skipped (``SPARQL_ON_VALUES``).
+    *unusable*: ``parse_ir``'s sh:pattern triples to leave out, with their reasons.
     """
     if str(shape_uri) in visited:
         logger.warning("shape reference cycle at %s — constraint dropped", shape_uri)
@@ -595,13 +648,17 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
             "shapes": meta["shapes"], "judged": judged, "unknown_focus": unknown_focus,
             # below this shape's path, its value nodes are the focus nodes
             "focus_path": (path, inverse, via_type) if path is not None else focus_path,
-            "literal_focus": literal_focus and path is None}
+            "literal_focus": literal_focus and path is None, "unusable": unusable}
     rows = []
 
     # each value of a parameter is a constraint of its own (SHACL §4.1)
     for term, component, transform in _components(SH, shape_uri):
         for value in sorted(graph.objects(shape_uri, term), key=str):
-            if path is None and (component not in NODE_LEVEL or (unknown_focus and focus_path is None)):
+            triple = (shape_uri, term, value)
+            if triple in unusable:
+                _warn_skipped(unusable[triple], triple)
+                skipped.add((meta["shapes"], unusable[triple], triple))
+            elif path is None and (component not in NODE_LEVEL or (unknown_focus and focus_path is None)):
                 skipped.add((meta["shapes"], f"{shape_uri}: node-level {component} not evaluated", None))
             elif (params := transform(graph, value)) is None:
                 # valid SHACL the engines cannot compare with (a string or xsd:time bound); pyshacl evaluates it
@@ -937,7 +994,8 @@ def _count(value):
 # SHACL rule: pyshacl refuses the whole shapes graph for a non-literal sh:deactivated
 # or a count or length of another kind, and fails its run on a non-literal range bound
 _VALUES = {"deactivated": (_literal, "a literal"),
-           **dict.fromkeys(("minInclusive", "maxInclusive", "minExclusive", "maxExclusive"), (_literal, "a literal")),
+           **dict.fromkeys(("minInclusive", "maxInclusive", "minExclusive", "maxExclusive", "pattern"),
+                           (_literal, "a literal")),
            **dict.fromkeys(("minCount", "maxCount", "minLength", "maxLength"), (_count, "a non-negative xsd:integer"))}
 
 

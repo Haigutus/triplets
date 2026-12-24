@@ -20,7 +20,7 @@ import logging
 import pandas
 
 from . import pandas_engine
-from .._engine_detect import collected, flavor, instances, match_flavor, to_pandas
+from .._engine_detect import collected, flavor, instance_text, instances, match_flavor, to_pandas, with_instance_id
 from .._keywords import forwards, pick
 from .._header import PROFILE_KEYS, REFERENCE_KEYS, HEADER_TYPES  # noqa: F401 — header vocabulary, re-exported
 from ..tools import _engine_functions, _deprecated_alias
@@ -122,7 +122,7 @@ def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None
     from ..iri import load_rdf_map
 
     rdf_map = load_rdf_map(rdf_map)
-    data = collected(data)
+    data = with_instance_id(data, table, schema, table_name)
     hints = _instance_hints(data, _table(data, table, schema, table_name))
     found = hints if data_scope is None else {instance: hints.get(instance, []) for instance in instances(data_scope)}
     return {instance: profile_sections(own, rdf_map) for instance, own in found.items()}
@@ -147,7 +147,8 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, struc
     the INSTANCE_ID it was found in.
 
     data_scope : INSTANCE_ID or iterable of them, optional
-        The instances to validate; None = every instance. References are still
+        The instances to validate; None = every instance, the rows without an
+        INSTANCE_ID as one. References are still
         looked up in every loaded instance.
     rdf_map_scope : profile identifier(s), optional
         Override the declared profiles for every instance (header-less data).
@@ -168,7 +169,7 @@ def validate_by_header(data, rdf_map, data_scope=None, rdf_map_scope=None, struc
     from ..validation.schema import schema_name
 
     schema_file, rdf_map = schema_name(rdf_map), load_rdf_map(rdf_map)
-    data = collected(data)               # once for every run
+    data = with_instance_id(data, **pick(kwargs, declared_profiles))   # once for every run
     loaded = declared_profiles(data, rdf_map, **pick(kwargs, declared_profiles))
     if rdf_map_scope is not None:
         override = [rdf_map_scope] if isinstance(rdf_map_scope, str) else list(rdf_map_scope)
@@ -215,7 +216,7 @@ def _instance_hints(data, table_name="triplets"):
         header = pandas.DataFrame(data.execute(
             f"SELECT INSTANCE_ID, KEY, VALUE FROM {table_name} WHERE KEY IN ({placeholders})",
             list(PROFILE_KEYS)).fetchall(), columns=["INSTANCE_ID", "KEY", "VALUE"])
-        instances = [row[0] for row in data.execute(
+        found = [row[0] for row in data.execute(
             f"SELECT DISTINCT INSTANCE_ID FROM {table_name}").fetchall()]
     else:
         if kind == "pyarrow":
@@ -223,15 +224,15 @@ def _instance_hints(data, table_name="triplets"):
             kind = "pandas"
         if kind == "polars":
             header = data.filter(data["KEY"].is_in(list(PROFILE_KEYS))).to_pandas()
-            instances = data["INSTANCE_ID"].unique().to_list()
+            found = data["INSTANCE_ID"].unique().to_list()
         else:
             header = data.loc[data["KEY"].isin(PROFILE_KEYS)]
-            instances = data["INSTANCE_ID"].unique().tolist()
+            found = data["INSTANCE_ID"].unique().tolist()
 
-    hints = {str(instance): [] for instance in instances}
+    hints = {instance: [] for instance in instances(found)}
     priority = {key: rank for rank, key in enumerate(PROFILE_KEYS)}
     header = header.sort_values("KEY", key=lambda keys: keys.map(priority), kind="stable")
-    for instance, value in zip(header["INSTANCE_ID"].astype(str), header["VALUE"]):
+    for instance, value in zip(map(instance_text, header["INSTANCE_ID"]), header["VALUE"]):
         if value is not None and not pandas.isna(value):
             hints[instance].append(str(value))
     return hints
