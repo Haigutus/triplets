@@ -5,6 +5,7 @@ hand-builds a tiny triplet dataset with one controlled defect and asserts the
 exact violating (ID, VALUE) set. pyshacl agreement is covered by
 tests/test_parity_shacl_matrix.py; this file pins the shared engine semantics.
 """
+import contextlib
 import logging
 import re
 
@@ -1079,21 +1080,26 @@ def test_pyshacl_runs_a_query_with_its_own_prefixes():
     assert list(zip(violations["ID"], violations["VIOLATION_TYPE"])) == [("b1", "sh:sparql")]
 
 
-def test_unsupported_property_paths_still_skip_with_warning(caplog):
-    """Longer sequences / zeroOrMorePath stay out of the IR — skipped with the
-    coverage warning (pyshacl covers them)."""
-    shape = """@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-        cim:DeepShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
-        sh:property [ sh:path ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel rdf:type ) ;
-                      sh:in ( cim:VoltageLevel ) ] ;
-        sh:property [ sh:path [ sh:zeroOrMorePath cim:Bay.VoltageLevel ] ; sh:minCount 1 ] ."""
-    import rdflib
-    graph = rdflib.Graph()
-    graph.parse(data=PREFIX + shape, format="turtle")
-    with caplog.at_level(logging.WARNING, logger="triplets.validation.shacl_ir"):
-        compiled = triplets.validation.shacl.compile(graph)
-    assert len(compiled.ir) == 0
-    assert sum("cannot express" in record.message for record in caplog.records) == 2
+def test_duckdb_connection_is_clean_after_an_error(monkeypatch):
+    """A run that stops leaves none of its tables and views on the caller's connection."""
+    duckdb = pytest.importorskip("duckdb")
+    from triplets.validation import shacl_duckdb
+    connection = duckdb.connect()
+    rows = pandas.DataFrame(breaker("b1", ("Equipment.EquipmentContainer", "bay1")), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    connection.execute("CREATE TABLE triplets AS SELECT * FROM rows")
+    shapes = compiled_shapes("""cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ;
+        sh:property [ sh:path ( cim:Equipment.EquipmentContainer cim:IdentifiedObject.name ) ; sh:minCount 1 ] .""")
+
+    def stop(*_, **__):
+        raise RuntimeError("stopped")
+    for runs, error in ((False, None), (True, RuntimeError)):
+        if runs:
+            monkeypatch.setattr(shacl_duckdb, "_table_statements", stop)
+        with pytest.raises(error) if error else contextlib.nullcontext():
+            triplets.validation.shacl.validate(connection, shapes, engine="duckdb")
+        left = connection.execute("SELECT table_name FROM duckdb_tables() UNION ALL SELECT view_name FROM duckdb_views() "
+                                  "WHERE NOT internal").fetchall()
+        assert left == [("triplets",)]
 
 
 def test_rdf_type_path_compiles_to_the_type_key(engine):
@@ -1759,7 +1765,8 @@ def test_malformed_shape_reached(engine_name, edge):
 @pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
 @pytest.mark.parametrize("path, expressible", [
     ("cim:IdentifiedObject.name", True),
-    ("[ sh:alternativePath ( cim:IdentifiedObject.name cim:IdentifiedObject.aliasName ) ]", False),
+    ("[ sh:alternativePath ( cim:IdentifiedObject.name cim:IdentifiedObject.aliasName ) ]", True),
+    ("[ sh:oneOrMorePath cim:Bay.VoltageLevel ]", False),
 ])
 def test_malformed_part_of_sh_node_target(engine_name, path, expressible):
     """A sh:node target T with a malformed P and a sibling Q: pyshacl judges T

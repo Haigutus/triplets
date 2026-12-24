@@ -49,7 +49,7 @@ UUID = "urn:uuid:"
 # the matrix's polars divergences
 EXPECTED = {case: reason for (case, engine), reason in XFAIL.items() if engine == "polars"}
 # skipped_shapes reasons that name one component of a shape otherwise evaluated
-PART = re.compile(r"(?:node-level (sh:\w+)|(sh:node) target|(sh:(?:and|or|xone|not)) member|(sh:(?:(?:min|max)(?:In|Ex)clusive|nodeKind)) )")
+PART = re.compile(r"(?:node-level (sh:\w+)|(sh:node) target|(sh:(?:and|or|xone|not)) member|(sh:(?:(?:min|max)(?:In|Ex)clusive|nodeKind)) |(sh:\w+) on alternatives)")
 
 CGMES_3 = Path("test_data/CGMES-AP/CGMES")
 RELICAPGRID = Path("test_data/relicapgrid/Instance")
@@ -120,17 +120,28 @@ def pyshacl_report(data, shapes, ontology):
     return pyshacl.validate(data, shacl_graph=shapes, ont_graph=ontology, advanced=True, inference="none")[1]
 
 
+def first_property(graph, path, end=0):
+    """(property, inverse) of a sh:path's first step (*end* -1: its last), the KEY of the engines'
+    findings; of several alternatives the first that is not inverse."""
+    if isinstance(path, rdflib.URIRef):
+        return path, False
+    if (path, rdflib.RDF.first, None) in graph:
+        return first_property(graph, list(Collection(graph, path))[end], end)
+    if (backwards := graph.value(path, SH.inversePath)) is not None:
+        step, inverse = first_property(graph, backwards, -1 - end)
+        return step, not inverse
+    if (members := graph.value(path, SH.alternativePath)) is not None:
+        return min((first_property(graph, member, end) for member in Collection(graph, members)), key=lambda step: step[1])
+    return path, False
+
+
 def pyshacl_rows(report, shapes):
     details = set(report.objects(None, SH.detail))   # nested causes: the engines report the outer result
     rows = set()
     for result in set(report.subjects(rdflib.RDF.type, SH.ValidationResult)) - details:
         focus, path, value, component, severity, shape = (report.value(result, SH[term]) for term in (
             "focusNode", "resultPath", "value", "sourceConstraintComponent", "resultSeverity", "sourceShape"))
-        alternative = shapes.value(path, SH.alternativePath) if isinstance(path, rdflib.BNode) else None
-        if alternative is not None:   # the engines compile only alternatives whose members share one KEY
-            path = shapes.value(alternative, rdflib.RDF.first)
-        if isinstance(path, rdflib.BNode):   # inverse → its property, sequence → its first step: the engines' KEY
-            path = shapes.value(path, SH.inversePath) or shapes.value(path, rdflib.RDF.first) or path
+        path = first_property(shapes, path)[0] if isinstance(path, rdflib.BNode) else path
         if path is None and value == focus:   # a node-level result echoes the focus node
             value = None
         rows.add((local(focus), local(path), local(value), stem(component), local(severity), str(shape)))

@@ -253,6 +253,61 @@ cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:Id
     assert enrich(violations, data=data)["TARGET"].tolist() == ["found 2 values: 'A', 'B'"]
 
 
+def test_enrich_paths_with_steps():
+    """A path that ends in rdf:type names the found class, a value over several steps that is an
+    object names the object. A count of such values says nothing of the first KEY's own."""
+    shapes = """@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ;
+    sh:property [ sh:path ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel rdf:type ) ; sh:in ( cim:Bay ) ] ,
+        [ sh:path ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel ) ; sh:class cim:Bay ] ,
+        [ sh:path ( cim:Equipment.EquipmentContainer [ sh:inversePath cim:Equipment.EquipmentContainer ] ) ; sh:maxCount 1 ] ."""
+    data = pandas.DataFrame([("b1", "Type", "Breaker", "eq"), ("b1", "Equipment.EquipmentContainer", "bay1", "eq"),
+                             ("d1", "Type", "Disconnector", "eq"), ("d1", "Equipment.EquipmentContainer", "bay1", "eq"),
+                             ("bay1", "Type", "Bay", "eq"), ("bay1", "Bay.VoltageLevel", "v1", "eq"),
+                             ("v1", "Type", "VoltageLevel", "eq"), ("v1", "IdentifiedObject.name", "110", "eq")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    shapes = rdflib.Graph().parse(data=shapes, format="turtle")
+    violations = triplets.validation.shacl.validate(data, shapes, engine="pandas")
+    found = enrich(violations, data=data, shapes=shapes).astype(object)
+    found = found.where(found.notna(), None).set_index("VIOLATION_TYPE")
+    assert set(found["KEY"]) == {"Equipment.EquipmentContainer"}
+    assert found.loc["sh:in", "TARGET"] == "association target found, of type VoltageLevel"
+    assert found.loc["sh:class", ["VALUE", "TARGET_ID", "TARGET_TYPE"]].tolist() == ["v1", "v1", "VoltageLevel"]
+    assert found.loc["sh:maxCount", "TARGET"] is None
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_enrich_instance_of_a_value_missing_over_several_keys(nested):
+    """b1's container has no name: b1 is in both instances, and the finding is in the first one, not in the one
+    without the first KEY of the path."""
+    path = "[ sh:path ( cim:Equipment.EquipmentContainer cim:IdentifiedObject.name ) ; sh:minCount 1 ]"
+    if nested:
+        path = f"[ sh:path cim:Substation.Breaker ; sh:property {path} ]"
+    shapes = rdflib.Graph().parse(data=f"""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:{"Substation" if nested else "Breaker"} ; sh:property {path} .""", format="turtle")
+    data = pandas.DataFrame([("b1", "Type", "Breaker", "eq"), ("b1", "Equipment.EquipmentContainer", "bay1", "eq"),
+                             ("bay1", "Type", "Bay", "eq"), ("s1", "Type", "Substation", "eq"), ("s1", "Substation.Breaker", "b1", "eq"),
+                             ("b1", "Type", "Breaker", "ssh"), ("b1", "Switch.open", "true", "ssh")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    violations = triplets.validation.shacl.validate(data, shapes, engine="pandas")
+    enriched = enrich(violations, data=data, shapes=shapes)
+    assert enriched[["ID", "INSTANCE_ID"]].values.tolist() == [["b1", "eq"]]
+
+
+def test_enrich_target_of_a_type_path_below_a_property_shape():
+    """The TARGET of a nested ( KEY rdf:type ) finding is the class that was found."""
+    shapes = rdflib.Graph().parse(data="""@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix cim: <http://iec.ch/TC57/CIM100#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:Substation ; sh:property [ sh:path cim:Substation.Breaker ; sh:property [
+    sh:path ( cim:Equipment.EquipmentContainer rdf:type ) ; sh:in ( cim:Line ) ] ] .""", format="turtle")
+    data = pandas.DataFrame([("s1", "Type", "Substation", "eq"), ("s1", "Substation.Breaker", "b1", "eq"), ("b1", "Type", "Breaker", "eq"),
+                             ("b1", "Equipment.EquipmentContainer", "bay1", "eq"), ("bay1", "Type", "Bay", "eq")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    enriched = enrich(triplets.validation.shacl.validate(data, shapes, engine="pandas"), data=data, shapes=shapes)
+    assert enriched["TARGET"].tolist() == ["association target found, of type Bay"]
+
+
 @pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
 def test_enrich_warns_on_an_instance_id_the_data_lacks(flavor, caplog):
     """Findings of a model id the caller made (INSTANCE_ID rewritten) enriched with the data as
