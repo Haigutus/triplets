@@ -702,7 +702,8 @@ quantity answers one question of the reader:
 | Place | `SOURCE_URI` + `SOURCE_LINE` of a sample | Where do I fix it? | SARIF `locations` |
 
 - **Samples are findings, not objects.** One object can have several bad values under one rule,
-  and one `ID` can be in two files: each is a separate fix. The `ID` is not always the bad
+  and one `ID` can be in two files: each is a separate fix, with its own SARIF location
+  (`[context_examples]` gives a text they share once). The `ID` is not always the bad
   object: a `sh:sparql` rule can have a constant as its focus node and give the bad object
   as `VALUE`.
 - **Identical findings are one row within a run**: the same `ID`, `KEY`, `VALUE`, constraint, shape and

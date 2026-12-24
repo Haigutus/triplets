@@ -303,7 +303,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The lxml CIM XML engine takes about half the time**, the files are the same
   ([#331](https://github.com/Haigutus/triplets/issues/331)).
 - **The compiled CIM XML engine raises `ValueError` for a character XML cannot hold** (a control
-  character, U+FFFE, U+FFFF) in an ID, a KEY, a VALUE or the comment, as the lxml engine does, and names the
+  character, U+FFFE, U+FFFF) in an ID, a VALUE or the comment, as the lxml engine does, and names the
   ID and the KEY. It wrote `&#01;`, which no XML parser reads, and cut the text at a NUL
   ([#330](https://github.com/Haigutus/triplets/issues/330)).
 - **pandas tableviews are built in one pass** (`triplets_to_tableviews`, and `multivalue=True`): the
@@ -712,6 +712,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **CIM XML export with `export_undefined=True` raises `ValueError` for a class or KEY that is no XML name**
+  (`n m`, `1a`) on the compiled engine too, and for an empty `undefined_namespace` on both; the file was not XML.
+- **`export_to_excel` leaves out an instance without a `Type` row**, with a warning; it raised `IndexError`
+  (`At least one sheet must be visible`) for the whole export.
+- **`parse(categorical_columns=None)` gives plain string columns on the compiled engine**, as on the lxml engines;
+  KEY and INSTANCE_ID stayed dictionary-encoded.
+- **SARIF: a grouped result names an object once in `[context_examples]`** when it has the same finding in two
+  files, and a finding with a `SOURCE_URI` but no `SOURCE_LINE` points at the whole file (it raised `TypeError`).
 - **`cgmes_tools.get_limits` keeps limit sets that name their equipment directly**
   (`OperationalLimitSet.Equipment`). They were left out, and data without any
   `OperationalLimitSet.Terminal` raised `KeyError`.
