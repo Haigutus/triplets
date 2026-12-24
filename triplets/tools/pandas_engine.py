@@ -1031,9 +1031,7 @@ def content_hash(data, ignore_types=("Distribution", "NamespaceMap", "FullModel"
     import numpy
 
     if ignore_types:
-        # tiny fixed drop set (a few metadata objects): ~isin beats an anti-merge
-        # here (measured 106 vs 375 ms at 1M rows — the merge copies the frame);
-        # join-based membership is for LARGE value sets, as in filter_triplets
+        # a few metadata objects: ~isin is faster here than an anti-merge, which copies the frame
         drop = data.loc[(data["KEY"] == "Type") & data["VALUE"].isin(ignore_types), "ID"]
         data = data[~data["ID"].isin(drop)]
     hashes = pandas.util.hash_pandas_object(data[list(columns)], index=False).to_numpy()

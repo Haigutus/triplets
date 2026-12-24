@@ -1,18 +1,11 @@
-"""SPARQL reference engine — rdflib's built-in SPARQL 1.1.
+"""SPARQL engine — rdflib (pure Python, SPARQL 1.1).
 
-Correctness-first reference; the data is loaded into an in-memory rdflib
-Dataset via the N-Quads export — cached in-process by content key (see
-_rdflib_loader), so the export/parse runs only on a cache miss, same logic
-as the qlever engine's index cache. Scope is applied after loading (named
-graphs), so one cached dataset serves all scopes.
+The data is loaded into an rdflib Dataset through the N-Quads export. A loaded dataset is kept in the
+process and used again for the same content (see _rdflib_loader). The scope is applied after loading
+(named graphs), so one dataset serves every scope.
 
-Results follow the shared engine contract — all SELECT values are lexical
-strings (triplets are all-string; consumers cast), decoded through rdflib's
-SPARQL-CSV result serializer (measured ~1.5x faster than iterating the
-result's term objects, and the same decode the oxigraph engine uses).
-rdf_map still matters: typed literals in the loaded graph drive
-comparisons/ORDER BY *inside* the query — only the returned representation
-is string.
+Results are the same as with the other engines: every SELECT value is a string. The ``rdf_map``
+gives the literals their types, which decide comparisons and ORDER BY inside the query.
 """
 import io
 import logging
@@ -75,10 +68,6 @@ def _graph_to_triplets(graph):
     'Type'), local_value on IRI objects (kind ``class`` on type rows; a guessed
     value that is a subject shortens like its ID), literals verbatim.
     INSTANCE_ID is None (a constructed graph has no source instance).
-
-    Measured: serialize(format="nt") + read_nquads loses to this loop (~9%
-    slower per 84k triples — rdflib's NT serializer overhead exceeds the
-    vectorized decode gain), so the direct iteration stays.
     """
     subjects = {str(subject) for subject in graph.subjects()}
     rows = []

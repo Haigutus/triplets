@@ -7,20 +7,14 @@ component over a table of their rules.
 Validation streams through DuckDB's vectorized executor and spills to disk instead of
 requiring the dataset in RAM. Input is a DuckDB connection holding the table (``con.read_rdf(...)``);
 any other flavor (pandas/polars/arrow) is registered into an in-memory
-connection, which makes the engine uniformly testable.
+connection, so the engine takes the same inputs as the others.
 
-Semantics are identical to the pandas/polars engines (same IR, same canonical
-violations schema, same lexical-form datatype deviation). The nested and
-query components (sh:or, sh:and, sh:not, sh:node, sh:sparql) delegate to the
-pandas implementations — they materialize the (scoped) table, which is fine:
-those are a handful of rows even in the real profiles, and sh:sparql needs an
-rdflib graph anyway. SPARQL targets materialize it the same way: their focus
-IDs resolve through ``shacl_pandas.sparql_targets`` into the ``_shacl_targets``
-table the SQL reads.
+The findings are the same as with the pandas and polars engines. sh:or, sh:and, sh:not, sh:node and
+sh:sparql run in the pandas engine and load the (scoped) table into memory. So do SPARQL targets:
+``shacl_pandas.sparql_targets`` gives their focus IDs, which the SQL reads from the ``_shacl_targets``
+table.
 
-Explicitly selected (``engine="duckdb"``), not in the auto order: polars owns
-the in-memory fast path; this engine is the deliberate choice when the data
-does not fit.
+"auto" does not pick this engine: name it (``engine="duckdb"``) when the data does not fit in memory.
 """
 from dataclasses import replace
 
@@ -320,7 +314,7 @@ def _references_table(rules, table, context):
 
     - triplets:missing — the referenced object has no Type row in the validated data;
     - triplets:range — ANY of the referenced object's types among the classes the rule accepts
-      (``_shacl_rule_values``) conforms (issue #100); an object with no Type row is left to
+      (``_shacl_rule_values``) conforms; an object with no Type row is left to
       triplets:missing, one typed with no known class (``_shacl_known_classes``) is not judged."""
     types = f"SELECT ID, VALUE FROM {table} WHERE KEY = '{TYPE_KEY}'"
     return [(f"SELECT t.ID, {_FINDING.format(value='t.VALUE')} FROM {table} t "

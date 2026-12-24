@@ -73,7 +73,7 @@ try:
         dataset is never materialized in Python (out-of-core ingest). With
         ``append=True`` rows are added to the existing table (created if
         missing); the default replaces it. Optional ``table`` / ``schema``
-        (or legacy ``table_name``) update this connection's defaults first.
+        (or ``table_name``, the same as ``table``) set this connection's defaults first.
 
         The replace load is one transactional statement, so a mid-stream parse
         failure leaves the previous table intact (a failed ``append=True`` adds

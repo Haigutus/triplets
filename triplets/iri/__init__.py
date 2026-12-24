@@ -1,7 +1,7 @@
 """The triplet ↔ IRI contract — one definition for ID, KEY and VALUE.
 
 Instance data in a triplet frame is stored *local*: bare IDs, ``Class.attr``
-KEYs, local-name VALUEs (W3C: *local name*). RDF serializations (N-Quads,
+KEYs, local-name VALUEs. RDF serializations (N-Quads,
 SPARQL stores, SHACL reports) are *absolute*: absolute IRIs. This package owns
 both directions.
 
@@ -194,7 +194,7 @@ def is_absolute(text):
 
 def resolve_iri(reference, base):
     """RDF/XML reference → absolute IRI against *base* (``xml:base``, else the document URI),
-    RFC 3986: an absolute IRI passes through, ``#frag`` / ``""`` → base without its fragment
+    An absolute IRI passes through, ``#frag`` / ``""`` → base without its fragment
     + reference, else a relative-path join. No *base* → unchanged. None → None."""
     if reference is None or not base or is_iri(reference):
         return reference

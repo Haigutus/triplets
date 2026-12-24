@@ -1,20 +1,11 @@
-"""SHACL polars engine — compiled-IR executor (performance).
+"""SHACL polars engine.
 
-Lazy by construction: every constraint becomes one LazyFrame plan against a
-shared base, and everything executes in a single ``polars.collect_all`` —
-parallel across plans, with common subplans (the per-path filters, the Type
-scan) eliminated once. Shared indices (per-class focus IDs, the set of all
-IDs) are materialized eagerly once and reused across plans — speed over
-memory, per the engine guidance in docs/validation.md. No Python UDFs, no
-per-constraint collects, no streaming.
+Every constraint is one LazyFrame plan on a shared base; one ``polars.collect_all`` runs all of them in
+parallel. The IDs of each class and the set of all IDs are made once and used by all plans. Keep it
+so: no Python function per value, no collect per constraint.
 
-Semantics are identical to the pandas engine (same IR, same canonical
-violations schema, same lexical-form datatype deviation — see shacl_pandas).
-The rare nested/query components (sh:or, sh:and, sh:not, sh:node, sh:sparql —
-a handful of rows even in the real profiles) are delegated to the pandas
-implementations, so coverage is complete while the hot path stays lazy.
-SPARQL targets resolve through ``shacl_pandas.sparql_targets`` once per run;
-their rules then plan like any other.
+The findings are the same as with the pandas engine. sh:or, sh:and, sh:not, sh:node and sh:sparql run in
+the pandas engine. The IDs of a SPARQL target come from ``shacl_pandas.sparql_targets``, once per run.
 
 The split rules are cached in ``CompiledShapes.plans["polars"]`` — the
 IR is split and normalized once per compiled shapes, then only re-bound to
@@ -530,7 +521,7 @@ def _batch_in(context, rules):
 
 def _batch_range(context, rules):
     """triplets:range — ANY of the target's types in the allowed set conforms
-    (issue #100); a target without a Type row is left to triplets:missing, one
+    a target without a Type row is left to triplets:missing, one
     typed with no known class (``known_classes``) is not judged."""
     rule_key = ["KEY", "CLASS", "SOURCE_SHAPE"]
     rows = (_batch_path_rows(context, _rules_frame(rules))

@@ -1,10 +1,8 @@
-"""SHACL reference engine — pyshacl (spec-complete, rdflib-based).
+"""SHACL engine — pyshacl, the reference. It runs every SHACL constraint.
 
-Correctness-first reference; the data is loaded into an in-memory rdflib graph
-via the N-Quads export. Consumes ``CompiledShapes.graph`` (shapes are parsed
-once by the IR compiler) without its malformed shapes and without the SPARQL
-rdflib cannot parse (reported as the other engines report it); the constraint
-table is for the vectorized engines.
+The data is loaded into an rdflib graph through the N-Quads export. The shapes are ``CompiledShapes.graph``
+without the malformed shapes and without the SPARQL that rdflib cannot read; both are reported as the
+other engines report them.
 """
 import logging
 import re

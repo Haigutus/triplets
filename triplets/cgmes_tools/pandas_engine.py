@@ -389,8 +389,8 @@ def update_filename_from_FullModel(data, filename_mask=default_filename_mask, fi
 
 
 def _value_matches(values, root):
-    """Mask: VALUE identifies *root* — contains it, or a legacy section's
-    URL fragment (root="SV" → "StateVariables")."""
+    """Mask: VALUE identifies *root* — contains it, or the part of a
+    profile URL that stands for it (root="SV" → "StateVariables")."""
     fragments = [root] + [part for part, section in PROFILE_URL_MAP.items() if section == root]
     return values.str.contains("|".join(re.escape(fragment) for fragment in fragments))
 
@@ -459,7 +459,7 @@ def get_loaded_models(data, root=None, reference_keys=REFERENCE_KEYS, profile_ke
         Triplet dataset containing CGMES data.
     root : str, optional
         Restrict roots by profile identity — matched against the root
-        header's profile hint VALUEs exactly, as substring, or as a legacy
+        header's profile hint VALUEs exactly, as substring, or as a
         section name ("SV" also matches the 2.4/3.0 StateVariables URIs).
         Default None keeps every root.
     reference_keys, profile_keys : sequence of str, optional

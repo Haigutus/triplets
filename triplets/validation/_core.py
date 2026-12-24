@@ -25,11 +25,8 @@ from .value_space import pair_operands, range_bound
 
 logger = logging.getLogger(__name__)
 
-# Auto preference: first importable — polars (lazy, fast) → pandas (same
-# semantics, eager) → pyshacl (spec reference). duckdb is deliberately NOT in
-# auto: it is the explicit choice for larger-than-memory data (polars owns the
-# in-memory fast path). The vectorized engines share the IR and judge sh:nodeKind
-# by the schema; engine="reference" is pyshacl.
+# "auto" takes the first that can be imported: polars → pandas → pyshacl. duckdb is for data
+# larger than the memory and runs only when the caller names it. engine="reference" is pyshacl.
 _REGISTRY = EngineRegistry(
     "validation", __package__,
     modules={

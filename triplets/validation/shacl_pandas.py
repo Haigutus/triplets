@@ -1,10 +1,7 @@
-"""SHACL pandas engine — compiled-IR executor (debugging reference for the
-vectorized engine family).
+"""SHACL pandas engine.
 
-Operates directly on the triplet DataFrame's raw string VALUEs, without
-rdflib. That enables a deliberate deviation from pyshacl: the
-datatype check judges the actual lexical form. rdflib reads ``"1"^^xsd:float``
-as simply valid; here it is reported, on two levels:
+It works on the triplet DataFrame, without rdflib. The datatype check reads the text of
+the VALUE and has two levels:
 
 - value outside the declared type's lexical space ("abc" for xsd:float)
   → VIOLATION_TYPE sh:datatype, the shape's declared severity
@@ -274,8 +271,8 @@ def _max_count(context, rule):
 def _datatype(context, rule):
     """sh:datatype — lexical-form check on the raw VALUE strings.
 
-    Deviates from pyshacl by design: reports invalid lexical forms as
-    sh:datatype and valid-but-non-canonical forms as triplets:lexicalForm.
+    A text that is no value of the datatype is reported as sh:datatype, a valid text in
+    another form than the usual one as triplets:lexicalForm.
     """
     spec = datatype_spec(rule, context.value_types, context.lexical)
     if spec is None:
@@ -409,7 +406,7 @@ def _class(context, rule):
 
 def _schema_range(context, rule):
     """triplets:range — the referenced object conforms when ANY of its types
-    is in the allowed set (RDF types are cumulative, issue #100); a target
+    is in the allowed set; a target
     without a Type row is left to triplets:missing, one typed with no known
     class (``known_classes``) is not judged."""
     rows = context.path_rows(rule)
@@ -499,7 +496,7 @@ def _pair_compare(operator):
 def _closed(context, rule):
     """sh:closed — params is the compile-time allowed list (this shape's property
     paths + ignoredProperties). 'Type' (rdf:type) is always allowed: every
-    triplets object carries it by construction.
+    object has it.
     """
     allowed = set(rule.params) | {TYPE_KEY}
     ids = context.focus(rule)
@@ -622,8 +619,7 @@ def _sparql(context, rule):
 
     When a strict engine (qlever, oxigraph) rejects a query, the constraint is
     still evaluated on the lenient rdflib engine so the report stays complete,
-    and a ``triplets:invalidSparql`` Warning row flags the defective shape —
-    broken rules get reported and fixed upstream, not auto-patched here.
+    and a ``triplets:invalidSparql`` Warning row names the defective shape.
     """
     focus_ids = context.focus(rule)
     if not len(focus_ids):
@@ -778,8 +774,8 @@ def _value_pairs(rows):
 
 
 def _value_failures(context, rule, members):
-    """A property shape's operator judges each value node against each member
-    (SHACL §4.6): the members run with the value nodes as their focus nodes.
+    """A property shape's operator judges each value node against each member:
+    the members run with the value nodes as their focus nodes.
     Returns the (focus, value) pairs and, per member, the pairs whose value
     node does not conform to it."""
     rows = context.path_rows(rule)
@@ -855,7 +851,7 @@ def _node(context, rule):
 
 def _property(context, rule):
     """sh:property on a property shape — the nested property shapes judge the value
-    nodes and report their own findings (SHACL §4.7.2), unlike sh:node."""
+    nodes and report their own findings, unlike sh:node."""
     referenced = context.path_rows(rule)["PATH_VALUE"].unique()
     return _run_nested(context, rule.params["rows"], referenced, lexical=True)
 

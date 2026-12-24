@@ -30,7 +30,7 @@ _SECONDS = r"[0-9]+(?:\.[0-9]+)?S"
 _DURATION_TIME = rf"T(?:[0-9]+H(?:[0-9]+M)?(?:{_SECONDS})?|[0-9]+M(?:{_SECONDS})?|{_SECONDS})"
 _DURATION_DATE = r"(?:[0-9]+Y(?:[0-9]+M)?(?:[0-9]+D)?|[0-9]+M(?:[0-9]+D)?|[0-9]+D)"
 _DURATION = rf"-?P(?:{_DURATION_DATE}(?:{_DURATION_TIME})?|{_DURATION_TIME})"
-# IRI reference (RFC 3987), relative included: no controls, space, DEL or <>"{}|^`\,
+# IRI reference, relative included: no controls, space, DEL or <>"{}|^`\,
 # and "%" only as a %XX escape. Non-ASCII is allowed (IRI, not URI).
 _ANY_URI = r'(?:[^\x00-\x20\x7f<>"{}|^`\\%]|%[0-9A-Fa-f]{2})*'
 

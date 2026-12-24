@@ -401,12 +401,9 @@ def tableview_to_triplets(data, multivalue=False, instance_id=None):
 
     if multivalue:
         # Invert the multivalue encoding (see _tableview): multi-element lists render as
-        # "['a', 'b']", single values stay bare, holes are null. Decode with native string
-        # expressions (vectorised, Rust): a cell is a list only if it starts with "[" and
-        # ends with "]" (after trimming outer whitespace) — then strip the brackets, split
-        # on comma, and strip surrounding whitespace + quotes per element. Tolerant of
-        # spacing/quote-style variation, unlike a fixed "', '" split. (map_elements + eval
-        # was unsafe and slow, and explode no longer accepts the resulting Object dtype.)
+        # "['a', 'b']", single values stay bare, holes are null. A cell is a list only if it
+        # starts with "[" and ends with "]" (without outer whitespace): strip the brackets, split
+        # on comma, strip whitespace and quotes of each element.
         v = pl.col("VALUE").str.strip_chars()
         is_list = v.str.starts_with("[") & v.str.ends_with("]")
         as_list = (

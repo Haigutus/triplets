@@ -2,13 +2,11 @@
 
 The PROF descriptors (``prof_path``) go to rdfs/<bundle>/PROF/: they hold the profile
 IRI instances declare in ``dcterms:conformsTo``, which the RDFS does not carry. A spec
-with only ``prof_path`` refreshes PROF/ alone (CGMES: the RDFS is a legacy snapshot) and
-keeps its SOURCE.json there. ``ref`` is a release branch, or a commit where no release
-branch carries the files (CGMES PROF lived only on the library's main branch).
+with only ``prof_path`` refreshes PROF/ alone (CGMES) and keeps its SOURCE.json there. ``ref`` is
+a release branch, or a commit when no release branch has the files.
 
-Each snapshot is committed to this repo together with a SOURCE.json recording the
-upstream repo, ref, commit and fetch date, so schema generation stays reproducible
-offline while the provenance of every bundle remains visible.
+Each snapshot is committed to this repository with a SOURCE.json: the source repository, ref,
+commit and date. The schemas are generated from the snapshots, without network access.
 
 Usage: python -m triplets.rdfs_tools.fetch_profiles [bundle ...]   (default: all)
 """

@@ -1,21 +1,10 @@
 # distutils: language = c++
 # cython: language_level=3, boundscheck=False, wraparound=False
 """
-cython_pugixml: Cython + pugixml (direct) + pyarrow → Arrow RecordBatch (zero-copy).
+The compiled CIM RDF/XML parser: pugixml reads the file, Arrow builders make the columns.
 
-This is the fastest "pugixml parser" / performance backend for triplets CIMXML parsing.
-It uses pugixml C++ directly + Arrow C++ builders (via Cython) for minimal overhead.
-
-IMPORTANT FOR MAINTAINERS:
-  The hot loop uses very low-level Arrow C++ (StringColBuilder, a layout-
-  selecting wrapper over Arrow's string builders, + a thin wrapper around
-  StringDictionary32Builder) and direct char* Append paths. This is
-  intentional for the ~9x speedup on large models. Readability of the *per-row*
-  path is deliberately sacrificed a bit for speed; surrounding code and comments
-  try to compensate.
-
-  See CYTHON_PERFORMANCE_IDEAS.md (in the docs repo) for the history of these
-  trade-offs and further ideas.
+The loop over the rows calls the Arrow C++ builders directly (StringColBuilder for ID and VALUE,
+KeyDictBuilder for KEY), without Python objects. Keep it that way: it runs once per row.
 
 Build: pixi (see pixi.toml) or python setup_cython_parser.py build_ext --inplace
 (see setup.py / setup_cython_parser.py for Extension + vendor/pugixml).
@@ -98,8 +87,7 @@ cdef extern from *:
 
     // One string column builder with a runtime-selected Arrow layout:
     //   0 = utf8 (32-bit offsets), 1 = large_utf8 (64-bit), 2 = string_view.
-    // The layout is constant for the whole parse, so the branch in Append is
-    // perfectly predicted — measured indistinguishable from a direct builder.
+    // The layout is the same for the whole parse, so the branch in Append costs nothing.
     class StringColBuilder {
     public:
         StringColBuilder(arrow::MemoryPool* pool, int layout)
@@ -342,14 +330,11 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     string_type selects the Arrow layout of the ID and VALUE columns:
     "utf8" (32-bit offsets, the default), "large_utf8" (64-bit) or
     "string_view" (polars' and duckdb's native layout — adopted zero-copy).
-    KEY and INSTANCE_ID stay dictionary-encoded regardless: consumers use
-    the indices, not the value buffer layout.
+    KEY and INSTANCE_ID are always dictionary-encoded here (triplets.parser.parse decodes
+    a column that is not in categorical_columns).
 
-    Special optimization: when path_or_fileobject is a str (real local filesystem path),
-    the file is memory-mapped. pugixml then parses directly from the kernel page cache
-    with no extra user-space copy of the full document. This makes loading from actual
-    on-disk files even faster / lower memory than reading everything into Python bytes first.
-    File-like objects fall back to an explicit read() + load_buffer.
+    A path is memory-mapped, so the file is not copied into memory first. A file object is
+    read as a whole.
     """
     layout_py = _STRING_TYPE_LAYOUTS.get(string_type)
     if layout_py is None:
@@ -357,9 +342,6 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
                          f"Known: {', '.join(_STRING_TYPE_LAYOUTS)}")
     cdef int layout = layout_py
 
-    # We import uuid here (inside the function) so the module can be imported
-    # even if someone never calls the cython path. The import is cheap after
-    # the first time.
     import uuid as uuid_mod
 
     if hasattr(path_or_fileobject, "__fspath__"):
@@ -458,8 +440,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     #         → KeyDictBuilder (our wrapper around StringDictionary32Builder)
     #         builds a DictionaryArray *during* the loop. No post-processing.
     # VALUE : mixed cardinality → StringColBuilder (layout-selected)
-    # INSTANCE_ID : constant per file → deliberately *not* built in the loop.
-    #               See the post-loop construction below for why.
+    # INSTANCE_ID : one value per file → built after the loop.
     cdef CMemoryPool* pool = c_default_memory_pool()
     cdef StringColBuilder* id_b = new StringColBuilder(pool, layout)
     cdef KeyDictBuilder* key_b = new KeyDictBuilder(pool)
@@ -499,8 +480,6 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
 
     try:
         # ── Metadata rows (only a handful per file, not performance critical) ──
-        # Thanks to the Append() overloads, we no longer need to manually
-        # write lengths or .c_str() + .size() for every call.
         # Distribution header
         Append(id_b, meta_id)
         Append(key_b, b"Type")
@@ -558,10 +537,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         rdf_resource_attr = rdf_prefix + b":resource"
 
         # ── RDF objects (the hot loop — every row is processed here) ──────
-        # We deliberately avoid:
-        #   - appending the same INSTANCE_ID string millions of times
-        #   - using std::string for the high-frequency KEY column (use KeyDictBuilder instead)
-        #   - Python objects or GIL
+        # No Python objects, no std::string for KEY (KeyDictBuilder), no INSTANCE_ID here.
         rdf_object = to_element(root.first_child())
         while not rdf_object.empty():
 
@@ -626,15 +602,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         key_col = pyarrow_wrap_array(key_arr)
         val_col = pyarrow_wrap_array(val_arr)
 
-        # INSTANCE_ID is a constant value repeated for every row in this file.
-        # We deliberately did *not* append it N times in the hot loop (that was the
-        # big win for cat=ON). Instead we construct a minimal DictionaryArray here:
-        #   - one dictionary entry (the UUID string)
-        #   - an indices array of all zeros (size = nrows)
-        #
-        # Using numpy + pa.DictionaryArray.from_arrays is fast for this "constant
-        # column" case because the heavy lifting (1.14M string appends) was avoided.
-        # This small Python-side construction happens only once per XML file.
+        # INSTANCE_ID is one value for every row of the file: a DictionaryArray with
+        # one entry (the UUID string) and nrows indices of zero.
         import pyarrow as pa
         inst_dict = pa.array([instance_id.decode('utf-8')])
         inst_indices = pa.repeat(pa.scalar(0, type=pa.int32()), nrows)

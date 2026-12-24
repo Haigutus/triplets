@@ -39,10 +39,9 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         sh:lessThanOrEquals operands and the class inheritance (see
         ``inheritance``), from the profiles in ``rdf_map_scope``.
     data_scope : INSTANCE_ID or iterable of them, optional
-        Validate only these instances' named graphs — data outside the scope
-        is not loaded, so references into unscoped instances count as absent.
-        Include dependency instances in the scope (or validate the full
-        union, data_scope=None) for cross-instance checks.
+        Validate only these instances. The other rows are not loaded, so a
+        reference to an object there is a reference to a missing object: put
+        the instances that the data refers to in the scope too. None = all.
     rdf_map_scope : profile identifier or sequence of them, optional
         The rdf_map profiles the run uses, merged into one: section keys
         (``"EQ"``) and/or declared profile IRIs; ``"*"`` = every section;
@@ -54,17 +53,14 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         polars → pandas → pyshacl; duckdb is always an explicit choice.
     lexical : bool, default True
         Report valid-but-narrower datatype forms (``"1"`` for xsd:float) as
-        triplets:lexicalForm Warnings — a deliberate deviation from pyshacl,
-        see shacl_pandas. The vectorized engines check them inline, pyshacl
-        gets the pandas datatype check as a supplement. False skips the check
-        on every engine (pyshacl: the pure pyshacl report); values outside the
-        lexical space stay sh:datatype violations.
+        triplets:lexicalForm Warnings, on every engine (pyshacl itself has no
+        such check). False leaves them out. A value that is no value of the
+        datatype (``"abc"``) is an sh:datatype violation either way.
     undefined_namespace : str, default CIM100
         Namespace for names the schema does not declare (every name without
         an rdf_map) in the graph the sh:sparql constraints and pyshacl see.
     inheritance : bool, default False
-        False matches the exact ``rdf:type`` only: plain SHACL reads
-        ``rdfs:subClassOf`` from the data graph, and CIM files carry none. True:
+        False matches the exact ``rdf:type`` only. True:
         ``sh:targetClass`` and ``sh:class`` also match instances of subclasses,
         from the scoped profiles' ``inheritance`` lists
         (:func:`~triplets.validation.schema_scope.class_ancestors`; pyshacl: as

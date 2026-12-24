@@ -91,7 +91,7 @@ def _set_table(connection, table=_DEFAULT_TABLE, schema=_DEFAULT_SCHEMA, persist
 
 def _table_parts(connection, table=None, schema=None, table_name=None):
     """``(schema, table)`` for one call: call kwargs → connection → package
-    defaults. ``table_name`` is a legacy alias for a bare table name (no schema)."""
+    defaults. ``table_name`` is the same as ``table``."""
     cfg_schema, cfg_table = _get_table(connection)
     if table is None:
         table = table_name if table_name is not None else cfg_table

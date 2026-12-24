@@ -104,9 +104,8 @@ def _register(target_class, methods, attach_namespace):
     """Bind each callable onto the class root and attach the set as a `triplets` namespace.
 
     Root: plain functions bind self as their data/connection argument. Names that are
-    native attributes are skipped so we never clobber them, but the current
-    implementation still supersedes triplets' own legacy patches (e.g. the deprecated
-    rdf_parser monkey-patches applied earlier at import time).
+    native attributes of the class are skipped. A name that triplets itself put there
+    (the deprecated rdf_parser methods) is replaced.
     """
     for name, function in methods.items():
         if _is_native(target_class, name):

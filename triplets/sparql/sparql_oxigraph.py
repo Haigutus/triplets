@@ -1,37 +1,20 @@
-"""SPARQL engine — pyoxigraph (embedded Rust oxigraph, in-memory store).
+"""SPARQL engine — oxigraph (Rust, in memory; the pyoxigraph wheel).
 
-The portable performance engine: a plain pip wheel, no compiled extension,
-Rust-speed queries. Sits between qlever (fastest, needs the compiled
-extension) and rdflib (pure-Python reference) in auto preference.
+The data is loaded through the N-Quads export (typed literals, INSTANCE_ID as named graph). A loaded
+store is kept in the process and used again for the same content.
 
-Data is loaded through the N-Quads export (datatype-annotated, INSTANCE_ID as
-named graph) via Store.bulk_load — loaded stores are cached in-process by
-content key, same logic as the qlever engine's index cache. Unscoped queries
-match rdflib's default_union set semantics (oxigraph's own union of named
-graphs keeps one solution per graph): a single-graph store (exactly one
-named graph, nothing in its default graph) runs unscoped queries with its
-one graph as the protocol default graph — which, as with data_scope,
-takes precedence over any FROM; other stores run against the projected
-default graph (the deduplicated union of the named graphs, copied in once
-after loading).
+``data_scope`` names the default graphs of the query; the query text is not changed, and one store
+serves every scope. It takes precedence over a FROM in the query. A triple that is in several scoped
+instances gives one solution for each of them: use DISTINCT. Without a scope each triple counts once:
+a store with one named graph queries that graph, any other store has a default graph with the
+triples of all named graphs, made after loading.
 
-Scope is not a data operation: the scoped instances' named graphs are passed
-to Store.query as SPARQL-protocol default graphs, so one store serves every
-scope and the query text is never modified. Caveat: a multi-instance scope is
-a protocol dataset union — a triple present in several scoped instances
-yields one solution per instance (DISTINCT dedupes; rdflib and the unscoped
-default graph deduplicate by construction).
+Results are the same as with the other engines:
 
-Results follow the engine contract shared with qlever — all values are
-lexical strings (triplets are all-string; consumers cast):
-
-- SELECT decodes via oxigraph's SPARQL-CSV serializer (lexical forms: IRIs
-  bare, literals unquoted; unbound → null, indistinguishable from an
-  empty-string literal — the W3C CSV-results tradeoff) straight into
-  pandas/polars, no per-term Python loop.
-- CONSTRUCT/DESCRIBE serializes to N-Quads (Rust-side) and comes back
-  through read_nquads — the same round-trip that loaded the data.
-- ASK stays a bool.
+- SELECT: every value is a string. IRIs without brackets, literals without quotes. An unbound
+  variable and an empty string are both null.
+- CONSTRUCT / DESCRIBE: triplets, read back with read_nquads.
+- ASK: a bool.
 """
 import io
 import logging

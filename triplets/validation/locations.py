@@ -22,18 +22,12 @@ for the SOURCE_* columns only. ``relative_sources`` is the one pass both
 report exports run for ``source_root=``: every file name they write goes
 through ``relative_name``.
 
-The parse/validate hot paths are untouched: nothing here runs unless sources
-are handed to an export. A finding whose instance file is known
+Nothing here runs unless sources are given. A finding whose instance file is known
 (INSTANCE_LABEL) is located in that file. Otherwise, when the same object is
 defined in several files (``rdf:about`` continuation across profiles), the first
 definition is the object's position, and a violated KEY is located at its
 element in the file that holds it (an SSH property of an EQ object); a KEY in no
-file falls back to the definition position. Positions are whole lines (1-based), deliberately: RDF text
-serializations put one statement per line, so the line IS the reference —
-columns add per-format anchor rules (byte vs UTF-16 units, element shapes)
-and broke SARIF viewers, for no extra information. Line-only is also what
-keeps the pass extensible beyond XML: IDs and KEYs appear as literal
-substrings in every serialization (N-Quads, Turtle, JSON-LD).
+file falls back to the definition position. A position is a whole line (1-based), without a column.
 """
 import functools
 import os

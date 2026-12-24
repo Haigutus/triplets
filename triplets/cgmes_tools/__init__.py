@@ -109,8 +109,8 @@ def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None
     The header's profile-identity fields (``Model.messageType``, ``keyword``,
     ``Model.profile``, ``conformsTo``) are matched against the schema profiles'
     own declared identity (section key / keyword / versionIRI / profileVersionIRI /
-    conformsTo; an identifier several profiles share identifies none), legacy
-    CGMES 2.4.15 profile URLs by substring. An instance without a match maps to
+    conformsTo; an identifier several profiles share identifies none),
+    CGMES 2.4.15 profile URLs by a part of the URL. An instance without a match maps to
     an empty list. DuckDB: ``table`` / ``schema`` / ``table_name`` name the triplets relation.
 
     Examples

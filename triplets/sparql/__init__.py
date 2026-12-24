@@ -1,16 +1,13 @@
-"""SPARQL querying over triplet data.
+"""SPARQL queries on triplet data.
 
-Engines (registry dispatch, mirroring triplets.parser):
+Engines:
 
-- qlever   — performance (embedded C++ via the official libqlever facade; needs
-  the compiled extension, see setup_qlever.py; takes auto priority when built)
-- oxigraph — portable performance (embedded Rust via the pyoxigraph wheel,
-  `oxigraph` extra; auto priority when qlever is not built)
-- rdflib   — reference, built-in SPARQL 1.1, always available with the `sparql` extra
+- qlever   — the fastest; compiled extension, built from source (setup_qlever.py)
+- oxigraph — fast; the `oxigraph` extra
+- rdflib   — the slowest, SPARQL 1.1; the `sparql` extra
 
-Data reaches every engine through the N-Quads export conventions
-(INSTANCE_ID as named graph): rdflib and oxigraph load the export directly,
-qlever ingests the same term mapping as Arrow batches.
+"auto" picks the first that is installed, in this order. The data is loaded as the N-Quads export
+writes it, with the INSTANCE_ID as named graph.
 """
 from __future__ import annotations
 
@@ -89,13 +86,9 @@ def query(data, query_string, rdf_map=None, data_scope=None, engine="auto", retu
         "arrow". All SELECT values are lexical strings in every engine
         (triplets are all-string; consumers cast) — N-Triples terms with *terms*.
     data_unchanged : bool, default False
-        Assert that `data` has not been mutated since it was last hashed:
-        the engine reuses the stored content digest for this exact object
-        and skips the content_hash (the dominant cost of small warm
-        queries). Only skips work when this object was hashed before;
-        otherwise the hash runs and is remembered. Also asserts that an
-        `rdf_map` dict passed again with this data object is unchanged:
-        the same dict object reuses its stored serialization.
+        True says that `data` and the `rdf_map` dict did not change since the last
+        query with these same objects: the engine then skips the check of their
+        content. On the first query it has no effect.
     undefined_namespace : str, default CIM100
         Namespace for names the schema does not declare — every name when no
         rdf_map is given — so schema-less data answers ``cim:`` queries. The
