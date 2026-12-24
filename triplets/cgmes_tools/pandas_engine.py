@@ -657,7 +657,9 @@ def count_GeneratingUnit_types(data):
     0  Hydro   10     20  50.0
     ...
     """
-    value_counts = pandas.DataFrame(get_GeneratingUnits(data).Type.value_counts())
+    units = get_GeneratingUnits(data)
+    types = pandas.Series(name="Type", dtype=object) if units is None else units["Type"]
+    value_counts = pandas.DataFrame(types.value_counts())
     value_counts["TOTAL"] = value_counts["count"].sum()
     value_counts["%"] = value_counts["count"]/value_counts["TOTAL"]*100
 
@@ -708,17 +710,18 @@ def get_limits(data):
     --------
     >>> limits = get_limits(data)
     """
-    # Get Limit Sets
-    limits = data.type_tableview('OperationalLimitSet', string_to_number=False).reset_index()
+    limit_sets = data.type_tableview("OperationalLimitSet", string_to_number=False)
+    limits = data.key_tableview("OperationalLimit.OperationalLimitSet")
+    limit_types = data.type_tableview("OperationalLimitType", string_to_number=False)
+    terminals = data.type_tableview("Terminal", string_to_number=False)
+    if any(view is None for view in (limit_sets, limits, limit_types)):
+        return pandas.DataFrame(columns=["ID_OperationalLimitSet", "ID_OperationalLimit", "ID_Equipment", "Equipment_Type"])
 
-    # Add OperationalLimits
-    limits = limits.merge(data.key_tableview('OperationalLimit.OperationalLimitSet').reset_index(), left_on='ID', right_on='OperationalLimit.OperationalLimitSet', suffixes=("_OperationalLimitSet", "_OperationalLimit"))
-
-    # Add LimitTypes
-    limits = limits.merge(data.type_tableview("OperationalLimitType", string_to_number=False).reset_index(), right_on="ID", left_on="OperationalLimit.OperationalLimitType")
-
-    # Add link to equipment via Terminals
-    limits = limits.merge(data.type_tableview('Terminal', string_to_number=False).reset_index(), left_on="OperationalLimitSet.Terminal", right_on="ID", suffixes=("", "_Terminal"))
+    # Limits of each set, their types, and the link to equipment via Terminals (a set may name its Equipment instead)
+    limits = limit_sets.reset_index().merge(limits.reset_index(), left_on="ID", right_on="OperationalLimit.OperationalLimitSet", suffixes=("_OperationalLimitSet", "_OperationalLimit"))
+    limits = limits.merge(limit_types.reset_index(), right_on="ID", left_on="OperationalLimit.OperationalLimitType")
+    if terminals is not None and "OperationalLimitSet.Terminal" in limits.columns:
+        limits = limits.merge(terminals.reset_index(), how="left", left_on="OperationalLimitSet.Terminal", right_on="ID", suffixes=("", "_Terminal"))
 
     limits["ID_Equipment"] = None
 
@@ -996,7 +999,8 @@ def scale_load(data, load_setpoint, cos_f=None):
 
     Notes
     -----
-    - Scales only ConformLoad instances, preserving NonConformLoad values.
+    - Scales only ConformLoad instances, preserving NonConformLoad values. Data without
+      ConformLoad comes back unchanged.
     - Maintains or computes the power factor using cos_f.
 
     Examples
@@ -1004,7 +1008,10 @@ def scale_load(data, load_setpoint, cos_f=None):
     >>> updated_data = scale_load(data, load_setpoint=1000.0, cos_f=0.9)
     """
     # Retrieve load data and calculate total P and Q
-    load_data = data.type_tableview('ConformLoad').reset_index()
+    load_data = data.type_tableview('ConformLoad')
+    if load_data is None:
+        return data
+    load_data = load_data.reset_index()
     scalable_load_p = load_data["EnergyConsumer.p"].sum()
     scalable_load_q = load_data["EnergyConsumer.q"].sum()
 

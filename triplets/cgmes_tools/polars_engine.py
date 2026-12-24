@@ -172,7 +172,9 @@ def get_GeneratingUnits(data):
 
 def count_GeneratingUnit_types(data):
     """Count + total + percentage per GeneratingUnit Type."""
-    vc = get_GeneratingUnits(data).group_by("Type").len().rename({"len": "count"})
+    units = get_GeneratingUnits(data)
+    types = pl.DataFrame(schema={"Type": pl.String}) if units is None else units
+    vc = types.group_by("Type").len().rename({"len": "count"})
     total = vc["count"].sum()
     return vc.with_columns([pl.lit(total).alias("TOTAL"),
                             (pl.col("count") / total * 100).alias("%")])
@@ -183,14 +185,22 @@ def get_limits(data):
 
     Reproduces the pandas engine's chained-merge column layout via :func:`_pd_merge`.
     """
-    limits = data.type_tableview("OperationalLimitSet", string_to_number=False)
-    limits = _pd_merge(limits, data.key_tableview("OperationalLimit.OperationalLimitSet"),
+    limit_sets = data.type_tableview("OperationalLimitSet", string_to_number=False)
+    limits = data.key_tableview("OperationalLimit.OperationalLimitSet")
+    limit_types = data.type_tableview("OperationalLimitType", string_to_number=False)
+    terminals = data.type_tableview("Terminal", string_to_number=False)
+    if any(view is None for view in (limit_sets, limits, limit_types)):
+        columns = ["ID_OperationalLimitSet", "ID_OperationalLimit", "ID_Equipment", "Equipment_Type"]
+        return pl.DataFrame(schema=dict.fromkeys(columns, pl.String))
+
+    limits = _pd_merge(limit_sets, limits,
                        left_on="ID", right_on="OperationalLimit.OperationalLimitSet",
                        suffixes=("_OperationalLimitSet", "_OperationalLimit"))
-    limits = _pd_merge(limits, data.type_tableview("OperationalLimitType", string_to_number=False),
+    limits = _pd_merge(limits, limit_types,
                        left_on="OperationalLimit.OperationalLimitType", right_on="ID")
-    limits = _pd_merge(limits, data.type_tableview("Terminal", string_to_number=False),
-                       left_on="OperationalLimitSet.Terminal", right_on="ID", suffixes=("", "_Terminal"))
+    if terminals is not None and "OperationalLimitSet.Terminal" in limits.columns:   # else the set names its Equipment
+        limits = _pd_merge(limits, terminals, how="left",
+                           left_on="OperationalLimitSet.Terminal", right_on="ID", suffixes=("", "_Terminal"))
 
     fills = [pl.col(c) for c in ("Terminal.ConductingEquipment", "OperationalLimitSet.Equipment")
              if c in limits.columns]
@@ -207,6 +217,8 @@ def get_limits(data):
 def scale_load(data, load_setpoint, cos_f=None):
     """Scale ConformLoad P/Q so total active power meets ``load_setpoint``."""
     load_data = data.type_tableview("ConformLoad")
+    if load_data is None:
+        return data
     p = load_data["EnergyConsumer.p"].cast(pl.Float64)
     scalable_p = p.sum()
     scalable_q = load_data["EnergyConsumer.q"].cast(pl.Float64).sum()

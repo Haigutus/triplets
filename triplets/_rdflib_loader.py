@@ -15,6 +15,7 @@ import logging
 from ._caches import register_cache
 from ._content_key import content_key
 from ._engine_detect import as_frame, to_pandas
+from ._registry import require
 from .iri import CIM_NS, absolute_id
 
 logger = logging.getLogger(__name__)
@@ -56,8 +57,9 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, store="memory", undef
         single-graph store). Treat as read-only (cached,
         shared — the oxigraph store is also the SPARQL engine's).
     """
-    import rdflib
     from .export import export_to_nquads
+
+    rdflib = require("rdflib", "sparql")
 
     if isinstance(data, rdflib.Graph):  # incl. Dataset — already loaded, reuse as-is
         return data

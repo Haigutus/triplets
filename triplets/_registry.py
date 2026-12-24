@@ -40,6 +40,15 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+
+def require(module, extra):
+    """Import an optional dependency, or say which extra installs it."""
+    try:
+        return import_module(module)
+    except ModuleNotFoundError as error:
+        raise ModuleNotFoundError(f"{module} is not installed. Install with: pip install triplets[{extra}].") from error
+
+
 REGISTRIES: dict[str, EngineRegistry] = {}   # kind → registry, self-registered
 
 

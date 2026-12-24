@@ -65,18 +65,6 @@ def _to_pandas(data):
     return to_pandas(data, plain=True)
 
 
-def _match_input_flavor(result, data):
-    """Convert a pandas DataFrame result back to the flavor of the input data."""
-    return match_flavor(result, data)
-
-
-def _resolve_engine(engine, data):
-    if engine != "auto":
-        return engine
-    kind = flavor(data)
-    return kind if kind in ("polars", "pandas") else "other"   # pyarrow / duckdb → pandas boundary
-
-
 def _data_dispatch(name):
     """Route a cgmes data function by input flavor.
 
@@ -96,18 +84,14 @@ def _data_dispatch(name):
                              f"duckdb/arrow input runs via the pandas boundary")
         data, args = collected(data), [collected(arg) for arg in args]
         kwargs = {key: collected(value) for key, value in kwargs.items()}
-        eng = _resolve_engine(engine, data)
-        native_polars = polars_engine is not None and hasattr(polars_engine, name)
-        if eng == "polars" and engine != "auto":
-            if flavor(data) != "polars":
-                raise TypeError("engine='polars' but the input is not a polars DataFrame")
-            if not native_polars:
-                raise NotImplementedError(f"cgmes_tools.{name} has no polars engine")
-        if eng == "polars" and native_polars:
-            return getattr(polars_engine, name)(data, *args, **kwargs)
-        if eng == "pandas" and isinstance(data, pandas.DataFrame):
-            return pandas_fn(data, *args, **kwargs)
-        return _match_input_flavor(pandas_fn(_to_pandas(data), *args, **kwargs), data)
+        polars_fn = getattr(polars_engine, name, None)
+        if engine == "polars" and flavor(data) != "polars":
+            raise TypeError("engine='polars' but the input is not a polars DataFrame")
+        if engine == "polars" and polars_fn is None:
+            raise NotImplementedError(f"cgmes_tools.{name} has no polars engine")
+        if polars_fn and engine != "pandas" and flavor(data) == "polars":
+            return polars_fn(data, *args, **kwargs)
+        return match_flavor(pandas_fn(_to_pandas(data), *args, **kwargs), data)
 
     wrapper.__module__ = __name__  # else pydoc/Sphinx hide it as an imported name
     signature = inspect.signature(pandas_fn)

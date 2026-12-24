@@ -542,3 +542,33 @@ def test_update_fullmodel_values_are_text_or_null(engine):
     result = result if engine == "pandas" else result.to_pandas()
     values = result.set_index("KEY")["VALUE"]
     assert values["Model.version"] == "2" and pandas.isna(values["Model.description"])
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "pyarrow"])
+def test_data_without_the_class_gives_an_empty_result(engine):
+    pytest.importorskip(engine)
+    data = pandas.DataFrame([("b", "Type", "Breaker", "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    frame = {"pandas": lambda: data, "polars": lambda: __import__("polars").from_pandas(data),
+             "pyarrow": lambda: __import__("pyarrow").Table.from_pandas(data, preserve_index=False)}[engine]()
+    assert len(cgmes_tools.scale_load(frame, 100)) == 1
+    assert len(cgmes_tools.count_GeneratingUnit_types(frame)) == 0
+    limits = cgmes_tools.get_limits(frame)
+    assert len(limits) == 0 and "Equipment_Type" in (limits.columns if engine != "pyarrow" else limits.column_names)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+@pytest.mark.parametrize("links, expected", [
+    ({"s1": ("Terminal", "T"), "s2": ("Equipment", "e2")}, {"s1": "ACLineSegment", "s2": "Breaker"}),
+    ({"s2": ("Equipment", "e2")}, {"s2": "Breaker"}),
+    ({"s1": ("Terminal", "T")}, {"s1": "ACLineSegment"})])
+def test_get_limits_by_terminal_or_equipment(engine, links, expected):
+    pytest.importorskip(engine)
+    rows = [("t", "Type", "OperationalLimitType"), ("e1", "Type", "ACLineSegment"), ("e2", "Type", "Breaker"),
+            ("T", "Type", "Terminal"), ("T", "Terminal.ConductingEquipment", "e1")]
+    for limit_set, (link, target) in links.items():
+        rows += [(limit_set, "Type", "OperationalLimitSet"), (limit_set, f"OperationalLimitSet.{link}", target),
+                 (f"l{limit_set}", "Type", "CurrentLimit"), (f"l{limit_set}", "OperationalLimit.OperationalLimitSet", limit_set),
+                 (f"l{limit_set}", "OperationalLimit.OperationalLimitType", "t")]
+    data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE"]).assign(INSTANCE_ID="i")
+    limits = cgmes_tools.get_limits(data if engine == "pandas" else __import__("polars").from_pandas(data))
+    assert dict(zip(limits["ID_OperationalLimitSet"], limits["Equipment_Type"])) == expected

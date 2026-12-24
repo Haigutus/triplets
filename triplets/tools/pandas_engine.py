@@ -237,9 +237,9 @@ def references_to_simple(data, reference, columns=["Type"]):
     reference_data = references_to(data, reference, levels=1).drop_duplicates(["ID_FROM", "KEY"])
 
     # Convert form triplets to a table view with columns - ID, Type by default
-    data_view = reference_data.pivot(index="ID_FROM", columns="KEY")["VALUE"][columns]
+    data_view = reference_data.pivot(index="ID_FROM", columns="KEY", values="VALUE")
 
-    return data_view
+    return data_view[[column for column in columns if column in data_view.columns]]
 
 
 def references_to(data, reference, levels=1):
@@ -288,7 +288,7 @@ def references_to(data, reference, levels=1):
         frontier = set(references["ID_FROM"]) - reached
         reached = reached | frontier
 
-    return pandas.concat(objects_list)
+    return pandas.concat(objects_list).reindex(columns=[*data.columns, "level", "ID_TO", "ID_FROM"])
 
 
 def references_from_simple(data, reference, columns=["Type"]):
@@ -315,9 +315,9 @@ def references_from_simple(data, reference, columns=["Type"]):
     reference_data = references_from(data, reference, levels=1).drop_duplicates(["ID_TO", "KEY"])
 
     # Convert form triplets to a table view with columns - ID, Type by default
-    data_view = reference_data.pivot(index="ID_TO", columns="KEY")["VALUE"][columns]
+    data_view = reference_data.pivot(index="ID_TO", columns="KEY", values="VALUE")
 
-    return data_view
+    return data_view[[column for column in columns if column in data_view.columns]]
 
 
 def references_from(data, reference, levels=1):
@@ -365,7 +365,7 @@ def references_from(data, reference, levels=1):
         frontier = set(referenced_objects["ID"]) - reached
         reached = reached | frontier
 
-    return pandas.concat(objects_list)
+    return pandas.concat(objects_list).reindex(columns=[*data.columns, "level", "ID_FROM", "ID_TO"])
 
 
 def references_all(data):
@@ -418,17 +418,9 @@ def references_simple(data, reference, columns=None, levels=1):
     reference_data = references(data, reference, levels=levels).drop_duplicates(["ID", "KEY"])
 
     # Convert form triplets to a table view with columns - ID, Type by default
-    data_view = reference_data[["ID", "KEY", "VALUE"]].pivot(index="ID", columns="KEY")["VALUE"]
+    data_view = reference_data.pivot(index="ID", columns="KEY", values="VALUE")
 
-    if not columns:
-        columns = []
-        available_columns = data_view.columns
-        if "Type" in available_columns:
-            columns.append("Type")
-
-        if "IdentifiedObject.name" in available_columns:
-            columns.append("IdentifiedObject.name")
-
+    columns = [column for column in columns or ("Type", "IdentifiedObject.name") if column in data_view.columns]
     return data_view[columns].merge(reference_data[["ID", "level", "ID_FROM", "ID_TO"]], on="ID", how="left").drop_duplicates("ID").sort_values("level")
 
 
@@ -632,7 +624,7 @@ def get_object_data(data, object_UUID):
     --------
     >>> obj_data = data.get_object_data("uuid1")
     """
-    return data.query("ID == '{}'".format(object_UUID)).set_index("KEY")["VALUE"]
+    return data[data["ID"] == str(object_UUID)].set_index("KEY")["VALUE"]
 
 
 def tableview_to_triplets(data, multivalue=False, instance_id=None):
@@ -960,9 +952,8 @@ def diff_triplets_by_instance(data, INSTANCE_ID_1, INSTANCE_ID_2):
     --------
     >>> diff = diff_triplets_by_instance('uuid1', 'uuid2')
     """
-    diff = data.query("INSTANCE_ID == '{}' or INSTANCE_ID == '{}'".format(INSTANCE_ID_1, INSTANCE_ID_2)).drop_duplicates(["ID", "KEY", "VALUE"], keep=False)
+    return data[data["INSTANCE_ID"].isin([INSTANCE_ID_1, INSTANCE_ID_2])].drop_duplicates(["ID", "KEY", "VALUE"], keep=False)
 
-    return diff
 
 def print_triplets_diff(old_data, new_data, file_id_object="Distribution", file_id_key="label", exclude_objects=None,
                         include_objects=None, context_keys=None, stat=False):
