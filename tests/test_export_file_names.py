@@ -162,6 +162,33 @@ def test_in_memory_archives_are_at_their_start():
         assert file_object.read() == file_object.getvalue() != b""
 
 
+@pytest.mark.parametrize("flavor", ["pandas", "polars"])
+@pytest.mark.parametrize("exporter", ["export_to_csv", "export_to_excel"])
+def test_one_file_per_instance_needs_instance_id(exporter, flavor):
+    pytest.importorskip("openpyxl")
+    data = SHARED.drop(columns="INSTANCE_ID")
+    data = pytest.importorskip("polars").from_pandas(data) if flavor == "polars" else data
+    with pytest.raises(ValueError, match="INSTANCE_ID"):
+        getattr(export, exporter)(data, export_to_memory=True)
+    assert getattr(export, exporter)(data, export_to_memory=True, single_file=True)
+
+
+def test_excel_returns_the_name_it_writes(tmp_path):
+    pytest.importorskip("openpyxl")
+    assert export.export_to_excel(SHARED, path=tmp_path / "one.xlsx", single_file=True) == "one.xlsx"
+    assert [file.name for file in tmp_path.iterdir()] == ["one.xlsx"]
+    file = export.export_to_excel(SHARED, path=tmp_path / "one.xlsx", filename="two.xlsx", single_file=True, export_to_memory=True)
+    assert file.name == "two.xlsx"
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars"])
+def test_csv_of_no_typed_object_is_no_file(flavor, tmp_path, caplog):
+    data = frame([("a", "name", "A", "i2")])
+    data = pytest.importorskip("polars").from_pandas(data) if flavor == "polars" else data
+    assert export.export_to_csv(data, path=tmp_path) == [] == list(tmp_path.iterdir())
+    assert "no CSV file" in caplog.text
+
+
 @pytest.mark.parametrize("single_file", [True, False])
 def test_excel_of_no_typed_object_is_no_file(single_file, tmp_path, caplog):
     """A workbook needs a sheet: an instance without a Type row is left out with a warning."""

@@ -54,6 +54,12 @@ def test_nquads_undefined_switch_and_namespace(engine):
     assert any("<http://acme#CustomThing>" in line for line in custom)
 
 
+def test_nquads_empty_undefined_namespace_raises():
+    with pytest.raises(ValueError, match="undefined_namespace"):
+        nquads(undefined_namespace="")
+    assert nquads(undefined_namespace="", export_undefined=False)
+
+
 def test_nquads_schema_less_every_name_is_undefined():
     lines = frame().export_to_nquads(export_to_memory=True).read().decode().splitlines()
     assert all(TRIPLETS_NS in line for line in lines if "rdf-syntax-ns#type" in line)

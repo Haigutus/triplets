@@ -532,8 +532,8 @@ def test_closed_allows_every_path_of_a_skipped_property_shape(engine):
 def test_or(engine):
     # name OR description must be present
     shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
-        sh:property [ sh:or ( [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ]
-                              [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ) ] ."""
+        sh:or ( [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ]
+                [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ) ."""
     rows = breaker("b1", ("IdentifiedObject.name", "B1")) \
         + breaker("b2", ("IdentifiedObject.description", "described")) \
         + breaker("b3")
@@ -543,8 +543,8 @@ def test_or(engine):
 
 def test_and(engine):
     shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
-        sh:property [ sh:and ( [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ]
-                               [ sh:path cim:IdentifiedObject.name ; sh:maxLength 3 ] ) ] ."""
+        sh:and ( [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ]
+                 [ sh:path cim:IdentifiedObject.name ; sh:maxLength 3 ] ) ."""
     rows = breaker("b1", ("IdentifiedObject.name", "B1")) + breaker("b2", ("IdentifiedObject.name", "too long"))
     v = run(rows, shape, engine)
     assert set(v.loc[v["VIOLATION_TYPE"] == "sh:and", "ID"]) == {"b2"}
@@ -552,7 +552,7 @@ def test_and(engine):
 
 def test_not(engine):
     shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
-        sh:property [ sh:not [ sh:path cim:Switch.state ; sh:hasValue "banned" ] ] ."""
+        sh:not [ sh:path cim:Switch.state ; sh:hasValue "banned" ] ."""
     rows = breaker("b1", ("Switch.state", "banned")) + breaker("b2", ("Switch.state", "open"))
     v = run(rows, shape, engine)
     assert violating(v, "sh:not") == {("b1", None)}
@@ -589,6 +589,20 @@ def test_sparql_path_placeholder(engine):
     rows = breaker("b1", ("Switch.state", "bad")) + breaker("b2", ("Switch.state", "open"))
     v = run(rows, shape, engine)
     assert violating(v, "sh:sparql") == {("b1", "bad")}
+
+
+@pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
+def test_sparql_path_outside_the_predicate_place(engine_name):
+    """$PATH stands for a property path: a query that uses it as a term is reported as not
+    evaluated, the other shapes still run."""
+    pytest.importorskip(engine_name)
+    shape = """cim:BayShape a sh:NodeShape ; sh:targetClass cim:Bay ; sh:property [
+            sh:path [ sh:inversePath cim:Equipment.EquipmentContainer ] ;
+            sh:sparql [ sh:select 'SELECT $this WHERE { $this ?p ?o . FILTER (?p = $PATH) }' ] ] .
+        cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
+            sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] ."""
+    v = run(breaker("b1", ("Equipment.EquipmentContainer", "bay1")) + [("bay1", "Type", "Bay", "eq")], shape, engine_name)
+    assert set(zip(v["ID"], v["VIOLATION_TYPE"])) == {("b1", "sh:minCount"), (None, "triplets:invalidSparql")}
 
 
 def test_sparql_literal_values_keep_leading_underscore(engine):
@@ -736,8 +750,8 @@ def test_node_nested_logical(engine):
         sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:node cim:ContainerShape ] .
 
     cim:ContainerShape a sh:NodeShape ;
-        sh:property [ sh:or ( [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ]
-                              [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ) ] ."""
+        sh:or ( [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ]
+                [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ) ."""
     rows = (breaker("b1", ("Equipment.EquipmentContainer", "vl1"))
             + breaker("b2", ("Equipment.EquipmentContainer", "vl2"))
             + [("vl1", "Type", "VoltageLevel", "eq"), ("vl1", "IdentifiedObject.description", "d", "eq"),
@@ -747,7 +761,7 @@ def test_node_nested_logical(engine):
 
 
 def test_node_cycle_dropped(engine):
-    """Mutually-referencing shapes must not recurse forever — cycle is dropped with a warning."""
+    """Mutually-referencing shapes must not recurse forever: the reference back is dropped and named."""
     shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
         sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:node cim:AShape ] .
     cim:AShape a sh:NodeShape ;
@@ -758,6 +772,7 @@ def test_node_cycle_dropped(engine):
     rows = breaker("b1", ("Equipment.EquipmentContainer", "x1")) + [("x1", "Type", "Thing", "eq")]
     v = run(rows, shape, engine)   # compiles and runs; the A→B→A cycle is truncated
     assert violating(v, "sh:node") == {("b1", "x1")}   # x1 has no name
+    assert f"{CIM}AShape: shape reference cycle, the reference back is not evaluated" in v.attrs["validation"]["skipped_shapes"]
 
 
 def test_target_isolation(engine):
@@ -917,6 +932,9 @@ DEFECTIVE_SPARQL = {
     "target": """cim:BadShape a sh:NodeShape ;
         sh:target [ sh:select 'SELECT ?this WHERE { ?this nc:undeclared ?x }' ] ;
         sh:property [ sh:path cim:IdentifiedObject.name ; sh:maxLength 2 ] .""",
+    "target without ?this": """cim:BadShape a sh:NodeShape ;
+        sh:target [ sh:select 'SELECT ?x WHERE { ?x ?p ?o }' ] ;
+        sh:property [ sh:path cim:IdentifiedObject.name ; sh:maxLength 2 ] .""",
     # nested: an operator member left without its query is satisfied
     "or": """cim:BadShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:or (
         [ sh:sparql [ sh:select 'SELECT $this WHERE { $this nc:undeclared ?x }' ] ]
@@ -928,10 +946,10 @@ DEFECTIVE_SPARQL = {
 
 @pytest.mark.parametrize("case", DEFECTIVE_SPARQL)
 def test_defective_sparql_on_pyshacl(case):
-    """Issue #256: pyshacl leaves a constraint / SPARQL target whose query uses an
-    undeclared prefix out (nested under an operator or sh:node too), reports the
-    same triplets:invalidSparql Violation as pandas, and runs the other shapes; a
-    defective query judges no node on either engine."""
+    """pyshacl leaves out a constraint / SPARQL target whose query uses an undeclared
+    prefix (nested under an operator or sh:node too) and a target that projects no ?this,
+    reports the same triplets:invalidSparql Violation as pandas, and runs the other shapes;
+    a defective query judges no node on either engine."""
     pytest.importorskip("pyshacl")
     shape = DEFECTIVE_SPARQL[case] + """
         cim:GoodShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
@@ -953,10 +971,77 @@ def test_defective_sparql_on_pyshacl(case):
         assert expected.attrs["validation"]["skipped_shapes"] == [], engine
 
 
+@pytest.mark.parametrize("path, pattern, reason", [
+    ("cim:Equipment.EquipmentContainer", "?value ^$PATH $this", "pyshacl fills in $PATH only"),
+    # pyshacl writes no brackets around the path: ^ ^cim:Equipment.EquipmentContainer
+    ("[ sh:inversePath cim:Equipment.EquipmentContainer ]", "$this ^ $PATH ?value", "the query is defective"),
+])
+def test_path_variable_that_pyshacl_cannot_fill_in(path, pattern, reason):
+    """pyshacl leaves out a query that is no SPARQL with its text for $PATH, which the other
+    engines run, and still runs the other shapes."""
+    pytest.importorskip("pyshacl")
+    shape = f"""cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property
+            [ sh:path {path} ; sh:sparql [ sh:select "SELECT $this ?value WHERE {{ {pattern} }}" ] ] ,
+            [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] ."""
+    rows = breaker("b1", ("Equipment.EquipmentContainer", "00000000-0000-0000-0000-000000000001"))
+    names = {("b1", "IdentifiedObject.name", "sh:minCount")}
+    for engine in ENGINES:
+        found = run(rows, shape, engine)
+        assert set(zip(found["ID"], found["KEY"], found["VIOLATION_TYPE"])) == names | {
+            ("b1", "Equipment.EquipmentContainer", "sh:sparql")}, engine
+    found = run(rows, shape, "pyshacl")
+    assert set(zip(found["ID"], found["KEY"], found["VIOLATION_TYPE"])) == names | {
+        (None, "Equipment.EquipmentContainer", "triplets:invalidSparql")}
+    assert f"NOT evaluated — {reason}" in found["MESSAGE"].str.cat()
+
+
+@pytest.mark.parametrize("path", ["[ sh:oneOrMorePath cim:Equipment.EquipmentContainer ]",
+                                  "( [ sh:zeroOrMorePath cim:Equipment.EquipmentContainer ] rdf:type )",
+                                  "[ sh:zeroOrOnePath cim:Equipment.EquipmentContainer ]"])
+def test_pyshacl_runs_a_query_on_a_path_the_engines_skip(path):
+    """The query of a property shape with a path no other engine evaluates runs on pyshacl."""
+    pytest.importorskip("pyshacl")
+    shape = f"""cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path {path} ;
+        sh:sparql [ sh:select "SELECT $this ?value WHERE {{ $this $PATH ?value }}" ] ] ."""
+    found = run(breaker("b1", ("Equipment.EquipmentContainer", "00000000-0000-0000-0000-000000000001")), shape, "pyshacl")
+    assert set(zip(found["ID"], found["VIOLATION_TYPE"])) == {("b1", "sh:sparql")}
+
+
+@pytest.mark.parametrize("path", ["", "sh:path cim:IdentifiedObject.aliasName ;"])
+@pytest.mark.parametrize("query, variable", [("SELECT $this ?PATHS WHERE { $this ?PATHS ?o }", "?PATHS"),
+                                             ("SELECT $this WHERE { $this ?p ?o } # not in $shapesGraph", "$shapesGraph")])
+def test_variable_names_that_pyshacl_takes_for_its_own(query, variable, path):
+    """pyshacl leaves out a query with a name it reads as $PATH or $shapesGraph, also in a comment,
+    and runs the other shapes; the other engines run the query."""
+    pytest.importorskip("pyshacl")
+    shape = f"""cim:N sh:targetClass cim:Breaker ; {path} sh:sparql [ sh:select "{query}" ] .
+        cim:M sh:targetClass cim:Breaker ; sh:path cim:IdentifiedObject.name ; sh:minCount 1 ."""
+    found = {engine: run(breaker("b1"), shape, engine) for engine in (*ENGINES, "pyshacl")}
+    for engine in ENGINES:
+        assert set(found[engine]["VIOLATION_TYPE"]) == {"sh:minCount", "sh:sparql"}, engine
+    assert set(found["pyshacl"]["VIOLATION_TYPE"]) == {"sh:minCount", "triplets:invalidSparql"}
+    assert f"NOT evaluated — pyshacl reads {variable} as a variable of its own" in found["pyshacl"]["MESSAGE"].str.cat()
+
+
+def test_query_shared_by_two_paths():
+    """One sh:sparql node of two property shapes: only the constraint whose $PATH gives no valid
+    query is left out."""
+    pytest.importorskip("pyshacl")
+    shape = """cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ;
+            sh:property [ sh:path cim:IdentifiedObject.name ; sh:sparql cim:Q ] ,
+                        [ sh:path [ sh:inversePath cim:IdentifiedObject.name ] ; sh:sparql cim:Q ] .
+        cim:Q sh:select 'SELECT $this ?value WHERE { $this ?p ?value FILTER(?p = $PATH) }' ."""
+    for engine in (*ENGINES, "pyshacl"):
+        found = run(breaker("b1", ("IdentifiedObject.name", "n")), shape, engine)
+        assert sorted(zip(found["ID"].fillna(""), found["VIOLATION_TYPE"])) == [
+            ("", "triplets:invalidSparql"), ("b1", "sh:sparql")], engine
+
+
 UNCOMPILED_DEFECTIVE_SPARQL = {
     # a SPARQL target of a shape without constraints: no compiled row holds it
     "target_only": """cim:BadShape a sh:NodeShape ;
         sh:target [ sh:select 'SELECT ?this WHERE { ?this nc:undeclared ?x }' ] .""",
+    "target_only_without_this": """cim:BadShape a sh:NodeShape ; sh:target [ sh:select 'SELECT ?x WHERE { ?x ?p ?o }' ] .""",
     # under a component no engine implements: the compile keeps no row of the query
     "qualified": """cim:BadShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [
         sh:path cim:IdentifiedObject.name ; sh:qualifiedMinCount 1 ;
@@ -1610,6 +1695,44 @@ MALFORMED_REACHED = {
     "sh:PropertyShape without sh:path": ("""cim:BreakerShape sh:property cim:P .
         cim:P a sh:PropertyShape ; sh:minCount 1 .""",
         [f"{CIM}P: sh:PropertyShape without sh:path"]),
+    "sh:property without sh:path": ("""cim:BreakerShape sh:property cim:P . cim:P sh:maxLength 0 .""",
+        [f"{CIM}BreakerShape: the sh:property value {CIM}P has no sh:path"]),
+    # the reference is left out, not the node shape it names, which has a finding of its own
+    "sh:property of a node shape": ("""cim:Orphan a sh:NodeShape ; sh:property cim:N .
+        cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ;
+            sh:property [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] .""",
+        [f"{CIM}Orphan: the sh:property value {CIM}N has no sh:path"]),
+    "sh:NodeShape with sh:path": ("""cim:BreakerShape sh:property cim:P .
+        cim:P a sh:NodeShape ; sh:path cim:IdentifiedObject.name ; sh:minCount 1 .""",
+        [f"{CIM}P: sh:NodeShape with sh:path"]),
+    # the counts and sh:lessThan* without a sh:path: only these constraints are left out
+    "counts without sh:path": ("""cim:BreakerShape sh:minCount 1 ; sh:maxCount 0 ; sh:uniqueLang true ;
+        sh:lessThan cim:a ; sh:lessThanOrEquals cim:a .""",
+        [f"{CIM}BreakerShape: node-level sh:{name} not evaluated"
+         for name in ("lessThan", "lessThanOrEquals", "maxCount", "minCount", "uniqueLang")]),
+    "count without sh:path in sh:not": ("""cim:BreakerShape sh:not cim:M .
+        cim:M a sh:NodeShape ; sh:minCount 1 .""",
+        [f"{CIM}BreakerShape: sh:not member {CIM}M holds a part that was not evaluated",
+         f"{CIM}M: node-level sh:minCount not evaluated"]),
+    "sh:qualifiedValueShape without a count": ("""cim:BreakerShape sh:property cim:P .
+        cim:P sh:path cim:IdentifiedObject.name ; sh:qualifiedValueShape [ sh:minLength 9 ] ;
+            sh:qualifiedValueShapesDisjoint true .""",
+        [f"{CIM}P: sh:qualifiedValueShape without a count not evaluated"]),
+    "count without sh:qualifiedValueShape": ("""cim:BreakerShape sh:property cim:P .
+        cim:P sh:path cim:IdentifiedObject.name ; sh:qualifiedMinCount 1 .""",
+        [f"{CIM}P: sh:qualifiedValueShape without a well-formed shape not evaluated"]),
+    "malformed sh:qualifiedValueShape": ("""cim:BreakerShape sh:property cim:P .
+        cim:P sh:path cim:IdentifiedObject.name ; sh:qualifiedMinCount 1 ; sh:qualifiedValueShape cim:M .
+        cim:M a sh:NodeShape ; sh:xone ( ) .""",
+        [f"{CIM}M: empty sh:xone list", f"{CIM}P: sh:qualifiedValueShape without a well-formed shape not evaluated"]),
+    "sh:uniqueLang without sh:path in sh:not": ("""cim:BreakerShape sh:not cim:M .
+        cim:M a sh:NodeShape ; sh:uniqueLang true .""",
+        [f"{CIM}BreakerShape: sh:not member {CIM}M uses sh:uniqueLang — not evaluated",
+         f"{CIM}M: node-level sh:uniqueLang not evaluated"]),
+    "count without sh:path in a sh:node target": ("""cim:BreakerShape sh:node cim:T .
+        cim:T a sh:NodeShape ; sh:maxCount 0 ; sh:class cim:Breaker .""", [f"{CIM}T: node-level sh:maxCount not evaluated"]),
+    "count without sh:path, untargeted": ("""cim:Orphan a sh:NodeShape ; sh:minCount 1 .""",
+        [f"{CIM}Orphan: node-level sh:minCount not evaluated"]),
 }
 
 
@@ -1620,7 +1743,8 @@ def test_malformed_shape_reached(engine_name, edge):
     evaluated and named (it would conform, or fire, on every node — bay1 has no
     name, T's property shape would fire on it); a malformed shape under two
     owners is one entry; a declared sh:PropertyShape without sh:path is named
-    as such, an untargeted malformed shape too; the sibling is still reported."""
+    as such, an untargeted malformed shape too, and a constraint that needs a
+    sh:path; the sibling is still reported."""
     pytest.importorskip(engine_name)
     shapes, skipped = MALFORMED_REACHED[edge]
     compiled = compiled_shapes("""cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
@@ -2023,7 +2147,7 @@ def test_value_constraint_of_a_property_shape_without_path_is_reported_not_run(e
     shape = "cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:Q . cim:Q sh:maxLength 1 ."
     v = run(TRIO, shape, engine)
     assert v.empty
-    assert "http://iec.ch/TC57/CIM100#Q: node-level sh:maxLength not evaluated" in v.attrs["validation"]["skipped_shapes"]
+    assert v.attrs["validation"]["skipped_shapes"] == [f"{CIM}N: the sh:property value {CIM}Q has no sh:path"]
 
 
 @pytest.mark.parametrize("engine_name", ENGINES)
@@ -2192,6 +2316,17 @@ def test_sparql_target_defective_query(engine):
     assert "SPARQL target of shape TwoWinding was NOT evaluated — the query is defective" in note["MESSAGE"]
 
 
+@pytest.mark.parametrize("engine", [*ENGINES, "pyshacl"])
+@pytest.mark.parametrize("query", ["SELECT ?x WHERE { $this ?x ?o }", "ASK { $this ?x ?o }"])
+def test_sparql_constraint_without_this(engine, query):
+    """A constraint query that projects no ?this gives one Violation, no findings."""
+    pytest.importorskip(engine)
+    shape = f"""cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:sparql [ sh:select "{query}" ] ."""
+    violations = run(breaker("b1", ("IdentifiedObject.name", "n")), shape, engine)
+    assert list(zip(violations["VIOLATION_TYPE"], violations["SEVERITY"])) == [("triplets:invalidSparql", "Violation")]
+    assert "NOT evaluated — the query projects no ?this" in violations["MESSAGE"].iloc[0]
+
+
 def test_shared_defective_sparql_target_flags_every_shape(engine):
     """Two NodeShapes with the same defective target query: the query runs
     once, each shape gets its own Violation."""
@@ -2203,9 +2338,12 @@ def test_shared_defective_sparql_target_flags_every_shape(engine):
         ("triplets:invalidSparql", "Violation", CIM + "A"), ("triplets:invalidSparql", "Violation", CIM + "B")]
 
 
-def test_sparql_target_without_this(engine):
+@pytest.mark.parametrize("engine", [*ENGINES, "pyshacl"])
+@pytest.mark.parametrize("query", ["SELECT ?x WHERE { ?x rdf:type cim:PowerTransformer }", "ASK { ?this rdf:type cim:PowerTransformer }"])
+def test_sparql_target_without_this(engine, query):
     """A target query that projects no ?this gives the shape no focus and one Violation."""
-    violations = run(TRANSFORMER_ROWS, sparql_target("SELECT ?x WHERE { ?x rdf:type cim:PowerTransformer }"), engine)
+    pytest.importorskip(engine)
+    violations = run(TRANSFORMER_ROWS, sparql_target(query), engine)
     assert list(zip(violations["VIOLATION_TYPE"], violations["SEVERITY"])) == [("triplets:invalidSparql", "Violation")]
     assert "TwoWinding was NOT evaluated — the query projects no ?this" in violations["MESSAGE"].iloc[0]
 

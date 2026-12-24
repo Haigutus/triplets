@@ -52,10 +52,8 @@ cim:BreakerShape a sh:NodeShape ;
         sh:minCount 1 ;
         sh:severity sh:Warning ;
     ] ;
-    sh:property [
-        sh:or ( [ sh:path cim:IdentifiedObject.description ; sh:minLength 1 ]
-                [ sh:path cim:IdentifiedObject.name ; sh:minLength 1 ] ) ;
-    ] ;
+    sh:or ( [ sh:path cim:IdentifiedObject.description ; sh:minLength 1 ]
+            [ sh:path cim:IdentifiedObject.name ; sh:minLength 1 ] ) ;
     sh:sparql [
         sh:message "custom sparql message" ;
         sh:prefixes <http://example.org/prefixes> ;
@@ -104,7 +102,6 @@ def test_ir_columns_and_components(shape_file):
     sparql = by_component.loc["sh:sparql", "params"]
     assert sparql["select"].startswith("SELECT ?this")
     assert sparql["prefixes"] == "PREFIX cim: <http://iec.ch/TC57/CIM100#>\n"
-    assert sparql["path"] is None                       # node-level constraint has no sh:path
     assert by_component.loc["sh:sparql", "message"] == "custom sparql message"
 
 
@@ -288,24 +285,60 @@ def test_component_registries_agree():
 
 
 def test_logical_operator_cycle_dropped(caplog):
-    """Mutually recursive sh:or shapes compile with a warning instead of
-    RecursionError (sh:node already had this guard; sh:or/and/not gained it)."""
-    import io
-    shapes = io.StringIO("""
-        @prefix sh: <http://www.w3.org/ns/shacl#> .
-        @prefix ex: <http://example.org/> .
-        ex:AShape a sh:NodeShape ; sh:targetClass ex:Thing ;
-            sh:property ex:P1 .
-        ex:P1 sh:path ex:name ; sh:or ( ex:P2 ) .
-        ex:P2 sh:path ex:name ; sh:or ( ex:P1 ) .
-    """)
-    import rdflib
-    graph = rdflib.Graph().parse(shapes, format="turtle")
-    from triplets.validation.shacl_ir import parse_ir
+    """Shapes that refer back to each other through sh:or compile: the operators over the
+    reference back are not evaluated and named, the other constraints stay."""
     with caplog.at_level("WARNING"):
-        ir = parse_ir(graph)
+        compiled = compile_shapes(_graph("""
+cim:A a sh:NodeShape ; sh:targetClass cim:Thing ; sh:property cim:P1 .
+cim:P1 sh:path cim:name ; sh:or ( cim:P2 ) ; sh:minCount 1 .
+cim:P2 sh:path cim:name ; sh:or ( cim:P1 ) ."""))
     assert any("cycle" in record.message for record in caplog.records)
-    assert (ir["component"] == "sh:or").any()          # the outer constraint survives
+    assert list(compiled.ir["component"]) == ["sh:minCount"]
+    assert compiled.stats["skipped_shapes"] == [
+        f"{CIM}P1: sh:or member {CIM}P2 holds a part that was not evaluated",
+        f"{CIM}P1: shape reference cycle, the reference back is not evaluated",
+        f"{CIM}P2: sh:or member {CIM}P1 holds a part that was not evaluated"]
+    assert compiled.active([CIM + "P2"]).stats["skipped_shapes"] == compiled.stats["skipped_shapes"][:1]
+
+
+@pytest.mark.parametrize("path, text", [
+    ("cim:a", "<http://iec.ch/TC57/CIM100#a>"),
+    ("[ sh:inversePath cim:a ]", "(^<http://iec.ch/TC57/CIM100#a>)"),
+    ("( cim:a <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> )",
+     "(<http://iec.ch/TC57/CIM100#a>/<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>)"),
+    ("[ sh:alternativePath ( [ sh:inversePath cim:a ] [ sh:inversePath <http://cim16/#a> ] ) ]",
+     "((^<http://iec.ch/TC57/CIM100#a>)|(^<http://cim16/#a>))"),
+])
+def test_sparql_path_is_filled_in(path, text):
+    """$PATH in a sh:sparql is the sh:path of its shape as a SPARQL property path."""
+    compiled = compile_shapes(_graph(f"""cim:S a sh:NodeShape ; sh:targetClass cim:Thing ; sh:property [ sh:path {path} ;
+        sh:sparql [ sh:select "SELECT $this ?value WHERE {{ $this $PATH ?value }}" ] ] ."""))
+    assert compiled.ir.iloc[0]["params"] == {"select": f"SELECT $this ?value WHERE {{ $this {text} ?value }}", "prefixes": ""}
+
+
+def test_constraint_components_of_shacl_itself_are_no_custom_ones():
+    """The SHACL vocabulary in the shapes graph defines the components the engines evaluate."""
+    compiled = compile_shapes(_graph("""
+sh:MinCountConstraintComponent a sh:ConstraintComponent ; sh:parameter [ sh:path sh:minCount ] .
+cim:S a sh:NodeShape ; sh:targetClass cim:Thing ; sh:property [ sh:path cim:name ; sh:minCount 1 ] ."""))
+    assert (list(compiled.ir["component"]), compiled.stats["skipped_shapes"]) == (["sh:minCount"], [])
+
+
+@pytest.mark.parametrize("parameter", ["", "; sh:parameter [ sh:path cim:note ; sh:optional true ]"])
+def test_constraint_component_without_a_required_parameter_is_no_part_of_a_shape(parameter):
+    compiled = compile_shapes(_graph(f"""cim:Empty a sh:ConstraintComponent {parameter} .
+cim:S a sh:NodeShape ; sh:targetClass cim:Thing ; sh:not [ sh:path cim:name ; sh:minCount 1 ] ."""))
+    assert (list(compiled.ir["component"]), compiled.stats["skipped_shapes"]) == (["sh:not"], [])
+
+
+@pytest.mark.parametrize("query, left_out", [
+    ('SELECT $this WHERE { $this ?p ?o FILTER(STR(?o) != \'$PATH\') }', None),
+    ("SELECT $this WHERE { $this ?p ?o } # uses no $currentShape, $shapesGraph or $PATH", None),
+    ("SELECT $this WHERE { $this ?p ?o FILTER(BOUND($currentShape)) }", "$currentShape"),
+])
+def test_variable_names_in_texts_and_comments(query, left_out):
+    compiled = compile_shapes(_graph(f"""cim:S a sh:NodeShape ; sh:targetClass cim:Thing ; sh:sparql [ sh:select \"\"\"{query}\"\"\" ] ."""))
+    assert compiled.stats["skipped_shapes"] == ([f"{CIM}S: sh:sparql with {left_out} not evaluated"] if left_out else [])
 
 
 # ── sh:deactivated: every shape compiles, active() filters ───────────────────
@@ -520,13 +553,13 @@ cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ;
     sh:property [ sh:path cim:IdentifiedObject.name ;
         sh:qualifiedValueShape [ sh:hasValue "n" ] ; sh:qualifiedMinCount 1 ] ;
     sh:property [ sh:path cim:IdentifiedObject.description ;
-        sh:and ( [ sh:uniqueLang true ] ) ] ."""))
+        sh:and ( [ sh:languageIn ( "en" ) ] ) ] ."""))
     rows = compiled.ir.set_index("component")
     assert rows.loc["sh:qualifiedValueShape", "params"] is None
     assert compiled.stats["unknown_components"] == ["sh:qualifiedMinCount", "sh:qualifiedValueShape"]
     assert "sh:and" not in rows.index                                # its member is not expressible: skipped, named
     assert [entry[entry.index("sh:and"):] for entry in compiled.stats["skipped_shapes"]] == [
-        "sh:and member %s uses sh:uniqueLang — not evaluated" % entry_member(compiled)]
+        "sh:and member %s uses sh:languageIn — not evaluated" % entry_member(compiled)]
 
 
 def entry_member(compiled):
