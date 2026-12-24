@@ -162,6 +162,7 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
 `rdf_parser.load_RDF_objects_from_XML` is removed: use `parse`, or `rdf_parser.load_RDF_to_list(path)`
 for a list of rows. `load_RDF_to_list` has no `keep_ns` parameter, and gives the default
 namespace the KEY `""` (0.2: `None`) and a `Path` input its whole path as `label` (0.2: the file name).
+`parser.utils.get_namespace_map_from_root` is removed: use `triplets.tools.get_namespace_map(data)`.
 
 ## Tableviews and exports
 

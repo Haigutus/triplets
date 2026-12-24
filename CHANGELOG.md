@@ -285,8 +285,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`rdfs_tools.RDFS_to_AzureDTDL_V2` works again**, as a function: `export_to_dtdl(path, output_path)` writes the
   classes of a CGMES 2.4.15 profile as Azure DTDL v2 interfaces. A relation to one object has `maxMultiplicity` 1
   (it was the minimum), one to many has none ([#334](https://github.com/Haigutus/triplets/issues/334)).
-- **`rdfs_tools.cim_rdfs_to_html.export_to_html` works again**: it raised `AttributeError` on every profile
-  with classes ([#334](https://github.com/Haigutus/triplets/issues/334)).
+- **`rdfs_tools.cim_rdfs_to_html.export_to_html` works again** for the CGMES 2.4.15 profiles: it raised
+  `AttributeError` on every profile with classes ([#334](https://github.com/Haigutus/triplets/issues/334)).
 - **`cim_rdfs_to_json.convert_profile` builds a parameter once**, not again for every class that inherits it:
   the same JSON in less time ([#334](https://github.com/Haigutus/triplets/issues/334)).
 - **Breaking — `rdf_parser` parser helpers.** `load_RDF_objects_from_XML` is removed, and
@@ -295,8 +295,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   whole path as `label` (it was the file name). `parser.utils.get_namespace_map_from_root`,
   which nothing used, is removed too ([#333](https://github.com/Haigutus/triplets/issues/333)).
 - **Breaking — no function has a `debug` parameter.** The logger level decides: with `triplets.parser` or
-  `triplets.export` at DEBUG, the files, the step times and the names that are not exported are logged. The
-  parameter is gone from `parse` (`pandas.read_RDF`, `polars.read_rdf`, …), `parse_batches`, `find_all_xml`,
+  `triplets.export` at DEBUG, the files and the step times are logged, and by the `python_lxml` export engine
+  the names that are not exported. The parameter is gone from `parse` (`pandas.read_RDF`, `polars.read_rdf`, …), `parse_batches`, `find_all_xml`,
   `iter_all_xml` and the parser engines, where it had no effect, and from `export_to_cimxml` and `generate_xml`.
   Arguments after it move up by one place: pass them by keyword
   ([#331](https://github.com/Haigutus/triplets/issues/331)).
