@@ -99,15 +99,16 @@ def validate_structure(data, rdf_map, data_scope=None, rdf_map_scope=None, repor
     compiled = compile(rdf_map_dict, rdf_map_scope, report_undefined_keys, severity)
     sections = scope_sections(rdf_map_dict, rdf_map_scope)
     table_name = _table_ref(data, **kwargs)
+    validated = _scope(data, data_scope, table_name)
 
     # one raw engine pass per instance — the presentation pass runs ONCE on the concat
     frames = [_run(data, compiled, engine_name, engine_mod, None, [instance], **kwargs)
-              .assign(INSTANCE_ID=instance) for instance in _scope(data, data_scope, table_name)]
+              .assign(INSTANCE_ID=instance) for instance in validated]
     violations = _concat_instances(frames)
     violations["PROFILE"] = _profile_column(violations, sections)
     violations = _present(violations, compiled.ir, "rdfs")
-    violations.attrs["validation"] = _schema_metadata(compiled, rdf_map, engine_name, started, data, table_name,
-                                                     sections)
+    violations.attrs["validation"] = _schema_metadata(compiled, rdf_map, engine_name, started, data, validated,
+                                                     table_name, sections)
     return violations
 
 
@@ -177,8 +178,8 @@ def validate_associations(data, rdf_map, data_scope=None, rdf_map_scope=None, ta
     violations = _concat_instances(frames)
     violations["PROFILE"] = _profile_column(violations, sections)
     violations = _present(violations, compiled.ir, "rdfs")
-    violations.attrs["validation"] = _schema_metadata(compiled, rdf_map, engine_name, started, data, table_name,
-                                                     sections)
+    violations.attrs["validation"] = _schema_metadata(compiled, rdf_map, engine_name, started, data, sources,
+                                                     table_name, sections)
     violations.attrs["validation"]["inheritance"] = inheritance
     violations.attrs["validation"]["ignored_references"] = list(compiled.stats["ignored_references"])
     return violations

@@ -72,7 +72,8 @@ class CompiledShapes:
     _active: dict = field(default_factory=dict, repr=False, compare=False)   # switched-off set → filtered
     _runnable: dict = field(default_factory=dict, repr=False, compare=False)   # engine name → without its unusable patterns
     # what the IR cannot express, as (lineage, text, drop): a switched-off shape takes its entries
-    # along; drop — what pyshacl's graph loses for a malformed shape (_malformed), else None
+    # along; drop — what pyshacl's graph loses because its run would stop on it (a malformed
+    # shape, a constraint), else None
     _skipped: frozenset = field(default=frozenset(), repr=False, compare=False)
 
     def active(self, deactivated_shapes=None):
@@ -177,8 +178,8 @@ def _shape_stats(graph, ir, skipped, off=frozenset()):
     """Coverage facts for the report metadata: shape/constraint counts plus
     what the vectorized engines skip (parse_ir's *skipped* entries as data —
     the pyshacl reference engine covers everything but the malformed shapes, so
-    shacl.validate() reports for it only ``malformed_shapes``: the entries a
-    malformed shape causes). *off*: the shapes switched off."""
+    shacl.validate() reports for it only ``malformed_shapes``: the entries of
+    what its graph loses). *off*: the shapes switched off."""
     import rdflib
 
     SH = rdflib.Namespace(SH_NS)
@@ -501,48 +502,53 @@ def _distinct(ir):
 # ── shapes graph → constraint table ──────────────────────────────────────────
 
 def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
-    """Walk the targeted NodeShapes → one IR row per constraint component.
+    """Walk the targeted shapes → one IR row per constraint component.
 
-    A NodeShape may declare several targets (the ENTSO-E profiles do); every
+    A targeted shape is any node with a target, a node shape or a property shape, with or
+    without a declared type. It may have several targets (the ENTSO-E profiles do); every
     constraint row is emitted once per target, ``target_by`` saying how the
-    engines pick the rows: ``Type`` (sh:targetClass), ``KEY`` (sh:targetSubjectsOf:
+    engines pick the rows: ``Type`` (sh:targetClass, and a shape that is a class
+    itself: rdfs:Class or owl:Class), ``KEY`` (sh:targetSubjectsOf:
     the IDs having that KEY), ``VALUE`` (sh:targetObjectsOf: the VALUEs under
     that KEY), ``ID`` (sh:targetNode), ``SPARQL`` (sh:target with sh:select: the
     IDs the query projects as ``?this``, resolved per run; ``target_on`` is the
     executable query text). *skipped* collects what the IR cannot express as
     (lineage, text, drop) entries, for the run metadata (see CompiledShapes._skipped).
-    *unusable*: the sh:pattern triples to leave out, each with its reason (``_unusable_patterns``).
+    *unusable*: the sh:pattern triples to leave out, each with its reason (``_unusable_patterns``);
+    what lacks a sh:path (``_without_path``) or a part of its sh:qualifiedValueShape
+    (``_incomplete_qualified``) is left out in the same way.
     """
     import rdflib
 
     SH = rdflib.Namespace(SH_NS)
     skipped = set() if skipped is None else skipped
-    unusable = unusable or {}
-    targets = ((SH.targetClass, "Type", lambda node: local_value(node, CLASS)),
-               (SH.targetSubjectsOf, "KEY", local_key),
-               (SH.targetObjectsOf, "VALUE", local_key),
+    unusable = {**_without_path(graph, SH), **_incomplete_qualified(graph, SH), **(unusable or {})}
+    classes = [(shape, shape) for kind in (rdflib.RDFS.Class, rdflib.OWL.Class)
+               for shape in graph.subjects(rdflib.RDF.type, kind)]
+    targets = (("Type", [*graph.subject_objects(SH.targetClass), *classes], lambda node: local_value(node, CLASS)),
+               ("KEY", graph.subject_objects(SH.targetSubjectsOf), local_key),
+               ("VALUE", graph.subject_objects(SH.targetObjectsOf), local_key),
                # the ID as the data spells it (decoded as the report reader decodes a focus
                # node, urn:uuid: stripped); any other IRI verbatim — a targetNode need not
                # occur in the data at all
-               (SH.targetNode, "ID", lambda node: local_id(decode_iri(str(node)))))
+               ("ID", graph.subject_objects(SH.targetNode), lambda node: local_id(decode_iri(str(node)))))
     rows = []
-    for shape in graph.subjects(rdflib.RDF.type, SH.NodeShape):
-        for term, target_by, name in targets:
-            for target in graph.objects(shape, term):
-                # a literal sh:targetNode reads like an ID: the rows cannot tell its term kind
-                rows.extend(_shape_rows(graph, SH, shape, name(target), target_by=target_by, skipped=skipped, unusable=unusable,
-                                        unknown_focus=is_literal(target), literal_focus=is_literal(target)))
-        # sh:select makes a SPARQL target whatever the declared type (pyshacl's rule)
-        for target in graph.objects(shape, SH.target):
-            select = graph.value(target, SH.select)
-            if select is None:   # a SPARQLTargetType instance, a JS or custom target — pyshacl only
-                logger.warning("%s: sh:target without sh:select — shape skipped by the vectorized engines; "
-                               "use engine=\"pyshacl\"", shape)
-                skipped.add(((str(shape),), f"{shape}: sh:target not walked (no sh:select)", None))
-                continue
-            # a SPARQL target projects nodes and literals alike
-            rows.extend(_shape_rows(graph, SH, shape, _prefixes(graph, SH, target) + str(select),
-                                    target_by="SPARQL", skipped=skipped, unusable=unusable, unknown_focus=True))
+    for target_by, declared, name in targets:
+        for shape, target in declared:
+            # a literal sh:targetNode reads like an ID: the rows cannot tell its term kind
+            rows.extend(_shape_rows(graph, SH, shape, name(target), target_by=target_by, skipped=skipped, unusable=unusable,
+                                    unknown_focus=is_literal(target), literal_focus=is_literal(target)))
+    # sh:select makes a SPARQL target whatever the declared type (pyshacl's rule)
+    for shape, target in graph.subject_objects(SH.target):
+        select = graph.value(target, SH.select)
+        if select is None:   # a SPARQLTargetType instance, a JS or custom target — pyshacl only
+            logger.warning("%s: sh:target without sh:select — shape skipped by the vectorized engines; "
+                           "use engine=\"pyshacl\"", shape)
+            skipped.add(((str(shape),), f"{shape}: sh:target not walked (no sh:select)", None))
+            continue
+        # a SPARQL target projects nodes and literals alike
+        rows.extend(_shape_rows(graph, SH, shape, _prefixes(graph, SH, target) + str(select),
+                                target_by="SPARQL", skipped=skipped, unusable=unusable, unknown_focus=True))
     # pyshacl (advanced=True) applies SPARQLRule inference; the IR does not
     skipped |= {((str(subject),), f"{subject}: sh:rule not applied", None) for subject, _ in graph.subject_objects(SH.rule)}
     # a malformed shape the walk never reaches still makes pyshacl refuse the whole graph
@@ -550,7 +556,9 @@ def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
     for shape in {subject for subject, predicate in graph.subject_predicates() if predicate in SH} - walked:
         if reason := _malformed(graph, SH, shape):
             skipped.add(((str(shape),), f"{shape}: {reason}", shape))
-    skipped |= {((str(triple[0]),), reason, triple) for triple, reason in unusable.items() if triple not in walked}
+            walked.add(shape)
+    skipped |= {((str(triple[0]),), reason, triple) for triple, reason in unusable.items()
+                if walked.isdisjoint((triple, triple[0]))}
 
     ir = pandas.DataFrame(rows, columns=IR_COLUMNS)
     # object dtype: the str dtype would turn an all-text params column into plain text and lose
@@ -580,11 +588,12 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
                 target_by="Type", skipped=None, shapes=(), judged=False, unknown_focus=False, focus_path=None,
                 literal_focus=False, unusable=None):
     """One shape → IR rows (one per constraint component present): the targeted
-    NodeShape, each of its property shapes, a shape referenced through sh:node,
+    shape, each of its property shapes, a shape referenced through sh:node,
     a member of sh:or / sh:and / sh:xone / sh:not — one walker for all of them.
 
     *visited* tracks shapes already expanded through sh:node and the logical
-    operators, so shape graphs that reference each other cannot recurse forever.
+    operators, so shape graphs that reference each other cannot recurse forever: the
+    reference back gives no rows and an entry in *skipped*.
     *parent* is the owning shape's meta — a property shape without its own
     sh:name / sh:description inherits them (authors commonly title the node shape).
     *skipped* collects what the IR cannot express, as (lineage, text, drop) entries;
@@ -593,7 +602,7 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     *judged*: the shape is judged for conformance — a sh:node target, a logical
     member, or a shape below one. A property shape's own sh:property then makes
     one sh:node row per value node (SHACL §4.7.1); reached from the targeted
-    NodeShape through sh:property only, it is a sh:property row whose property
+    shape through sh:property only, it is a sh:property row whose property
     shapes report their own findings on the value nodes (§4.7.2).
     A component of NODE_LEVEL without a path judges the focus node itself, in the
     term kind ``focus_kind`` gives it. *focus_path*: the (path, inverse, via_type) of
@@ -601,14 +610,13 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     or in its logical operators); a row without a path records it as ``focus_path`` and
     is judged as on that path.
     *unknown_focus*: without a *focus_path*, the rows cannot tell the focus node's
-    kind — a literal sh:targetNode, a SPARQL target, or a sh:property value without
-    sh:path — so it is skipped.
+    kind — a literal sh:targetNode or a SPARQL target — so it is skipped.
     *literal_focus*: the focus nodes are a literal sh:targetNode, which a sh:sparql would
     bind as an object IRI: its sh:sparql is skipped (``SPARQL_ON_VALUES``).
-    *unusable*: ``parse_ir``'s sh:pattern triples to leave out, with their reasons.
+    *unusable*: ``parse_ir``'s constraint triples to leave out, with their reasons.
     """
     if str(shape_uri) in visited:
-        logger.warning("shape reference cycle at %s — constraint dropped", shape_uri)
+        _skip(skipped, (*shapes, str(shape_uri)), f"{shape_uri}: shape reference cycle, the reference back is not evaluated")
         return []
     visited = visited | {str(shape_uri)}
     reason = _malformed(graph, SH, shape_uri)
@@ -652,10 +660,9 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     # shape with a path runs them on its value nodes (see *judged*)
     own = _closed_rows(graph, SH, shape_uri, meta)
     for property_shape in graph.objects(shape_uri, SH.property):
-        # a property shape without sh:path is ill-formed (pyshacl refuses it): its own
-        # value constraints have no value nodes to judge
-        own.extend(_shape_rows(graph, SH, property_shape, parent=meta,
-                               **{**walk, "unknown_focus": True, "focus_path": None}))
+        if (shape_uri, SH.property, property_shape) in unusable:
+            continue
+        own.extend(_shape_rows(graph, SH, property_shape, parent=meta, **{**walk, "focus_path": None}))
     if path is None:
         rows.extend(own)
     elif own:
@@ -667,22 +674,42 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
 def _component_rows(graph, SH, shape, meta, unknown_focus, skipped, unusable):
     """One row per value of each ``_components`` parameter: each is a constraint of its own
     (SHACL §4.1). A component no engine implements stays visible as a row: the run metadata
-    names it, and a logical operator over such a member is not evaluated."""
+    names it, and a logical operator over such a member is not evaluated. The *unusable* triples
+    and the constraints only pyshacl evaluates (``_only_pyshacl``) are named in *skipped*."""
     rows = []
+    stated = set(graph.predicates(shape))
+    for triple in graph.triples((shape, None, None)):
+        if triple in unusable:
+            _skip(skipped, meta["shapes"], unusable[triple], triple)
     for term, component, transform in _components(SH, shape):
-        for value in sorted(graph.objects(shape, term), key=str):
-            triple = (shape, term, value)
-            if triple in unusable:
-                _skip(skipped, meta["shapes"], unusable[triple], triple)
-            elif meta["path"] is None and (component not in NODE_LEVEL or unknown_focus):
+        for value in sorted(graph.objects(shape, term), key=str) if term in stated else ():
+            if (shape, term, value) in unusable:
+                continue
+            if meta["path"] is None and (component not in NODE_LEVEL or unknown_focus):
                 skipped.add((meta["shapes"], f"{shape}: node-level {component} not evaluated", None))
             elif (params := transform(graph, value)) is None:
                 # valid SHACL the engines cannot compare with (a string or xsd:time bound); pyshacl evaluates it
                 _skip(skipped, meta["shapes"], f"{shape}: {component} {value.n3(graph.namespace_manager)} not evaluated")
             else:
                 rows.append({**meta, "component": component, "params": params})
-    return rows + [{**meta, "component": f"sh:{name}", "params": None}
-                   for name in _UNKNOWN_TERMS if graph.value(shape, SH[name]) is not None]
+    for constraint in _only_pyshacl(graph, SH, stated):
+        _skip(skipped, meta["shapes"], f"{shape}: {constraint} not evaluated")
+    return rows + [{**meta, "component": f"sh:{name}", "params": None} for name in _UNKNOWN_TERMS if SH[name] in stated]
+
+
+def _only_pyshacl(graph, SH, stated):
+    """The constraints of a shape with the predicates *stated* that only pyshacl evaluates:
+    sh:expression, and each sh:ConstraintComponent the shapes graph adds to those of SHACL
+    whose parameters the shape has (all but the sh:optional ones)."""
+    import rdflib
+
+    found = ["sh:expression"] if SH.expression in stated else []
+    for component in sorted(set(graph.subjects(rdflib.RDF.type, SH.ConstraintComponent))):
+        needed = {graph.value(parameter, SH.path) for parameter in graph.objects(component, SH.parameter)
+                  if (parameter, SH.optional, rdflib.Literal(True)) not in graph}
+        if component not in SH and needed and needed <= stated:
+            found.append(f"constraint component {component}")
+    return found
 
 
 def _node_rows(graph, SH, shape, meta, **walk):
@@ -690,9 +717,6 @@ def _node_rows(graph, SH, shape, meta, **walk):
     against the value nodes (the focus node on a node shape)."""
     rows = []
     for node_shape in sorted(graph.objects(shape, SH.node), key=str):
-        if str(node_shape) in walk["visited"]:
-            logger.warning("sh:node cycle at %s — constraint dropped (%s)", node_shape, shape)
-            continue
         target = _shape_rows(graph, SH, node_shape, **{**walk, "judged": True})
         under = _under(walk["skipped"], (*meta["shapes"], str(node_shape)))
         if target or not under:
@@ -744,10 +768,10 @@ def _logical_rows(graph, SH, shape, meta, **walk):
                        for item, member in members
                        if (reason := _inexpressible(graph, item, member, (*meta["shapes"], str(item)), walk["skipped"]))]
             if reasons:
-                # a malformed part in any member: pyshacl's graph loses the operator too
-                malformed = any(entry[2] is not None for item, _ in members
-                                for entry in _under(walk["skipped"], (*meta["shapes"], str(item))))
-                drop = (shape, term, head) if malformed else None
+                # a malformed part in any member, or a reference back: pyshacl's graph loses the operator too
+                stops = any(str(item) in walk["visited"] or entry[2] is not None for item, _ in members
+                            for entry in _under(walk["skipped"], (*meta["shapes"], str(item))))
+                drop = (shape, term, head) if stops else None
                 for reason in reasons:
                     _skip(walk["skipped"], meta["shapes"], reason, drop)
                 continue
@@ -785,12 +809,12 @@ def _sparql_rows(graph, SH, shape_uri, meta, literal_focus, skipped):
     """sh:sparql constraints. params carries everything an engine needs to run
     the query without rdflib:
 
-        {"select":   SELECT text ($this / $PATH placeholders kept),
-         "prefixes": resolved "PREFIX ..." header lines (sh:prefixes → sh:declare),
-         "path":     full IRI of the owning shape's sh:path, or None}
+        {"select":   SELECT text ($this kept, $PATH filled in as the shape's sh:path),
+         "prefixes": resolved "PREFIX ..." header lines (sh:prefixes → sh:declare)}
 
-    The sparql node's own sh:message overrides the shape's. On a literal sh:targetNode
-    (*literal_focus*) the constraint is skipped.
+    The sparql node's own sh:message overrides the shape's. A constraint on a literal
+    sh:targetNode (*literal_focus*) is skipped, and one whose query reads a variable that has no
+    value here: $currentShape, $shapesGraph (pyshacl has only the first), $PATH without a sh:path.
     """
     rows = []
     path = graph.value(shape_uri, SH.path)
@@ -798,19 +822,39 @@ def _sparql_rows(graph, SH, shape_uri, meta, literal_focus, skipped):
         select = graph.value(sparql, SH.select)
         if select is None:
             continue
+        select = str(select) if path is None else re.sub(r"[$?]PATH\b", lambda _: _sparql_path(graph, SH, path), select)
+        unbound = sorted(set(re.findall(r"[$?](currentShape|shapesGraph|PATH)\b", NOT_CODE.sub("", select))))
         message = _message(graph, SH, sparql)
         # the constraint node joins the lineage: its sh:deactivated switches it off
         row = {**meta, "shapes": (*meta["shapes"], str(sparql)), "component": "sh:sparql",
-               "params": {"select": str(select), "prefixes": _prefixes(graph, SH, sparql),
-                          # $PATH substitution needs the full IRI; only direct paths qualify
-                          "path": str(path) if type(path).__name__ == "URIRef" else None}}
+               "params": {"select": select, "prefixes": _prefixes(graph, SH, sparql)}}
         if message is not None:
             row["message"] = message
+        for name in unbound:
+            _skip(skipped, row["shapes"], f"{shape_uri}: sh:sparql with ${name} not evaluated",
+                  None if name == "currentShape" else (shape_uri, SH.sparql, sparql))
         if literal_focus:
             _skip(skipped, row["shapes"], f"{shape_uri}: {SPARQL_ON_VALUES}")
-        else:
+        elif not unbound:
             rows.append(row)
     return rows
+
+
+NOT_CODE = re.compile(r"""<[^<>\s]*>|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#.*""")   # the IRIs, texts and comments of a query
+
+
+def _sparql_path(graph, SH, path_node):
+    """A sh:path as the SPARQL property path $PATH stands for: an IRI, or any other form in brackets."""
+    import rdflib
+
+    if isinstance(path_node, rdflib.URIRef):
+        return f"<{path_node}>"
+    for name, form in (("inversePath", "(^{})"), ("zeroOrMorePath", "({}*)"), ("oneOrMorePath", "({}+)"), ("zeroOrOnePath", "({}?)")):
+        if (step := graph.value(path_node, SH[name])) is not None:
+            return form.format(_sparql_path(graph, SH, step))
+    alternative = graph.value(path_node, SH.alternativePath)
+    steps = [_sparql_path(graph, SH, step) for step in _rdf_list(graph, path_node if alternative is None else alternative)]
+    return f"({('/' if alternative is None else '|').join(steps)})"
 
 
 def _message(graph, SH, node):
@@ -859,7 +903,7 @@ def _shape_meta(graph, SH, shape_uri, target_on, path, inverse, target_by="Type"
 
 
 def _resolve_path(graph, SH, path_node):
-    """Resolve sh:path → (KEY name, inverse, via_type); handles sh:inversePath,
+    """Resolve sh:path → (KEY name, inverse, via_type); handles sh:inversePath of a property,
     sh:alternativePath whose members all resolve to the same result (one
     property in several namespaces), and the two-step sequence
     ``( assoc rdf:type )`` (the profile "valueType" pattern — the constraint
@@ -874,7 +918,7 @@ def _resolve_path(graph, SH, path_node):
     if isinstance(path_node, rdflib.URIRef):
         return local_key(path_node), False, False
     inverse = graph.value(path_node, SH.inversePath)
-    if inverse is not None:
+    if isinstance(inverse, rdflib.URIRef):
         return local_key(inverse), True, False
     alternative = graph.value(path_node, SH.alternativePath)
     if alternative is not None:
@@ -941,12 +985,11 @@ def _regex(pattern, flags):
 
 
 def _malformed(graph, SH, shape):
-    """Why *shape* is malformed, or None — these load checks, each one pyshacl
-    refuses the whole shapes graph for (ConstraintLoadError / ShapeLoadError)
-    or fails its run on: a parameter taken once (_SINGLE) given twice, an empty
-    sh:or / sh:and / sh:xone list, a parameter value of the wrong kind (_VALUES),
-    sh:ignoredProperties without sh:closed, a declared sh:PropertyShape without
-    sh:path. The compile skips such a shape."""
+    """Why *shape* is malformed, or None: a parameter taken once (_SINGLE) given twice, an
+    empty sh:or / sh:and / sh:xone list, a parameter value of the wrong kind (_VALUES),
+    sh:ignoredProperties without sh:closed, a declared sh:PropertyShape without sh:path, a
+    declared sh:NodeShape with sh:path. The compile skips such a shape; pyshacl would stop
+    the whole run for it."""
     import rdflib
 
     for name, kind in _SINGLE.items():
@@ -961,9 +1004,40 @@ def _malformed(graph, SH, shape):
                 return f"the sh:{name} value {value} is not {kind}"
     if graph.value(shape, SH.ignoredProperties) is not None and graph.value(shape, SH.closed) is None:
         return "sh:ignoredProperties without sh:closed"
-    if (shape, rdflib.RDF.type, SH.PropertyShape) in graph and graph.value(shape, SH.path) is None:
+    with_path = graph.value(shape, SH.path) is not None
+    if not with_path and (shape, rdflib.RDF.type, SH.PropertyShape) in graph:
         return "sh:PropertyShape without sh:path"
+    if with_path and (shape, rdflib.RDF.type, SH.NodeShape) in graph:
+        return "sh:NodeShape with sh:path"
     return None
+
+
+def _without_path(graph, SH):
+    """{triple: the skip reason} of what needs a sh:path and has none, for which pyshacl stops
+    its run: the constraints on the values of a path (the counts, sh:lessThan*, sh:uniqueLang),
+    and each sh:property whose value is no property shape (a declared one is ``_malformed``)."""
+    import rdflib
+
+    with_path = set(graph.subjects(SH.path))
+    property_shapes = with_path | set(graph.subjects(rdflib.RDF.type, SH.PropertyShape))
+    counts = {(shape, SH[name], value): f"{shape}: node-level sh:{name} not evaluated"
+              for name in ("minCount", "maxCount", "lessThan", "lessThanOrEquals", "uniqueLang")
+              for shape, value in graph.subject_objects(SH[name]) if shape not in with_path}
+    return counts | {(shape, SH.property, value): f"{shape}: the sh:property value {value} has no sh:path"
+                     for shape, value in graph.subject_objects(SH.property) if value not in property_shapes}
+
+
+def _incomplete_qualified(graph, SH):
+    """{triple: the skip reason} of each sh:qualifiedValueShape without a count and each count
+    without a well-formed shape: pyshacl stops its run for them."""
+    unusable = {}
+    terms = (SH.qualifiedValueShape, SH.qualifiedMinCount, SH.qualifiedMaxCount, SH.qualifiedValueShapesDisjoint)
+    for shape in {shape for term in terms for shape in graph.subjects(term)}:
+        values, *counts, _ = stated = [list(graph.triples((shape, term, None))) for term in terms]
+        if not any(counts) or all(_malformed(graph, SH, value) for _, _, value in values):
+            missing = "well-formed shape" if any(counts) else "count"
+            unusable |= dict.fromkeys(sum(stated, []), f"{shape}: sh:qualifiedValueShape without a {missing} not evaluated")
+    return unusable
 
 
 # parameters a shape declares at most once (pyshacl refuses a second), with what one

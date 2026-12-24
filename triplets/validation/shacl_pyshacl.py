@@ -20,8 +20,8 @@ from .._header import without_metadata
 from .._rdflib_loader import load_dataset
 from ._core import _table_ref
 from .context import _scoped
-from .shacl_ir import _mark_switched_off, _term, every_row, regex_error
-from .shacl_pandas import _defective, _invalid_sparql, _not_evaluated, _unchecked_target
+from .shacl_ir import NOT_CODE, _mark_switched_off, _term, every_row, regex_error
+from .shacl_pandas import NO_FOCUS, _defective, _invalid_sparql, _not_evaluated, _unchecked_target
 from .shacl_report import VALIDATION_FAILURE, VIOLATION_COLUMNS, report_to_violations
 
 if find_spec("pyshacl") is None:  # registry contract: an unavailable engine fails at import
@@ -65,8 +65,9 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
         parsers add to every file (``iri.METADATA_TYPES``) are never loaded.
     inference, advanced, abort_on_first : passed to pyshacl.validate;
         abort_on_first also sets ``allow_warnings``, so only a Violation stops the run.
-    **kwargs : other engines' options (components, max_workers, table_name, lexical) —
-        accepted and ignored, per the shared engine contract.
+    **kwargs : *table* / *schema* / *table_name* (the relation of DuckDB data), and what
+        every engine gets but this one does not use (*lexical*). ``shacl.validate`` raises
+        TypeError for the options of the other engines (components, max_workers).
     """
     if compiled.graph is None:
         raise ValueError("schema-compiled (rdfs) shapes carry no SHACL graph — "
@@ -99,63 +100,72 @@ def validate(data, compiled, rdf_map=None, data_scope=None, inference="none",
 
 def _defective_queries(compiled, namespaces):
     """The run's SPARQL that rdflib cannot parse with the prefixes pyshacl gives it (an
-    undeclared prefix, a syntax error) — pyshacl would raise on it and stop every shape:
-    (shapes graph terms to drop, the ``triplets:invalidSparql`` Violations the other
-    engines give a query no engine can run). A sh:sparql constraint — under a logical
-    operator, sh:node or sh:property too — drops its constraint node (an operator member
-    left without constraints is satisfied), a SPARQL target that ``sh:target`` of its
-    NodeShape."""
+    undeclared prefix, a syntax error), and the queries that project no ?this —
+    pyshacl would raise on them and stop every shape:
+    (the ``sh:sparql`` and ``sh:target`` triples to drop, the ``triplets:invalidSparql``
+    Violations the other engines give a query no engine can run). A logical operator over a
+    shape left without constraints is satisfied."""
     import rdflib
 
     SH = rdflib.Namespace(SH_NS)
     graph = compiled.graph
-    drops, notes, errors = set(), [pandas.DataFrame(columns=VIOLATION_COLUMNS)], {}
+    notes, reasons = [pandas.DataFrame(columns=VIOLATION_COLUMNS)], {}
     rows = compiled.ir.to_dict("records")
-    for rule in (SimpleNamespace(**row) for row in every_row(rows) if row["component"] == "sh:sparql"):
-        node = _term(rule.shapes[-1])
-        if node not in errors:   # one parse per query: a constraint repeats per target and sh:node use
-            errors[node] = _query_error(graph, SH, node, namespaces)
-        if error := errors[node]:
-            drops.add(node)
-            notes.append(_invalid_sparql(rule.shape_id, rule.path, _not_evaluated(rule, error), severity="Violation"))
-    for shape in sorted({row["shapes"][0] for row in rows if row["target_by"] == "SPARQL"}):
-        for target in graph.objects(_term(shape), SH.target):
-            if graph.value(target, SH.select) is not None and (error := _query_error(graph, SH, target, namespaces)):
-                drops.add(target)
-                notes.append(_unchecked_target([shape], _defective(error)))
-            errors[target] = None
     # pyshacl runs every query of the shapes graph, also those no compiled row holds (a shape
     # the compile skips, a SPARQL target of a shape without constraints): the other engines
     # judge nothing with them, so they go without a note
     for predicate in (SH.sparql, SH.target):
-        for node in set(graph.objects(None, predicate)) - errors.keys():
-            if graph.value(node, SH.select) is not None and _query_error(graph, SH, node, namespaces):
-                drops.add(node)
-    return drops, pandas.concat(notes, ignore_index=True).drop_duplicates(ignore_index=True)
+        for triple in graph.triples((None, predicate, None)):
+            if reason := _query_error(graph, SH, triple, namespaces):
+                reasons[triple] = reason
+    for rule in (SimpleNamespace(**row) for row in every_row(rows) if row["component"] == "sh:sparql"):
+        if reason := reasons.get((_term(rule.shape_id), SH.sparql, _term(rule.shapes[-1]))):
+            notes.append(_invalid_sparql(rule.shape_id, rule.path, _not_evaluated(rule, reason), severity="Violation"))
+    for shape in sorted({row["shapes"][0] for row in rows if row["target_by"] == "SPARQL"}):
+        for target in graph.objects(_term(shape), SH.target):
+            if reason := reasons.get((_term(shape), SH.target, target)):
+                notes.append(_unchecked_target([shape], reason))
+    return set(reasons), pandas.concat(notes, ignore_index=True).drop_duplicates(ignore_index=True)
 
 
-def _query_error(graph, SH, node, namespaces):
-    """rdflib's error preparing the sh:select of a SPARQL *node* as pyshacl runs it — after
-    the data graph's *namespaces* (rdflib's query default) and the declarations pyshacl
-    collects (``SPARQLQueryHelper.collect_prefixes``): those of each ``sh:prefixes`` node, and
-    every ``owl:Ontology``'s unless that node is an ontology with declarations of its own.
-    None when it parses."""
+def _query_error(graph, SH, triple, namespaces):
+    """Why pyshacl cannot run the query of a ``sh:sparql`` or ``sh:target`` *triple*: a variable
+    name it takes for one of its own without a value, rdflib's error preparing the query
+    as pyshacl runs it — after the data graph's *namespaces* (rdflib's query default) and the
+    declarations pyshacl collects (``SPARQLQueryHelper.collect_prefixes``): those of each
+    ``sh:prefixes`` node, and every ``owl:Ontology``'s unless that node is an ontology with
+    declarations of its own — or no ?this in its result. None when it runs."""
     import rdflib
+    from pyshacl.helper.path_helper import shacl_path_to_sparql_path
     from rdflib.plugins.sparql import prepareQuery
 
+    shape, predicate, node = triple
+    select, path = graph.value(node, SH.select), graph.value(shape, SH.path)
+    if select is None:
+        return None
     ontologies = set(graph.subjects(rdflib.RDF.type, rdflib.OWL.Ontology))
     shared = {declaration for ontology in ontologies for declaration in graph.objects(ontology, SH.declare)}
     declarations = set()
     for holder in graph.objects(node, SH.prefixes):
         own = set(graph.objects(holder, SH.declare))
         declarations |= own if own and holder in ontologies else own | shared
-    header = "".join(f"PREFIX {graph.value(declaration, SH.prefix)}: <{graph.value(declaration, SH.namespace)}>\n"
-                     for declaration in declarations)
+    prefixes = {str(graph.value(declaration, SH.prefix)): str(graph.value(declaration, SH.namespace))
+                for declaration in declarations}
+    header = "".join(f"PREFIX {prefix}: <{namespace}>\n" for prefix, namespace in prefixes.items())
+    if predicate == SH.sparql:   # pyshacl looks for its variables after a space or a bracket, in texts and comments too
+        if taken := re.search(r"[\s{}()]([$?](?:PATH\w|shapesGraph)\w*)", select):
+            return f"pyshacl reads {taken[1]} as a variable of its own"
+        if path is not None:
+            text = shacl_path_to_sparql_path(SimpleNamespace(graph=graph, objects=graph.objects), path, prefixes)
+            select = re.sub(r"([\s{}()])[$?]PATH", lambda found: found[1] + text, select)
+        if re.search(r"[\s{}()][$?]PATH", select) or re.search(r"[$?]PATH\b", NOT_CODE.sub("", select)):
+            return "pyshacl fills in $PATH only in a property shape, after a space or a bracket"
     try:
-        prepareQuery(header + str(graph.value(node, SH.select)), initNs=namespaces)
+        query = prepareQuery(header + select, initNs=namespaces)
     except Exception as error:                            # noqa: BLE001 — rdflib raises a bare Exception
-        return error
-    return None
+        return _defective(error)
+    projected = query.algebra.PV if query.algebra.name == "SelectQuery" else ()   # an ASK query has a PV too
+    return None if rdflib.Variable("this") in projected else NO_FOCUS
 
 
 def _not_validated(failure):

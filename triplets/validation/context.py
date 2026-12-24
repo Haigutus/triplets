@@ -15,7 +15,7 @@ import logging
 import numpy
 import pandas
 
-from .._engine_detect import flavor, instances, to_pandas, with_instance_id
+from .._engine_detect import flavor, instance_text, instances, to_pandas, with_instance_id
 from .._header import distribution_labels, instances_sql, of_instances
 from ..iri import REFERENCE, TYPE_KEY, load_rdf_map, value_types
 from .schema_scope import SCOPE_KEY, _merged_entries
@@ -321,7 +321,7 @@ def file_names(data, table_name="triplets"):
     names = {}
     for identifier, _, label, instance in distribution_labels(pandas.concat([stated, types])).itertuples(index=False, name=None):
         if label:
-            names.setdefault(str(instance), member_name(containers.get(identifier), label))
+            names.setdefault(instance_text(instance), member_name(containers.get(identifier), label))
     return names
 
 
