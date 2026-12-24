@@ -363,7 +363,6 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
         rdf_map=rdf_map,
         export_type=export_type,
         export_base_path=output_path,
-        debug=False
     )
 
 

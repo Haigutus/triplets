@@ -23,8 +23,8 @@ Two engines with automatic fallback, mirroring the parser engine setup:
 
 | Engine | File | Requires | Speed (RealGrid 1.14M rows) |
 |--------|------|----------|------------------------------|
-| `python_lxml` | `export/cimxml_pandas.py` | lxml + pandas (core), **always works** | 9.3 s |
-| `cython_pugixml` | `export/cimxml_pugixml.py` + `cimxml_cython_pugixml.pyx` | + C++ build + pyarrow | 0.8 s (11.5x) |
+| `python_lxml` | `export/cimxml_pandas.py` | lxml + pandas (core), **always works** | 4.9 s |
+| `cython_pugixml` | `export/cimxml_pugixml.py` + `cimxml_cython_pugixml.pyx` | + C++ build + pyarrow | 0.5 s (10x) |
 
 Fallback order: `cython_pugixml` -> `python_lxml`
 
@@ -44,7 +44,7 @@ pandas materialization) but hold the whole table in memory during the export;
 CIM XML export from a DuckDB connection is not streamed.
 
 Both engines expose the same interface:
-`generate_xml(instance_data, rdf_map, namespace_map, class_KEY, export_undefined, comment, debug, datatypes, undefined_namespace)`
+`generate_xml(instance_data, rdf_map, namespace_map, class_KEY, export_undefined, comment, datatypes, undefined_namespace)`
 returning `{"filename": str, "file": bytes}` for one instance. The dispatcher loads the
 schema once and passes its `iri.datatypes` / `iri.languages` maps to every instance through the
 engines' private `_generate_xml`. They produce
@@ -138,6 +138,18 @@ warning that names the files and the INSTANCE_IDs; it does not raise and does no
 all of them, give the `Distribution` objects different `label` values before the export, or take the files with
 `export_to_memory=True`, where each keeps its own content.
 
+## Debug Output
+
+The CIM XML export follows the Python logging level. At DEBUG it logs the time of each step, and
+`python_lxml` logs each class and KEY it leaves out because the schema has no definition:
+
+```python
+import logging
+
+logging.basicConfig()
+logging.getLogger("triplets.export").setLevel(logging.DEBUG)
+```
+
 ## Call Sequence (CIM XML)
 
 ```
@@ -163,7 +175,7 @@ data.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
     |       |
     |       |  python_lxml                     cython_pugixml
     |       |  -----------                     --------------
-    |       |  lxml ElementMaker               Arrow string arrays (utf8/large_utf8/string_view/dict)
+    |       |  lxml elements                    Arrow string arrays (utf8/large_utf8/string_view/dict)
     |       |  per-row Python loop             C++ loop over Arrow buffers
     |       |  etree.tostring()                pugixml DOM -> serialize
     |       |        |                                |

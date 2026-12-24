@@ -790,3 +790,67 @@ def test_zip_per_xml_of_labels_that_differ_after_the_dot():
             for row in ((f"b{n}", "Type", "Breaker", f"i{n}"), (f"d{n}", "Type", "Distribution", f"i{n}"), (f"d{n}", "label", label, f"i{n}"))]
     archives = export.export_to_cimxml(pandas.DataFrame(rows, columns=COLUMNS), export_to_memory=True)
     assert sorted(archive.name for archive in archives) == ["grid_1.0.zip", "grid_1.1.zip", "m.rdf.zip", "m.zip"]
+
+
+@pytest.mark.parametrize("name", ["object", "arrow", "polars"])
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+@pytest.mark.parametrize("row", [(None, "Type", "Line"), ("a", "Type", None), ("a", None, "v"), (None, "name", "v"), ("a", "name", None)])
+def test_cimxml_leaves_out_a_row_with_a_null(engine, name, row):
+    try:
+        export.get_cimxml_engine(engine)
+    except Exception as error:      # extension not built in this environment
+        pytest.skip(f"{engine} not available: {error}")
+    rows = [("a", "Type", "Line"), ("a", "name", "L1"), ("d", "Type", "Distribution"), ("d", "label", "f.xml")]
+
+    def xml(rows):
+        data = pandas.DataFrame([(*row, "i") for row in rows], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"], dtype=object)
+        if name == "arrow":
+            data = data.convert_dtypes(dtype_backend="pyarrow")
+        elif name == "polars":
+            data = pytest.importorskip("polars").from_pandas(data)
+        return export.export_to_cimxml(data, engine=engine, export_type="xml_per_instance", export_to_memory=True)[0].getvalue()
+
+    assert xml([*rows, row]) == xml(rows)
+
+
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+def test_attributes_of_unbound_namespaces_keep_the_element_namespace(engine):
+    """A schema with ID and reference attributes outside RDF, in namespaces without a prefix."""
+    try:
+        export.get_cimxml_engine(engine)
+    except Exception as error:      # extension not built in this environment
+        pytest.skip(str(error))
+    from lxml import etree
+    rdf_map = {"Line": {"type": "Class", "namespace": "http://cim#", "attrib": {"attribute": "{http://x#}ID", "value_prefix": "_"}},
+               "ref": {"type": "Association", "namespace": "http://x#", "attrib": {"attribute": "{http://eu#}resource", "value_prefix": "#_"}},
+               "ProfileNamespaceMap": {"cim": "http://cim#"}}
+    data = pandas.DataFrame([("a", "Type", "Line", "i"), ("b", "Type", "Line", "i"), ("b", "ref", "a", "i")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    file_object, = export.export_to_cimxml(data, rdf_map=rdf_map, engine=engine, export_to_memory=True, export_type="xml_per_instance")
+    reference, = etree.fromstring(file_object.getvalue()).iterfind("{http://cim#}Line/*")
+    assert reference.tag == "{http://x#}ref" and dict(reference.attrib) == {"{http://eu#}resource": "#_a"}
+
+
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+def test_debug_log(engine, caplog):
+    """At DEBUG the export logs its steps; the lxml engine also what the schema does not define."""
+    if engine == "cython_pugixml":
+        pytest.importorskip("triplets.export.cimxml_cython_pugixml")
+    data = pandas.DataFrame([("m", "Type", "FullModel", "i"), ("m", "Model.profile", "http://entsoe.eu/CIM/EquipmentCore/3/1", "i"),
+                             ("a", "Type", "ACLineSegment", "i"), ("a", "noSuchKey", "v", "i"),
+                             ("b", "Type", "NoSuchClass", "i"), ("b", "IdentifiedObject.name", "n", "i")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+
+    def messages(level):
+        caplog.clear()
+        with caplog.at_level(level, logger="triplets.export"):
+            triplets.export.export_to_cimxml(data, rdf_map=schemas.ENTSOE_CGMES_2_4_15_552_ED2, engine=engine, export_to_memory=True)
+        return "\n".join(record.getMessage() for record in caplog.records if record.levelname == "DEBUG")
+
+    assert messages("INFO") == ""
+    log = messages("DEBUG")
+    assert "All XML created in memory: " in log and "Whole export done: " in log
+    if engine == "python_lxml":
+        assert "Attributes added: " in log
+        assert "no definition for class NoSuchClass: ID b" in log
+        assert "no definition for KEY noSuchKey: ID a" in log
+        assert "no object with ID b: KEY IdentifiedObject.name" in log

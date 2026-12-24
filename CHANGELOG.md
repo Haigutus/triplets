@@ -282,6 +282,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **pyshacl has no `store` option any more**, and the `oxigraph` extra no longer installs `oxrdflib`.
   `store="oxigraph"` gave the same findings as the default and was slower when a validation is repeated
   (Svedala EQ: 4.7 against 2.3 s). `load_dataset` loses the parameter too.
+- **Breaking — `export_to_cimxml` and `generate_xml` have no `debug` parameter.** The timings and the
+  names that are not exported are logged when the `triplets.export` logger is at DEBUG, as the parsers do.
+  Arguments after it move up by one place: pass them by keyword
+  ([#331](https://github.com/Haigutus/triplets/issues/331)).
+- **The lxml CIM XML engine takes about half the time**, the files are the same
+  ([#331](https://github.com/Haigutus/triplets/issues/331)).
 - **The compiled CIM XML engine raises `ValueError` for a character XML cannot hold** (a control
   character, U+FFFE, U+FFFF) in an ID, a KEY, a VALUE or the comment, as the lxml engine does, and names the
   ID and the KEY. It wrote `&#01;`, which no XML parser reads, and cut the text at a NUL
@@ -719,6 +725,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The compiled CIM XML engine keeps a carriage return** in an element text (`&#13;`), as the lxml
   engine does; it read back as a line feed
   ([#330](https://github.com/Haigutus/triplets/issues/330)).
+- **The lxml CIM XML engine leaves out a row with a null ID or KEY and a null `Type`**, as the compiled
+  engine does. It wrote an object `urn:uuid:nan` or raised `TypeError`.
 - **ZIP archives from `export_to_cimxml(export_to_memory=True)` are at their start**, as the files of the
   other exports: `.read()` returned nothing.
 - **oxigraph: a one-column SELECT keeps its unbound and empty rows** in pandas and arrow
