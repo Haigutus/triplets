@@ -99,7 +99,7 @@ def parse(
         (``rdf:ID="X"`` → ``base#X``; e.g. RDFS schema parsing); only the python engines
         support this.
     string_type : str, default "auto"
-        Arrow layout of the ID and VALUE string columns (arrow/polars output,
+        Arrow layout of the string columns that are not in *categorical_columns* (arrow/polars output,
         and pandas via ArrowDtype): "utf8" (32-bit offsets), "large_utf8"
         (64-bit), or "string_view" (polars' native layout, adopted zero-copy;
         needs pyarrow >= 16). "auto" picks the layout the return_type adopts

@@ -364,7 +364,7 @@ def _grouped_result(rule_id, rule_index, records, language="shacl"):
     # each text once: an object found in two files is two findings with one text
     head = dict.fromkeys(filter(None, map(_describe, samples[:_SAMPLES])))
     tail = dict.fromkeys(text for text in map(_describe, samples[_SAMPLES:]) if text and text not in head)
-    described = (" … " if total > 2 * _SAMPLES else ", ").join(filter(None, (", ".join(head), ", ".join(tail))))
+    separator = " … " if total > 2 * _SAMPLES else ", "
 
     # newline-separated blocks, each prefixed with its origin — same tags as
     # the sh:ValidationReport's resultMessages. Shape-level notes (e.g.
@@ -375,8 +375,9 @@ def _grouped_result(rule_id, rule_index, records, language="shacl"):
     ids = {record["ID"] for record in records if record["ID"] is not None}
     if ids:
         blocks.append(f"[context_count] {total} finding(s), {len(ids)} object(s)")
-        if described:
-            blocks.append(f"[context_examples] {described}")
+        if head or tail:
+            examples = f"{', '.join(head)}{separator}{', '.join(tail)}"
+            blocks.append(f"[context_examples] {examples.strip(', ')}")
     text = "\n".join(blocks)
     locations = [location for location in (_location(record) for record in samples)
                  if location]
