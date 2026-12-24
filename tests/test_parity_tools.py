@@ -429,6 +429,44 @@ def test_several_values_in_any_container(engine, kind):
     assert len(to_pandas(data.id_tableview(pandas.DataFrame({"ID": ["b1", "b2"]})))) == 2
 
 
+@pytest.mark.parametrize("name", ["type_tableview", "filter_triplets_by_type", "filter_triplets_by_triplets",
+                                  "update_triplets_from_triplets", "content_hash", "get_namespace_map", "get_loaded_profiles",
+                                  "without_metadata"])
+def test_arrow_dictionary_ids(name):
+    """An ID column of Arrow dictionary type gives the result of a text column."""
+    pyarrow = pytest.importorskip("pyarrow")
+    from triplets._header import without_metadata
+    from triplets.cgmes_tools import get_loaded_profiles
+    data = pandas.DataFrame([("d", "Type", "Distribution", "i"), ("d", "label", "a.xml", "i"),
+                             ("n", "Type", "NamespaceMap", "i"), ("n", "cim", "http://c#", "i"),
+                             ("h", "Type", "FullModel", "i"), ("h", "Model.messageType", "EQ", "i"),
+                             ("b", "Type", "Breaker", "i"), ("b", "IdentifiedObject.name", "B1", "i")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    encoded = data.astype({"ID": pandas.ArrowDtype(pyarrow.dictionary(pyarrow.int32(), pyarrow.string()))})
+    call = {"type_tableview": lambda frame: pandas_engine.type_tableview(frame, "Breaker"),
+            "filter_triplets_by_type": lambda frame: pandas_engine.filter_triplets_by_type(frame, "Breaker"),
+            "filter_triplets_by_triplets": lambda frame: pandas_engine.filter_triplets_by_triplets(frame, frame.tail(1)),
+            "update_triplets_from_triplets": lambda frame: pandas_engine.update_triplets_from_triplets(frame, frame.tail(1)),
+            "get_namespace_map": pandas_engine.get_namespace_map,
+            "content_hash": lambda frame: len(pandas_engine.content_hash(frame)),
+            "get_loaded_profiles": get_loaded_profiles, "without_metadata": without_metadata}[name]
+    expected, result = call(data), call(encoded)
+    if name in ("get_namespace_map", "content_hash"):
+        assert result == expected
+    else:
+        assert len(expected) and result.reset_index().astype(str).equals(expected.reset_index().astype(str))
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_a_null_id_matches_nothing(engine):
+    pyarrow = pytest.importorskip("pyarrow")
+    pytest.importorskip(engine)
+    data = pandas.DataFrame([(None, "Type", "Breaker", "i"), ("t", "Type", "Terminal", "i")], columns=SMALL.columns)
+    data = data.astype(pandas.ArrowDtype(pyarrow.string())) if engine == "pandas" else build_engine(engine, data)
+    assert len(data.filter_triplets_by_type("Breaker")) == 0
+    assert len(data.filter_triplets_by_type("Terminal")) == 1
+
+
 def test_arrow_table_runs_on_the_pandas_engine():
     """A pyarrow Table in gives a Table out, readable by pandas."""
     pyarrow = pytest.importorskip("pyarrow")
