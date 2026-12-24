@@ -467,10 +467,11 @@ def index_largest_per_keyword(merged_profiles):
 
 BUNDLES = {
     "ENTSOE_CGMES_2.4.15": dict(rdfs_dir="ENTSOE_CGMES_2.4.15",
-                                header="ENTSOE_FH/Header-AP-Voc-RDFS2020_v2-3-5.rdf",
+                                header="ENTSOE_CGMES_2.4.15/FileHeader.rdf",
                                 index=index_largest_per_keyword),
     "ENTSOE_CGMES_3.0.0":  dict(rdfs_dir="ENTSOE_CGMES_3.0.0",
-                                header="ENTSOE_FH/Header-AP-Voc-RDFS2020_v2-3-5.rdf",
+                                header="ENTSOE_CGMES_3.0.0/61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf",
+                                exclude={"61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"},
                                 index=index_by_keyword),
     "ENTSOE_NC_2.4.1":     dict(rdfs_dir="ENTSOE_NC_2.4.1",
                                 header="ENTSOE_NC_2.4.1/DatasetMetadata-AP-Voc-RDFS2020.rdf",
