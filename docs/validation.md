@@ -860,7 +860,7 @@ a validation. It returns a pandas DataFrame with all these columns. A column sta
 | `OBJECT_TYPE`, `OBJECT_NAME` | `data` | class and `IdentifiedObject.name` of the object: in the finding's instance, else in the first one that has them |
 | `SHAPE_NAME`, `SHAPE_DESCRIPTION` | `shapes` | `sh:name` and `sh:description` of the shape, else those of the NodeShape it is in |
 | `SCHEMA_DESCRIPTION`, `SCHEMA_MULTIPLICITY` | `rdf_map` | description and multiplicity of the KEY |
-| `CLASS_DESCRIPTION` | `rdf_map` | description of the class in `OBJECT_TYPE` |
+| `CLASS_DESCRIPTION` | `rdf_map` and `data` | description of the class in `OBJECT_TYPE` |
 
 | Finding | Text in `TARGET` |
 |---|---|
@@ -883,7 +883,8 @@ Rules:
   parsed, so its findings do not match a second parse.
 - The schema texts come from the profiles in the `PROFILE` column, else in `rdf_map_scope`, else in the run metadata.
   `rdf_map_scope` can also be a dict `{INSTANCE_ID: profiles}`. Without a profile, a bundled schema gives no texts.
-- An `INSTANCE_ID` that the data does not have gets no `INSTANCE_LABEL`, and a warning is logged.
+- An `INSTANCE_ID` that the data does not have gets no `INSTANCE_LABEL` and no repeated values in `TARGET`. A warning is
+  logged.
 
 ## SARIF 2.1.0 export (`validation/sarif.py`)
 
