@@ -162,12 +162,8 @@ def test_parse_batches_empty_and_errors():
         triplets.parser.parse_batches(MINIMAL, engine="python_lxml_pandas")
 
 
-@pytest.mark.parametrize("cols,engine", [
-    (("INSTANCE_ID", "KEY"), "auto"),
-    # the cython engine dictionary-encodes KEY/INSTANCE_ID structurally, so the
-    # no-categoricals (all plain string) contract only holds for the lxml engine
-    (None, "python_lxml_arrow"),
-])
+@pytest.mark.parametrize("cols", [("INSTANCE_ID", "KEY"), ("KEY",), None])
+@pytest.mark.parametrize("engine", ["auto", "python_lxml_arrow"])
 def test_empty_parse_schema_matches_nonempty(cols, engine):
     """An empty parse carries the same arrow/polars schema as a non-empty one."""
     pa = pytest.importorskip("pyarrow")

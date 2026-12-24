@@ -65,6 +65,21 @@ def test_character_xml_cannot_hold_raises(engine, character, where):
         cimxml(engine, export_undefined=True, **{name: text.format(character) for name, text in where.items()})
 
 
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("name", ["n m", "1a", "a:b", "a>b", "{a}b", ""])
+@pytest.mark.parametrize("where", ["key", "type_name"])
+def test_undefined_name_that_is_no_xml_name_raises(engine, name, where):
+    with pytest.raises(ValueError, match="tag name"):
+        cimxml(engine, export_undefined=True, **{where: name})
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("namespace", ["", "http://a\x01#"])
+def test_undefined_namespace_xml_cannot_hold_raises(engine, namespace):
+    with pytest.raises(ValueError):
+        cimxml(engine, key="undefined", export_undefined=True, undefined_namespace=namespace)
+
+
 def test_compiled_engine_names_the_row():
     with pytest.raises(ValueError, match=r"VALUE 'a\\x01b' \(ID 'line', KEY 'name'\)"):
         cimxml("cython_pugixml", value="a\x01b")

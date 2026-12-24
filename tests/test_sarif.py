@@ -130,6 +130,28 @@ def test_grouped_shows_every_value_of_one_object(violations):
     assert result["occurrenceCount"] == len(result["locations"]) == 3
 
 
+@pytest.mark.parametrize("count", [2, 8])
+def test_examples_name_an_object_in_two_files_once(violations, count):
+    """Every finding is counted and located, each object is named once."""
+    findings = violations[violations["SEVERITY"] == "Violation"].head(count)
+    findings = findings.loc[findings.index.repeat(2)].reset_index(drop=True)
+    findings["INSTANCE_LABEL"] = ["EQ.xml", "SSH.xml"] * count
+    [result] = build_sarif(findings)["runs"][0]["results"]
+    lines = result["message"]["text"].split("\n")
+    assert f"[context_count] {2 * count} finding(s), {count} object(s)" in lines
+    [examples] = [line.removeprefix("[context_examples] ") for line in lines if line.startswith("[context_examples] ")]
+    objects = examples.replace(" … ", ", ").split(", ")
+    assert len(objects) == len(set(objects)) == min(count, 4)
+    assert len(result["locations"]) == min(2 * count, 6)
+
+
+@pytest.mark.parametrize("line", [None, float("nan")])
+def test_source_without_a_line_is_the_whole_file(violations, line):
+    [result, *_] = build_sarif(violations.assign(SOURCE_URI="eq.xml", SOURCE_LINE=line))["runs"][0]["results"]
+    assert result["locations"][0]["physicalLocation"] == {"artifactLocation": {"uri": "eq.xml"},
+                                                          "region": {"startLine": 1, "endLine": 1}}
+
+
 def test_rules_metadata(violations):
     rules = build_sarif(violations)["runs"][0]["tool"]["driver"]["rules"]
     assert len(rules) == 2

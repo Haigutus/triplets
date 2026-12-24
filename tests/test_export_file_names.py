@@ -160,3 +160,14 @@ def test_in_memory_archives_are_at_their_start():
     for export_type in ("xml_per_instance_zip_per_xml", "xml_per_instance_zip_per_all"):
         file_object, = export.export_to_cimxml(data, export_to_memory=True, export_type=export_type)
         assert file_object.read() == file_object.getvalue() != b""
+
+
+@pytest.mark.parametrize("single_file", [True, False])
+def test_excel_of_no_typed_object_is_no_file(single_file, tmp_path, caplog):
+    """A workbook needs a sheet: an instance without a Type row is left out with a warning."""
+    pytest.importorskip("openpyxl")
+    untyped = [("a", "name", "A", "i2")]
+    assert not export.export_to_excel(frame(untyped), path=tmp_path, single_file=single_file)
+    assert "no object with a Type" in caplog.text and not list(tmp_path.iterdir())
+    export.export_to_excel(frame(untyped, instance("eq.xml")), path=tmp_path, single_file=single_file)
+    assert len(list(tmp_path.iterdir())) == 1
