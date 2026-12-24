@@ -20,7 +20,7 @@ import math
 from uuid import uuid4
 from lxml import etree
 from builtins import str
-from triplets import tools as rdf_parser  # backwards compat alias; tools replaces rdf_parser
+from triplets import tools as rdf_parser
 from triplets.tools.pandas_engine import _string_or_none, _tableview
 from triplets._header import PROFILE_KEYS, PROFILE_URL_MAP, REFERENCE_KEYS, HEADER_TYPES, distribution_labels
 from triplets.parser import parse as load_all_to_dataframe

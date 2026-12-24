@@ -234,7 +234,7 @@ def _term(shape_id):
 
 MESSAGE_VARIABLE = re.compile(r"\{[?$](\w+)\}")
 """``{?name}`` / ``{$name}`` in the sh:message of a sh:sparql constraint: replaced by the
-solution's value of that variable (SHACL 5.3.2)."""
+solution's value of that variable."""
 
 
 def holds_names(key, value_types):

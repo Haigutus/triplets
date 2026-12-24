@@ -1,7 +1,7 @@
 """Method registration for pandas / polars DataFrames and DuckDB connections.
 
 Binds each engine's own functions directly onto its class — both on the root
-(monkey-patch, backwards compat) and under the `triplets` namespace accessor.
+(`data.type_tableview(...)`) and under the `triplets` namespace accessor.
 No per-call dispatch: the object a method is called on determines the engine.
 
 Usage:
