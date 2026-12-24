@@ -44,17 +44,21 @@ Every section also has the classes and KEYs of the file header:
 | NC 2.4.1, NC 2.5.0 | Dataset Metadata (`DM`) 3.0 | `Dataset` |
 
 The CGMES header has no `dcterms` and `dcat` KEYs. In a `FullModel` that has them they are
-[undefined names](exports.md#names-that-the-schema-does-not-have). Add their entries from an NC bundle to export them:
+[undefined names](exports.md#names-that-the-schema-does-not-have). To export them, add the ENTSO-E document header, which
+defines them for a `FullModel`. Its RDFS file is in the repository, not in the installed package:
 
 ```python
 import triplets
 from triplets.export_schema import schemas
+from triplets.rdfs_tools.cim_rdfs_to_json import convert_profile
+from triplets.rdfs_tools.rdfs_tools import load_all_to_dataframe
 
 rdf_map = triplets.iri.load_rdf_map(schemas.ENTSOE_CGMES_3_0_0_552_ED2)
-dataset = triplets.iri.load_rdf_map(schemas.ENTSOE_NC_2_5_0_552_ED2)["AE"]
+header = convert_profile(load_all_to_dataframe("rdfs/ENTSOE_FH/Header-AP-Voc-RDFS2020_v2-3-5.rdf"))
 for section in rdf_map.values():
-    for key in dataset["Dataset"]["parameters"]:
-        section.setdefault(key, dataset[key])
+    section["ProfileNamespaceMap"] = {**header["ProfileNamespaceMap"], **section["ProfileNamespaceMap"]}
+    for name, entry in header.items():
+        section.setdefault(name, entry)
 ```
 
 ## Anatomy of a Bundle

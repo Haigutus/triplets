@@ -291,8 +291,9 @@ RDF/XML can give the type of an object in two ways. They get two different KEYs:
 ### Known limitations
 
 - **A KEY has no namespace**, also with `local_resources=False`. `rdf:type` and `dcterms:type` are both the KEY
-  `type`. The exports write a `type` row as `dcterms:type` with a bundled schema, and as `http://triplets#type` without a
-  schema. They never write an `rdf:type` child element.
+  `type`. The exports write a `type` row as `dcterms:type` with a bundled NC schema. The CGMES schemas do not have this
+  KEY: N-Quads writes it as `http://triplets#type`, as without a schema, and CIM XML leaves it out. The exports never write
+  an `rdf:type` child element.
 - **CIM XML has no `%XX` escapes.** The export writes `rdf:resource="urn:uuid:a b"`, and the parsers read `#_a%20b` as
   `a%20b`.
 - **`read_nquads` reads `%20` as a space**, also when the ID or reference had the text `%20` before the export.
