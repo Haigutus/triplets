@@ -7,7 +7,7 @@
 
 #### Python 3.11 minimum
 
-Python 3.10 is no longer supported. The `StrEnum` class (used internally) requires 3.11+.
+Python 3.10 is not supported.
 
 ### `to_networkx()` renamed to `export_to_networkx()`
 
@@ -21,9 +21,8 @@ graph = data.export_to_networkx()
 
 ### Arrow-backed dtypes (when using pyarrow engines)
 
-When `triplets[arrow]` is installed, the `python_lxml_arrow` and `cython_pugixml_arrow` engines
-return DataFrames with `string[pyarrow]` and `dictionary<...>[pyarrow]` column dtypes instead of
-plain `object`/`str`.
+When pyarrow is installed (extra `arrow`), `parse` gives the columns the pyarrow types `string[pyarrow]` and
+`dictionary<...>[pyarrow]`, not `object` or `str`.
 
 This affects code that:
 - Uses `.str` accessor on filtered columns — may fail with `"Can only use .str accessor with string values"`
@@ -48,8 +47,8 @@ data = pandas.read_RDF(files, engine="python_lxml_pandas")  # always returns pla
 
 ### Dictionary-encoded KEY and INSTANCE_ID columns
 
-With arrow engines, `KEY` and `INSTANCE_ID` columns are dictionary-encoded (categorical) by default.
-This saves ~60% memory but may affect code that expects plain string columns:
+With an arrow engine, `KEY` and `INSTANCE_ID` are dictionary-encoded (categorical), which needs less memory. Code that
+expects string columns can fail:
 
 ```python
 # Check if a column is categorical
@@ -61,8 +60,8 @@ data["KEY"] = data["KEY"].astype(str)
 
 ## Deprecations
 
-All functions in `rdf_parser.py` now emit `DeprecationWarning` and delegate to the new modules.
-They are under consideration for removal in a future version.
+The functions in `rdf_parser.py` still work. They give a `DeprecationWarning` and call the new modules. A future version may
+remove them.
 
 ### Import paths
 
@@ -79,14 +78,12 @@ They are under consideration for removal in a future version.
 | `triplets.rdf_parser.export_to_networkx` | `triplets.export.export_to_networkx` |
 | All other `rdf_parser.*` query/filter/diff functions | `triplets.tools.*` |
 
-The old `filter_by_type` name (and other pre-0.1 tool names below) still work via
-compatibility aliases but emit `DeprecationWarning`.
+The old names in the tables below work too, with a `DeprecationWarning`. A future version may remove them.
 
 ### tools renames
 
-Function names follow `<action>_<format>_<qualifier>` since 0.1 ("triplets" = the
-long ID/KEY/VALUE/INSTANCE_ID table, "tableview" = the pivoted per-class table).
-Old names keep working but emit `DeprecationWarning`; they are under consideration for removal in a future version.
+Function names have the form `<action>_<format>_<qualifier>`: "triplets" is the ID/KEY/VALUE/INSTANCE_ID table, "tableview"
+is the table with one row per object.
 
 | Old (0.0) | New (0.1) |
 |-----------|-----------|
@@ -104,15 +101,10 @@ Old names keep working but emit `DeprecationWarning`; they are under considerati
 | `diff_between_INSTANCE` | `diff_triplets_by_instance` |
 | `print_triplet_diff` | `print_triplets_diff` |
 
-> Note: 0.1.0rc4 briefly misnamed these two as `set_triplets_value_by_key(_and_id)`;
-> corrected before 0.1.0 — treated as an rc-only bug, no compatibility aliases.
-
-The renames apply to `triplets.tools.*`, root methods on DataFrames/connections, and the
-`.triplets` accessor namespace (pandas, polars, and DuckDB).
+The new names are the same in `triplets.tools`, as methods of the data (`data.filter_triplets_by_type(...)`) and on the
+`.triplets` accessor.
 
 ### cgmes_tools renames
-
-Old names keep working in 0.1 but emit `DeprecationWarning`; they are under consideration for removal in a future version.
 
 | Old (0.0) | New (0.1) |
 |-----------|-----------|
@@ -123,72 +115,47 @@ Old names keep working in 0.1 but emit `DeprecationWarning`; they are under cons
 | `cgmes_tools.generate_instances_ID` | `cgmes_tools.generate_instance_ids` |
 | `cgmes_tools.get_model_data` | `cgmes_tools.get_model_triplets` |
 
-Visualization helpers were renamed from `draw_relations_*` to `draw_references_*` so they
-align with `tools.references_*`. The graph renderer is internal (`_draw_references_graph`);
-there is no public `draw_relations_graph` API in 0.1.
-
 ### Triplets are always strings (or null)
 
-Since 0.1, the tools enforce that `ID`/`KEY`/`VALUE` contain only strings or
-nulls — never raw numbers or other objects:
+`ID`, `KEY` and `VALUE` hold strings or null, never numbers or other objects:
 
-- `tableview_to_triplets` (and the tableview update functions built on it)
-  returns a nullable `string` dtype: numbers from `string_to_number=True`
-  tableviews become text, and empty tableview cells stay **null** — previously
-  they became literal `"nan"` strings.
-- `set_value_at_key` / `set_value_at_key_and_id` normalize
-  values with `str()`; `None` stays null (previously polars stored the literal
-  string `"None"`, and pandas let raw ints into `VALUE` — which crashed the
-  compiled CIM XML export with `Expected bytes, got a 'int' object`).
+- `tableview_to_triplets` and the functions that update from a tableview write numbers as text. An empty cell stays null;
+  0.0 wrote the text `"nan"`.
+- `set_value_at_key` and `set_value_at_key_and_id` write a value as its text. `None` stays null.
 
-If your code built triplet rows with numeric `VALUE`s by hand, the exports now
-tolerate them, but converting with `data["VALUE"].astype(str)` keeps your data
-within the contract.
+If your code makes triplet rows with numbers, convert them: `data["VALUE"].astype(str)`.
 
 ### `export_to_cimxml` exports schema-defined content only by default
 
-`export_undefined` now defaults to **False**: internal structures
-(`Distribution`, `NamespaceMap` and any class/attribute without a schema
-definition) are no longer written into CIM XML exports. Pass
-`export_undefined=True` to include them — they are emitted under the
-`http://triplets#` namespace (making the output valid, strict-parser-safe
-RDF/XML; previously they were non-namespaced elements).
+With `export_undefined=False`, the default, the export leaves out every class and KEY that the schema does not define. That
+includes `Distribution` and `NamespaceMap`, which the parser adds. `export_undefined=True` writes them in the namespace
+`http://triplets#`; 0.0 wrote them without a namespace.
 
-Profile resolution is schema-driven now: the schema's own `ProfileMetadata`
-(`keyword`, `versionIRI`, `conformsTo`) is matched against the instance
-header (`Model.messageType`, `keyword`, `Model.profile`, `conformsTo`), so
-CGMES 2.4.15, CGMES 3.0 and NetworkCode headers all resolve to the right
-profile section.
+The export finds the profile of an instance by its header: `Model.messageType`, `keyword`, `Model.profile` or `conformsTo`
+is compared with the `ProfileMetadata` of the schema.
 
 ### Accessor namespace
 
-The old monkey-patched root methods (`data.type_tableview(...)`) still work but the
-recommended approach is the `.triplets` namespace:
+Use the methods on the `.triplets` accessor. The methods directly on the data (`data.type_tableview(...)`) work too.
 
 ```python
-# pandas / polars — recommended
+# pandas / polars
 df.triplets.type_tableview("ACLineSegment")
 
 # DuckDB connection — same method names, different object
 con.triplets.type_tableview("ACLineSegment").df()
 ```
 
-All three backends expose the same tool and export names on `.triplets`. DuckDB
-results are relations — call `.df()` or `.pl()` when you need a DataFrame.
-Root-level methods remain on pandas/polars DataFrames and DuckDB connections for
-backwards compatibility.
+pandas, polars and DuckDB have the same names on `.triplets`. DuckDB returns a relation: call `.df()` or `.pl()` for a
+DataFrame.
 
-## New module structure
+## New modules
 
-```
-triplets/
-├── parser/          # parse XML to DataFrames (3 engines)
-├── tools/           # query, filter, diff, transform (pandas + polars + duckdb)
-├── export/          # Excel, CSV, CIM XML, N-Quads, NetworkX
-├── cli/             # cim-spreadsheet, cim-diff CLI tools
-├── cgmes_tools/     # CGMES metadata, visualization, data quality
-├── rdfs_tools/      # RDF Schema utilities
-├── export_schema/   # ENTSO-E JSON schema files
-├── _accessor.py     # .triplets namespace registration
-└── rdf_parser.py    # deprecated shim (under consideration for removal in a future version)
-```
+| Module | Content |
+|---|---|
+| `triplets.parser` | read CIM RDF/XML |
+| `triplets.tools` | query, filter, compare and change triplets |
+| `triplets.export` | Excel, CSV, CIM XML, N-Quads, NetworkX |
+| `triplets.export_schema` | the schemas for the export |
+| `triplets.cli` | `cim-spreadsheet`, `cim-diff` |
+| `triplets.rdf_parser` | the old names |

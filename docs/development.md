@@ -1,219 +1,175 @@
 # Development Notes
 
-Engine-implementation and contributor notes live here — the design rules a new
-engine or a change to an existing one must respect. User-facing behavior is
-documented in the reference guides ([validation.md](validation.md),
-[sparql.md](sparql.md), ...).
+Rules for changing the code. What the functions do for a user is in the other guides. The words are in
+[terminology.md](terminology.md), the tests in [testing.md](testing.md).
 
 ## Engine model
 
-The one rule that decides where automatic engine selection is allowed:
+A registry has one of two policies:
 
-> **Auto-selection of the fastest available engine applies only to operations
-> whose result is flavor-independent** (parsed files, exported bytes/XML, query
-> results, violation reports). **Frame-in → frame-out operations always run in
-> the input object's engine** — never auto-hop pandas → polars.
+| `policy` | Used for | `"auto"` takes |
+|---|---|---|
+| `"auto"` | parsed files, exported files, query results, findings: the result is the same for every input type | the first installed engine of the auto order |
+| `"input"` | functions that take a table and return a table | the engine of the input: pandas for pandas, polars for polars. Never convert to run faster |
 
-All engine dispatch goes through **`triplets._registry.EngineRegistry`** — do
-not hand-roll module maps or local try-import blocks. Registries are
-constructed at import time and probe availability with `find_spec`
-(microseconds, imports nothing); the chosen module imports lazily on first
-use. An engine module must raise `ImportError` on import when its backend is
-missing — that is what makes `"auto"` fall through.
+All engines are chosen by `triplets._registry.EngineRegistry`. Do not write another list of modules or `try: import`.
 
-Kind names carry a role prefix when the subsystem is format-specific
-(`parser_`/`exporter_`), so "cimxml" is never ambiguous between the parser
-and the exporter:
-
-| Kind | Policy | Auto order | Availability probes (`requires`) |
+| Registry | Policy | Auto order | Needs (`requires`) |
 |------|--------|-----------|----------------------------------|
-| parser_cimxml | auto | cython_pugixml_arrow → python_lxml_arrow → python_lxml_pandas | compiled ext, pyarrow |
-| sparql | auto | qlever → oxigraph → rdflib | `._qlever`+pyarrow, pyoxigraph, rdflib |
-| validation | auto | polars → pandas → pyshacl (duckdb explicit-only) | polars, duckdb, pyshacl+rdflib |
-| exporter_nquads | auto | polars → pandas | polars |
-| exporter_cimxml | auto | cython_pugixml → python_lxml | compiled ext, pyarrow |
-| exporter_csv | **input** | — (engine = input flavor) | polars |
-| tools | **input** | — (engine = input flavor) | polars, duckdb |
+| `parser_cimxml` | auto | `cython_pugixml_arrow`, `python_lxml_arrow`, `python_lxml_pandas` | pyarrow for the first two |
+| `sparql` | auto | `qlever`, `oxigraph`, `rdflib` | the `_qlever` extension and pyarrow; pyoxigraph; rdflib |
+| `validation` | auto | `polars`, `pandas`, `pyshacl`. `duckdb` only by name | polars; duckdb; pyshacl and rdflib |
+| `exporter_nquads` | auto | `polars`, `pandas` | polars |
+| `exporter_cimxml` | auto | `cython_pugixml`, `python_lxml` | the compiled extension and pyarrow |
+| `exporter_csv` | input | | polars |
+| `tools` | input | | polars; duckdb |
 
-`policy="input"` marks the frame-bound subsystems: csv exists as two engines
-because each is fastest for its own input flavor, and tools operates on the
-caller's frame — neither may be steered by a global override, and their
-`engines()` row reports `engine: None, source: "input"`.
+- A registry for one file format has a name that starts with `parser_` or `exporter_`.
+- It looks for an engine with `find_spec`, which imports nothing. The module is imported on first use.
+- `triplets.engines()` shows the engine and the alternatives. An `"input"` registry has `engine: None`.
+- `triplets.set_engine(sparql="rdflib")` sets the engine for the whole process. It raises an error for an engine that is unknown
+  or not installed, and for an `"input"` registry.
+- `engine=` in a call wins over `set_engine`. Code that runs in parallel uses `engine=`.
+- An N-Quads export of a `RecordBatchReader` works only with polars and raises `ValueError` without it.
 
-`cgmes_tools` is deliberately NOT a registry: its data functions run natively
-for pandas and polars input, while duckdb/arrow input crosses the pandas
-boundary (`to_pandas(plain=True)` → pandas engine → `match_flavor` back) —
-the engines mutate VALUE in place, which needs a plain materialized frame.
-That is a design decision, not an unfinished migration.
+`cgmes_tools` has no registry. pandas and polars tables run in their own engine. pyarrow and DuckDB data is converted with
+`to_pandas(plain=True)`, because the pandas engine changes VALUE in place. The result is pyarrow for pyarrow, and pandas for
+DuckDB.
 
-User-facing controls: `triplets.engines()` reports what `"auto"` resolved to
-per subsystem (plus available alternatives); `triplets.set_engine(parser_cimxml=...,
-sparql=..., ...)` overrides it globally (loads eagerly, fails fast).
-Precedence: per-call `engine=` > `set_engine()` > auto probe order.
-`set_engine` is process-global startup configuration, not a per-thread
-control — concurrent code passes `engine=` per call. Per-call capability
-constraints still apply regardless of overrides (a streaming N-Quads export
-of a `RecordBatchReader` requires polars; validation keeps duckdb out of auto
-because it is the explicit larger-than-memory choice).
+### Add an engine
+
+1. Write a module with the same functions and parameters as the modules of the other engines. For the validation see the
+   [engine contract](validation.md#engine-contract). Its import must raise `ImportError` when a library is missing: `"auto"` then
+   takes the next engine.
+2. Add it to `modules` of the `EngineRegistry`, and set `auto` (the order), `requires` (what to look for) and `hints` (how to
+   install it).
+3. Add it to the parity tests (`tests/test_parity_*.py`), which compare the engines.
+
+`register_engine(name, module)` of `triplets.parser`, `triplets.sparql` and `triplets.validation` adds an engine from outside
+the package. Call it with `engine=name`.
 
 ## IRI contract (`triplets.iri`)
 
-Short triplet names ↔ absolute IRIs is defined once, in `triplets/iri/`. Never
-split on `#`, strip `urn:uuid:` or prepend `CIM100#` at a call site — pick the
-function for the column ([terminology.md](terminology.md) maps the column, prefix and
-SHACL words; code names use the triplets terms):
+`triplets/iri/` has the only rules for the change between local names and absolute IRIs. Never split on `#`, remove `urn:uuid:`
+or add `CIM100#` in other code. Take the function for the column:
 
 | column / context | local | absolute |
 |---|---|---|
 | `ID`, `INSTANCE_ID`, focus node, graph | `local_id` | `absolute_id` |
-| `KEY` | `local_key(iri, type_key="Type")` (`rdf:type` → *type_key*, else the split's local name) | `absolute_key` |
-| `VALUE` | `local_value(iri, kind)`: `class` / `enum` → name, `reference` → `local_id`, `None` → guess | `absolute_value` → `(kind, payload)` |
-| namespace + local name of any IRI (vocabulary labels, RDFS tools) | `split_iri` | — |
+| `KEY` | `local_key(iri, type_key="Type")`: *type_key* for `rdf:type`, else the local name | `absolute_key` |
+| `VALUE` | `local_value(iri, kind)`: the name for `class` and `enum`, `local_id` for `reference`, a guess for `None` | `absolute_value`, gives `(kind, payload)` |
+| namespace and local name of any IRI | `split_iri` | |
 
-One split, `split_iri` (last `#` or `/`, else a URN's last `:`; lossless), and two
-policies on top: a **name** (KEY, class, enum value) always drops its namespace —
-the schema restores it; a **node** (ID, reference) drops only what a convention
-restores (`local_id`: `urn:uuid:`, `#_`, `#`, `_`) and otherwise stays whole. Without
-a schema `local_value` guesses: an `http(s)` IRI with `#` is a name, anything else
-a node or an external URL; the export puts the schema on. SHACL terms use the rule of the column they land on: paths →
-`local_key`, `sh:class` / targets → `local_value(…, "class")`, `sh:in` /
-`sh:hasValue` → `local_value`; labels (severity, `xsd:` names, components) →
-`split_iri(…)[1]`.
+- `split_iri` cuts after the last `#` or `/`, or after the last `:` of a `urn:`.
+- A KEY, class or enumeration value loses its namespace. The schema puts it back in the export.
+- An ID or reference loses only one of `urn:uuid:`, `#_`, `#`, `_`. Other IRIs stay whole.
+- The guess takes an `http(s)` IRI with a `#` as a name, and everything else as an ID or a link.
+- A name in a SHACL shape follows the column it is compared with: `local_key` for a path, `local_value(…, "class")` for
+  `sh:class` and targets, `local_value` for `sh:in` and `sh:hasValue`.
 
-- The absolute side takes flat maps built from `rdf_map`, one function per
-  map, each a single comprehension over `rdf_map_entries` (the root entries
-  of a flat schema, then every profile section; first occurrence wins): `namespaces` (name → namespace IRI),
-  `key_types` (name → `{"type": …}` plus the entry's `stereotype` / `rdf:type`
-  lists where present), `value_types` (KEY → `literal` /
-  `reference` / `enum`, by entry type only), `value_prefixes` (Association /
-  Enumeration KEY → its `attrib.value_prefix` when that is an absolute namespace,
-  or `""` on an Association; `value_kind` turns such a reference into names; the
-  CIM XML ID forms are left out), `class_id_prefixes` (Class → its ID prefix, the
-  absolute `rdf:about` `value_prefix`; `absolute_ids` puts it on the bare IDs of the class
-  in the table, nothing cuts it off), `datatypes` (Attribute KEY →
-  datatype IRI, `None` = `xsd:string` / `rdf:langString` / a tagged KEY; anyURI
-  included), `languages` (Attribute KEY → fixed language tag, written `"text"@tag` /
-  `xml:lang`), and `prefixes` (prefix → namespace; the one map read from the
-  `ProfileNamespaceMap`s instead of the entries, first binding wins; `xsd`,
-  `rdf`, `rdfs` built in where no map binds them). No cache: each is built on
-  demand. Public entry points (`shacl.validate`,
-  `schema.validate`, `schema.validate_structure`, `schema.validate_associations`, `schema.compile` / `schema.compile_associations`,
-  `export_to_*`, the qlever ingest) call `load_rdf_map`
-  once; below them only dicts flow, so a path is parsed once per call. The
-  validations hand the engines the scoped, merged schema
-  (`validation.schema_scope.scoped_rdf_map`), so first-wins never decides
-  between profiles there.
-- `xsd:type` is any prefixed name or absolute IRI, expanded by `prefixes`
-  (`absolute_datatype`); N-Quads and both CIM XML engines write it as is
-  (`cim:ActivePower` → `^^<…#ActivePower>`). A prefix no `ProfileNamespaceMap`
-  binds raises `ValueError` naming the KEY when the map is built — in every
-  entry point that builds `datatypes`, whether or not the KEY occurs in the data.
-  Validation reads a non-XSD type by its XSD base type (`xsd_base`: the
-  `xsd:type` of the schema's own datatype entry): `schema.validate_structure` checks the
-  values against it, the SHACL engines compare `sh:lessThan` pairs in its value
-  space.
-- **The schema entry type decides the serialisation form, never `xsd:type`**
-  and never the shape of the text: an Attribute value is a literal even when
-  it reads `https://…` or looks like a UUID (`xsd:type` only annotates it), an
-  Association value is `absolute_id(value)` (absolute passes through, else
-  `urn:uuid:`), an Enumeration value an enum IRI. A `value_prefixes` namespace
-  prefixes the value instead; `""` on an Association resolves it as a name. The absolute-IRI / canonical-
-  UUID heuristic applies only to a KEY the schema does not declare.
-  `shacl_ir.value_node_kind` gives the SHACL engines the same decision for `sh:nodeKind`.
-- An IRI stays an IRI: `absolute_id` / `absolute_name` percent-encode what an
-  IRIREF may not hold (`encode_iri`); the N-Quads / SPARQL readers reverse only
-  those escapes (`decode_iri`). Literals are never encoded.
-- **Undefined names** — a class not in the schema (abstract CIM classes such as
-  `Equipment` included), a KEY not in it, an enum value not in it, and every
-  name when there is no `rdf_map` — take `undefined_namespace`.
-  `absolute_name` has no schema branch: the map answers or the parameter does.
-  `iri.defined(key, value, namespaces, value_types, value_prefixes)` names the row-level test.
-  Every exporter has the same two knobs: `export_undefined` (write such rows
-  or drop them — N-Quads keeps them by default, CIM XML drops them unless
-  it has no `rdf_map`, where it writes them all) and
-  `undefined_namespace` (default `http://triplets#`). `sparql.query`,
-  `shacl.validate` and `report.to_shacl_report` always load every
-  row and default the namespace to CIM100 so schema-less data answers `cim:`
-  queries; the same frame therefore exports `triplets#Equipment` and is
-  queried as `CIM100#Equipment` unless the parameter is passed.
-- Flavors: `iri_pandas` (Series in/out), `iri_polars` (Expr in/out, no UDFs),
-  `iri_duckdb` (SQL text in/out) carry the same names.
-  `__init__` imports only the standard library — the parser imports it per file.
-- **Types:** `Type` (`iri.TYPE_KEY`) is the typed-node element name, one per CIM
-  object; `Description` (`iri.DESCRIPTION_TYPE`) means `rdf:Description`, not a
-  class. An explicit `rdf:type` child is the ordinary KEY `type`, which collides
-  with `dcterms:type` on export (known limitation):
-  [parsers.md — Types](parsers.md#types-type-vs-rdftype).
-- **Importers have two sources of truth**, each held to the rows above:
+**Maps from the schema.** Each function makes one flat dict from `rdf_map`. The first entry of a name wins: top level, then the
+sections in their order.
 
-  | importer | rules from |
-  |---|---|
-  | CIM XML: `python_lxml_pandas`, `python_lxml_arrow`, `rdf_parser.load_RDF_to_list` | `parser.utils.iter_rdf_rows` — the one python row loop, behind `read_cimrdf_xml` |
-  | CIM XML: `cython_pugixml_arrow` | C++ mirror of that loop (`clean_id`, `clean_ref_value`, tag `local_name`) |
-  | `read_nquads`, oxigraph / qlever CONSTRUCT (`terms_to_triplets`), rdflib CONSTRUCT, `sh:sparql` results, the pyshacl report | `iri.decode_iri` once, then `local_id` / `local_key` / `local_value` |
-  | SPARQL SELECT | none — absolute IRIs as stored |
+| Function | Gives |
+|---|---|
+| `namespaces` | name → namespace |
+| `key_types` | name → `type`, `stereotype`, `rdf:type` |
+| `value_types` | KEY → `literal`, `reference` or `enum` |
+| `value_prefixes` | KEY → absolute `value_prefix`, or `""` for an Association. The ID forms of CIM XML are left out |
+| `class_id_prefixes` | class → ID prefix, for `absolute_ids` |
+| `datatypes` | Attribute KEY → datatype IRI. `None` for `xsd:string` and `rdf:langString` |
+| `languages` | Attribute KEY → language tag |
+| `prefixes` | prefix → namespace, from every `ProfileNamespaceMap` |
 
-  The XML side splits element QNames natively (XML already separates namespace
-  and local name, so no IRI string exists for `local_key`) and finds the RDF
-  attributes by namespace (the cython engine resolves the prefix the root binds to
-  it). `test_parse_engines_follow_iri_rules` derives every object row from lxml's
-  resolved QNames with the `triplets.iri` functions and requires each parser to
-  produce exactly those rows, for any RDF prefix. The XML side has no `%XX`
-  decoding and no subject join (see *Known limitations* in parsers.md).
-- Native mirrors (cython parser `clean_id`/`clean_ref_value`, qlever C++
-  `isUri`/`isUuid`/`namespaceFor`/`encodeIri`) are commented as such and checked by the
-  parse / ingest parity tests. Vectorized patterns derive from the constants
-  (`ID_PREFIX_RE`, `URI_PREFIXES` / `URI_PREFIX_RE`, `UUID_RE.pattern`), so a prefix change
-  cannot miss a flavor.
-- `UUID_RE` (strict lowercase, export rule) and `REFERENCE_LIKE` (loose
-  nodeKind heuristic) are different contracts on purpose.
-- CIM XML export is *not* on `absolute_id`: `rdf:about` / `rdf:resource` prefixes
-  are the per-class schema `value_prefix`, and enum namespaces come from the
-  resolved instance profile map (both CIM XML engines agree); only the
-  `rdf:datatype` annotation uses `iri.datatypes`.
+Nothing is cached. A public function calls `load_rdf_map` once and passes the dict on. The validation passes the merged schema
+of its scope (`validation.schema_scope.scoped_rdf_map`). `xsd_base` gives the XSD type for a datatype such as `cim:ActivePower`.
+
+**The entry type decides the form**, never `xsd:type` and never the text:
+
+- An Attribute is a literal, also when the text is a UUID or starts with `https://`.
+- An Association is `absolute_id(value)`, an Enumeration is the IRI of a name. A `value_prefix` in `value_prefixes` goes first.
+- Only for a KEY that the schema does not have, the text decides: an absolute IRI or a UUID is a reference.
+
+`shacl_ir.value_node_kind` gives the SHACL engines the same answer.
+
+**Characters.** `encode_iri` encodes the characters that an IRI cannot hold, and `decode_iri` in the readers decodes only those.
+Literals are never encoded.
+
+**Names that the schema does not have** get `undefined_namespace`: every name without an `rdf_map`, and CIM classes that no
+profile lists, such as `ConductingEquipment`. `iri.defined` tests a row.
+
+| Function | Default namespace | Rows with such names |
+|---|---|---|
+| `export_to_nquads` | `http://triplets#` | written (`export_undefined=True`) |
+| `export_to_cimxml` | `http://triplets#` | left out (`export_undefined=False`). Without `rdf_map` all are written |
+| `sparql.query`, `shacl.validate`, `report.to_shacl_report` | CIM100 | always used |
+
+So the same table without a schema gives `triplets#Breaker` in N-Quads and `CIM100#Breaker` in SPARQL.
+
+**Flavors.** The same rules, with the same function names, for whole columns:
+
+| Module | Takes and gives |
+|---|---|
+| `iri_pandas` | Series |
+| `iri_polars` | expressions, no Python functions |
+| `iri_duckdb` | SQL text. Only the functions that the DuckDB validation and `absolute_ids` need |
+| `iri_arrow` | a table. Only `absolute_ids` |
+
+- `triplets/iri/__init__.py` imports only the standard library.
+- The compiled parser (`clean_id`, `clean_ref_value`) and the qlever ingest (`isUri`, `isUuid`, `namespaceFor`, `encodeIri`)
+  have the rules in C++. Change them together with the Python functions.
+- Take the patterns from the constants `ID_PREFIX_RE`, `URI_PREFIXES`, `URI_PREFIX_RE` and `UUID_RE`.
+- `UUID_RE` (lower case only) is for the export. `REFERENCE_LIKE` accepts more and is only for `sh:nodeKind`.
+
+**Types.** `Type` (`iri.TYPE_KEY`) is the element name of an object. The VALUE `Description` (`iri.DESCRIPTION_TYPE`) is an
+`rdf:Description` element, not a class. An `rdf:type` element inside an object is the KEY `type`:
+[parsers.md, Types](parsers.md#types-type-vs-rdftype).
+
+**Importers:**
+
+| importer | rules from |
+|---|---|
+| CIM XML: `python_lxml_pandas`, `python_lxml_arrow`, `rdf_parser.load_RDF_to_list` | `parser.utils.iter_rdf_rows` |
+| CIM XML: `cython_pugixml_arrow` | the same rules in C++ |
+| `read_nquads`, SPARQL `CONSTRUCT`, `sh:sparql` results, the pyshacl report | `iri.decode_iri`, then `local_id`, `local_key` or `local_value` |
+| SPARQL `SELECT` | none: absolute IRIs stay as they are |
+
+The CIM XML parsers find the RDF attributes by namespace and do not decode `%XX`
+([Known limitations](parsers.md#known-limitations)).
+
+**CIM XML export.** It does not use `absolute_id`: the `value_prefix` of the entry goes in front of an ID or reference. The
+namespace of an enumeration value comes from the profiles of the file.
 
 ## Flavor conversion
 
-Triplet data arrives as pandas, polars, pyarrow, or a DuckDB connection. Convert
-at subsystem boundaries with **`triplets._engine_detect`** — do not add local
-`if polars / if duckdb` materialization blocks:
+Data is a pandas or polars DataFrame, a pyarrow Table or a DuckDB connection. Convert it where it enters a function, with
+`triplets._engine_detect`. Do not write your own `if polars` / `if duckdb` blocks:
 
-| Helper | Role |
+| Helper | Gives |
 |--------|------|
-| `flavor(data)` | `"pandas"` / `"polars"` / `"pyarrow"` / `"duckdb"` |
-| `to_pandas(data, plain=False, …)` | any → pandas (`plain=True` for mutation-safe cgmes frames) |
-| `to_arrow(data, columns=…, …)` | any → pyarrow (DuckDB uses native arrow, no pandas) |
-| `to_polars(data, …)` | any → polars (Arrow path for duckdb/pyarrow) |
-| `as_frame(data)` | pandas/polars unchanged; arrow/duckdb → pandas |
-| `collected(data)` | polars `LazyFrame` → `DataFrame`; any other input unchanged |
-| `as_lazy_as(frame, data)` | polars *frame* lazy when *data* is a `LazyFrame`, else collected |
-| `match_flavor(result, template)` | pandas result → template's flavor (cgmes dispatch) |
-| `to_return_type(frame, return_type)` | pandas frame → "pandas"/"polars"/"arrow" (explicit return_type params) |
+| `flavor(data)` | `"pandas"`, `"polars"`, `"pyarrow"` or `"duckdb"` |
+| `to_pandas(data, plain=False, …)` | pandas. `plain=True` for code that changes VALUE in place |
+| `to_arrow(data, columns=…, …)` | pyarrow |
+| `to_polars(data, …)` | polars |
+| `as_frame(data)` | pandas and polars unchanged, others as pandas |
+| `collected(data)` | a polars `LazyFrame` as `DataFrame`, others unchanged |
+| `as_lazy_as(frame, data)` | the polars *frame*, lazy when *data* is lazy |
+| `with_instance_id(data, …)` | data that has an `INSTANCE_ID` column |
+| `match_flavor(result, template)` | the pandas *result* in the flavor of *template*. For DuckDB it stays pandas |
+| `to_return_type(frame, return_type)` | a pandas frame as `"pandas"`, `"polars"` or `"arrow"` |
 
-The module functions of `tools`, `export`, `cgmes_tools`, `sparql` and `validation` accept a
-polars `LazyFrame`. `tools` functions built from expressions and joins only (filters, setters,
-updates, diffs, tableviews to triplets — `tools._LAZY`) return a `LazyFrame` for one; every other
-function collects it first. The methods on a DataFrame bind the engine functions directly: they
-take DataFrames only.
-
-DuckDB table/schema defaults stay in `tools.duckdb_engine`; converters pass
-optional `table` / `schema` / `table_name` through `_resolve_table`.
+- `table`, `schema` and `table_name` choose the DuckDB table. The defaults are in `tools.duckdb_engine`.
+- The functions of `tools`, `export`, `cgmes_tools`, `sparql` and `validation` accept a polars `LazyFrame`. Those in
+  `tools._LAZY` (filters, setters, updates, diffs, tableviews to triplets) also return one. All others collect it first.
+- The methods on a DataFrame call the engine directly and take only DataFrames. A `LazyFrame` does not have them.
 
 ## Polars Engine Guidance
 
-The lazy validation engine's design rules. Speed always wins over memory:
+Rules for the polars validation engine (`validation/shacl_polars.py`). Speed is more important than memory:
 
-- Build **one LazyFrame plan per IR constraint** against a shared `.lazy()`
-  base; execute everything with a single `polars.collect_all(plans)` (parallel
-  execution + common-subplan elimination). Pre-materialize shared indices once
-  (per-Type row index, the set of all IDs) and reuse them across plans.
-- Use expressions only (`polars.col`), `Categorical`/`Enum` dtype for KEY and
-  Type, `.cast(strict=False)` + null-check for datatype casts,
-  `str.contains(literal=True)` when no regex is needed, join-based membership
-  for large `sh:in` lists (`is_in` only for small ones).
-- Avoid `map_elements`/`map_rows` (Python UDFs serialize execution),
-  per-constraint eager `.collect()`, `.to_pandas()` round-trips mid-pipeline,
-  `iter_rows`, object dtype, eager `pivot` on large frames.
-- No streaming collect — that trades speed for memory, which is the duckdb
-  engine's job. Keep the base frame and indices materialized; rechunk once
-  after load.
+- Make lazy plans and run all of them with one `polars.collect_all`. Components with many rules (`BATCH_BUILDERS`) make one
+  plan for all their rules, the others one plan per rule.
+- Make the shared parts once per run: the IDs of each class, the set of all IDs.
+- Use expressions and joins only. No `map_elements`, `map_rows` or `iter_rows`, and no `.collect()` or `.to_pandas()` between.
+- Read a number or a date with `strict=False` and check for null.
+- Do not use the streaming engine of polars. For data that does not fit in memory there is the DuckDB engine.

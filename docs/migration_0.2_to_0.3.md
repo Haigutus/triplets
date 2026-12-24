@@ -39,8 +39,8 @@ violations = data.validation.shacl.validate("shapes.ttl", rdf_map=rdf_map, data_
                                             rdf_map_scope=["EQ"])
 ```
 
-A sectioned `rdf_map` (every bundled schema) needs `rdf_map_scope`: the profiles whose
-typed literals, node kinds and inheritance the run uses (`"*"` = all of them).
+A schema with profile sections (every bundled schema) needs `rdf_map_scope`: the profiles that the run uses, or `"*"` for
+all of them.
 
 ### Schema validation: by header, or by the profiles you name
 
@@ -68,9 +68,9 @@ violations = data.validation.schema.validate_structure(rdf_map, rdf_map_scope=["
 - `profiles=` is `rdf_map_scope=` (on `validate_by_header` it overrides the headers).
 - Listed profiles are merged into one schema, not run one by one.
 - `structure=False` / `associations=False` switch either check off.
-- 0.2 left a reference to an object not in the data silent. 0.3 reports it as
-  `triplets:missing`; `report_missing_targets=False` keeps 0.2's behaviour. So on one file
-  alone, every reference into another file is a finding: run structure only there.
+- 0.3 reports a reference to an object that is not in the data as `triplets:missing`. 0.2 did not;
+  `report_missing_targets=False` turns it off. For one file alone run only the structure checks: every reference to
+  another file would be a finding.
 
 ### Enrichment is its own call
 
@@ -103,26 +103,23 @@ triplets.validation.report.to_sarif([schema_violations, shacl_violations], path=
 
 ### SHACL findings name their file
 
-The `shacl.validate` frame has an `INSTANCE_ID` column, and the same wrong value in two files
-is two rows, one for each file. A finding no row of the data states (a missing property) has no
-`INSTANCE_ID`, except in a run of one instance (`data_scope=[instance_id]`). When you remove
-repeats between runs, include `INSTANCE_ID` in the key.
+The findings of `shacl.validate` have an `INSTANCE_ID` column. The same wrong value in two files gives two findings, one for
+each file. A finding about something that is missing has no `INSTANCE_ID`, except when you validate one instance
+(`data_scope=[instance_id]`). When you remove repeated findings of several runs, include `INSTANCE_ID` in the key.
 
 ### Unknown keywords raise `TypeError`
 
-0.2 accepted any keyword and ignored the ones it did not know. 0.3 raises, so a 0.2
-keyword left in a call (`scope=`, `closed=`, `profiles=`, `context=`) fails loudly instead
-of running with defaults. An engine option is accepted only by an engine whose `validate`
-names it (`max_workers` on pandas / polars / duckdb, `inference` on pyshacl).
+0.2 ignored a keyword that it did not know. 0.3 raises `TypeError`, also for the 0.2 keywords `scope=`, `closed=`,
+`profiles=` and `context=`. An option of one engine raises with the other engines: `max_workers` is for pandas, polars and
+duckdb, `inference` for pyshacl.
 
-pyshacl and `load_dataset` have no `store` option: leave out `store="oxigraph"`. The findings are the
-same, and the rdflib store is as fast on a first run and faster on repeated ones. The `oxigraph` extra no
-longer installs `oxrdflib`: install it yourself if your own code uses it.
+pyshacl and `load_dataset` have no `store` option: leave out `store="oxigraph"`. The findings are the same. The `oxigraph`
+extra does not install `oxrdflib`: install it yourself if your own code uses it.
 
 ## Debug output
 
-No function has a `debug` parameter: the logger level decides what is logged. Leave the argument out, and
-pass the arguments that came after it by keyword.
+No function has a `debug` parameter: the logger level decides what is logged. Leave the argument out. Pass the arguments that
+came after it by keyword.
 
 ```python
 # 0.2
