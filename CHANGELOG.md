@@ -754,6 +754,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it, and on duckdb it switched `sh:nodeKind` off for a KEY the schema does not have.
 - **pandas: a `triplets:lexicalForm` Warning has its own message**, as on polars and duckdb, not the
   `sh:message` of the shape's invalid values.
+- **SHACL and schema findings come in one order**, by KEY, VIOLATION_TYPE, ID and VALUE, on every engine.
+  The order changed from run to run, so two CSV or SARIF reports of the same data could not be compared
+  as text.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`

@@ -102,6 +102,8 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     count, a value found over an inverse or sequence path) is one row, its
     INSTANCE_ID null (``enrich`` attributes it). With one instance in
     ``data_scope`` every finding about the data has its INSTANCE_ID.
+    The rows are sorted by KEY, VIOLATION_TYPE, ID and VALUE, the same on every
+    engine and in every run.
 
     The returned frame carries the validation-run metadata in
     ``violations.attrs["validation"]`` (start/end timestamps and duration,
