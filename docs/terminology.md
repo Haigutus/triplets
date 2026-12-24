@@ -32,10 +32,9 @@ The same row as an N-Quad. `export_to_nquads` writes it with a CGMES 3.0 schema:
 | Word | Meaning |
 |---|---|
 | object | all rows with the same `ID` |
-| instance | all rows with the same `INSTANCE_ID`: one file |
 | header | the object that describes the file. Its class is `FullModel` or `Dataset` |
 | profile | the classes and KEYs of one kind of file: EQ, SSH, TP. The header declares the profiles of its file |
-| export schema, `rdf_map` | the definition of one or more profiles, as a dict or a JSON file: [export_schemas.md](export_schemas.md). `rdf_map` is the parameter name. The part for one profile is a section |
+| export schema, `rdf_map` | the definition of profiles, as a dict or a JSON file with one section per profile: [export_schemas.md](export_schemas.md) |
 | finding | one row of a validation result: one problem in the data |
 | engine | one of several implementations of the same function. `engine=` chooses it |
 
@@ -85,15 +84,8 @@ Three prefixes make IRIs. Each belongs to a different thing:
 
 No bundled schema has an ID prefix or an absolute `value_prefix`. Your own schema can have them. They stay in the table: a
 file read back holds `http://example.org/Scheme`, not `Scheme`. `triplets.iri.absolute_ids(data, rdf_map)` puts them into a
-table that does not have them:
-
-- An ID of a class with an ID prefix becomes ID prefix + ID. If the object has several such classes, the first prefix in
-  text order is used.
-- A reference under a KEY with an absolute `value_prefix` becomes `value_prefix` + VALUE.
-- All other IDs and references stay as they are. N-Quads writes them as `urn:uuid:` + ID.
-
-`export_to_nquads`, `shacl.validate` and `sparql.query` do this first, so their results hold those IRIs. `enrich` does it
-for the findings of `shacl.validate`.
+table that does not have them. If an object has several classes with an ID prefix, the first prefix in text order is used.
+The N-Quads export, SPARQL and SHACL do this step first: see [ID prefix](exports.md#id-prefix).
 
 `triplets.iri.ID_PREFIXES` is something else: the ID forms (`urn:uuid:`, `#_`, `#`, `_`) that `local_id` removes when it
 reads an IRI.

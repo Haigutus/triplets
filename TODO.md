@@ -34,3 +34,10 @@ Open work only. Finished work is in CHANGELOG.md, how things work is in docs/.
 ## ENTSO-E SHACL notes (application-profiles-library)
 
 - [ ] 17 shapes use `sh:SPARQLTarget`. A validator without SHACL-AF does not run them and does not say so.
+
+## Export schemas
+
+- [ ] `SOURCES` (`fetch_profiles.py`) and `BUNDLES` (`cim_rdfs_to_json.py`) could be one list, so that a new release is added
+  in one place.
+- [ ] CI could generate the schemas again and fail when a JSON file changes.
+- [ ] `fetch_profiles` could also fetch the CGMES RDFS files, which are copied by hand.

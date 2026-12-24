@@ -46,7 +46,7 @@ DuckDB.
 3. Add it to the parity tests (`tests/test_parity_*.py`), which compare the engines.
 
 `register_engine(name, module)` of `triplets.parser`, `triplets.sparql` and `triplets.validation` adds an engine from outside
-the package. Call it with `engine=name`.
+the package. Choose it with `engine=name`.
 
 ## IRI contract (`triplets.iri`)
 
@@ -92,19 +92,14 @@ of its scope (`validation.schema_scope.scoped_rdf_map`). `xsd_base` gives the XS
 
 `shacl_ir.value_node_kind` gives the SHACL engines the same answer.
 
-**Characters.** `encode_iri` encodes the characters that an IRI cannot hold, and `decode_iri` in the readers decodes only those.
-Literals are never encoded.
+**Characters.** `encode_iri` encodes what an IRI cannot hold, and `decode_iri` in the readers decodes only that. Literals are
+never encoded.
 
 **Names that the schema does not have** get `undefined_namespace`: every name without an `rdf_map`, and CIM classes that no
-profile lists, such as `ConductingEquipment`. `iri.defined` tests a row.
-
-| Function | Default namespace | Rows with such names |
-|---|---|---|
-| `export_to_nquads` | `http://triplets#` | written (`export_undefined=True`) |
-| `export_to_cimxml` | `http://triplets#` | left out (`export_undefined=False`). Without `rdf_map` all are written |
-| `sparql.query`, `shacl.validate`, `report.to_shacl_report` | CIM100 | always used |
-
-So the same table without a schema gives `triplets#Breaker` in N-Quads and `CIM100#Breaker` in SPARQL.
+profile lists, such as `ConductingEquipment`. `iri.defined` tests a row. The exports have `export_undefined`
+([exports.md](exports.md#names-that-the-schema-does-not-have)). `sparql.query`, `shacl.validate` and `report.to_shacl_report`
+always use these rows, with CIM100 as the default. So a table without a schema gives `triplets#Breaker` in N-Quads and
+`CIM100#Breaker` in SPARQL.
 
 **Flavors.** The same rules, with the same function names, for whole columns:
 
@@ -121,9 +116,8 @@ So the same table without a schema gives `triplets#Breaker` in N-Quads and `CIM1
 - Take the patterns from the constants `ID_PREFIX_RE`, `URI_PREFIXES`, `URI_PREFIX_RE` and `UUID_RE`.
 - `UUID_RE` (lower case only) is for the export. `REFERENCE_LIKE` accepts more and is only for `sh:nodeKind`.
 
-**Types.** `Type` (`iri.TYPE_KEY`) is the element name of an object. The VALUE `Description` (`iri.DESCRIPTION_TYPE`) is an
-`rdf:Description` element, not a class. An `rdf:type` element inside an object is the KEY `type`:
-[parsers.md, Types](parsers.md#types-type-vs-rdftype).
+**Types.** The constants are `iri.TYPE_KEY` (`Type`) and `iri.DESCRIPTION_TYPE` (`Description`, not a class):
+[parsers.md](parsers.md#types-type-vs-rdftype).
 
 **Importers:**
 
@@ -137,8 +131,8 @@ So the same table without a schema gives `triplets#Breaker` in N-Quads and `CIM1
 The CIM XML parsers find the RDF attributes by namespace and do not decode `%XX`
 ([Known limitations](parsers.md#known-limitations)).
 
-**CIM XML export.** It does not use `absolute_id`: the `value_prefix` of the entry goes in front of an ID or reference. The
-namespace of an enumeration value comes from the profiles of the file.
+**CIM XML export.** It does not use `absolute_id`, but the `value_prefix` of the entry:
+[exports.md](exports.md#ids-and-references).
 
 ## Flavor conversion
 

@@ -1,7 +1,10 @@
 # SPARQL Architecture
 
 `sparql.query(data, query_string)` runs a SPARQL query on a pandas or polars DataFrame, an arrow table or a DuckDB
-connection. The same function is on the data: `data.sparql.query(query_string)`.
+connection. DataFrames and connections have the same function: `data.sparql.query(query_string)`.
+
+On a DuckDB connection it reads the table of the connection. It has no `table=` option: choose another table with
+`set_triplets_table(...)`.
 
 ## Status & known limitations
 
@@ -31,7 +34,7 @@ A query that an engine rejects is not tried on another engine. qlever and oxigra
 example a `SELECT` variable that is not in `GROUP BY`.
 
 `triplets.sparql.register_engine(name, module)` adds your own engine. The module needs a function `query` with the parameters
-of `sparql.query`, without `engine`.
+of `sparql.query`, without `engine`. It gets `terms` only when that is `True`.
 
 ### Loaded data
 
@@ -40,8 +43,9 @@ The first query loads the data into the engine. Later queries use it again when 
 new INSTANCE_ID, so it is loaded again. The same rows in pandas and in polars are loaded twice.
 
 - **`data_unchanged=True`**: each query first reads all rows to see if they changed. For a small query this takes most of the
-  time. The option skips it: you promise that you did not change `data`, or the `rdf_map` dict, since the last query. If you
-  did, the result comes from the old data. A new DataFrame is read once, a polars LazyFrame every time.
+  time. The option skips it: you promise that `data` and the `rdf_map` dict are not changed after the last query. If they are,
+  the result comes from the old data. A new DataFrame is read once. A polars LazyFrame and an `rdf_map` file are read every
+  time.
 - **Memory**: loaded data stays in memory until the process ends. `triplets.clear_caches()` removes all of it,
   and the compiled SHACL shapes. `with triplets.cache_scope():` removes what was loaded inside the block.
 - **Disk**: qlever writes its index files to `triplets-qlever` in the temporary directory, or in `$TRIPLETS_QLEVER_DIR`. The
@@ -119,7 +123,7 @@ that is an `http` IRI with a `#` loses its namespace. It stays complete when it 
 The rows have no fixed order without `ORDER BY`.
 
 With `terms=True` the values of a `SELECT` show what they are: `<iri>`, `"text"`, `"1.5"^^<datatype>`, `"text"@en`. An
-unbound variable is still null.
+unbound variable is still null, an empty text is `""`.
 
 `return_type` chooses the DataFrame:
 
@@ -176,7 +180,7 @@ longest_first = data.sparql.query(
     rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
 
 # data_scope: query only these instances. Include the instances that they refer to
-one_instance = str(data["INSTANCE_ID"].iloc[0])
+one_instance = data.loc[data["VALUE"] == "ACLineSegment", "INSTANCE_ID"].iloc[0]
 scoped = data.sparql.query(PREFIXES + "SELECT ?s WHERE { ?s rdf:type cim:ACLineSegment }", data_scope=[one_instance])
 
 # choose the engine; use the function on any data

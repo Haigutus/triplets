@@ -55,7 +55,6 @@ This is a shortened part of `ENTSOE_CGMES_3.0.0_552_ED1.json`:
       "namespace": "http://iec.ch/TC57/CIM100#",
       "attrib": {"attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}ID", "value_prefix": "_"},
       "inheritance": ["http://iec.ch/TC57/CIM100#Breaker", "http://iec.ch/TC57/CIM100#ProtectedSwitch"],
-      "stereotyped": false,
       "parameters": ["Switch.retained", "Equipment.EquipmentContainer"]
     },
     "Switch.retained": {
@@ -156,8 +155,9 @@ An Attribute with `"language": "en"` gives every VALUE of the KEY this language:
 - The `xsd:type` must be `""`, `xsd:string` or `rdf:langString`, and the tag must look like `en` or `en-GB`. Anything else
   raises `ValueError` with the name of the KEY, in the exports, in SPARQL and in `validate_structure`.
 
-In the NC bundles, `description` and `versionNotes` of the header have the tag `en`. The CGMES bundles have no tag. The
-`language` in `ProfileMetadata` has no effect. Change or remove a tag on the loaded schema:
+In the NC bundles, `description` and `versionNotes` of the header have the tag `en`: the generator gives it to every Attribute
+with the datatype `rdf:LangString`. The CGMES bundles have no tag. The `language` in `ProfileMetadata` has no effect. Change
+or remove a tag on the loaded schema:
 
 ```python
 import pandas
@@ -226,9 +226,8 @@ for the RDFS files, `prof_path` for the PROF files. `BUNDLES` in `cim_rdfs_to_js
 
 - A property belongs to a class by `rdfs:domain` or `schema:domainIncludes`. One without either is in no `parameters`, and is
   logged as a warning.
-- An association with `AssociationUsed` = `No` is left out.
+- An association that is not used (`AssociationUsed` is `No`) is left out.
 - A CIM datatype gets the `xsd:type` of its `.value`, and a primitive the one in `cgmes_data_types_map`.
-- An Attribute with the datatype `rdf:LangString` gets `"language": "en"`.
 - An RDFS file without a `keyword` is left out and logged as an error. The header file in `rdfs/ENTSOE_CGMES_3.0.0/`
   always gives this error.
 
@@ -241,8 +240,8 @@ git diff --exit-code triplets/export_schema
 
 ## Onboarding a New Release
 
-1. Add the release to `SOURCES` and `BUNDLES`, and its schemas to `ROUNDTRIP_MAPS` and `RESOLUTION_BUNDLES` in
-   `tests/test_roundtrip_nc.py`.
+1. Add the release to `SOURCES` and `BUNDLES`. The test in step 2 covers only the schemas in `ROUNDTRIP_MAPS` and
+   `RESOLUTION_BUNDLES` of `tests/test_roundtrip_nc.py`: add the new ones there.
 2. Fetch, generate and test:
 
 ```shell

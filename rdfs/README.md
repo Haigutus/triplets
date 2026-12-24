@@ -15,10 +15,9 @@ needs no network, and a change of the source is visible in git.
 - `SOURCE.json` has `repo`, `ref`, `commit` and `fetched` (the date), and the directories `path` and `prof_path`.
 - The RDFS files of the NC profiles have no version in their names. The branch gives the version of the release. The
   `owl:versionInfo` in a file is the version of that profile: AE is 2.4.0 in NC 2.4.1.
-- There is no schema for NC 2.4.2.
 
-Every section of a schema has two IRIs in its `ProfileMetadata`. The [choice of the profile](../docs/export_schemas.md#how-exporters-pick-a-section)
-compares both with the header of a data file:
+Every section of a schema has two IRIs in its `ProfileMetadata`. The CIM XML export compares both with the header of a data
+file, see [How Exporters Pick a Section](../docs/export_schemas.md#how-exporters-pick-a-section):
 
 | Field | Taken from | NC example |
 |---|---|---|
@@ -32,6 +31,9 @@ They are different only in the NC profiles.
 See [docs/export_schemas.md](../docs/export_schemas.md#onboarding-a-new-release).
 
 ## Known upstream defects
+
+There is no schema for NC 2.4.2 (branch `ncp-v2-4-2`). In its RDFS, 11 header properties have no class, such as `conformsTo`,
+`publisher` and `license`. The header class of a schema would not have them.
 
 Some ReliCapGrid example files do not match the NC 2.5.0 profiles. Rows with a class or KEY that the profiles do not define are
 left out by the CIM XML export. The files and KEYs are in `EXPECTED_FAILURES` and `KNOWN_MISMATCH` in
