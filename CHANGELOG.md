@@ -712,6 +712,34 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `INF` / `NaN` now fail the datatype check (they passed as `xsd:float`).
 
 ### Fixed
+- **The pandas, polars and duckdb SHACL engines evaluate every shape with a target**: a property shape with its
+  own target, a shape without a declared `sh:NodeShape` type, and a shape that is also an `rdfs:Class` or
+  `owl:Class` (its target is the class). They were left out without an entry in `skipped_shapes`.
+- **`$PATH` in a `sh:sparql` is the whole `sh:path`** (`(^cim:x)` for `sh:inversePath`, also alternative paths and
+  `( cim:x rdf:type )`). For such a path the query matched every KEY and gave wrong findings. The IR `params` of
+  a `sh:sparql` hold the filled-in `select` and no `path`.
+- **`sh:inversePath` of a path that is no property** (a sequence, an alternative, another inverse) is an
+  "unsupported sh:path form" entry in `skipped_shapes`; its rules ran on a KEY that no data has.
+- **`skipped_shapes` also names** `sh:expression`, constraint components the shapes define, a query with
+  `$currentShape`, `$shapesGraph` or (on a node shape) `$PATH`, and a shape that refers back to itself. A logical
+  operator over such a part is not evaluated (`sh:not` gave a finding on every object).
+- **pyshacl no longer stops its run** for `sh:minCount`, `sh:maxCount`, `sh:uniqueLang`, `sh:lessThan` or
+  `sh:lessThanOrEquals` on a shape without `sh:path`, a query with `$shapesGraph` or, on a node shape, `$PATH`, a
+  `sh:qualifiedValueShape` without a count or with a malformed shape, or a `sh:or`, `sh:and`, `sh:xone` or `sh:not`
+  over a shape that refers back to itself: these are left out and named in `skipped_shapes`. A query that pyshacl
+  cannot run is a `triplets:invalidSparql` finding: `^$PATH`, a variable `?PATHS`, or `GROUP BY $this $PATH`, as in the
+  released DatasetMetadata shapes.
+- **A `sh:property` that names a shape without `sh:path` is left out on every engine** and named in `skipped_shapes`.
+  pyshacl raised an error; the other engines evaluated the shape on the object, without the constraints on its VALUEs.
+  The `valueType` shapes in the 501 Ed2 CD beta of the CGMES 3.0 shapes (`*SHACLED2a.rdf`) have this form.
+- **A `sh:NodeShape` with `sh:path` is a malformed shape**: every engine skips it and names it in `skipped_shapes`.
+  pyshacl raised an error, the other engines evaluated it.
+- **A `sh:sparql` or SPARQL target query without `?this` in its result, such as an `ASK`, is a `triplets:invalidSparql`
+  finding.** The `sh:sparql` checked nothing, pyshacl raised `KeyError` for the target, and an `ASK` raised on every
+  engine.
+- **`components=` raises `ValueError` for a name of no constraint component** (`"sh:mincount"`); no rule ran and the
+  data looked valid. It takes one name as well as several.
+- **The run metadata's `source` names the files of the validated instances only**, no others in the data.
 - **CIM XML export with `export_undefined=True` raises `ValueError` for a class or KEY that is no XML name**
   (`n m`, `1a`) on the compiled engine too, and for an empty `undefined_namespace` on both; the file was not XML.
   The default namespace of a source file (`xmlns="…"`) is no undefined KEY: the lxml engine raised for such a file.
@@ -720,6 +748,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the output file as it is when no object is left after `--include` and `--exclude`.
 - **`parse(categorical_columns=…)` gives plain string columns for KEY and INSTANCE_ID when they are not listed**
   (`None` lists no column) on the compiled engine, as on the lxml engines; they stayed dictionary-encoded.
+- **oxigraph: a `GRAPH` pattern in a query with `data_scope` sees only the instances of the scope**; it read all instances.
+- **`sparql.query` and `read_nquads` raise `ValueError` for an unknown `return_type`**; they returned pandas. A missing
+  qlever engine says how to build it, not `pip install triplets[sparql]`.
+- **`export_to_nquads` raises `ValueError` for an empty `undefined_namespace`**, as CIM XML does; the names were no IRIs.
+- **`export_to_excel(path="one.xlsx", single_file=True)` returns `one.xlsx`**, the file it writes, not `export.xlsx`.
+- **`export_to_csv` logs a warning when no object has a `Type`** and so no file is written, as `export_to_excel` does.
+- **`export_to_csv` and `export_to_excel` raise `ValueError` for data without the column `INSTANCE_ID`**, unless
+  `single_file=True`; they raised `KeyError` or a polars error.
 - **SARIF: a grouped result names an object once in `[context_examples]`** when it has the same finding in two
   files, and a finding with a `SOURCE_URI` but no `SOURCE_LINE` points at the whole file (it raised `TypeError`).
 - **`cgmes_tools.get_limits` keeps limit sets that name their equipment directly**
