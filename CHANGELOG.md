@@ -714,10 +714,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 - **CIM XML export with `export_undefined=True` raises `ValueError` for a class or KEY that is no XML name**
   (`n m`, `1a`) on the compiled engine too, and for an empty `undefined_namespace` on both; the file was not XML.
+  The default namespace of a source file (`xmlns="…"`) is no undefined KEY: the lxml engine raised for such a file.
 - **`export_to_excel` leaves out an instance without a `Type` row**, with a warning; it raised `IndexError`
-  (`At least one sheet must be visible`) for the whole export.
-- **`parse(categorical_columns=None)` gives plain string columns on the compiled engine**, as on the lxml engines;
-  KEY and INSTANCE_ID stayed dictionary-encoded.
+  (`At least one sheet must be visible`) for the whole export. `cim-spreadsheet` stops with a message and leaves
+  the output file as it is when no object is left after `--include` and `--exclude`.
+- **`parse(categorical_columns=…)` gives plain string columns for KEY and INSTANCE_ID when they are not listed**
+  (`None` lists no column) on the compiled engine, as on the lxml engines; they stayed dictionary-encoded.
 - **SARIF: a grouped result names an object once in `[context_examples]`** when it has the same finding in two
   files, and a finding with a `SOURCE_URI` but no `SOURCE_LINE` points at the whole file (it raised `TypeError`).
 - **`cgmes_tools.get_limits` keeps limit sets that name their equipment directly**
