@@ -351,6 +351,25 @@ def test_schema_language_tag_is_in_the_graph(engine, query, expected):
     assert result.values.tolist() == expected
 
 
+def test_graph_pattern_sees_only_the_scope():
+    pytest.importorskip("pyoxigraph")
+    data = pandas.DataFrame([("a", "Type", "Line", "one"), ("b", "Type", "Line", "two")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    rows = [data.sparql.query("SELECT ?s WHERE { GRAPH ?g { ?s ?p ?o } }", data_scope=scope, engine="oxigraph")["s"].tolist()
+            for scope in (["one"], [])]
+    assert rows == [["urn:uuid:a"], []]
+    one = data[data["INSTANCE_ID"] == "one"]
+    assert one.sparql.query("SELECT ?s FROM NAMED <urn:uuid:two> WHERE { GRAPH ?g { ?s ?p ?o } }", engine="oxigraph").empty
+
+
+def test_unknown_return_type_raises():
+    data = pandas.DataFrame([("a", "Type", "Line", "one")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    with pytest.raises(ValueError, match="numpy"):
+        data.sparql.query("SELECT ?s WHERE { ?s ?p ?o }", return_type="numpy")
+    with pytest.raises(ValueError, match="numpy"):
+        triplets.read_nquads(data.export_to_nquads(export_to_memory=True), return_type="numpy")
+
+
 @pytest.mark.parametrize("engine", ["rdflib", "oxigraph", "qlever"])
 def test_scope_of_one_id(engine):
     """data_scope takes one INSTANCE_ID as it takes a list of them."""

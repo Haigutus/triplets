@@ -275,6 +275,9 @@ def named_instances(data):
     """``(INSTANCE_ID, file name, frame)`` per instance, as CIM XML names its files: the ``label`` of the
     instance's first ``Distribution`` object (:func:`distribution_labels`), else a new ``<uuid>.xml``.
     Excel and CSV replace the extension."""
+    if "INSTANCE_ID" not in data.columns:
+        raise ValueError(f"One file per instance needs the column INSTANCE_ID, got {list(data.columns)}. "
+                         "With single_file=True it is not needed.")
     for frame in split_instances(data):
         labels = distribution_labels(frame)["VALUE"]
         yield next(iter(frame["INSTANCE_ID"])), next(iter(labels), None) or f"{uuid.uuid4()}.xml", frame

@@ -512,14 +512,12 @@ def _closed(context, rule):
 # ── sh:sparql: delegated to triplets.sparql ──────────────────────────────────
 
 def _sparql_query_text(rule, focus_ids):
-    """Final executable query: prefixes + SELECT with $PATH substituted and the
-    focus nodes bound via VALUES ($this is the SPARQL variable ?this).
+    """Final executable query: prefixes + SELECT with the focus nodes bound via
+    VALUES ($this is the SPARQL variable ?this).
 
     The VALUES block opens the WHERE group: the group joins left to right, so
     the authored pattern starts from the focus nodes (SHACL's pre-bound $this)."""
     select = rule.params["select"]
-    if rule.params["path"]:
-        select = select.replace("$PATH", f"<{rule.params['path']}>")
     values = " ".join(make_subject(focus) for focus in focus_ids if pandas.notna(focus))   # a null ID is no node
     where = re.search(r"\bWHERE\s*\{", select, re.IGNORECASE)
     opening = where.end() if where else select.find("{") + 1   # the WHERE keyword is optional
@@ -533,8 +531,6 @@ def _sparql_violations(rule, result):
     ?value (``iri.TERM_KINDS``), which no schema entry gives: ``reference`` (a node IRI,
     its ``local_id``), ``class`` / ``enum`` (an IRI shortened to its local name,
     ``iri.name_kind``) or ``literal`` (its full text, whatever it looks like)."""
-    if result is None or len(result) == 0 or "this" not in result.columns:
-        return _empty()
     result = result[result["this"].notna()]   # a row without a focus node is no violation
     if len(result) == 0:                      # (rdflib serializes a spurious empty binding
         return _empty()                       #  for some aggregate queries)
@@ -636,7 +632,9 @@ def _sparql(context, rule):
         result, rejection = _select(context, _sparql_query_text(rule, focus_ids), terms=True)
     except Exception as error:                            # noqa: BLE001 — defective authored query
         logger.error("sh:sparql constraint %s fails on every engine: %s", rule.shape_id, error)
-        return _invalid_sparql(rule.shape_id, rule.path, _not_evaluated(rule, error), severity="Violation")
+        return _invalid_sparql(rule.shape_id, rule.path, _not_evaluated(rule, _defective(error)), severity="Violation")
+    if not _has_focus(result):
+        return _invalid_sparql(rule.shape_id, rule.path, _not_evaluated(rule, NO_FOCUS), severity="Violation")
     violations = _sparql_violations(rule, result)
     if rejection is None:
         return violations
@@ -644,15 +642,23 @@ def _sparql(context, rule):
     return pandas.concat([violations, note], ignore_index=True)
 
 
-def _not_evaluated(rule, error):
-    """The message for a constraint no engine could run: name the shape and
+def _not_evaluated(rule, reason):
+    """The message for a constraint no engine could run for *reason*: name the shape and
     its target/path (anonymous property shapes only have a blank-node id),
     say plainly that nothing was checked — a shapes bug, not a data finding."""
     target = rule.target_on if rule.target_by != "SPARQL" else "sh:target"
     where = f"{target}/{rule.path}" if rule.path else target
     return (f"sh:sparql constraint of shape {split_iri(str(rule.shape_id))[1]} ({where}) was "
-            f"NOT evaluated — {_defective(error)}. "
+            f"NOT evaluated — {reason}. "
             f"A shapes bug, not a data finding; this constraint went unchecked.")
+
+
+NO_FOCUS = "the query projects no ?this"   # why a sh:sparql constraint or a SPARQL target went unchecked
+
+
+def _has_focus(result):
+    """Whether a query *result* has the ``?this`` column; an ASK query gives True or False, no table."""
+    return "this" in getattr(result, "columns", ())
 
 
 def _defective(error):
@@ -693,8 +699,8 @@ def _sparql_targets(context, rules):
         except Exception as error:                        # noqa: BLE001 — defective authored query
             notes.append(_unchecked_target(shape_ids, _defective(error)))
             continue
-        if "this" not in result.columns:
-            notes.append(_unchecked_target(shape_ids, "the query projects no ?this"))
+        if not _has_focus(result):
+            notes.append(_unchecked_target(shape_ids, NO_FOCUS))
             continue
         this = result["this"].dropna().astype(str)   # lexical: a focus node is always a node
         targets[query_text] = _shorten(this, iri_pandas.local_id, iri_pandas.is_iri(this)).unique()
@@ -915,8 +921,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         Validate only rows of these instances. The objects the parsers add to
         every file (``iri.METADATA_TYPES``) are never validated.
     components : iterable of component names, optional
-        Restrict to a subset (e.g. ``("sh:datatype",)`` for the lexical
-        supplement run next to pyshacl). None = everything implemented.
+        Run only these (``shacl.validate`` also takes a single name). None = everything implemented.
     max_workers : int, optional
         Run the sh:sparql constraint queries on that many threads (oxigraph /
         qlever; rdflib runs them one by one and logs a warning). None = sequential.

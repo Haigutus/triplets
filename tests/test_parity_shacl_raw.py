@@ -224,10 +224,15 @@ def synthetic(shape, rows, kwargs, report=False):
 
 
 # ── synthetic: every matrix case ──────────────────────────────────────────────
+# the cases that stop raw pyshacl, with its error
+REJECTED = {"target_without_select": pyshacl.errors.ShapeLoadError, "sparql_shapes_graph": NotImplementedError,
+            **dict.fromkeys(("sparql_path_on_node_shape", "cycle_or", "cycle_and_xone"), pyshacl.errors.ReportableRuntimeError)}
+
+
 def matrix_cases():
     return [pytest.param(case, id=case,
                          marks=[pytest.mark.xfail(strict=True, reason=EXPECTED[case])] if case in EXPECTED else [])
-            for case in {**CASES, **SKIPPED} if case != "target_without_select"]
+            for case in {**CASES, **SKIPPED} if case not in REJECTED]
 
 
 @pytest.mark.parametrize("case", matrix_cases())
@@ -259,10 +264,11 @@ def test_skip_excuses_only_its_component():
     assert compare(reference, ours - closed, meta) == (set(), closed)
 
 
-def test_raw_pyshacl_rejects_target_without_select():
-    shape, rows, _ = SKIPPED["target_without_select"]
+@pytest.mark.parametrize("case", REJECTED)
+def test_raw_pyshacl_rejects(case):
+    shape, rows, _ = SKIPPED[case]
     shapes = rdflib.Graph().parse(data=PREFIX + shape, format="turtle")
-    with pytest.raises(pyshacl.errors.ShapeLoadError):
+    with pytest.raises(REJECTED[case]):
         pyshacl_report(nquads(frame(rows), load_rdf_map(SCHEMA), "*", CIM), shapes, None)
 
 

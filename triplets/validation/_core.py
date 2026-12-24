@@ -16,7 +16,7 @@ from .._engine_detect import flavor, instance_text, instances, to_pandas
 from .._keywords import forwards
 from .._registry import EngineRegistry
 from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_absolute, is_iri, local_value, split_iri
-from .shacl_ir import MESSAGE_VARIABLE, _mark_switched_off, _term, is_literal
+from .shacl_ir import KNOWN_COMPONENTS, MESSAGE_VARIABLE, _mark_switched_off, _term, is_literal
 from .schema_ir import PRESENTED as _PRESENTED, schema_name
 from .shacl_report import SHAPE_NOTES, VIOLATION_COLUMNS, has_violation
 from .context import _numbered, _rows, file_names as _file_names
@@ -73,6 +73,11 @@ def _run(data, compiled, engine_name, engine_mod, rdf_map, data_scope, lexical=T
          ancestors=None, abort_on_first=False, **kwargs):
     """One engine pass, plus the lexical datatype supplement when the engine
     does not emit it itself — raw violations, presentation columns not yet added."""
+    if (components := kwargs.get("components")) is not None:
+        kwargs["components"] = chosen = {components} if isinstance(components, str) else set(components)
+        if unknown := chosen - KNOWN_COMPONENTS - set(compiled.ir["component"]):
+            raise ValueError(f"components has names of no constraint component: {', '.join(sorted(unknown))}. "
+                             f"Known are {', '.join(sorted(KNOWN_COMPONENTS))}")
     violations = engine_mod.validate(data, compiled, rdf_map=rdf_map, data_scope=data_scope, lexical=lexical,
                                      undefined_namespace=undefined_namespace, ancestors=ancestors,
                                      abort_on_first=abort_on_first, **kwargs)
@@ -279,8 +284,9 @@ def _concat_instances(frames):
             else pandas.DataFrame(columns=[*VIOLATION_COLUMNS, "INSTANCE_ID"]))
 
 
-def _schema_metadata(compiled, rdf_map, engine_name, started, data, table_name, sections):
-    """Run metadata of the schema validations (no shapes graph, rdfs language)."""
+def _schema_metadata(compiled, rdf_map, engine_name, started, data, validated, table_name, sections):
+    """Run metadata of the schema validations of the *validated* instances (no shapes graph,
+    rdfs language)."""
     import triplets
 
     finished = datetime.now(timezone.utc)
@@ -290,7 +296,7 @@ def _schema_metadata(compiled, rdf_map, engine_name, started, data, table_name, 
         "duration_seconds": round((finished - started).total_seconds(), 3),
         "engine": engine_name,
         "creator": f"triplets {triplets.__version__}",
-        "source": _source_labels(data, table_name=table_name),
+        "source": _source_labels(data, validated, table_name),
         # the entry point's own argument: the compile below it was handed the loaded dict
         "references": [schema_name(rdf_map)],
         "compiled_hash": compiled.hash,
@@ -372,7 +378,7 @@ def _scope(data, data_scope, table_name="triplets"):
     return [instance for instance in wanted if instance in loaded]
 
 
-def _report_metadata(violations, data, compiled, engine_name, started, table_name="triplets", notes=None):
+def _report_metadata(violations, data, compiled, engine_name, started, data_scope=None, table_name="triplets", notes=None):
     """The validation-run facts every report exporter reads (violations.attrs).
 
     Coverage (skipped_shapes / skipped_components) is what THIS run did not
@@ -398,7 +404,7 @@ def _report_metadata(violations, data, compiled, engine_name, started, table_nam
         "duration_seconds": round((finished - started).total_seconds(), 3),
         "engine": engine_name,
         "creator": f"triplets {triplets.__version__}",
-        "source": _source_labels(data, table_name=table_name),
+        "source": _source_labels(data, data_scope, table_name),
         "references": list(compiled.sources),
         "compiled_hash": compiled.hash,
         "deactivated_shapes": sorted(compiled.deactivated),
@@ -454,7 +460,8 @@ def _iso(moment):
     return moment.isoformat().replace("+00:00", "Z")
 
 
-def _source_labels(data, table_name="triplets"):
-    """The distinct file names of the data's instances, any input flavor — the
-    names context.enrich writes as INSTANCE_LABEL (context.file_names)."""
-    return list(dict.fromkeys(_file_names(data, table_name).values()))
+def _source_labels(data, validated=None, table_name="triplets"):
+    """The distinct file names of the *validated* instances, any input flavor — the names
+    context.enrich writes as INSTANCE_LABEL (context.file_names). None: of every instance."""
+    return list(dict.fromkeys(name for instance, name in _file_names(data, table_name).items()
+                              if validated is None or instance in validated))

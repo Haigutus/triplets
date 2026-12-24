@@ -109,7 +109,8 @@ print(located.loc[located["SEVERITY"] == "Violation",
       .to_string(index=False))
 
 # >>> export 1: standard sh:ValidationReport — format from path suffix;
-# >>> each result carries engine + Description/Schema/Source messages;
+# >>> each result carries the constraint message and the [shacl_description],
+# >>> [schema_property] and [context_location] <file> line N messages;
 # >>> report node has prov/dcterms metadata
 report_ttl = located.validation.report.to_shacl_report(
     path=HERE / "shacl_reports.ttl", report_source=Path(EQ).name,

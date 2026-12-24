@@ -61,21 +61,21 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     Queries are executed exactly as given — the text is never modified.
     A rejected query raises ValueError carrying oxigraph's message plus the
     query text, so the failure is directly actionable. ``data_scope`` travels
-    beside the query as SPARQL-protocol default graphs: the query runs
+    beside the query as SPARQL-protocol default and named graphs: the query runs
     against exactly the union of the scoped instances' named graphs on the
-    one shared store, and per the protocol these take precedence over any
-    FROM inside the query. None → the deduplicated union of all named
+    one shared store, a GRAPH pattern sees only these, and per the protocol they
+    take precedence over any FROM inside the query. None → the deduplicated union of all named
     graphs: a single-graph store runs it with its one graph as the protocol
     default graph — which, as with data_scope, takes precedence over any
     FROM; other stores run against the projected default graph. *terms*: SELECT
     values as N-Triples terms, from the JSON results.
     """
     store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace)
-    graphs = [NamedNode(absolute_id(instance)) for instance in data_scope] if data_scope is not None else default_graph
+    scope = None if data_scope is None else [NamedNode(absolute_id(instance)) for instance in data_scope]
     if return_type == "auto":
         return_type = "polars" if flavor(data) == "polars" else "pandas"
 
-    result = _run(store, query_string, graphs)
+    result = _run(store, query_string, default_graph if scope is None else scope, scope)
     if isinstance(result, pyoxigraph.QueryBoolean):
         return bool(result)
     if isinstance(result, pyoxigraph.QueryTriples):
@@ -85,9 +85,9 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     return _select_frame(result.serialize(format=QueryResultsFormat.CSV), return_type)
 
 
-def _run(store, query_string, default_graph):
+def _run(store, query_string, default_graph, named_graphs):
     try:
-        return store.query(query_string, default_graph=default_graph)
+        return store.query(query_string, default_graph=default_graph, named_graphs=named_graphs)
     except (SyntaxError, ValueError, OSError) as error:   # oxigraph parse/execution error
         raise ValueError(f"oxigraph rejected the query: {error}\n"
                          f"--- query ---\n{query_string.strip()[:2000]}") from error

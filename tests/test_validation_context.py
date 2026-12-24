@@ -317,6 +317,26 @@ cim:S a sh:NodeShape ; sh:targetClass cim:Island ; sh:property [ sh:path cim:lab
     assert labels["o"] == "grid.zip/TP.xml" and pandas.isna(labels["p"])
 
 
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb", "pyshacl"])
+def test_source_is_the_validated_files(engine):
+    """The run's source names the files of the instances in data_scope, not of the others in the data."""
+    pytest.importorskip(engine)
+    data = pandas.DataFrame([("o1", "Type", "Island", "a"), ("d1", "Type", "Distribution", "a"), ("d1", "label", "a.xml", "a"),
+                             ("o2", "Type", "Island", "b"), ("d2", "Type", "Distribution", "b"), ("d2", "label", "b.xml", "b"),
+                             ("o3", "Type", "Island", None), ("d3", "Type", "Distribution", None), ("d3", "label", "n.xml", None)],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    shapes = rdflib.Graph().parse(format="turtle", data="""@prefix sh: <http://www.w3.org/ns/shacl#> .
+        @prefix cim: <http://iec.ch/TC57/CIM100#> . cim:S a sh:NodeShape ; sh:targetClass cim:Island ; sh:nodeKind sh:IRI .""")
+    schema = {"EQ": {"ProfileMetadata": {"keyword": "EQ"}, "Island": {"type": "Class", "parameters": []}}}
+    runs = [lambda scope: triplets.validation.shacl.validate(data, shapes, data_scope=scope, engine=engine)]
+    if engine != "pyshacl":
+        runs.append(lambda scope: triplets.validation.schema.validate_structure(data, schema, scope, "*", engine=engine))
+        runs.append(lambda scope: triplets.validation.schema.validate_associations(data, schema, scope, "*", engine=engine))
+    for run in runs:
+        assert [run(scope).attrs["validation"]["source"] for scope in ("b", ["b", "a"], ["a", None], None)] == [
+            ["b.xml"], ["a.xml", "b.xml"], ["a.xml", "n.xml"], ["a.xml", "b.xml", "n.xml"]]
+
+
 def test_enrich_unknown_instance_warning_says_the_list_is_cut(caplog):
     violations = pandas.DataFrame({"ID": [LINE] * 7, "KEY": ["Conductor.length"] * 7, "VALUE": [None] * 7,
                                    "VIOLATION_TYPE": ["sh:minCount"] * 7, "MESSAGE": ["m"] * 7,

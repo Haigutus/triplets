@@ -499,10 +499,11 @@ def to_shacl_report(violations, sources=None, path=None, export_to_memory=False,
     violations : DataFrame in VIOLATION_COLUMNS (any engine's output).
         A polars or arrow frame is read as pandas; it has no run metadata (``attrs``).
         Enrichment/location columns, when present, become additional
-        ``sh:resultMessage``\ s (Description/Schema/Source).
+        ``sh:resultMessage``\ s, each with its tag: ``[shacl_description]``,
+        ``[schema_property]``, ``[context_location]``, … (``message_lines``).
     sources : optional
         The original CIM/XML files — runs the locate pass so each result
-        carries a "Source: file line N" message. The sources are read only
+        carries a ``[context_location] <file> line N`` message. The sources are read only
         when the frame lacks one of the three SOURCE_* columns; all three on
         the frame are kept (see locations.locate_missing).
     path : str or Path, optional

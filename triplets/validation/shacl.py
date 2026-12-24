@@ -143,7 +143,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         violations = _per_instance(violations, compiled.ir, stepped, data_scope, _table_ref(stepped, **kwargs))
     violations = _present(violations, compiled.ir, compiled.language)
     violations.attrs["validation"] = _report_metadata(
-        violations, data, compiled, engine_name, started, table_name=table_ref, notes=notes)
+        violations, data, compiled, engine_name, started, data_scope, table_ref, notes)
     # a run the engine gave up on (pyshacl's ValidationFailure) is partial: said where the coverage is read
     violations.attrs["validation"]["skipped_shapes"] += list(
         violations.loc[violations["VIOLATION_TYPE"] == VALIDATION_FAILURE, "MESSAGE"])

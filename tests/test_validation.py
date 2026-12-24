@@ -247,6 +247,24 @@ def test_unknown_keyword_raises(shape_file, call):
         call(data, str(shape_file))
 
 
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_components_takes_known_names_only(shape_file, engine):
+    """One name or several; a name of no constraint component is an error, not a run without rules."""
+    pytest.importorskip(engine)
+    data = pandas.DataFrame({"ID": ["l", "l"], "KEY": ["Type", "Conductor.length"], "VALUE": ["ACLineSegment", "long"],
+                             "INSTANCE_ID": ["i", "i"]})
+
+    def found(components):
+        return set(data.validation.shacl.validate(shape_file, engine=engine, components=components)["VIOLATION_TYPE"])
+    assert found(None) == found(["sh:datatype", "sh:minCount"]) == {"sh:datatype", "sh:minCount"}
+    assert found("sh:datatype") == found(["sh:datatype"]) == {"sh:datatype"}
+    assert found("sh:hasValue") == set()   # known, not in these shapes
+    with pytest.raises(ValueError, match="sh:dataType"):
+        found(["sh:dataType"])
+    with pytest.raises(ValueError, match="sh:dataType"):
+        data.validation.schema.validate(SCHEMA, engine=engine, components=["sh:dataType"])
+
+
 CIM = "http://iec.ch/TC57/CIM100#"
 LINE = pandas.DataFrame({"ID": ["l", "l"], "KEY": ["Type", "Conductor.length"], "VALUE": ["ACLineSegment", "1"],
                          "INSTANCE_ID": ["i", "i"]})

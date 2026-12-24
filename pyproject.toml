@@ -101,7 +101,6 @@ testpaths = ["tests"]
 addopts = '-m "not performance"'
 markers = [
     "performance: marks performance tests (run with '-m performance')",
-    "requires_perf_backend: needs the compiled cython_pugixml extension",
 ]
 filterwarnings = [
     # keep real resource leaks visible (Python hides ResourceWarning by default)

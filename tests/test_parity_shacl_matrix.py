@@ -23,6 +23,7 @@ from _parity import canon_violations, is_plain
 
 ENGINES = ["pandas", "polars", "duckdb"]
 CIM = "http://iec.ch/TC57/CIM100#"
+CLASS = "<http://www.w3.org/2000/01/rdf-schema#Class>"
 PREFIX = """@prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix cim: <http://iec.ch/TC57/CIM100#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -197,6 +198,11 @@ def sparql_below(path, constraint=f"sh:node [ {URN} ]"):
     return prop(f"sh:path {path} ; {constraint}")
 
 
+# a constraint component of the shapes graph's own: cim:maximum N, the longest text
+MAXIMUM = """ cim:Maximum a sh:ConstraintComponent ;
+    sh:parameter [ sh:path cim:maximum ] , [ sh:path cim:note ; sh:optional true ] ;
+    sh:validator [ a sh:SPARQLAskValidator ; sh:ask "ASK { FILTER (STRLEN(STR($value)) <= $maximum) }" ] ."""
+
 SHARED = """cim:P a sh:PropertyShape ; sh:path cim:IdentifiedObject.name ; {constraint} .
     cim:B a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:P .
     cim:S a sh:NodeShape ; sh:targetClass cim:{target} ; sh:property cim:P ."""
@@ -273,6 +279,23 @@ CASES = {
     "target_sparql_sparql_constraint": (sparql_target(HAS_CONTAINER, """sh:property [ sh:path cim:IdentifiedObject.name ;
         sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value }' ] ] ."""), TRIO),
     "target_class_and_subjects_of": (f"{B} sh:targetSubjectsOf cim:Equipment.EquipmentContainer ; {NAME_MIN}", TRIO),
+    # a property shape with its own target, also as a part of a node shape with another title
+    "target_on_property_shape": ("cim:P a sh:PropertyShape ; sh:targetClass cim:Breaker ; "
+                                 "sh:path cim:IdentifiedObject.name ; sh:minCount 1 .", TRIO),
+    "target_on_shared_property_shape": (
+        f"cim:P sh:targetClass cim:Breaker ; sh:path cim:Equipment.EquipmentContainer ; sh:maxCount 1 ; sh:class cim:Bay . "
+        f'{B} sh:name "Container" ; sh:property cim:P .', TWO_CONTAINERS),
+    "target_sparql_on_property_shape": (sparql_target(HAS_CONTAINER, "sh:path cim:IdentifiedObject.name ; sh:minCount 1 .")
+                                        .replace("sh:NodeShape", "sh:PropertyShape"), TRIO),
+    "target_on_property_shape_sparql": (
+        "cim:P sh:targetSubjectsOf cim:IdentifiedObject.name ; sh:path cim:IdentifiedObject.name ; "
+        "sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value }' ] .", TRIO),
+    # a target makes the shape: no declared sh:NodeShape
+    "target_without_type": (f"cim:X sh:targetClass cim:Breaker ; {NAME_MIN}", TRIO),
+    # a shape that is a class is its own target
+    "target_implicit_class": (f"cim:Breaker a sh:NodeShape , {CLASS} ; {NAME_MIN}", TRIO),
+    "target_implicit_class_inherited": (f"cim:Switch a {CLASS} ; {NAME_MIN}", TRIO),
+    "target_implicit_owl_class": (f"cim:Breaker a sh:NodeShape , <http://www.w3.org/2002/07/owl#Class> ; {NAME_MIN}", TRIO),
     # one property shape on a parent and a child node shape: one finding per Breaker
     "shared_property_shape": (SHARED.format(constraint="sh:minCount 1", target="Switch"), TRIO),
     # one property shape under two node shapes with the same target counts each value once
@@ -884,6 +907,11 @@ CASES = {
     "sparql_inverse_path": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay, cim:Substation ; sh:property [ "
                             "sh:path [ sh:inversePath cim:Equipment.EquipmentContainer ] ; "
                             "sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value }' ] ] .", TRIO),
+    "sparql_alternative_path": (prop(f"sh:path [ sh:alternativePath ( cim:Equipment.EquipmentContainer "
+                                     f"<{CIM16}Equipment.EquipmentContainer> ) ] ; "
+                                     "sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this ?PATH ?value }' ]"), TRIO),
+    "sparql_via_type_path": (prop("sh:path ( cim:Equipment.EquipmentContainer rdf:type ) ; "
+                                  "sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value }' ]"), TRIO),
     "node_inside_not": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:not [ sh:node cim:Named ]") + NAMED, TRIO),
     "deactivated_sparql_constraint": (prop("""sh:path cim:IdentifiedObject.name ; sh:sparql [ sh:deactivated true ;
         sh:select 'SELECT $this ?value WHERE { $this $PATH ?value }' ]"""), TRIO),
@@ -900,6 +928,11 @@ SKIPPED = {
     "path_alternative_inverse": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:property [ sh:path [ sh:alternativePath "
                                  "( cim:Bay.VoltageLevel [ sh:inversePath cim:Equipment.EquipmentContainer ] ) ] ; sh:minCount 2 ] .",
                                  TRIO + [("bay1", "Bay.VoltageLevel", "sub1", "eq")], "unsupported sh:path form"),
+    # the inverse of a path that is no property
+    "path_inverse_of_sequence": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:property [ "
+                                 "sh:path [ sh:inversePath ( cim:Equipment.EquipmentContainer rdf:type ) ] ; sh:minCount 1 ; "
+                                 "sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value }' ] ] .",
+                                 TRIO, "unsupported sh:path form"),
     # an xsd:time bound is valid SHACL in no value space the engines compare: pyshacl compares the times (#215)
     "range_time_bound": (prop('sh:path cim:Switch.switchOnTime ; sh:minInclusive "12:00:00"^^xsd:time'),
                          valued("Switch.switchOnTime", "11:00:00", "13:00:00"),
@@ -927,6 +960,24 @@ SKIPPED = {
                               "sh:nodeKind sh:BlankNodeOrIRI not evaluated"),
     "nodeKind_iri_or_literal": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:IRIOrLiteral"), TRIO,
                                 "sh:nodeKind sh:IRIOrLiteral not evaluated"),
+    # what only pyshacl evaluates, also below a logical operator (which would fire on every node)
+    "expression": (f"{B} sh:expression [ sh:path cim:Switch.normalOpen ] .", TRIO, "sh:expression not evaluated"),
+    "expression_in_not": (f"{B} sh:not [ sh:expression [ sh:path cim:Switch.normalOpen ] ] .", TRIO,
+                          "holds a part that was not evaluated"),
+    "constraint_component": (prop("sh:path cim:IdentifiedObject.name ; cim:maximum 1") + MAXIMUM, TRIO,
+                             f"constraint component {CIM}Maximum not evaluated"),
+    # variables without a value: $shapesGraph and $PATH on a node shape have none on pyshacl either
+    "sparql_current_shape": (f"{B} sh:sparql [ sh:select 'SELECT $this ?value WHERE {{ BIND($currentShape AS ?value) }}' ] .",
+                             TRIO, "sh:sparql with $currentShape not evaluated"),
+    "sparql_shapes_graph": (f"{B} sh:sparql [ sh:select 'SELECT $this WHERE {{ GRAPH $shapesGraph {{ ?s ?p ?o }} }}' ] .",
+                            TRIO, "sh:sparql with $shapesGraph not evaluated"),
+    "sparql_path_on_node_shape": (f"{B} sh:sparql [ sh:select 'SELECT $this ?value WHERE {{ $this $PATH ?value }}' ] .",
+                                  TRIO, "sh:sparql with $PATH not evaluated"),
+    # a shape that refers back to itself: an operator over the reference is not evaluated
+    "cycle_not": (f"{B} sh:not cim:B .", TRIO, "shape reference cycle"),
+    "cycle_or": (f"{B} sh:or ( cim:B ) .", TRIO, "holds a part that was not evaluated"),
+    "cycle_and_xone": (f"{B} sh:and ( cim:C ) . cim:C a sh:NodeShape ; sh:xone ( cim:B ) .", TRIO,
+                       "holds a part that was not evaluated"),
     # a sh:sparql on value nodes that are no objects: literals, enumeration values, classes, a
     # literal sh:targetNode (pyshacl binds $this to the value itself)
     "sparql_below_literal": (sparql_below("cim:IdentifiedObject.name"), TRIO, "sh:sparql on value nodes"),
@@ -960,7 +1011,6 @@ XFAIL = {
             "node_level_literal_member_on_iri"),
     **known("open: a literal that is an object's ID passes sh:class, as on a literal path (pyshacl: a literal has no class)",
             "node_level_class_on_literal_id"),
-    **known("#183 sh:sparql $PATH left unbound on a blank-node path", "sparql_inverse_path"),
     **known("#186 pyshacl compares non-numeric values as text (accepted literal divergence)", "range_non_numeric"),
     **known("accepted: rdflib reads a dateTime text as an xsd:date, a date text as an xsd:dateTime midnight",
             "range_date_dateTime_text", "range_dateTime_date_text"),
@@ -1077,6 +1127,20 @@ def test_pyshacl_names_the_qualified_components():
                                                     rdf_map=SCHEMA,
                                                     rdf_map_scope="*", lexical=False)
     assert set(violations["VIOLATION_TYPE"]) == {"sh:qualifiedMinCount"}
+
+
+@pytest.mark.parametrize("case, found", [("expression", {"b1", "b2", "b3"}), ("constraint_component", {"b1"}),
+                                         ("sparql_current_shape", {"b1", "b2", "b3"}), ("sparql_shapes_graph", set()),
+                                         ("sparql_path_on_node_shape", set()), ("cycle_or", set()), ("cycle_and_xone", set())])
+def test_pyshacl_on_what_the_engines_leave_out(case, found):
+    """pyshacl evaluates sh:expression, constraint components and $currentShape; the queries it
+    has no value for and the operators over a reference back are left out and named, not an error
+    that stops its run."""
+    _, rows, note = SKIPPED[case]
+    violations = triplets.validation.shacl.validate(frame(rows), compiled(case), engine="pyshacl", rdf_map=SCHEMA,
+                                                    rdf_map_scope="*", lexical=False)
+    assert set(violations["ID"]) == found
+    assert {note in entry for entry in violations.attrs["validation"]["skipped_shapes"]} == (set() if found else {True})
 
 
 def test_pyshacl_lexical_supplement_node_level():

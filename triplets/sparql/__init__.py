@@ -44,7 +44,8 @@ _REGISTRY = EngineRegistry(
         "reference": "rdflib",
         "performance": "qlever",
     },
-    hints={"oxigraph": "Install with: pip install triplets[oxigraph]."},
+    hints={"oxigraph": "Install with: pip install triplets[oxigraph].",
+           "qlever": "It is in no package: build it from source, see docs/building.md."},
     default_hint="Install with: pip install triplets[sparql].",
     requires={"qlever": ("._qlever", "pyarrow"), "oxigraph": ("pyoxigraph",),
               "rdflib": ("rdflib",)},
@@ -108,6 +109,8 @@ def query(data, query_string, rdf_map=None, data_scope=None, engine="auto", retu
         flag reaches an engine only when set, so a registered engine without it
         serves every other query unchanged.
     """
+    if return_type not in ("auto", "pandas", "polars", "arrow"):
+        raise ValueError(f"Unknown return_type: {return_type}")
     engine_name, engine_mod = get_engine(engine)
     if data_scope is not None:
         data_scope = [str(instance) for instance in instances(data_scope)]   # a null one names no graph
