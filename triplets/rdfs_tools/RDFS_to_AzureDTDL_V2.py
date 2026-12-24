@@ -64,9 +64,12 @@ DTDL_SCHEMAS = {"xsd:float": "float", "xsd:decimal": "float", "xsd:integer": "in
 
 
 def export_to_dtdl(path, output_path="."):
-    """Write the classes of one RDFS profile, and the classes they extend, as DTDL v2 interfaces.
+    """Write the classes of an RDFS profile, and the classes they extend, as DTDL v2 interfaces.
 
-    The files go to ``<output_path>/<entsoeUML>_<date>_DTDL_V2/<class>.json``; returns that folder."""
+    For the complete interfaces of several profiles pass one ZIP file of their RDFS files: a class has the
+    attributes of all of them. The files go to ``<output_path>/<entsoeUML>_<date>_DTDL_V2/<class>.json``,
+    returned; the profiles of a CGMES version share that folder, so a second export replaces the classes
+    both have."""
     data = load_all_to_dataframe([path])
     data_types = {**cgmes_data_types_map, **xsd_types_from_rdfs(data)}
 

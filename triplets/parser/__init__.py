@@ -70,7 +70,6 @@ from .nquads import read_nquads  # noqa: F401
 
 def parse(
     list_of_paths_to_zip_globalzip_xml: Union[str, List, Any],
-    debug: bool = False,
     max_workers: Optional[int] = None,
     engine: str = "auto",
     return_type: str = "pandas",
@@ -83,10 +82,6 @@ def parse(
 
     Parameters
     ----------
-    debug : bool, default False
-        Enable verbose debug output (file discovery, row counts, timing in some engines, etc.).
-        When False but the logger is at DEBUG level (logging.basicConfig(level=logging.DEBUG) or
-        getLogger("triplets.parser").setLevel(logging.DEBUG)), debug output is auto-enabled.
     engine : str, default "auto"
         Parser engine. "auto" picks best available.
         Options: "python_lxml_pandas", "python_lxml_arrow", "cython_pugixml_arrow".
@@ -115,7 +110,6 @@ def parse(
         Base for ``local_resources=False`` when the document declares no absolute ``xml:base``
         (the file location is never used as a base).
     """
-    debug = debug or logger.isEnabledFor(logging.DEBUG)
     engine_name, engine_mod = get_engine(engine)
     is_arrow_engine = engine_name in _ARROW_ENGINES
     string_type = _resolve_string_type(string_type, return_type)
@@ -138,7 +132,7 @@ def parse(
     else:
         items = list(list_of_paths_to_zip_globalzip_xml) if list_of_paths_to_zip_globalzip_xml else []
 
-    xml_files = find_all_xml(items, debug=debug)
+    xml_files = find_all_xml(items)
 
     if not xml_files:
         return _empty(return_type, categorical_columns, string_type)
@@ -147,7 +141,7 @@ def parse(
         one_kwargs = {"string_type": string_type} if native_string_type else {}
         if not local_resources:
             one_kwargs.update(local_resources=False, default_base=default_base)
-        return parse_one(f, debug=debug, **one_kwargs)
+        return parse_one(f, **one_kwargs)
 
     if max_workers and len(xml_files) > 1:
         with ThreadPoolExecutor(max_workers=max_workers) as ex:
@@ -160,14 +154,13 @@ def parse(
         return _empty(return_type, categorical_columns, string_type)
 
     if is_arrow_engine:
-        return _finalize_arrow(results, return_type, categorical_columns, debug, string_type)
+        return _finalize_arrow(results, return_type, categorical_columns, string_type)
     else:
-        return _finalize_pandas(results, return_type, categorical_columns, debug)
+        return _finalize_pandas(results, return_type, categorical_columns)
 
 
 def parse_batches(
     list_of_paths_to_zip_globalzip_xml: Union[str, List, Any],
-    debug: bool = False,
     engine: str = "auto",
     local_resources: bool = True,
     max_workers: Optional[int] = None,
@@ -192,7 +185,6 @@ def parse_batches(
     """
     import pyarrow as pa
 
-    debug = debug or logger.isEnabledFor(logging.DEBUG)
     engine_name, engine_mod = get_engine(engine)
     if engine_name not in _ARROW_ENGINES:
         raise ValueError(f"parse_batches requires an arrow parser engine, got {engine_name!r}. "
@@ -206,11 +198,11 @@ def parse_batches(
     one_kwargs = {} if local_resources else {"local_resources": False, "default_base": default_base}
 
     def one(xml_file):
-        batch = parse_one(xml_file, debug=debug, **one_kwargs)
+        batch = parse_one(xml_file, **one_kwargs)
         return batch if batch.schema == schema else batch.cast(schema)
 
     def batches():
-        xml_files = iter_all_xml(list_of_paths_to_zip_globalzip_xml, debug=debug)
+        xml_files = iter_all_xml(list_of_paths_to_zip_globalzip_xml)
         if not max_workers:
             for xml_file in xml_files:
                 yield one(xml_file)
@@ -276,7 +268,7 @@ def _empty(return_type, categorical_columns=(), string_type="utf8"):
     return table
 
 
-def _finalize_arrow(batches, return_type, categorical_columns, debug, string_type="utf8"):
+def _finalize_arrow(batches, return_type, categorical_columns, string_type="utf8"):
     """Combine Arrow RecordBatches, dictionary-encode, and convert to return_type."""
     import pyarrow as pa
 
@@ -290,8 +282,7 @@ def _finalize_arrow(batches, return_type, categorical_columns, debug, string_typ
                     dict_arr = pa.compute.dictionary_encode(table[col_name])
                     table = table.set_column(table.schema.get_field_index(col_name), col_name, dict_arr)
                 except Exception as e:
-                    if debug:
-                        logger.debug("Could not dictionary-encode %s: %s", col_name, e)
+                    logger.debug("Could not dictionary-encode %s: %s", col_name, e)
 
     # Cast plain string columns to the requested layout (no-op when the engine
     # already built it natively; one pass for engines that emit utf8 only)
@@ -317,7 +308,7 @@ def _finalize_arrow(batches, return_type, categorical_columns, debug, string_typ
     raise ValueError(f"Unknown return_type: {return_type}")
 
 
-def _finalize_pandas(dataframes, return_type, categorical_columns, debug):
+def _finalize_pandas(dataframes, return_type, categorical_columns):
     """Combine pandas DataFrames, optionally apply Categorical, and convert to return_type."""
     import pandas as pd
 
@@ -333,8 +324,7 @@ def _finalize_pandas(dataframes, return_type, categorical_columns, debug):
                 try:
                     df[col_name] = df[col_name].astype("category")
                 except Exception as e:
-                    if debug:
-                        logger.debug("Could not categorize %s: %s", col_name, e)
+                    logger.debug("Could not categorize %s: %s", col_name, e)
 
     if return_type == "pandas":
         return df

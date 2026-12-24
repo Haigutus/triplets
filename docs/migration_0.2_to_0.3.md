@@ -119,6 +119,23 @@ pyshacl and `load_dataset` have no `store` option: leave out `store="oxigraph"`.
 same, and the rdflib store is as fast on a first run and faster on repeated ones. The `oxigraph` extra no
 longer installs `oxrdflib`: install it yourself if your own code uses it.
 
+## Debug output
+
+No function has a `debug` parameter: the logger level decides what is logged. Leave the argument out, and
+pass the arguments that came after it by keyword.
+
+```python
+# 0.2
+data = pandas.read_RDF(paths, debug=True)
+data.export_to_cimxml(rdf_map=rdf_map, debug=True)
+
+# 0.3
+logging.basicConfig()
+logging.getLogger("triplets").setLevel(logging.DEBUG)     # or triplets.parser, triplets.export
+data = pandas.read_RDF(paths)
+data.export_to_cimxml(rdf_map=rdf_map)
+```
+
 ## SPARQL
 
 ```python
@@ -143,8 +160,9 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
 `FileNotFoundError`.
 
 `rdf_parser.load_RDF_objects_from_XML` is removed: use `parse`, or `rdf_parser.load_RDF_to_list(path)`
-for a list of rows. `load_RDF_to_list` has no `debug` and `keep_ns` parameters, and gives the default
+for a list of rows. `load_RDF_to_list` has no `keep_ns` parameter, and gives the default
 namespace the KEY `""` (0.2: `None`) and a `Path` input its whole path as `label` (0.2: the file name).
+`parser.utils.get_namespace_map_from_root` is removed: use `triplets.tools.get_namespace_map(data)`.
 
 ## Tableviews and exports
 
@@ -165,10 +183,6 @@ namespace the KEY `""` (0.2: `None`) and a `Path` input its whole path as `label
   `Model.modelingAuthoritySet`) is a literal in `export_to_nquads` and `sparql.query`; 0.2 made it a
   resource. A query that matches `<http://…>` finds nothing: match `"http://…"^^xsd:anyURI`, or
   `FILTER(STR(?value) = "http://…")`.
-
-- `export_to_cimxml` and `generate_xml` have no `debug` parameter: leave it out and set the logger
-  to DEBUG (`logging.getLogger("triplets.export").setLevel(logging.DEBUG)`). Pass the parameters that came
-  after it (`export_to_memory`, `export_base_path`, `comment`, …) by keyword.
 
 ## Tools and CGMES tools
 

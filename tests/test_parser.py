@@ -500,10 +500,12 @@ def test_lxml_engines_read_a_stream(engine):
     assert len(rdf_parser.load_RDF_to_list(ReadOnly())) == 6
 
 
-@pytest.mark.parametrize("engine", ["python_lxml_pandas", "python_lxml_arrow"])
-def test_lxml_reader_logs_its_steps_at_debug(engine, caplog):
-    if engine == "python_lxml_arrow":
+@pytest.mark.parametrize("engine", ["python_lxml_pandas", "python_lxml_arrow", "cython_pugixml_arrow"])
+def test_engine_logs_its_steps_at_debug(engine, caplog):
+    if engine != "python_lxml_pandas":
         pytest.importorskip("pyarrow")
+    if engine == "cython_pugixml_arrow":
+        pytest.importorskip("triplets.parser.cython_pugixml_arrow")
     with caplog.at_level("INFO", logger="triplets.parser"):
         parse(MINIMAL, engine=engine)
     assert "XML parse" not in caplog.text

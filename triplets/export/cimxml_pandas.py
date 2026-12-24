@@ -142,7 +142,6 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
                   class_KEY=TYPE_KEY, export_undefined=False, comment=None, undefined_namespace=TRIPLETS_NS):
     """:func:`generate_xml` on a loaded *rdf_map* with its KEY maps built:
     :func:`triplets.export.export_to_cimxml` builds them once for every instance."""
-    debug = logger.isEnabledFor(logging.DEBUG)               # the messages for single rows
     start_time = time.perf_counter()
 
     file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)
@@ -195,8 +194,7 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
             id_name, id_value_prefix = RDF_ABOUT, UUID_PREFIX
 
         else:
-            if debug:
-                logger.debug("[%s] Not exported, no definition for class %s: ID %s", file_name, class_name, ID)
+            logger.debug("[%s] Not exported, no definition for class %s: ID %s", file_name, class_name, ID)
             continue
 
         # An absolute IRI is the ID itself
@@ -212,16 +210,14 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
 
         rdf_object = objects.get(ID)
         if rdf_object is None:           # it has no Type, or its class is not exported
-            if debug:
-                logger.debug("[%s] Not exported, no object with ID %s: KEY %s", file_name, ID, KEY)
+            logger.debug("[%s] Not exported, no object with ID %s: KEY %s", file_name, ID, KEY)
             continue
 
         # Get attribute export definition: an entry with a namespace that is no Class
         tag_def = instance_rdf_map.get(KEY)
         if not isinstance(tag_def, dict) or tag_def.get("type") == "Class" or not tag_def.get("namespace"):
             if not export_undefined:
-                if debug:
-                    logger.debug("[%s] Not exported, no definition for KEY %s: ID %s", file_name, KEY, ID)
+                logger.debug("[%s] Not exported, no definition for KEY %s: ID %s", file_name, KEY, ID)
                 continue
             tag_def = {"namespace": undefined_namespace}     # undefined KEY: a literal
 

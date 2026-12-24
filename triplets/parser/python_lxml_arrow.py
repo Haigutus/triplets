@@ -11,8 +11,7 @@ from ..iri import TRIPLETS_NS
 logger = logging.getLogger(__name__)
 
 
-def load_rdf_to_dataframe(path_or_fileobject, debug: bool = False,
-                          local_resources: bool = True, default_base: str = TRIPLETS_NS) -> pa.RecordBatch:
+def load_rdf_to_dataframe(path_or_fileobject, local_resources: bool = True, default_base: str = TRIPLETS_NS) -> pa.RecordBatch:
     """Parse one RDF/XML file (path or file object) to a pyarrow RecordBatch."""
     INSTANCE_ID = str(uuid.uuid4())      # one for the whole file
 
@@ -26,6 +25,5 @@ def load_rdf_to_dataframe(path_or_fileobject, debug: bool = False,
     ids, keys, values = id_builder.finish(), key_builder.finish(), value_builder.finish()
     batch = pa.RecordBatch.from_arrays([ids, keys, values, pa.repeat(INSTANCE_ID, len(ids))],
                                        ["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    if debug:
-        logger.debug("python_lxml_arrow read %d rows from %s", batch.num_rows, path_or_fileobject)
+    logger.debug("[%s] %d rows", getattr(path_or_fileobject, "name", path_or_fileobject), batch.num_rows)
     return batch
