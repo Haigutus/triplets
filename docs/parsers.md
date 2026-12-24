@@ -215,7 +215,7 @@ pandas.read_RDF([paths])
     |       |  python_lxml_pandas          python_lxml_arrow          cython_pugixml_arrow
     |       |  -----------------           -----------------          --------------------
     |       |  etree.parse(xml)            etree.parse(xml)           mmap(xml) or read bytes
-    |       |  iterate lxml tree           iterate lxml tree          pugixml C++ parse
+    |       |  read_cimrdf_xml() rows      read_cimrdf_xml() rows     pugixml C++ parse
     |       |  build Python list           Arrow StringBuilders       Arrow C++ builders
     |       |  pd.DataFrame(tuples)        pa.RecordBatch             pa.RecordBatch
     |       |        |                           |                          |
@@ -243,7 +243,7 @@ pandas.read_RDF([paths])
 ```
 triplets/parser/
 |-- __init__.py              # parse() / parse_batches() dispatchers, get_engine(), read_rdf
-|-- utils.py                 # iter_all_xml / find_all_xml, iter_rdf_rows (shared python row loop), RDF constants (ID/VALUE shortening: triplets.iri)
+|-- utils.py                 # iter_all_xml / find_all_xml, read_cimrdf_xml (lxml: one file -> its rows) and iter_rdf_rows (the python row loop), RDF constants (ID/VALUE shortening: triplets.iri)
 |-- nquads.py                # read_nquads (N-Quads / N-Triples -> triplets)
 |-- python_lxml_pandas.py    # lxml -> list of tuples -> pd.DataFrame (default)
 |-- python_lxml_arrow.py     # lxml -> Arrow StringBuilders -> pa.RecordBatch

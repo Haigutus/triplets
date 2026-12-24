@@ -148,7 +148,7 @@ a node or an external URL; the export puts the schema on. SHACL terms use the ru
 
   | importer | rules from |
   |---|---|
-  | CIM XML: `python_lxml_pandas`, `python_lxml_arrow`, `rdf_parser.load_RDF_to_list` | `parser.utils.iter_rdf_rows` — the one python row loop |
+  | CIM XML: `python_lxml_pandas`, `python_lxml_arrow`, `rdf_parser.load_RDF_to_list` | `parser.utils.iter_rdf_rows` — the one python row loop, behind `read_cimrdf_xml` |
   | CIM XML: `cython_pugixml_arrow` | C++ mirror of that loop (`clean_id`, `clean_ref_value`, tag `local_name`) |
   | `read_nquads`, oxigraph / qlever CONSTRUCT (`terms_to_triplets`), rdflib CONSTRUCT, `sh:sparql` results, the pyshacl report | `iri.decode_iri` once, then `local_id` / `local_key` / `local_value` |
   | SPARQL SELECT | none — absolute IRIs as stored |
