@@ -219,8 +219,8 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
             if not export_undefined:
                 logger.debug("[%s] Not exported, no definition for KEY %s: ID %s", file_name, KEY, ID)
                 continue
-            if not KEY and rdf_object.tag.endswith("}NamespaceMap"):
-                continue                                     # the default namespace: xmlns of the root
+            if not KEY and QName(rdf_object).localname == "NamespaceMap":
+                continue                                     # the default namespace of the source: no XML name
             tag_def = {"namespace": undefined_namespace}     # undefined KEY: a literal
 
         tag = _get_qname(tag_def["namespace"], KEY)

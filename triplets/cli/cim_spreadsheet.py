@@ -368,7 +368,7 @@ def _selected_types(data, include_objects, exclude_objects, source):
         data = filter_triplets_by_type(data, include_objects)
     data = data[~data["ID"].isin(filter_triplets_by_type(data, exclude_objects)["ID"])]
     if not (data["KEY"] == "Type").any():
-        raise ValueError(f"no object to write from {source}: check the included and excluded types")
+        raise ValueError(f"no object with a Type to write from {source}")
     return data
 
 

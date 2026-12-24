@@ -525,7 +525,7 @@ def generate_xml_from_arrow(arrow_table_or_batch,
                 if not tag_defs_vec[td_idx].language.empty():
                     attr_node.append_attribute(b"xml:lang").set_value(tag_defs_vec[td_idx].language.c_str())
         elif export_undefined:
-            if not py_key and py_id in namespace_maps:    # the default namespace: xmlns of the root
+            if not py_key and py_id in namespace_maps:    # the default namespace of the source: no XML name
                 continue
             s_tag = _undefined_tag(py_key)
             attr_node = store.append_child_to(<int>py_store_idx, s_tag.c_str())

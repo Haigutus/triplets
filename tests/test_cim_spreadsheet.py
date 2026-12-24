@@ -285,7 +285,7 @@ def test_types_that_are_not_in_the_input_leave_the_output_file(here, monkeypatch
     monkeypatch.setattr(sys, "argv", ["cim-spreadsheet", "-i", input_name, "-o", output, "--include", "Lien"])
     with pytest.raises(SystemExit):
         cim_spreadsheet.main()
-    assert "check the included" in capsys.readouterr().err and Path(output).read_text() == "before"
+    assert "no object with a Type" in capsys.readouterr().err and Path(output).read_text() == "before"
 
 
 def test_direction_comes_from_the_input(here):
