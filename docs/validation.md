@@ -139,6 +139,26 @@ The pandas, polars and duckdb engines give the same findings. The tables below c
 out some SHACL rules, and judge some rules differently from pyshacl. Run the same shapes with `engine="pyshacl"` for the
 rules that they leave out.
 
+### Paths
+
+`sh:path` is a KEY or a way of several steps. The three engines read these forms, also combined:
+
+| `sh:path` | The values | Path as text |
+|---|---|---|
+| a KEY | its VALUEs | `Terminal.ConductingEquipment` |
+| `[ sh:inversePath KEY ]` | the IDs that refer to the object with this KEY | `^Terminal.ConductingEquipment` |
+| `( KEY1 KEY2 )` | the VALUEs of KEY2 of the object that KEY1 refers to, and so on for more steps | `Terminal.ConductingEquipment/IdentifiedObject.name` |
+| `( KEY rdf:type )` | the classes of the referenced object | `Terminal.ConductingEquipment/Type` |
+| `[ sh:alternativePath ( KEY1 KEY2 ) ]` | the VALUEs of both KEYs together. One property in several namespaces is one KEY | `KEY1\|KEY2` |
+
+- A value that is found in two ways counts once.
+- On `sh:alternativePath` of different KEYs only `sh:minCount`, `sh:maxCount` and `sh:sparql` run: "one of these KEYs is
+  required", "only one of them is allowed". For a rule on the VALUEs write a property shape for each KEY.
+- The `KEY` of a finding is the first KEY of the path. With `sh:alternativePath` it is the first KEY that is not inverse:
+  a missing value has the KEY that you can add to the object. The default message has the whole path as text.
+- All rules with the same path read one result: a run follows each path once, for all objects. A path to an object and back,
+  `( KEY [ sh:inversePath KEY ] )`, gives every pair of objects that share it. On a large model this needs much memory.
+
 ### Rules that are not evaluated
 
 The run metadata lists what was left out, with the reason. The other rules still run:
@@ -151,12 +171,13 @@ violations.attrs["validation"]["skipped_components"]   # kinds of rules that the
 
 A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with such a rule inside is left out as a whole, and listed.
 
-The three engines read these forms of `sh:path`: a KEY, `sh:inversePath`, `( KEY rdf:type )` (the class of the referenced
-object), and `sh:alternativePath` for one property in several namespaces.
-
 | Left out by the three engines | Listed in | pyshacl |
 |---|---|---|
-| a property shape with another `sh:path` | `skipped_shapes` | evaluates it. `KEY` is a generated label |
+| a property shape with `sh:zeroOrMorePath`, `sh:oneOrMorePath` or `sh:zeroOrOnePath` | `skipped_shapes` | evaluates it. `KEY` is a generated label |
+| a path that goes on from an Attribute of the `rdf_map`, such as `( Location.mainAddress StreetAddress.streetDetail )`: the parsers do not read nested content. Without an `rdf_map` it runs, and can report such a value as missing | `skipped_shapes` | reports each such value as missing |
+| a path that goes on from a class or an enumeration value, such as `( rdf:type [ sh:inversePath rdf:type ] )` | `skipped_shapes` | evaluates it |
+| `[ sh:inversePath KEY ]` from an object, when KEY is an Attribute of the `rdf_map` | `skipped_shapes` | evaluates it, and finds no value |
+| a rule on `sh:alternativePath` of different KEYs, other than `sh:minCount`, `sh:maxCount` and `sh:sparql` | `skipped_shapes` | evaluates it |
 | `sh:target` without `sh:select` | `skipped_shapes` | evaluates a `sh:SPARQLTargetType`. Another target stops the run with an error |
 | `sh:rule` | `skipped_shapes` | applies it before the checks |
 | a range limit (`sh:minInclusive`, …) that is not a number, date or dateTime, or not valid (`"2020-02-30"^^xsd:date`) | `skipped_shapes` | evaluates it. A limit that is not valid reports every VALUE |
@@ -217,7 +238,7 @@ is checked.
 | two dateTimes with time zones | compared as moments, to the microsecond | the same |
 | a dateTime with and one without a time zone | a finding | a finding for a limit. `sh:lessThan` can miss it |
 | a date and a dateTime | a finding | a finding for a limit, except when the KEY has the type of the limit: then the text is converted. `sh:lessThan` misses it |
-| KEYs of two other kinds in `sh:lessThan`: a number and a date, an `xsd:string` and a number | a finding | the same |
+| KEYs of two other kinds in `sh:lessThan`: a number and a date, an `xsd:string` and a number | a finding | the same, but a date and then a number is no finding |
 | texts in `sh:lessThan` | compared as numbers: `9` is less than `10`, `a` is a finding | compared as texts: `9` is not less than `10` |
 | a limit with the type `xsd:dateTimeStamp` | read as a dateTime | every VALUE is a finding |
 
@@ -291,9 +312,8 @@ A pandas DataFrame with one row for each shape, target and rule. `examples/shacl
 | `shape_id` | str | IRI of the shape, or a generated label for a shape without one. It becomes `SOURCE_SHAPE` |
 | `shapes` | tuple[str] | the shape and all shapes around it, outermost first. Switching off one of them removes the row |
 | `target_by`, `target_on` | str | which objects the rule is for, see the next table |
-| `path` | str \| None | the KEY. None for a rule on the object itself |
-| `inverse` | bool | `sh:inversePath`: the values are the IDs that refer to the object. For a class (`sh:targetNode cim:Bay` with `sh:inversePath rdf:type`) they are its objects |
-| `via_type` | bool | `( KEY rdf:type )`: the values are the classes of the referenced objects |
+| `path` | str \| None | the KEY of the findings: the first of the [path](#paths). None for a rule on the object itself |
+| `steps` | tuple | empty when the path is this KEY. Else one tuple for each alternative, with its steps `(KEY, inverse)`: `( KEY rdf:type )` is `((("KEY", False), ("Type", False)),)`, `sh:inversePath` is `((("KEY", True),),)` |
 | `component` | str | the kind of rule, such as `"sh:minCount"` |
 | `params` | object | the parameter of the rule, see below |
 | `severity` | str | from `sh:severity`, else `"Violation"` |
@@ -319,7 +339,7 @@ A shape with several `sh:targetClass` gives its rows once for each class.
 | `sh:equals`, `sh:disjoint` | str: the other KEY |
 | `sh:lessThan`, `sh:lessThanOrEquals` | str: the other KEY. With an XSD `sh:datatype` on the shape a pair: `("Switch.retiredDate", "date")` |
 | `sh:in` (a list), `sh:hasValue` (one) | rdflib terms. `shacl_ir.member_values` gives the VALUEs they stand for |
-| `sh:closed` | list[str]: the allowed KEYs, from `sh:ignoredProperties` and the `sh:property` shapes. The engines add `Type` |
+| `sh:closed` | list[str]: the allowed KEYs, from `sh:ignoredProperties` and the `sh:property` shapes whose path is one KEY. The engines add `Type` |
 | `sh:or`, `sh:and`, `sh:xone` | a list of rows (dicts) for each alternative |
 | `sh:not` | a list of rows |
 | `sh:node`, `sh:property` | `{"shape": local name, "rows": [rows]}` |
@@ -328,7 +348,7 @@ A shape with several `sh:targetClass` gives its rows once for each class.
 
 Each value of a parameter is a rule of its own: two `sh:pattern` give two rows.
 
-A nested row without a `path`, inside a rule that has one, also has `focus_path`: the `(path, inverse, via_type)` of that
+A nested row without a `path`, inside a rule that has one, also has `focus_path`: the `(path, steps)` of that
 rule. It judges each VALUE of that path.
 
 ### What a finding points to
@@ -437,7 +457,8 @@ query. `VALUES ?this {...}` with the IDs is added at the start of its `WHERE`, a
 |---|---|
 | a KEY | `<IRI of the KEY>` |
 | `sh:inversePath` | `(^<IRI of the KEY>)` |
-| `( KEY rdf:type )` | `(<IRI of the KEY>/<IRI of rdf:type>)` |
+| `( KEY1 KEY2 )` | `(<IRI of KEY1>/<IRI of KEY2>)` |
+| `[ sh:alternativePath ( KEY1 KEY2 ) ]` | `(<IRI of KEY1>\|<IRI of KEY2>)` |
 
 Use `$PATH` only as the property of a triple, after a space or a bracket. pyshacl does not fill it in after another character,
 as in `^$PATH`.
@@ -532,7 +553,7 @@ The schema validations give the `INSTANCE_ID` of each finding. `shacl.validate` 
 the `ID`, `KEY` and `VALUE` of the finding, unless `data_scope` is one instance:
 
 - a missing KEY, too many values, or a rule about the object itself
-- a value found over an inverse path or a `( KEY rdf:type )` path
+- a value found over a [path](#paths) that is more than one KEY
 - a number that `pyshacl` rewrites (`1.50` to `1.5`). This is one row, also when two files have the value
 
 [`enrich`](#context-enrichment-validationcontextpy) fills it.
@@ -799,7 +820,8 @@ How engine files are named: [Development Notes](development.md#engine-file-names
 
 ## Usage
 
-The rules in a shapes file, on all loaded data:
+The rules in a shapes file, on all loaded data. Give the `rdf_map` in every run: it tells which KEYs are references, which
+are texts and which datatype they have. Without it a rule can miss a finding or give a wrong one:
 
 ```python
 import pandas
@@ -812,10 +834,11 @@ violations = data.validation.shacl.validate("shapes.ttl", rdf_map=rdf_map, rdf_m
 
 # read the shapes once, use them for many runs
 compiled = triplets.validation.shacl.compile(["equipment.ttl", "topology.ttl"])
-violations = data.validation.shacl.validate(compiled)
+violations = data.validation.shacl.validate(compiled, rdf_map=rdf_map, rdf_map_scope=["EQ", "TP"])
 
 # switch off some shapes for one run
-violations = data.validation.shacl.validate(compiled, deactivated_shapes=["http://example.org/shapes#LineName"])
+violations = data.validation.shacl.validate(compiled, rdf_map=rdf_map, rdf_map_scope=["EQ", "TP"],
+                                            deactivated_shapes=["http://example.org/shapes#LineName"])
 
 # one instance only
 one_instance = str(data["INSTANCE_ID"].iloc[0])
@@ -896,13 +919,13 @@ a validation. It returns a pandas DataFrame with all these columns. A column sta
 | Finding | Text in `TARGET` |
 |---|---|
 | a wrong or missing reference: `sh:class`, `triplets:missing`, `rdfs:range` (needs `rdf_map` too) | `referenced object s1 found — Substation "Main Sub"` or `referenced object s9 not found in the data` |
-| too many values: `sh:maxCount`, `xsd:maxOccurs` | `found 2 values: 'Main Sub', 'Main Sub 2'`. Only the first 5 are listed |
+| too many values: `sh:maxCount`, `xsd:maxOccurs` | `found 2 values: 'Main Sub', 'Main Sub 2'`. Only the first 5 are listed. Empty for a [path](#paths) of more than one KEY. Without `shapes` these are the values of its first KEY |
 | the class of a referenced object, from a `( KEY rdf:type )` path (needs `shapes` too) | `association target found, of type Substation` |
 | the `ID` is no object of the data, but the `VALUE` is one | the object that the `VALUE` names, as for a reference |
 
 An empty `INSTANCE_ID` gets the first instance that fits:
 
-1. for a missing KEY: an instance that has the object without that KEY
+1. for a missing KEY: an instance that has the object without that KEY. Not for a [path](#paths) of more than one KEY
 2. for other findings: an instance that has the row `ID`, `KEY`, `VALUE`
 3. else an instance that has the `ID`
 

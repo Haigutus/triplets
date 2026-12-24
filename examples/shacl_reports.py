@@ -36,9 +36,8 @@ import pandas
 import triplets
 from triplets.export_schema import schemas
 
-# The ( assoc rdf:type ) valueType shapes are vectorized; only a couple of
-# genuinely inexpressible property paths remain skipped with a warning
-# (use engine="pyshacl" for those) — silenced here for readability.
+# Each rule that the engine leaves out is a logged warning (also in the run
+# metadata, skipped_shapes) — silenced here for readability.
 logging.getLogger("triplets.validation").setLevel(logging.ERROR)
 
 HERE = Path(__file__).resolve().parent
