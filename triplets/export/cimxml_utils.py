@@ -116,7 +116,8 @@ def declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undef
     """The prefix → namespace map an instance is written with (both cimxml engines).
 
     - ``export_undefined``: *undefined_namespace* is bound to ``triplets`` unless the map
-      binds it already (e.g. CIM100 keeps its own prefix).
+      binds it already (e.g. CIM100 keeps its own prefix). An empty one raises: a prefix
+      cannot stand for no namespace.
     - A class without a namespace (a ``Class`` entry with ``"namespace": ""``) is only in
       no namespace while no default namespace is declared: with an entry that has an empty
       namespace the map's default namespace (prefix ``""`` or ``None``) is left out, and
@@ -128,6 +129,8 @@ def declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undef
     if any(isinstance(entry, dict) and "namespace" in entry and not entry["namespace"]
            for entry in instance_rdf_map.values()):
         namespace_map = {prefix: uri for prefix, uri in namespace_map.items() if prefix}
+    if export_undefined and not undefined_namespace:
+        raise ValueError("undefined_namespace is empty: undefined classes and KEYs need a namespace in CIM XML")
     if export_undefined and undefined_namespace not in namespace_map.values():
         namespace_map["triplets"] = undefined_namespace
     if not any(prefix and uri == RDF_NS for prefix, uri in namespace_map.items()):

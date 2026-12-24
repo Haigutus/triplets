@@ -361,9 +361,10 @@ def _constraint_link(constraint):
 def _grouped_result(rule_id, rule_index, records, language="shacl"):
     total = len(records)
     samples = _samples(records)
-    head = ", ".join(filter(None, (_describe(record) for record in samples[:_SAMPLES])))
-    tail = ", ".join(filter(None, (_describe(record) for record in samples[_SAMPLES:])))
-    described = f"{head} … {tail}" if total > 2 * _SAMPLES else ", ".join(filter(None, (head, tail)))
+    # each text once: an object found in two files is two findings with one text
+    head = dict.fromkeys(filter(None, map(_describe, samples[:_SAMPLES])))
+    tail = dict.fromkeys(text for text in map(_describe, samples[_SAMPLES:]) if text and text not in head)
+    described = (" … " if total > 2 * _SAMPLES else ", ").join(filter(None, (", ".join(head), ", ".join(tail))))
 
     # newline-separated blocks, each prefixed with its origin — same tags as
     # the sh:ValidationReport's resultMessages. Shape-level notes (e.g.
@@ -500,7 +501,9 @@ def _physical(uri, line, snippet=None):
     """A file position: a whole-line region, explicitly bounded (endLine given)
     — columns are per-format anchor rules that broke SARIF viewers for no
     information gain; a start-only region makes GitHub render from the error
-    onward."""
+    onward. The whole file without a line."""
+    if pandas.isna(line):
+        return _artifact_location(uri)
     region = {"startLine": int(line), "endLine": int(line)}
     if not pandas.isna(snippet):
         region["snippet"] = {"text": str(snippet)}
