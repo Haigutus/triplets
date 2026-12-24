@@ -74,6 +74,21 @@ def test_undefined_name_that_is_no_xml_name_raises(engine, name, where):
 
 
 @pytest.mark.parametrize("engine", ENGINES)
+def test_default_namespace_of_the_source_is_the_xmlns_of_the_root(engine):
+    """The parsers write the default namespace as the KEY "" of the NamespaceMap object."""
+    engine_or_skip(export.get_cimxml_engine, engine)
+    source = io.BytesIO(f'''<rdf:RDF xmlns="{CIM}" xmlns:rdf="{RDF}">
+        <Line rdf:about="urn:uuid:line"><name>L1</name></Line></rdf:RDF>'''.encode())
+    source.name = "default.xml"
+    data = parser.parse(source)
+    assert data.loc[data["KEY"] == "", "VALUE"].tolist() == [CIM]
+    file_object, = export.export_to_cimxml(data, export_undefined=True, engine=engine, export_to_memory=True,
+                                           export_type="xml_per_instance")
+    data = parser.parse(file_object, engine="python_lxml_pandas")
+    assert data.loc[data["KEY"] == "", "VALUE"].tolist() == [CIM]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
 @pytest.mark.parametrize("namespace", ["", "http://a\x01#"])
 def test_undefined_namespace_xml_cannot_hold_raises(engine, namespace):
     with pytest.raises(ValueError):

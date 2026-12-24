@@ -168,6 +168,7 @@ def test_excel_of_no_typed_object_is_no_file(single_file, tmp_path, caplog):
     pytest.importorskip("openpyxl")
     untyped = [("a", "name", "A", "i2")]
     assert not export.export_to_excel(frame(untyped), path=tmp_path, single_file=single_file)
-    assert "no object with a Type" in caplog.text and not list(tmp_path.iterdir())
+    source = "export.xlsx" if single_file else "INSTANCE_ID i2"
+    assert f"{source}: no object with a Type" in caplog.text and not list(tmp_path.iterdir())
     export.export_to_excel(frame(untyped, instance("eq.xml")), path=tmp_path, single_file=single_file)
     assert len(list(tmp_path.iterdir())) == 1

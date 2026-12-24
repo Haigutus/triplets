@@ -145,6 +145,15 @@ def test_examples_name_an_object_in_two_files_once(violations, count):
     assert len(result["locations"]) == min(2 * count, 6)
 
 
+def test_examples_show_that_objects_are_left_out(violations):
+    """The first and the last samples are one object: the others are the ellipsis."""
+    findings = violations[violations["SEVERITY"] == "Violation"].head(8)
+    one = findings.head(1)
+    findings = pandas.concat([one] * 3 + [findings] + [one] * 3)
+    [result] = build_sarif(findings)["runs"][0]["results"]
+    assert result["message"]["text"].split("[context_examples] ")[1].split("\n")[0].endswith(" …")
+
+
 @pytest.mark.parametrize("line", [None, float("nan")])
 def test_source_without_a_line_is_the_whole_file(violations, line):
     [result, *_] = build_sarif(violations.assign(SOURCE_URI="eq.xml", SOURCE_LINE=line))["runs"][0]["results"]
