@@ -267,6 +267,7 @@ def convert_profile(profile_data, serialization_version="552_ED2"):
         profile[parameter_name] = parameter_def
         return parameter_name
 
+    parameter_names = {}                 # parameter → its name; an inherited one is on every subclass
     for concrete_class in export_classes:
 
         # Define class namespace
@@ -305,9 +306,10 @@ def convert_profile(profile_data, serialization_version="552_ED2"):
 
         # Add attributes
         for parameter, parameter_meta in class_parameters_table.iterrows():
-            parameter_name = add_parameter(parameter, parameter_meta)
-            if parameter_name is not None:
-                profile[class_name]["parameters"].append(parameter_name)
+            if parameter not in parameter_names:
+                parameter_names[parameter] = add_parameter(parameter, parameter_meta)
+            if parameter_names[parameter] is not None:
+                profile[class_name]["parameters"].append(parameter_names[parameter])
 
     # Orphaned attributes: rdf:Property records with no class binding at all (no
     # rdfs:domain and no schema:domainIncludes). Their definition is still emitted

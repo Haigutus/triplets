@@ -2,6 +2,7 @@
 
 Utility functions tested with no data. RDFS profile tests use rdfs/ data if available.
 """
+import json
 import os
 import pytest
 import pandas
@@ -401,3 +402,47 @@ def test_xsd_types_from_rdfs():
         rows += [(cim + name + ".value", "domain", cim + name), (cim + name + ".value", *target)]
     data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE"])
     assert xsd_types_from_rdfs(data) == {"Area": "xsd:float", "Money": "xsd:decimal", "Alias": "xsd:float"}
+
+
+def test_inherited_parameter_is_on_every_subclass():
+    from triplets.rdfs_tools import cim_rdfs_to_json
+    path = Path(__file__).parents[1] / "rdfs/ENTSOE_CGMES_3.0.0/61970-600-2_Topology-AP-Voc-RDFS2020_v3-0-0.rdf"
+    profile = cim_rdfs_to_json.convert_profile(rdfs_tools.load_all_to_dataframe(str(path)))
+    classes = [entry for entry in profile.values()
+               if isinstance(entry, dict) and entry.get("type") == "Class" and not entry["stereotyped"]]
+    assert len(classes) > 1 and all("IdentifiedObject.name" in entry["parameters"] for entry in classes)
+
+
+TOPOLOGY = [str(Path(__file__).parents[1] / f"rdfs/ENTSOE_CGMES_2.4.15/{name}RDFSAugmented-v2_4_15-4Sep2020.rdf")
+            for name in ("TopologyProfile", "TopologyBoundaryProfile")]
+
+
+def test_validation_view_over_several_profiles():
+    """The own and inherited attributes of a class, with those each profile adds, one row each."""
+    data = rdfs_tools.load_all_to_dataframe(TOPOLOGY)
+    view = rdfs_tools.validation_view(data, "http://iec.ch/TC57/2013/CIM-schema-cim16#TopologicalNode")
+    view.index = view.index.str.split("#").str[-1]
+    assert view.index.is_unique and list(view.columns) == ["minOccurs", "maxOccurs", "comment"]
+    assert {"IdentifiedObject.name", "TopologicalNode.BaseVoltage", "TopologicalNode.boundaryPoint"} <= set(view.index)
+    assert view.loc["TopologicalNode.BaseVoltage", ["minOccurs", "maxOccurs"]].tolist() == ["1", "1"]
+
+
+def test_export_to_html(tmp_path, monkeypatch):
+    from triplets.rdfs_tools import cim_rdfs_to_html
+    monkeypatch.chdir(tmp_path)
+    cim_rdfs_to_html.export_to_html(TOPOLOGY[0])
+    page, = tmp_path.rglob("TopologicalNode.html")
+    assert "cim:TopologicalNode.BaseVoltage" in page.read_text()
+
+
+def test_export_to_dtdl(tmp_path):
+    from triplets.rdfs_tools.RDFS_to_AzureDTDL_V2 import export_to_dtdl
+    folder = Path(export_to_dtdl(TOPOLOGY[0], tmp_path))
+    node = json.loads((folder / "TopologicalNode.json").read_text())
+    assert node["@id"] == "dtmi:iec:cim:schema:TopologicalNode;16"
+    assert node["extends"] == ["dtmi:iec:cim:schema:IdentifiedObject;16"]
+    base_voltage = next(content for content in node["contents"] if content["name"] == "TopologicalNode_BaseVoltage")
+    assert base_voltage["@type"] == "Relationship" and base_voltage["maxMultiplicity"] == 1
+    assert base_voltage["target"] == "dtmi:iec:cim:schema:BaseVoltage;16"
+    parent = json.loads((folder / "IdentifiedObject.json").read_text())
+    assert {content["name"]: content.get("schema") for content in parent["contents"]}["IdentifiedObject_name"] == "string"
