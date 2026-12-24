@@ -156,15 +156,15 @@ A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with such a rule inside is left out a
 | a range limit (`sh:minInclusive`, …) that is not a number, date or dateTime, or not valid (`"2020-02-30"^^xsd:date`) | `skipped_shapes` | evaluates it. A limit that is not valid reports every VALUE |
 | `sh:nodeKind` other than `sh:IRI` and `sh:Literal` | `skipped_shapes` | evaluates it |
 | `sh:equals`, `sh:disjoint` without `sh:path` | `skipped_shapes` | evaluates them |
-| `sh:minCount`, `sh:maxCount`, `sh:lessThan`, `sh:lessThanOrEquals` without `sh:path` | `skipped_shapes` | raises `ConstraintLoadError` |
+| `sh:minCount`, `sh:maxCount`, `sh:lessThan`, `sh:lessThanOrEquals` without `sh:path` | `skipped_shapes` | leaves it out too, and lists it |
 | `sh:in`, `sh:datatype`, … without `sh:path`, when the target is a SPARQL query or a text in `sh:targetNode` | `skipped_shapes` | evaluates them |
 | `sh:sparql` on VALUEs that are texts, numbers, enumeration values or classes. Use `sh:pattern`, `sh:in` or `sh:class`, or write the query for the object | `skipped_shapes` | evaluates it |
 | a shape with `sh:flags` other than `i`, `m`, `s`, `q` | `skipped_shapes` | evaluates it |
 | `sh:qualifiedValueShape` and its counts, `sh:uniqueLang`, `sh:languageIn` | `skipped_components` | evaluates them |
-| a reference from a shape back to itself | only a warning in the log | evaluates it. A circle through `sh:or` raises an error |
-| a target on a shape that is not declared `a sh:NodeShape`: a property shape, or a class used as a shape | **nowhere** | evaluates it |
-| `sh:expression`, your own kinds of rules (`sh:ConstraintComponent`) | **nowhere** | evaluates them |
-| `$currentShape`, `$shapesGraph` in a query: they have no value | **nowhere** | fills in `$currentShape`, raises `NotImplementedError` for `$shapesGraph` |
+| a reference from a shape back to itself | `skipped_shapes` | evaluates it. A circle through `sh:or` raises an error |
+| `sh:expression`, your own kinds of rules (`sh:ConstraintComponent`) | `skipped_shapes` | evaluates them |
+| a query with `$currentShape` | `skipped_shapes` | evaluates it |
+| a query with `$shapesGraph`, or with `$PATH` on a node shape | `skipped_shapes` | leaves it out too, and lists it |
 | `sh:sparql` on a SPARQL target that returns texts: each text is read as an ID | **nowhere** | evaluates it |
 
 Every engine lists malformed shapes in `skipped_shapes` (see [Malformed shapes](#malformed-shapes)), and each `sh:pattern`
@@ -185,7 +185,7 @@ that it cannot read. pyshacl cannot read `\p{L}` and `sh:flags "q"`; the three e
 | a class in `sh:targetClass`, `sh:class`, `sh:in`, `sh:hasValue` | matches by local name: `cim16:ACLineSegment` is every `ACLineSegment` | matches with the namespace. The data has the namespace from the schema, else `undefined_namespace` |
 | `sh:nodeKind` on a KEY that the schema does not have | IRI: a UUID, `urn:…`, `scheme://…`, `Name.attr`, an ID in the data | IRI: a full IRI, a lowercase UUID |
 | `$` in a `sh:pattern`, without the `m` flag | the end of the text | also before a last line break |
-| `$PATH` in a `sh:sparql`, when `sh:path` is not a plain KEY | not filled in: it matches every KEY. Write the KEY in the query | filled in |
+| a class that is also a shape, without `a sh:NodeShape` and without `sh:property`: only rules such as `sh:class` | evaluated | not evaluated |
 
 ### Numbers, dates and times
 
@@ -286,7 +286,7 @@ A pandas DataFrame with one row for each shape, target and rule. `examples/shacl
 
 | `target_by` | `target_on` | The rule is for |
 |---|---|---|
-| `"Type"` (`sh:targetClass`) | a class | the objects of the class, with `inheritance` also of its subclasses |
+| `"Type"` (`sh:targetClass`, or a shape that is a class itself) | a class | the objects of the class, with `inheritance` also of its subclasses |
 | `"KEY"` (`sh:targetSubjectsOf`) | a KEY | the IDs that have the KEY |
 | `"VALUE"` (`sh:targetObjectsOf`) | a KEY | the VALUEs of the KEY. A class or an enumeration value becomes its IRI, `…CIM100#Bay`, also in the `ID` of the finding |
 | `"ID"` (`sh:targetNode`) | an ID or IRI | this ID, also when the data does not have it. `urn:uuid:` is removed |
@@ -307,7 +307,7 @@ A shape with several `sh:targetClass` gives its rows once for each class.
 | `sh:or`, `sh:and`, `sh:xone` | a list of rows (dicts) for each alternative |
 | `sh:not` | a list of rows |
 | `sh:node`, `sh:property` | `{"shape": local name, "rows": [rows]}` |
-| `sh:sparql` | `{"select": the query, "prefixes": its PREFIX lines, "path": IRI of the KEY or None}` |
+| `sh:sparql` | `{"select": the query with $PATH filled in, "prefixes": its PREFIX lines}` |
 | `sh:qualifiedValueShape` and its counts, `sh:uniqueLang`, `sh:languageIn` | None: the engines skip the row |
 
 Each value of a parameter is a rule of its own: two `sh:pattern` give two rows.
@@ -415,7 +415,8 @@ validate(data, compiled: CompiledShapes, rdf_map=None, data_scope=None, ancestor
 
 pyshacl runs the `sh:sparql` rules and SPARQL targets itself. The other engines use `triplets.sparql`: qlever, else oxigraph,
 else rdflib. rdflib is the slowest: for shapes with many `sh:sparql` rules install `triplets[oxigraph]`. Each rule is one
-query. `VALUES ?this {...}` with the IDs is added at the start of its `WHERE`, and `$PATH` becomes the IRI of the KEY.
+query. `VALUES ?this {...}` with the IDs is added at the start of its `WHERE`, and `$PATH` becomes the `sh:path` of the shape:
+`<IRI of the KEY>`, or `^<IRI of the KEY>` for `sh:inversePath`. Use `$PATH` only as the property of a triple.
 
 Queries run as they are written. A mistake gives a finding without an `ID`:
 
@@ -423,7 +424,7 @@ Queries run as they are written. A mistake gives a finding without an `ID`:
 |---|---|---|
 | qlever or oxigraph rejects it, rdflib runs it | `triplets:invalidSparql`, `Warning` | evaluated with rdflib, where `max_workers` does not help |
 | rdflib cannot read it either: a missing prefix, a syntax error | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. The other rules run. Inside `sh:or`, `sh:node`, … it counts as fulfilled |
-| a target query without `?this` | `triplets:invalidSparql`, `Violation` | the shape is not evaluated. pyshacl raises `KeyError` |
+| a target query without `?this` | `triplets:invalidSparql`, `Violation` | the shape is not evaluated |
 | pyshacl refuses it, such as a nested `SELECT` without `$this` | `triplets:validationFailure`, `Violation` | pyshacl stops: no other findings. `skipped_shapes` has the reason |
 
 - The prefixes come from `sh:declare` of the node that `sh:prefixes` names. When it has none, pyshacl takes those of every
@@ -562,7 +563,7 @@ The dict `violations.attrs["validation"]` describes the run. `enrich` and `locat
 | `started_at`, `generated_at`, `duration_seconds` | all | start, end (UTC) and duration. `shacl.validate` does not count the reading of the shapes |
 | `engine`, `creator` | all | the engine; triplets and its version |
 | `language` | all | `shacl`, or `rdfs` for the schema validations |
-| `source` | all | the names of all files in `data`, also outside `data_scope` |
+| `source` | all | the names of the validated files |
 | `references` | all | the names of the shapes files (`[]` for a Graph), or of the `rdf_map` file (`rdf_map` for a dict) |
 | `compiled_hash` | all | identifies the content of the shapes, or the schema with its profiles and options |
 | `node_shapes`, `constraints` | all | the number of node shapes and rules. Schema: classes and rules |
