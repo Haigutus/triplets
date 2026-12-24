@@ -202,9 +202,7 @@ def cim_to_spreadsheet(cim_path, output_path, format=None, zip_output=None, mult
     data = parse(cim_path)
     if data.empty:
         raise ValueError(f"no RDF/XML data in {cim_path}")
-    if include_objects:
-        data = filter_triplets_by_type(data, include_objects)
-    data = data[~data["ID"].isin(filter_triplets_by_type(data, exclude_objects)["ID"])]
+    data = _selected_types(data, include_objects, exclude_objects, cim_path)
 
     base_name = os.path.basename(output_path).replace('.zip', '').replace('.xlsx', '').replace('.csv', '')
     if not base_name:
@@ -334,9 +332,7 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
     if data.empty:
         raise ValueError(f"no Excel or CSV tables with data in {input_path}")
 
-    if include_objects:
-        data = filter_triplets_by_type(data, include_objects)
-    data = data[~data["ID"].isin(filter_triplets_by_type(data, exclude_objects)["ID"])]
+    data = _selected_types(data, include_objects, exclude_objects, input_path)
 
     from triplets._version import get_versions
     version = get_versions()['version']
@@ -364,6 +360,16 @@ def spreadsheet_to_cim(input_path, output_path, format=None, rdf_map=None,
         export_type=export_type,
         export_base_path=output_path,
     )
+
+
+def _selected_types(data, include_objects, exclude_objects, source):
+    """The objects of the included types without those of the excluded types; ValueError when none is left."""
+    if include_objects:
+        data = filter_triplets_by_type(data, include_objects)
+    data = data[~data["ID"].isin(filter_triplets_by_type(data, exclude_objects)["ID"])]
+    if not (data["KEY"] == "Type").any():
+        raise ValueError(f"no object with a Type to write from {source}")
+    return data
 
 
 def _files(path):

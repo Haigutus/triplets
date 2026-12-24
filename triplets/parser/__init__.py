@@ -99,7 +99,7 @@ def parse(
         (``rdf:ID="X"`` → ``base#X``; e.g. RDFS schema parsing); only the python engines
         support this.
     string_type : str, default "auto"
-        Arrow layout of the ID and VALUE string columns (arrow/polars output,
+        Arrow layout of the string columns that are not in *categorical_columns* (arrow/polars output,
         and pandas via ArrowDtype): "utf8" (32-bit offsets), "large_utf8"
         (64-bit), or "string_view" (polars' native layout, adopted zero-copy;
         needs pyarrow >= 16). "auto" picks the layout the return_type adopts
@@ -284,12 +284,16 @@ def _finalize_arrow(batches, return_type, categorical_columns, string_type="utf8
                 except Exception as e:
                     logger.debug("Could not dictionary-encode %s: %s", col_name, e)
 
-    # Cast plain string columns to the requested layout (no-op when the engine
-    # already built it natively; one pass for engines that emit utf8 only)
+    # Cast string columns to the requested layout (no-op when the engine
+    # already built it natively; one pass for engines that emit utf8 only),
+    # and a dictionary the engine built itself when the caller did not ask for it
     target = _string_target(string_type)
     string_family = {pa.string(), pa.large_string()} | ({pa.string_view()} if _string_view_available() else set())
     for col_name in table.column_names:
         field_type = table.schema.field(col_name).type
+        if pa.types.is_dictionary(field_type) and col_name not in (categorical_columns or ()):
+            field_type = field_type.value_type
+            table = table.set_column(table.schema.get_field_index(col_name), col_name, table[col_name].cast(field_type))
         if field_type in string_family and field_type != target:
             index = table.schema.get_field_index(col_name)
             table = table.set_column(index, col_name, table[col_name].cast(target))

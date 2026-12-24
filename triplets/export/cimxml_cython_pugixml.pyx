@@ -8,7 +8,10 @@ dictionary-encoded), builds the XML tree via pugixml C++ DOM, then
 serializes. String data flows from Arrow buffers through C++ string_views
 into pugixml nodes.
 """
+from functools import cache
 from itertools import chain, count
+
+from lxml import etree
 
 from triplets.export.cimxml_utils import warn_undefined_enums
 
@@ -285,6 +288,15 @@ def generate_xml_from_arrow(arrow_table_or_batch,
         """The prefix an element of *ns* is written with: "" for the default namespace or none."""
         return _generated_prefix(ns) if ns and ns not in uri_to_prefix else uri_to_prefix.get(ns, "")
 
+    @cache
+    def _undefined_tag(name):
+        """The tag of an undefined class or KEY; ValueError for a name that is no XML name, as the lxml engine."""
+        if not is_xml_text(name.encode('utf-8')):
+            raise ValueError(f"A character XML cannot hold in the class or KEY {name!r}")
+        etree.QName(undefined_namespace, name)
+        prefix = _element_prefix(undefined_namespace)
+        return (f"{prefix}:{name}" if prefix else name).encode('utf-8')
+
     def _attribute_name(ns, local_name):
         """``prefix:local_name`` — an attribute is never in the default namespace."""
         return f"{uri_to_prefix.get(ns) or _generated_prefix(ns)}:{local_name}" if ns else local_name
@@ -393,7 +405,7 @@ def generate_xml_from_arrow(arrow_table_or_batch,
 
     # Temp C++ strings for reading Arrow data
     cdef string s_id, s_key, s_value, s_combined, s_tag
-    undefined_prefix = None            # of undefined_namespace, resolved at the first undefined name
+    cdef set namespace_maps = set()    # IDs of the NamespaceMap objects
     cdef string_view sv_id, sv_key, sv_value
     cdef bytes class_key_bytes = class_KEY.encode('utf-8')
     cdef const char* class_key_ptr = class_key_bytes
@@ -431,13 +443,10 @@ def generate_xml_from_arrow(arrow_table_or_batch,
                 obj_node.append_attribute(class_defs_vec[cd_idx].id_attr.c_str()).set_value(s_combined.c_str())
         elif export_undefined:
             # rdf:Description is "no shorthand type", not a class: written back as rdf:Description
-            py_class = s_value.decode('utf-8')      # "Description": mirror of triplets.iri.DESCRIPTION_TYPE
-            if not is_xml_text(s_value):            # the element name
-                raise ValueError(f"A character XML cannot hold in the class {py_class!r} (ID {s_id.decode('utf-8')!r})")
-            if undefined_prefix is None:
-                undefined_prefix = _element_prefix(undefined_namespace)
-            s_tag = (rdf_description if py_class == "Description"
-                     else f"{undefined_prefix}:{py_class}" if undefined_prefix else py_class).encode('utf-8')
+            if py_class_name == "Description":      # mirror of triplets.iri.DESCRIPTION_TYPE
+                s_tag = rdf_description.encode('utf-8')
+            else:
+                s_tag = _undefined_tag(py_class_name)
             obj_node = rdf_root.append_child(s_tag.c_str())
             s_combined.assign(b"" if is_iri(s_id) else b"urn:uuid:")
             s_combined.append(s_id)
@@ -448,6 +457,8 @@ def generate_xml_from_arrow(arrow_table_or_batch,
         py_id = s_id.decode('utf-8')
         if not is_xml_text(s_id):
             raise ValueError(f"A character XML cannot hold in the ID {py_id!r}")
+        if py_class_name == "NamespaceMap":
+            namespace_maps.add(py_id)
         store_idx = store.add(obj_node)
         obj_index[py_id] = store_idx
 
@@ -514,11 +525,9 @@ def generate_xml_from_arrow(arrow_table_or_batch,
                 if not tag_defs_vec[td_idx].language.empty():
                     attr_node.append_attribute(b"xml:lang").set_value(tag_defs_vec[td_idx].language.c_str())
         elif export_undefined:
-            if not is_xml_text(s_key):              # the element name
-                raise ValueError(f"A character XML cannot hold in the KEY {py_key!r} (ID {py_id!r})")
-            if undefined_prefix is None:
-                undefined_prefix = _element_prefix(undefined_namespace)
-            s_tag = (f"{undefined_prefix}:{py_key}" if undefined_prefix else py_key).encode('utf-8')
+            if not py_key and py_id in namespace_maps:    # the default namespace of the source: no XML name
+                continue
+            s_tag = _undefined_tag(py_key)
             attr_node = store.append_child_to(<int>py_store_idx, s_tag.c_str())
             attr_node.append_child(node_pcdata).set_value(s_value.c_str())
             # key_datatypes / key_languages span all schema profiles: an undefined KEY of this instance can still be annotated

@@ -2,6 +2,7 @@
 # Name:        export/excel_pandas.py
 # Purpose:     Export triplet DataFrames to Excel format
 # -------------------------------------------------------------------------------
+import logging
 import os
 
 import pandas
@@ -10,6 +11,8 @@ from triplets._header import named_instances
 from triplets._registry import require
 from triplets.tools import triplets_to_tableviews
 from .files import export_files, memory_file, save_file
+
+logger = logging.getLogger(__name__)
 
 
 def _workbook(name, tableviews, apply_formatting):
@@ -67,19 +70,23 @@ def export_to_excel(data, path=None, multivalue=True, export_to_memory=False, si
     Returns
     -------
     BytesIO, str, or list
-        Depends on single_file and export_to_memory flags.
+        Depends on single_file and export_to_memory flags. Data without a ``Type`` row has no
+        sheet to write: a warning is logged and there is no file (None with ``single_file=True``).
     """
-    def workbook(name, frame):
-        return _workbook(name, triplets_to_tableviews(frame, string_to_number=string_to_number, multivalue=multivalue),
-                         apply_formatting)
+    def workbook(name, frame, source=None):
+        tableviews = triplets_to_tableviews(frame, string_to_number=string_to_number, multivalue=multivalue)
+        if not tableviews:
+            logger.warning("%s: no object with a Type, no Excel file", source or name)
+            return None
+        return _workbook(name, tableviews, apply_formatting)
 
     path = os.fspath(path or "")
     if not single_file:
-        files = [(instance_id, workbook(os.path.splitext(name)[0] + ".xlsx", frame))
+        files = [(instance_id, workbook(os.path.splitext(name)[0] + ".xlsx", frame, f"INSTANCE_ID {instance_id}"))
                  for instance_id, name, frame in named_instances(data)]
-        return export_files(files, path, export_to_memory)
+        return export_files([file for file in files if file[1]], path, export_to_memory)
     file_object = workbook("export.xlsx" if filename is None else filename, data)
-    if export_to_memory:
+    if export_to_memory or file_object is None:
         return file_object
     is_file = path.endswith(".xlsx") and not os.path.isdir(path)
     save_file(file_object, path if is_file else os.path.join(path, file_object.name))

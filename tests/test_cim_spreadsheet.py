@@ -276,6 +276,18 @@ def test_input_without_data_is_an_error(here, monkeypatch, capsys, direction):
     assert not Path("out.xlsx").exists()
 
 
+@pytest.mark.parametrize("input_name, output", [("model.xml", "out.xlsx"), ("model.xml", "out.zip"), ("Line.csv", "Export.zip")])
+def test_types_that_are_not_in_the_input_leave_the_output_file(here, monkeypatch, capsys, input_name, output):
+    Path("Line.csv").write_text(LINE)
+    Path("model.xml").write_text('''<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cim="http://cim#">
+        <cim:Line rdf:about="urn:uuid:l1"/></rdf:RDF>''')
+    Path(output).write_text("before")
+    monkeypatch.setattr(sys, "argv", ["cim-spreadsheet", "-i", input_name, "-o", output, "--include", "Lien"])
+    with pytest.raises(SystemExit):
+        cim_spreadsheet.main()
+    assert "no object with a Type" in capsys.readouterr().err and Path(output).read_text() == "before"
+
+
 def test_direction_comes_from_the_input(here):
     (here / "xml").mkdir()
     (here / "xml" / "a.xml").write_text("<x/>")
