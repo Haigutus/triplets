@@ -157,6 +157,7 @@ A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with such a rule inside is left out a
 | `sh:nodeKind` other than `sh:IRI` and `sh:Literal` | `skipped_shapes` | evaluates it |
 | `sh:equals`, `sh:disjoint` without `sh:path` | `skipped_shapes` | evaluates them |
 | `sh:minCount`, `sh:maxCount`, `sh:uniqueLang`, `sh:lessThan`, `sh:lessThanOrEquals` without `sh:path` | `skipped_shapes` | leaves it out too, and lists it |
+| a `sh:property` that names a shape without `sh:path`. Use `sh:node` for a node shape | `skipped_shapes` | leaves it out too, and lists it |
 | `sh:in`, `sh:datatype`, … without `sh:path`, when the target is a SPARQL query or a text in `sh:targetNode` | `skipped_shapes` | evaluates them |
 | `sh:sparql` on VALUEs that are texts, numbers, enumeration values or classes. Use `sh:pattern`, `sh:in` or `sh:class`, or write the query for the object | `skipped_shapes` | evaluates it |
 | a shape with `sh:flags` other than `i`, `m`, `s`, `q` | `skipped_shapes` | evaluates it |
@@ -338,12 +339,11 @@ shape is skipped alone, a node shape together with its property shapes. The othe
 | `sh:deactivated`, `sh:pattern` or a range limit that is an IRI or a blank node | `the sh:pattern value … is not a literal` |
 | a count or length that is not a whole number of 0 or more | `the sh:minCount value … is not a non-negative xsd:integer` |
 | `sh:ignoredProperties` without `sh:closed` | `sh:ignoredProperties without sh:closed` |
-| a `sh:PropertyShape`, or a value of `sh:property`, without `sh:path` | `sh:PropertyShape without sh:path` |
+| a `sh:PropertyShape` without `sh:path` | `sh:PropertyShape without sh:path` |
 | a `sh:NodeShape` with `sh:path` | `sh:NodeShape with sh:path` |
 
 A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with a malformed shape inside is skipped and listed too, and a `sh:node` whose shape
-has nothing left to check. pyshacl still raises `ConstraintLoadError` when a malformed shape is inside a
-`sh:qualifiedValueShape`.
+has nothing left to check, and a `sh:qualifiedValueShape` with a malformed shape or without a count.
 
 ### Switched-off shapes
 
@@ -417,14 +417,15 @@ validate(data, compiled: CompiledShapes, rdf_map=None, data_scope=None, ancestor
 pyshacl runs the `sh:sparql` rules and SPARQL targets itself. The other engines use `triplets.sparql`: qlever, else oxigraph,
 else rdflib. rdflib is the slowest: for shapes with many `sh:sparql` rules install `triplets[oxigraph]`. Each rule is one
 query. `VALUES ?this {...}` with the IDs is added at the start of its `WHERE`, and `$PATH` becomes the `sh:path` of the shape:
-`<IRI of the KEY>`, or `^<IRI of the KEY>` for `sh:inversePath`. Use `$PATH` only as the property of a triple.
+`<IRI of the KEY>`, or `(^<IRI of the KEY>)` for `sh:inversePath`. Use `$PATH` only as the property of a triple, with a
+space before it: pyshacl does not fill it in after another character, as in `^$PATH`.
 
 Queries run as they are written. A mistake gives a finding without an `ID`:
 
 | Query | Finding | Result |
 |---|---|---|
 | qlever or oxigraph rejects it, rdflib runs it | `triplets:invalidSparql`, `Warning` | evaluated with rdflib, where `max_workers` does not help |
-| rdflib cannot read it either: a missing prefix, a syntax error | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. The other rules run. Inside `sh:or`, `sh:node`, … it counts as fulfilled |
+| rdflib cannot read it either: a missing prefix, a syntax error | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. The other rules run. Inside `sh:or`, `sh:node`, … it counts as fulfilled, so `sh:not` over it reports every object |
 | its result has no `?this`, as for an `ASK` query | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. For a target query: the whole shape |
 | only pyshacl cannot run it: `^$PATH`, a variable such as `?PATHS`, `$shapesGraph` in a comment | `triplets:invalidSparql`, `Violation` on pyshacl | the other engines evaluate it |
 | pyshacl refuses it, such as a nested `SELECT` without `$this` | `triplets:validationFailure`, `Violation` | pyshacl stops: no other findings. `skipped_shapes` has the reason |
