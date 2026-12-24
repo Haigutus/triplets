@@ -8,8 +8,8 @@ one (``triplets.validation.schema_scope``): a CGMES 3.0 EQ file is
 ``["EQ", "OP", "SC"]``. One profile = that profile's own rules.
 
 The IR keeps the engines' ``sh:*`` dispatch keys (registries stay shared);
-results present with vocabulary-accurate types instead — schema validation
-does not masquerade as SHACL (constraint language ``"rdfs"``):
+the findings name the schema term instead, and their constraint language
+is ``"rdfs"``, not ``"shacl"``:
 
     sh:minCount → xsd:minOccurs      sh:maxCount → xsd:maxOccurs
     sh:datatype → xsd:type           sh:in       → rdfs:range
@@ -94,8 +94,7 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
                          inheritance=True, severity="Violation", ignored_references=()) -> CompiledShapes:
     """Compile the association reference checks of the scoped (source) profiles, merged.
 
-    A reference conforms when ANY type of the referenced object (RDF types are
-    cumulative — issue #100) is the range class or, with *inheritance*, a class
+    A reference conforms when ANY type of the referenced object is the range class or, with *inheritance*, a class
     whose :func:`~triplets.validation.schema_scope.class_ancestors` over the source
     and target profiles reach it. A class none of those profiles defines cannot be
     decided: as the range, the association is listed in ``skipped_shapes``; as the

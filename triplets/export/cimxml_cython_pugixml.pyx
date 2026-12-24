@@ -3,7 +3,7 @@
 """CIM XML export: Arrow columns → pugixml DOM → XML bytes (zero-copy read).
 
 Reads ID/KEY/VALUE columns directly from Arrow string arrays through the
-shared triplets/_arrow accessor (utf8 / large_utf8, optionally
+shared triplets/_arrow accessor (utf8 / large_utf8 / string_view, optionally
 dictionary-encoded), builds the XML tree via pugixml C++ DOM, then
 serializes. String data flows from Arrow buffers through C++ string_views
 into pugixml nodes.
@@ -179,7 +179,7 @@ cdef extern from "<string_view>" namespace "std":
 
 
 # Shared Arrow string-column accessor (triplets/_arrow/string_column.h):
-# utf8 / large_utf8, optionally dictionary-encoded, null-aware.
+# utf8 / large_utf8 / string_view, optionally dictionary-encoded, null-aware.
 cdef extern from "string_column.h" namespace "triplets_arrow":
     cdef cppclass StringColumn:
         StringColumn() except +
@@ -210,7 +210,7 @@ def generate_xml_from_arrow(arrow_table_or_batch,
     Parameters
     ----------
     arrow_table_or_batch : pyarrow.RecordBatch or pyarrow.Table
-        Must have columns: ID, KEY, VALUE — utf8 or large_utf8 string
+        Must have columns: ID, KEY, VALUE — utf8, large_utf8 or string_view
         columns, optionally dictionary-encoded (any index width)
     schema_namespaces : dict
         name → namespace over the whole schema (triplets.iri.namespaces)

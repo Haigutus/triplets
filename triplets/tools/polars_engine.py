@@ -138,7 +138,7 @@ def get_namespace_map(data):
 
 
 def _cast_columns_to_string(data):
-    """Cast the triplet columns to Utf8 stringfs (avoids Categorical join/is_in pitfalls)."""
+    """Cast the triplet columns to Utf8 strings (avoids Categorical join/is_in pitfalls)."""
     cols = [c for c in ("ID", "KEY", "VALUE", "INSTANCE_ID") if c in data.columns]
     return data.with_columns([pl.col(c).cast(pl.Utf8) for c in cols])
 
@@ -328,7 +328,7 @@ def _value_literal(value):
 
 
 def set_value_at_key(data, key, value):
-    """Set VALUE for all rows with a given KEY (in-place mutation via reassignment)."""
+    """Set VALUE for all rows with a given KEY; returns a new frame."""
     return data.with_columns(
         pl.when(pl.col("KEY") == key)
         .then(_value_literal(value))
@@ -401,12 +401,10 @@ def tableview_to_triplets(data, multivalue=False, instance_id=None):
 
     if multivalue:
         # Invert the multivalue encoding (see _tableview): multi-element lists render as
-        # "['a', 'b']", single values stay bare, holes are null. Decode with native string
-        # expressions (vectorised, Rust): a cell is a list only if it starts with "[" and
-        # ends with "]" (after trimming outer whitespace) — then strip the brackets, split
-        # on comma, and strip surrounding whitespace + quotes per element. Tolerant of
-        # spacing/quote-style variation, unlike a fixed "', '" split. (map_elements + eval
-        # was unsafe and slow, and explode no longer accepts the resulting Object dtype.)
+        # "['a', 'b']", single values stay bare, holes are null. A cell is a list only if it
+        # starts with "[" and ends with "]" (without outer whitespace): strip the brackets, split
+        # on comma, strip whitespace and quotes of each element. A value in a list that holds a
+        # comma is split too.
         v = pl.col("VALUE").str.strip_chars()
         is_list = v.str.starts_with("[") & v.str.ends_with("]")
         as_list = (

@@ -93,20 +93,22 @@ Notes
 - Every value is written as text and read back as text, so it returns as written:
   numbers (``1.0``, ``8e-5``, ``1.0712249999999999``), the texts ``NaN``, ``NA``,
   ``null``, ``None`` and ``N/A``, a text that starts with ``=`` and the Excel error
-  words (``#N/A``, ``#REF!``, ``#DIV/0!``) — text cells in Excel, no formula and no error. A number is a text cell in Excel. A cell that is edited
-  into a number cell is read as Excel stores the number (``1.0`` -> ``1``, 15
-  significant digits).
+  words (``#N/A``, ``#REF!``, ``#DIV/0!``) — text cells in Excel, no formula and
+  no error. A number is a text cell in Excel. A cell that is edited into a number
+  cell is read as Excel stores the number (``1.0`` -> ``1``, 15 significant digits).
 - An empty value is an empty cell, and an empty cell is no value: it is not
   written back.
 - Excel limits sheet names to 31 characters. Longer class names (e.g.
   ``SynchronousMachineTimeConstantReactance``) are written as is: openpyxl warns
   and Excel may refuse or rename the sheet. Use CSV for such models.
 - The spreadsheet leaves out ``NamespaceMap`` and ``Distribution`` by default, so
-  to-cim names each CIM XML ``<uuid>.xml`` in ``-o`` and declares the schema
-  profile's namespaces. With ``--keep-metadata`` to-cim writes each instance to
-  its ``Distribution`` ``label``, the path the model was parsed from: an absolute
-  path overwrites the source XML, a relative one is created under ``-o``. Edit
-  the label in the spreadsheet, or leave the metadata out, to write elsewhere.
+  to-cim names each CIM XML ``<uuid>.xml`` and declares the schema profile's
+  namespaces. With ``--keep-metadata`` in both directions the name is the
+  ``Distribution`` ``label``, the path the model was parsed from.
+- to-cim writes one ``Export.zip`` in ``-o``, ``--no-zip`` the XML files. With
+  ``--keep-metadata`` and ``--no-zip`` an absolute label overwrites the source XML,
+  a relative one is created under ``-o``. Edit the label in the spreadsheet, or
+  leave the metadata out, to write elsewhere.
 - Without ``--rdf-map`` to-cim warns and writes every class in the triplets
   namespace instead of a CIM profile.
 

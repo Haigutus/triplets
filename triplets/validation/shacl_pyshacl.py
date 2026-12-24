@@ -1,10 +1,8 @@
-"""SHACL reference engine — pyshacl (spec-complete, rdflib-based).
+"""SHACL engine — pyshacl, the reference. It has every SHACL constraint component.
 
-Correctness-first reference; the data is loaded into an in-memory rdflib graph
-via the N-Quads export. Consumes ``CompiledShapes.graph`` (shapes are parsed
-once by the IR compiler) without its malformed shapes and without the SPARQL
-rdflib cannot parse (reported as the other engines report it); the constraint
-table is for the vectorized engines.
+The data is loaded into an rdflib graph through the N-Quads export. The shapes are ``CompiledShapes.graph``
+without the malformed shapes, the sh:pattern values pyshacl cannot run (both named in ``skipped_shapes``)
+and the SPARQL it cannot run (a ``triplets:invalidSparql`` finding).
 """
 import logging
 import re
@@ -130,11 +128,13 @@ def _defective_queries(compiled, namespaces):
 
 def _query_error(graph, SH, triple, namespaces):
     """Why pyshacl cannot run the query of a ``sh:sparql`` or ``sh:target`` *triple*: a variable
-    name it takes for one of its own without a value, rdflib's error preparing the query
-    as pyshacl runs it — after the data graph's *namespaces* (rdflib's query default) and the
-    declarations pyshacl collects (``SPARQLQueryHelper.collect_prefixes``): those of each
-    ``sh:prefixes`` node, and every ``owl:Ontology``'s unless that node is an ontology with
-    declarations of its own — or no ?this in its result. None when it runs."""
+    name it takes for one of its own (``$shapesGraph``, ``$PATHS``), a ``$PATH`` it does not fill in,
+    rdflib's error preparing the query, or no ?this in its result. None when it runs.
+
+    The query is prepared as pyshacl does it: with the data graph's *namespaces* (rdflib's query
+    default) and the declarations pyshacl collects (``SPARQLQueryHelper.collect_prefixes``): those of
+    each ``sh:prefixes`` node, and every ``owl:Ontology``'s unless that node is an ontology with
+    declarations of its own."""
     import rdflib
     from pyshacl.helper.path_helper import shacl_path_to_sparql_path
     from rdflib.plugins.sparql import prepareQuery

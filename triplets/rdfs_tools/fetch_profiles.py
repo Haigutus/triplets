@@ -2,13 +2,11 @@
 
 The PROF descriptors (``prof_path``) go to rdfs/<bundle>/PROF/: they hold the profile
 IRI instances declare in ``dcterms:conformsTo``, which the RDFS does not carry. A spec
-with only ``prof_path`` refreshes PROF/ alone (CGMES: the RDFS is a legacy snapshot) and
-keeps its SOURCE.json there. ``ref`` is a release branch, or a commit where no release
-branch carries the files (CGMES PROF lived only on the library's main branch).
+with only ``prof_path`` refreshes PROF/ alone (CGMES) and keeps its SOURCE.json there. ``ref`` is
+a release branch, or a commit when no release branch has the files.
 
-Each snapshot is committed to this repo together with a SOURCE.json recording the
-upstream repo, ref, commit and fetch date, so schema generation stays reproducible
-offline while the provenance of every bundle remains visible.
+Each snapshot is committed to this repository with a SOURCE.json: the source repository, ref,
+commit and fetch date. The schemas are generated from the snapshots, without network access.
 
 Usage: python -m triplets.rdfs_tools.fetch_profiles [bundle ...]   (default: all)
 """
@@ -32,7 +30,7 @@ SOURCES = {
     "ENTSOE_CGMES_3.0.0": {"repo": UPSTREAM, "ref": "f256fdb119b57737d086db47425285c248d8ca1e",
                            "prof_path": "CGMES/PROF"},
     "ENTSOE_NC_2.4.1": {"repo": UPSTREAM, "ref": "ncp-v2-4-1", "path": "NCP/RDFS", "prof_path": "NCP/PROF"},
-    # DatasetMetadata class linkage via schema:domainIncludes (application-profiles-library#99, fixes #92)
+    # 2.5.0 binds the DatasetMetadata attributes to their class with schema:domainIncludes
     "ENTSOE_NC_2.5.0": {"repo": UPSTREAM, "ref": "ncp-v2-5-0", "path": "NCP/RDFS", "prof_path": "NCP/PROF"},
 }
 

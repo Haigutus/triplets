@@ -86,10 +86,8 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     quads = _quads(data, *_maps(rdf_map), export_undefined, undefined_namespace)
 
     # write straight from Rust with a space separator — the CSV writer joins
-    # the columns into "<s> <p> <o> <g> ." per row. No Python string
-    # materialization, no outer pl.format (~2.3x faster than collect → to_list
-    # → "\n".join). quote_style="never" keeps each term verbatim (literals
-    # carry their own quotes / internal spaces, no CSV escaping wanted).
+    # the columns into "<s> <p> <o> <g> ." per row, without Python strings.
+    # quote_style="never": literals have their own quotes, no CSV escaping.
     if export_to_memory:
         buffer = memory_file("export.nq")
         quads.write_csv(buffer, include_header=False, quote_style="never", separator=" ")

@@ -33,10 +33,8 @@ del get_versions
 # Expose the new parser API at top level
 from .parser import parse, parse_batches, read_rdf as read_rdf_func, read_nquads  # noqa: F401
 
-# Register read_rdf on pandas and polars (monkey-patch, standard approach)
-# There is no official plugin API for top-level read functions in either library.
-# This is the same pattern used by pandas-gbq (pd.read_gbq) and similar.
-# polars uses functools.partial so return_type defaults to "polars" automatically.
+# Register read_rdf on pandas and polars. Neither library has a plugin API for top-level read
+# functions, so they are set as attributes of the module, with the return_type of that library.
 from functools import partial
 import pandas as pd
 import logging
@@ -73,7 +71,7 @@ try:
         dataset is never materialized in Python (out-of-core ingest). With
         ``append=True`` rows are added to the existing table (created if
         missing); the default replaces it. Optional ``table`` / ``schema``
-        (or legacy ``table_name``) update this connection's defaults first.
+        (or ``table_name``, the same as ``table``) set this connection's defaults first.
 
         The replace load is one transactional statement, so a mid-stream parse
         failure leaves the previous table intact (a failed ``append=True`` adds

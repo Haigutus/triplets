@@ -1,40 +1,17 @@
-"""SPARQL performance engine — embedded qlever (C++), no server.
+"""SPARQL engine — qlever (C++, in the process, no server).
 
-Uses qlever's official embedding facade (src/libqlever) through the
-triplets.sparql._qlever Cython extension (build: setup_qlever.py).
+It needs the extension ``triplets.sparql._qlever`` (build: setup_qlever.py).
 
-Flavor-blind by construction: the input (pandas / polars DataFrame or a DuckDB
-connection) carries everything as registered methods — ``content_hash`` keys
-the engine state, ``export_to_arrow`` feeds the index build — so this module
-never inspects input types. Scope is not a data operation: the scoped
-instances' named graphs are passed to qlever as SPARQL-protocol dataset
-clauses (``default-graph-uri``), so one index serves every scope and the
-query text is never modified.
+- Input: pandas, polars or a DuckDB connection. The columns go to the index builder as Arrow batches,
+  with the terms that the N-Quads export writes.
+- Output: the result comes back as Arrow columns; ``return_type`` sets the flavor. Every value is a
+  string, an unbound variable is null, ASK is a bool.
+- ``data_scope`` names the default graphs of the query (``default-graph-uri``): one index serves every
+  scope, and the query text is not changed.
 
-Both boundaries are zero-copy Arrow, following the read_rdf pattern — all
-heavy lifting happens on the C++ side:
-
-- in: the triplet columns go to the index builder as Arrow batches, feeding
-  an injected parser (no N-Quads serialization or text re-parsing anywhere;
-  the term mapping applies the same rules as the N-Quads export, from the
-  same ``triplets.iri`` schema interpretation).
-- out: the wrapper decodes the query result straight into Arrow string
-  buffers (unbound → null), the Cython layer wraps them zero-copy, and this
-  module only maps conventions and finalizes the output flavor
-  (``return_type``: "auto" matches the input — polars in, polars out;
-  explicit "pandas" / "polars" / "arrow" also accepted). All values are
-  strings (triplets are all-string; consumers cast); ASK stays a bool via
-  the tiny JSON path.
-
-Engine state = one on-disk qlever index per content key (data + rdf_map),
-loaded engines cached in-process. The index directory is
-``$TRIPLETS_QLEVER_DIR`` (point it at /dev/shm for RAM-backed indexes) or the
-temp dir; loaded index files are memory-mapped, so hot pages live in the OS
-page cache either way. The GIL is released during index building, queries and
-decoding: Python threads parallelize.
-
-Benchmarked 3.5–216x faster than the alternatives on CGMES data; index load
-from disk ~4 ms.
+There is one index on disk per content (data and rdf_map), in ``$TRIPLETS_QLEVER_DIR`` or the temporary
+directory. A loaded index is kept in the process and used again. Building, queries and decoding release
+the GIL, so Python threads run in parallel.
 """
 import os
 import re
@@ -49,7 +26,7 @@ import pandas
 import pyarrow
 import pyarrow.compute
 
-from . import _qlever  # ImportError here → the registry falls back to rdflib
+from . import _qlever  # ImportError here → the registry falls back to oxigraph
 from .._caches import register_cache
 from .._content_key import content_key
 from .._engine_detect import flavor, to_pandas, to_return_type
@@ -80,8 +57,7 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
 
     Queries are executed exactly as given — the text is never modified.
     qlever's parser is strict; a rejected query raises ValueError carrying
-    qlever's message plus the query text, so the failure is directly
-    actionable (broken constraint queries belong upstream, see TODO.md).
+    qlever's message and the query text.
     ``data_scope`` travels beside the query as SPARQL-protocol dataset clauses
     (``default-graph-uri``): the query runs against exactly the union of the
     scoped instances' named graphs on the one shared index, and per the

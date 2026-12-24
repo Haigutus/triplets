@@ -8,7 +8,7 @@ CIM XML engines (mirrors triplets.parser engine setup):
 - cython_pugixml (compiled Arrow → pugixml extension, fastest)
 Fallback: cython_pugixml → python_lxml
 
-Engine auto-selection differs by format (by design):
+The engine that "auto" picks:
 - CSV: by input type — a polars DataFrame uses the polars engine, else pandas.
 - N-Quads: polars when installed (pandas input is converted), else pandas.
 - CIM XML: the fastest available compiled engine (cython_pugixml → python_lxml).
@@ -141,6 +141,9 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
 
     Parameters
     ----------
+    data : pandas or polars DataFrame, pyarrow Table, RecordBatch or RecordBatchReader
+        Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID]. A RecordBatchReader is
+        written batch by batch and needs the polars engine.
     path : str or Path, optional
         Output file path (.nq); defaults to "export.nq" in the current
         directory. Ignored when export_to_memory=True.
@@ -148,9 +151,8 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
         Export schema for proper enum detection, literal datatype
         annotations and language tags. If None, enums exported as literals.
     engine : str, default "auto"
-        "polars" (lazy expression plan, ~4x faster) or "pandas".
-        "auto" picks polars when installed, converting pandas input
-        (~17 ms per million rows); falls back to pandas otherwise.
+        "polars" (faster) or "pandas".
+        "auto" picks polars when installed, also for pandas input, else pandas.
     export_to_memory : bool, default False
         If True, return an in-memory BytesIO (with .name) instead of
         writing to disk — same convention as export_to_csv / export_to_cimxml.

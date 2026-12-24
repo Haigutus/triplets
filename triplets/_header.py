@@ -10,11 +10,12 @@ names.
 
 Profile identity — which schema section a header declaration identifies —
 also lives here: the schema's own ProfileMetadata is the authority
-(_profile_identity_index), with the legacy 2.4 profile-URL substrings
-(PROFILE_URL_MAP) as fallback for old-style headers that carry no exact
-identity. So does the merge of several profiles into one schema
-(merge_sections), shared by the CIM XML export and validation's
-rdf_map_scope. Import-light on purpose: stdlib only.
+(_profile_identity_index). A header without such an identity (CGMES 2.4)
+is matched by a part of its profile URL (PROFILE_URL_MAP). The merge of several
+profiles into one schema (merge_sections) is here too; the CIM XML export and
+validation's rdf_map_scope use it.
+
+At import it needs only the standard library, ``triplets.iri`` and ``triplets._engine_detect``.
 """
 import uuid
 
@@ -34,9 +35,8 @@ REFERENCE_KEYS = ("Model.DependentOn", "requires")
 # Known header classes — only for selecting whole header objects.
 HEADER_TYPES = ("FullModel", "Dataset")
 
-# Legacy fallback only: maps a substring of old-style (CGMES 2.4.15)
-# Model.profile URLs to the schema section. Modern schemas resolve via their
-# embedded ProfileMetadata (keyword / versionIRI / profileVersionIRI / conformsTo) instead.
+# Part of a CGMES 2.4.15 Model.profile URL → schema section. Used when the header matches no
+# ProfileMetadata of the schema (keyword / versionIRI / profileVersionIRI / conformsTo).
 PROFILE_URL_MAP = {
     "EquipmentCore": "EQ",
     "EquipmentOperation": "EQ",
@@ -86,7 +86,7 @@ def _profile_identity_index(rdf_map):
 
 def profile_sections(hints, rdf_map, identity_index=None):
     """Every schema section an instance's header hints resolve to, in hint-priority order:
-    exact schema identities, else the legacy 2.4.15 profile-URL substrings. One rule for
+    exact schema identities, else parts of the CGMES 2.4.15 profile URLs. One rule for
     the CIM XML exporter and ``cgmes_tools.declared_profiles``."""
     identity_index = _profile_identity_index(rdf_map) if identity_index is None else identity_index
     sections = list(dict.fromkeys(identity_index[hint] for hint in hints if hint in identity_index))

@@ -32,7 +32,7 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=C
         Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID].
     rdf_map : dict or str, optional
         Export schema — enables correct xsd datatypes / enum namespaces in the
-        loaded graph. Optional (schema-optional principle): works without it.
+        loaded graph. Works without it.
     data_unchanged : bool, default False
         Assert the data object is unmutated since last hashed — reuses the
         stored content digest for this exact object (see _content_key) — and

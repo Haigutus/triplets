@@ -1,7 +1,7 @@
 """Method registration for pandas / polars DataFrames and DuckDB connections.
 
 Binds each engine's own functions directly onto its class — both on the root
-(monkey-patch, backwards compat) and under the `triplets` namespace accessor.
+(`data.type_tableview(...)`) and under the `triplets` namespace accessor.
 No per-call dispatch: the object a method is called on determines the engine.
 
 Usage:
@@ -104,9 +104,8 @@ def _register(target_class, methods, attach_namespace):
     """Bind each callable onto the class root and attach the set as a `triplets` namespace.
 
     Root: plain functions bind self as their data/connection argument. Names that are
-    native attributes are skipped so we never clobber them, but the current
-    implementation still supersedes triplets' own legacy patches (e.g. the deprecated
-    rdf_parser monkey-patches applied earlier at import time).
+    native attributes of the class are skipped. A name that triplets itself put there
+    (the deprecated rdf_parser methods) is replaced.
     """
     for name, function in methods.items():
         if _is_native(target_class, name):
@@ -152,12 +151,11 @@ if duckdb:
     def _duckdb_export_fn(name):
         """A connection-first export callable: fetch the triplets table, run the export.
 
-        N-Quads streams through duckdb's record-batch reader (one ~1M-row
-        batch in memory at a time — works larger-than-RAM; needs the polars
+        N-Quads streams through duckdb's record-batch reader (one batch of
+        _STREAM_BATCH_ROWS rows in memory at a time — works larger-than-RAM; needs the polars
         engine, so it runs only when the nquads registry resolves to polars —
         an explicit engine="pandas" gets the whole-table path). The other
-        formats fetch the table through duckdb's native arrow result path
-        (~4x cheaper than materialising pandas), whole-table in memory.
+        formats fetch the whole table into memory as arrow.
         """
         function = getattr(export, name)
         signature = inspect.signature(function)

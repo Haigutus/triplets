@@ -2,16 +2,15 @@
 
 Engine state (loaded rdflib datasets, oxigraph stores, qlever index handles,
 compiled SHACL shapes) is cached for the process lifetime, keyed by content.
-Nothing evicts automatically — rebuilds dominate the cost and typical working
-sets are small. Long-running processes that churn through many distinct
-datasets manage the lifecycle explicitly:
+Nothing is dropped automatically. A long-running process that loads many
+different datasets drops the state itself:
 
     triplets.clear_caches()       # drop all in-memory engine state
     with triplets.cache_scope():  # entries created inside are dropped on exit
         ...
 
-Only in-memory state is dropped: qlever's on-disk indexes stay (reloading one
-is ~4 ms; delete $TRIPLETS_QLEVER_DIR to reclaim disk). Each cache dict
+Only in-memory state is dropped: qlever's on-disk indexes stay
+(delete $TRIPLETS_QLEVER_DIR to free the disk). Each cache dict
 registers itself at module import via register_cache.
 """
 from contextlib import contextmanager

@@ -1,21 +1,10 @@
 # distutils: language = c++
 # cython: language_level=3, boundscheck=False, wraparound=False
 """
-cython_pugixml: Cython + pugixml (direct) + pyarrow → Arrow RecordBatch (zero-copy).
+The compiled CIM RDF/XML parser: pugixml reads the file, Arrow builders make the columns.
 
-This is the fastest "pugixml parser" / performance backend for triplets CIMXML parsing.
-It uses pugixml C++ directly + Arrow C++ builders (via Cython) for minimal overhead.
-
-IMPORTANT FOR MAINTAINERS:
-  The hot loop uses very low-level Arrow C++ (StringColBuilder, a layout-
-  selecting wrapper over Arrow's string builders, + a thin wrapper around
-  StringDictionary32Builder) and direct char* Append paths. This is
-  intentional for the ~9x speedup on large models. Readability of the *per-row*
-  path is deliberately sacrificed a bit for speed; surrounding code and comments
-  try to compensate.
-
-  See CYTHON_PERFORMANCE_IDEAS.md (in the docs repo) for the history of these
-  trade-offs and further ideas.
+The loop over the rows calls the Arrow C++ builders directly (StringColBuilder for ID and VALUE,
+KeyDictBuilder for KEY), without Python objects. Keep it that way: it runs once per row.
 
 Build: pixi (see pixi.toml) or python setup_cython_parser.py build_ext --inplace
 (see setup.py / setup_cython_parser.py for Extension + vendor/pugixml).
@@ -60,16 +49,13 @@ cdef extern from "arrow/type.h" namespace "arrow":
     shared_ptr[CDataType] utf8()
     shared_ptr[CDataType] int32()
 
-# --- Low-level Arrow dictionary builder for the hot path ---
-# We define a thin wrapper entirely inside an inline C++ block so the Cython
-# layer never mentions the internal "StringDictionary32Builder" name or its
-# header directly. This improves maintainability if pyarrow/Arrow internals shift.
+# --- Arrow column builders ---
+# The wrapper classes are in an inline C++ block, so the Cython code does not name the
+# Arrow builder classes or their headers.
 #
-# The wrapper just forwards to arrow::StringDictionary32Builder which does:
-#   - hash lookup on the dictionary for the string
-#   - appends an int32 index instead of the string data
-# This is what gives us dictionary-encoded KEY "for free" during extraction
-# (no post-hoc pa.compute.dictionary_encode on 1M+ rows).
+# KeyDictBuilder forwards to arrow::StringDictionary32Builder, which looks up the string in
+# the dictionary and appends its int32 index. So KEY is dictionary-encoded while the rows
+# are read, and no pa.compute.dictionary_encode is needed after it.
 cdef extern from *:
     """
     #include <stdexcept>
@@ -82,7 +68,7 @@ cdef extern from *:
     // arrow::StringViewBuilder exists since Arrow C++ 16.
     #define TRIPLETS_HAS_STRING_VIEW (ARROW_VERSION_MAJOR >= 16)
 
-    // Thin wrapper so Cython code stays readable and insulated from Arrow internals.
+    // Dictionary builder of the KEY column.
     class KeyDictBuilder {
     public:
         explicit KeyDictBuilder(arrow::MemoryPool* pool) : inner_(pool) {}
@@ -98,8 +84,7 @@ cdef extern from *:
 
     // One string column builder with a runtime-selected Arrow layout:
     //   0 = utf8 (32-bit offsets), 1 = large_utf8 (64-bit), 2 = string_view.
-    // The layout is constant for the whole parse, so the branch in Append is
-    // perfectly predicted — measured indistinguishable from a direct builder.
+    // The layout is the same for the whole parse, so the branch in Append costs nothing.
     class StringColBuilder {
     public:
         StringColBuilder(arrow::MemoryPool* pool, int layout)
@@ -143,12 +128,9 @@ cdef extern from *:
     };
 
     // ------------------------------------------------------------------
-    // Ergonomic Append helpers
-    // These let us write Append(builder, some_string) or Append(builder, b"Literal")
-    // without manually spelling out lengths or .c_str() + .size() everywhere.
-    // This is purely for readability in the non-hot paths (metadata, etc.).
-    // The hot loop still often passes explicit lengths when we already have them
-    // from strlen(local_name(...)).
+    // Append helpers: Append(builder, some_string) or Append(builder, b"Literal")
+    // without a length. The loop over the rows passes the length where it has it
+    // already.
     // ------------------------------------------------------------------
 
     // std::string version - length comes from the string itself
@@ -160,7 +142,6 @@ cdef extern from *:
     }
 
     // const char* version - for C string literals (b"Type" etc.).
-    // strlen on a string literal is basically free (often constant-folded).
     inline arrow::Status Append(StringColBuilder* b, const char* s) {
         return b->Append(s, (int)strlen(s));
     }
@@ -196,8 +177,7 @@ cdef extern from *:
         CStatus Append(const char* value, int length)
         CStatus Finish(shared_ptr[CArray]* out)
 
-    # Overloads for the ergonomic Append helpers defined above.
-    # Cython has decent support for C++ overload resolution here.
+    # Overloads of the Append helpers defined above.
     CStatus Append(StringColBuilder* b, const string& s)
     CStatus Append(KeyDictBuilder* b, const string& s)
 
@@ -210,7 +190,7 @@ cdef extern from *:
     # Overload for Python bytes (so we can write Append(val_b, file_name_bytes) directly)
     CStatus Append(StringColBuilder* b, object pybytes)
 
-# pugixml C++ types (compiled from source via setup_cython.py)
+# pugixml C++ types (compiled from source via setup_cython_parser.py)
 cdef extern from "pugixml.hpp" namespace "pugi":
     const unsigned int parse_minimal
     const unsigned int parse_embed_pcdata
@@ -342,14 +322,11 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     string_type selects the Arrow layout of the ID and VALUE columns:
     "utf8" (32-bit offsets, the default), "large_utf8" (64-bit) or
     "string_view" (polars' and duckdb's native layout — adopted zero-copy).
-    KEY and INSTANCE_ID stay dictionary-encoded regardless: consumers use
-    the indices, not the value buffer layout.
+    KEY and INSTANCE_ID are always dictionary-encoded here (triplets.parser.parse decodes
+    a column that is not in categorical_columns).
 
-    Special optimization: when path_or_fileobject is a str (real local filesystem path),
-    the file is memory-mapped. pugixml then parses directly from the kernel page cache
-    with no extra user-space copy of the full document. This makes loading from actual
-    on-disk files even faster / lower memory than reading everything into Python bytes first.
-    File-like objects fall back to an explicit read() + load_buffer.
+    A path is memory-mapped, not read into Python bytes; pugixml makes its own copy. A file
+    object is read as a whole.
     """
     layout_py = _STRING_TYPE_LAYOUTS.get(string_type)
     if layout_py is None:
@@ -357,9 +334,6 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
                          f"Known: {', '.join(_STRING_TYPE_LAYOUTS)}")
     cdef int layout = layout_py
 
-    # We import uuid here (inside the function) so the module can be imported
-    # even if someone never calls the cython path. The import is cheap after
-    # the first time.
     import uuid as uuid_mod
 
     if hasattr(path_or_fileobject, "__fspath__"):
@@ -399,7 +373,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     _mmap_keepalive = None   # keep mmap and file open while we parse + build
 
     if isinstance(path_or_fileobject, str):
-        # mmap path for real local files (the optimization)
+        # a local file: memory-mapped
         try:
             f = open(path_or_fileobject, "rb")
             mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
@@ -458,8 +432,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     #         → KeyDictBuilder (our wrapper around StringDictionary32Builder)
     #         builds a DictionaryArray *during* the loop. No post-processing.
     # VALUE : mixed cardinality → StringColBuilder (layout-selected)
-    # INSTANCE_ID : constant per file → deliberately *not* built in the loop.
-    #               See the post-loop construction below for why.
+    # INSTANCE_ID : one value per file → built after the loop.
     cdef CMemoryPool* pool = c_default_memory_pool()
     cdef StringColBuilder* id_b = new StringColBuilder(pool, layout)
     cdef KeyDictBuilder* key_b = new KeyDictBuilder(pool)
@@ -499,8 +472,6 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
 
     try:
         # ── Metadata rows (only a handful per file, not performance critical) ──
-        # Thanks to the Append() overloads, we no longer need to manually
-        # write lengths or .c_str() + .size() for every call.
         # Distribution header
         Append(id_b, meta_id)
         Append(key_b, b"Type")
@@ -558,10 +529,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         rdf_resource_attr = rdf_prefix + b":resource"
 
         # ── RDF objects (the hot loop — every row is processed here) ──────
-        # We deliberately avoid:
-        #   - appending the same INSTANCE_ID string millions of times
-        #   - using std::string for the high-frequency KEY column (use KeyDictBuilder instead)
-        #   - Python objects or GIL
+        # No Python objects, no std::string for KEY (KeyDictBuilder), no INSTANCE_ID here.
         rdf_object = to_element(root.first_child())
         while not rdf_object.empty():
 
@@ -626,15 +594,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         key_col = pyarrow_wrap_array(key_arr)
         val_col = pyarrow_wrap_array(val_arr)
 
-        # INSTANCE_ID is a constant value repeated for every row in this file.
-        # We deliberately did *not* append it N times in the hot loop (that was the
-        # big win for cat=ON). Instead we construct a minimal DictionaryArray here:
-        #   - one dictionary entry (the UUID string)
-        #   - an indices array of all zeros (size = nrows)
-        #
-        # Using numpy + pa.DictionaryArray.from_arrays is fast for this "constant
-        # column" case because the heavy lifting (1.14M string appends) was avoided.
-        # This small Python-side construction happens only once per XML file.
+        # INSTANCE_ID is one value for every row of the file: a DictionaryArray with
+        # one entry (the UUID string) and nrows indices of zero.
         import pyarrow as pa
         inst_dict = pa.array([instance_id.decode('utf-8')])
         inst_indices = pa.repeat(pa.scalar(0, type=pa.int32()), nrows)
@@ -653,9 +614,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         del key_b
         del val_b
 
-        # Always release mmap resources (even on exception paths).
-        # We kept the reference in _mmap_keepalive so the memory stayed valid
-        # during pugixml load + our walking + Arrow builder appends.
+        # Always release the mmap and the file, also after an exception.
         if _mmap_keepalive is not None:
             f, mm = _mmap_keepalive
             try:

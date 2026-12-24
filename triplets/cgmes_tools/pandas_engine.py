@@ -20,7 +20,7 @@ import math
 from uuid import uuid4
 from lxml import etree
 from builtins import str
-from triplets import tools as rdf_parser  # backwards compat alias; tools replaces rdf_parser
+from triplets import tools as rdf_parser
 from triplets.tools.pandas_engine import _string_or_none, _tableview
 from triplets._header import PROFILE_KEYS, PROFILE_URL_MAP, REFERENCE_KEYS, HEADER_TYPES, distribution_labels
 from triplets.parser import parse as load_all_to_dataframe
@@ -389,8 +389,8 @@ def update_filename_from_FullModel(data, filename_mask=default_filename_mask, fi
 
 
 def _value_matches(values, root):
-    """Mask: VALUE identifies *root* — contains it, or a legacy section's
-    URL fragment (root="SV" → "StateVariables")."""
+    """Mask: VALUE identifies *root* — contains it, or the part of a
+    profile URL that stands for it (root="SV" → "StateVariables")."""
     fragments = [root] + [part for part, section in PROFILE_URL_MAP.items() if section == root]
     return values.str.contains("|".join(re.escape(fragment) for fragment in fragments))
 
@@ -459,7 +459,7 @@ def get_loaded_models(data, root=None, reference_keys=REFERENCE_KEYS, profile_ke
         Triplet dataset containing CGMES data.
     root : str, optional
         Restrict roots by profile identity — matched against the root
-        header's profile hint VALUEs exactly, as substring, or as a legacy
+        header's profile hint VALUEs exactly, as substring, or as a
         section name ("SV" also matches the 2.4/3.0 StateVariables URIs).
         Default None keeps every root.
     reference_keys, profile_keys : sequence of str, optional
@@ -907,6 +907,9 @@ def draw_references_to(data, UUID, notebook=False, open_browser=True):
         UUID of the object to visualize incoming references for.
     notebook : bool, optional
         If True, render the graph for Jupyter notebook (default is False).
+    open_browser : bool, optional
+        If True, open the generated HTML file in the default browser
+        (default is True; only applies when notebook=False).
 
     Returns
     -------
@@ -934,6 +937,9 @@ def draw_references_from(data, UUID, notebook=False, open_browser=True):
         UUID of the object to visualize outgoing references for.
     notebook : bool, optional
         If True, render the graph for Jupyter notebook (default is False).
+    open_browser : bool, optional
+        If True, open the generated HTML file in the default browser
+        (default is True; only applies when notebook=False).
 
     Returns
     -------
@@ -963,6 +969,9 @@ def draw_references(data, UUID, notebook=False, levels=2, open_browser=True):
         If True, render the graph for Jupyter notebook (default is False).
     levels : int, optional
         Number of levels to traverse (default is 2).
+    open_browser : bool, optional
+        If True, open the generated HTML file in the default browser
+        (default is True; only applies when notebook=False).
 
     Returns
     -------

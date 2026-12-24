@@ -80,7 +80,7 @@ def resolve_instance_config(instance_data, rdf_map, namespace_map=None):
           instantiated, not described) — sections matched by the schema's own
           identity metadata (section key / keyword / versionIRI / profileVersionIRI /
           conformsTo) against the header (Model.messageType, keyword, Model.profile,
-          conformsTo); legacy URL-substring fallback for 2.4.15-era URLs; the schema's
+          conformsTo), else by a part of its CGMES 2.4.15 profile URL; the schema's
           root entries when nothing matches (warns when the schema has sections and its
           root entries define no class of the instance)
     """

@@ -52,7 +52,7 @@ class ArrowTripleParser : public RdfParserBase {
 
  private:
   // One column of a batch — the shared accessor from triplets/_arrow
-  // (utf8 / large_utf8, optionally dictionary-encoded, null-aware; read-only
+  // (utf8 / large_utf8 / string_view, optionally dictionary-encoded, null-aware; read-only
   // after resolve, so safe to share across worker tasks).
   using Column = triplets_arrow::StringColumn;
 

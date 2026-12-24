@@ -1,54 +1,33 @@
-"""Validation over triplet data — three generic validations, scoped by the caller:
+"""Validation of triplet data. The caller says which data and which profiles:
 
-- ``shacl.validate`` — SHACL shapes;
-- ``schema.validate_structure`` — the export schema's cardinality, datatypes
-  and enumerations, per instance;
-- ``schema.validate_associations`` — the reference types of associations, per
-  source instance, against target instances and profiles;
-- ``schema.validate`` runs both (associations need the referenced data loaded).
+- ``shacl.validate`` — SHACL shapes
+- ``schema.validate_structure`` — cardinality, datatypes and enumerations of the export schema,
+  for each instance
+- ``schema.validate_associations`` — the class of each referenced object; load the referenced data too
 
-Each returns a violations DataFrame; ``report`` enriches, locates, joins and
-exports it. The DataFrame accessor mirrors these paths for the functions that
-take its object first (the data; the violations frame for ``report``):
-``data.validation.shacl.validate(shapes)``,
+``schema.validate`` runs both schema validations. Each function returns a DataFrame with one finding
+per row. ``report`` adds columns to the findings, joins them and writes reports.
+
+The accessor has the same paths: ``data.validation.shacl.validate(shapes)``,
 ``violations.validation.report.to_sarif(path=...)``.
 
-Every input has a scope named after it: ``data`` + ``data_scope`` (INSTANCE_IDs),
-``rdf_map`` + ``rdf_map_scope`` (profiles, merged — ``schema_scope``). Nothing
-here reads instance headers; ``triplets.cgmes_tools.validate_by_header`` does.
-``report.enrich`` adds the context columns in a separate call.
+Each input has its scope: ``data`` + ``data_scope`` (INSTANCE_IDs), ``rdf_map`` + ``rdf_map_scope``
+(profiles, merged into one schema). The instance headers are not read here:
+``triplets.cgmes_tools.validate_by_header`` does that.
 
-Engines (registry dispatch, mirroring triplets.parser / triplets.sparql):
+Engines (the schema validations have the same ones, without pyshacl):
 
-- pyshacl — reference, spec-complete, rdflib-based; always available with the
-  `validation` extra
-- polars — compiled-IR executor (performance; one lazy plan per constraint,
-  single collect_all; auto-preferred when polars is installed)
-- pandas — compiled-IR executor (debugging; same complete registry and
-  semantics, eager. sh:sparql delegates to triplets.sparql with optional
-  max_workers; sh:node runs the compile-time-expanded referenced shape against
-  the value nodes (on a node shape, the focus node); sh:nodeKind is decided by the rdf_map schema)
-- duckdb — compiled-IR executor for larger-than-memory data (one SQL query
-  per constraint against the triplets table, streams/spills via DuckDB;
-  explicit engine="duckdb", not in auto — polars owns the in-memory fast path)
+- polars — the fastest; "auto" picks it when it is installed
+- pandas — the same findings as polars
+- duckdb — for data larger than the memory; only with ``engine="duckdb"``
+- pyshacl — the reference; it has every SHACL constraint component
 
-Compile once: ``shacl.compile(shapes)`` parses the shapes with rdflib exactly once
-into ``CompiledShapes`` (shapes graph + flat constraint table, cached by
-content hash and file names). Engines receive the compiled object::
+``shacl.compile(shapes)`` reads the shapes once into ``CompiledShapes`` (the shapes graph and a table
+of constraints). pyshacl uses the graph, the other engines the table. An engine is a module with this function::
 
-    validate(data, compiled, rdf_map=None, data_scope=None, ancestors=None, **kwargs) → violations DataFrame
+    validate(data, compiled, rdf_map=None, data_scope=None, ancestors=None, **kwargs) → findings
 
-(``rdf_map`` the scoped schema, ``ancestors`` the ``class_ancestors`` map.)
-
-pyshacl consumes the graph; the vectorized engines consume the IR (and cache
-their own plan per engine in ``CompiledShapes.plans``) — they never touch
-rdflib. sh:sparql IR rows and SPARQL targets are delegated to triplets.sparql
-by the vectorized engines (pyshacl evaluates both itself via advanced=True).
-
-A deliberate deviation from pyshacl: the datatype check inspects the raw
-lexical form of VALUE (see shacl_pandas) — with ``lexical=True`` (default)
-every engine's report carries the triplets:lexicalForm Warnings, with
-``lexical=False`` none does.
+with ``rdf_map`` the merged schema and ``ancestors`` the ``class_ancestors`` map.
 """
 from ._core import get_engine, register_engine
 from .schema_scope import class_ancestors, scoped_rdf_map

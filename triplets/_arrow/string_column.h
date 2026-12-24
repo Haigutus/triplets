@@ -1,6 +1,6 @@
 // Shared Arrow string-column accessor for the compiled extensions.
 //
-// One string column of triplet data: utf8 / large_utf8, optionally
+// One string column of triplet data: utf8 / large_utf8 / string_view, optionally
 // dictionary-encoded (any index width), offset- and null-aware. Read-only
 // after resolve(), so safe to share across threads. Header-only, arrow + std
 // includes only (the cimxml build has no absl/qlever toolchain).

@@ -1,17 +1,16 @@
 """CGMES tools — metadata, visualization, and data quality utilities.
 
-Functions accept triplet data in any supported flavor: pandas, polars, pyarrow
-Table/RecordBatch, or a DuckDB connection holding a triplets table (the connection's configured one). A dispatcher
-routes each call by input type:
+The functions take triplets as pandas, polars, a pyarrow Table or RecordBatch, or a
+DuckDB connection (its configured table). The type of the input chooses the engine:
 
-- polars input → native polars engine (polars_engine.py), no pandas round-trip;
-- pandas input → pandas engine (pandas_engine.py);
-- pyarrow / DuckDB input → converted to pandas at the boundary (Arrow-backed,
-  ~10 ms per million rows), run on the pandas engine, result converted back.
+- polars: polars_engine.py, the result is polars;
+- pandas: pandas_engine.py;
+- pyarrow, DuckDB: converted to pandas and run on pandas_engine.py. A table result is
+  a pyarrow Table for pyarrow, pandas for DuckDB. Tables inside a dict
+  (``get_loaded_models``) stay pandas.
 
-Functions without a polars implementation always take the pandas-boundary path;
-the draw_references_* visualizers have native polars engines that query references
-in polars and render via the shared pandas graph helper.
+The draw_references_* functions find the references in the engine of the input and
+draw them with the same pandas function.
 """
 import inspect
 import functools
@@ -109,8 +108,8 @@ def declared_profiles(data, rdf_map, data_scope=None, *, table=None, schema=None
     The header's profile-identity fields (``Model.messageType``, ``keyword``,
     ``Model.profile``, ``conformsTo``) are matched against the schema profiles'
     own declared identity (section key / keyword / versionIRI / profileVersionIRI /
-    conformsTo; an identifier several profiles share identifies none), legacy
-    CGMES 2.4.15 profile URLs by substring. An instance without a match maps to
+    conformsTo; an identifier several profiles share identifies none),
+    CGMES 2.4.15 profile URLs by a part of the URL. An instance without a match maps to
     an empty list. DuckDB: ``table`` / ``schema`` / ``table_name`` name the triplets relation.
 
     Examples

@@ -2,11 +2,10 @@
 # Name:        export/cimxml_pugixml.py
 # Purpose:     CIM XML export engine backed by the compiled cython/pugixml extension
 # -------------------------------------------------------------------------------
-"""Performance CIM XML export engine.
+"""The compiled CIM XML export engine.
 
-Same generate_xml() contract as cimxml_pandas, but the XML is built by the
-compiled extension (Arrow string arrays → pugixml DOM → bytes) instead of lxml.
-~Identical output, much faster on large instances.
+The same generate_xml() as cimxml_pandas; the XML is built by the compiled extension
+(Arrow string arrays → pugixml DOM → bytes), not by lxml. It is faster on large instances.
 """
 import logging
 
@@ -47,9 +46,8 @@ def _pandas_string_column(series):
 
     Already-string columns (arrow-backed string / dictionary-of-string, pandas
     string dtype, categorical of strings) pass through zero-copy and undecoded.
-    Everything else — numeric, object, mixed — takes the legacy
-    astype("string[pyarrow]") formatting path, so numbers render exactly as the
-    lxml engine formats them and nulls stay null.
+    Everything else — numeric, object, mixed — is converted with
+    astype("string[pyarrow]"): numbers get the same text as with the lxml engine and nulls stay null.
     """
     dtype = series.dtype
     passthrough = (

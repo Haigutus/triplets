@@ -142,7 +142,7 @@ for _alias, _target in ALIASES.items():
     globals()[_alias] = globals()[_target]
 
 
-# ── Deprecated names (renamed in 0.1) ───────────────────────────────────────
+# ── Deprecated names ────────────────────────────────────────────────────────
 # Old name → new name; old names keep working but emit DeprecationWarning.
 DEPRECATED_ALIASES = {
     "filter_by_type": "filter_triplets_by_type",

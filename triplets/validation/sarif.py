@@ -42,7 +42,7 @@ _SKIPPED = {"skipped_shapes": ("triplets/skippedShape", "Shape not evaluated"),
 _CONSTRAINT_DOCS = {"sh": "https://www.w3.org/TR/shacl/#{local}",
                     "triplets": "https://github.com/Haigutus/triplets/blob/main/docs/validation.md"}
 _TARGETS = 3   # distinct TARGET texts a [context_message] line shows
-# GitHub code scanning reads no escaped link text (SARIF 2.1.0 §3.11.6) — an id
+# GitHub code scanning reads no escaped link text: an id
 # carrying one of these stays unlinked
 _LINK_BREAKERS = set("[]\\")
 
@@ -548,8 +548,8 @@ def _related(records):
 
 def _target(record, related):
     """The TARGET text of *record*; a referenced object with a *related* location
-    gets its id, at the start of the text, as the embedded link ``[id](n)``
-    (SARIF 2.1.0 §3.11.6) — unless the id holds a character GitHub cannot read
+    gets its id, at the start of the text, as the embedded link ``[id](n)``,
+    unless the id holds a character GitHub cannot read
     in link text."""
     text, target = str(record["TARGET"]), _value(record["TARGET_ID"])
     location = related.get(target)
@@ -560,9 +560,8 @@ def _target(record, related):
 
 
 def _artifact_location(uri):
-    """Whole-file physicalLocation — GitHub requires a region.startLine, and
-    line 1 is the whole-file convention (verified against the SARIF support
-    docs: a result without a location does not display at all)."""
+    """Whole-file physicalLocation: line 1. GitHub needs a region.startLine and
+    does not show a result without a location."""
     return {"artifactLocation": {"uri": quote(str(uri), safe="/")},
             "region": {"startLine": 1, "endLine": 1}}
 

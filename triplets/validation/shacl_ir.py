@@ -3,7 +3,7 @@
 rdflib is the definitive shapes parser: shapes are parsed exactly once into
 ``CompiledShapes`` — the shapes graph (consumed by the pyshacl reference
 engine) plus a flat constraint table (consumed by the pandas/polars/duckdb
-executors, which never touch rdflib). Compilation is cached by content hash
+executors; only their SPARQL can need rdflib). Compilation is cached by content hash
 and file names, and each engine caches its own compiled artifact (LazyFrame plan builders,
 SQL) in ``CompiledShapes.plans`` — re-validating new data against the same
 shapes never recompiles anything.
@@ -20,8 +20,8 @@ pair (sh:lessThan beside a sh:datatype), a list
 ``rows`` of sh:node / sh:property). A nested row without a path below a property
 shape's sh:node or logical operators has ``focus_path``: that shape's
 (path, inverse, via_type), whose value nodes it judges, each read as that path
-reads it. Unknown components are kept as rows and logged — engines skip what they don't
-implement; pyshacl still covers the full spec. ``shapes`` is the row's
+reads it. Unknown components are kept as rows and logged: an engine skips what it does not
+have, pyshacl runs every component. ``shapes`` is the row's
 lineage — the shape ids whose ``sh:deactivated`` removes it; every shape
 compiles, and ``CompiledShapes.active()`` filters the switched-off ones.
 """
@@ -234,7 +234,7 @@ def _term(shape_id):
 
 MESSAGE_VARIABLE = re.compile(r"\{[?$](\w+)\}")
 """``{?name}`` / ``{$name}`` in the sh:message of a sh:sparql constraint: replaced by the
-solution's value of that variable (SHACL 5.3.2)."""
+solution's value of that variable."""
 
 
 def holds_names(key, value_types):
@@ -493,8 +493,8 @@ def split_rules(ir, implemented, fallback_components, engine, own_regex_error):
 
 def _distinct(ir):
     """One rule per constraint for the engines: rows that differ only in lineage
-    (one property shape under two node shapes with a common target) run once —
-    the polars batch path counts every rule row (issue #99)."""
+    (one property shape under two node shapes with a common target) run once:
+    the polars engine counts every rule row."""
     signature = ir.drop(columns=["shapes"]).assign(params=ir["params"].astype(str))
     return ir.loc[~signature.duplicated()]
 
@@ -564,9 +564,8 @@ def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
     # object dtype: the str dtype would turn an all-text params column into plain text and lose
     # the term kind of the rdflib Literal / URIRef sh:in / sh:hasValue members
     ir["params"] = pandas.Series([row["params"] for row in rows], index=ir.index, dtype=object)
-    # identical re-declarations behave like ONE shape (issue #99): the ENTSO-E
-    # Simple files re-declare shared property-shape URIs per profile file —
-    # duplicated rules double-counted in the polars batch path. Rows that differ
+    # a shape declared twice is ONE shape: the ENTSO-E files declare shared property
+    # shapes once per profile file. Rows that differ
     # only in lineage (one property shape under two node shapes with the same
     # target) both stay, so switching one node shape off keeps the other's;
     # split_rules hands the engines one of them.
@@ -601,9 +600,9 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     *shapes* is the lineage of the shapes enclosing this one.
     *judged*: the shape is judged for conformance — a sh:node target, a logical
     member, or a shape below one. A property shape's own sh:property then makes
-    one sh:node row per value node (SHACL §4.7.1); reached from the targeted
-    shape through sh:property only, it is a sh:property row whose property
-    shapes report their own findings on the value nodes (§4.7.2).
+    one sh:node row per value node; reached from the targeted shape through
+    sh:property only, it is a sh:property row whose property shapes report their
+    own findings on the value nodes.
     A component of NODE_LEVEL without a path judges the focus node itself, in the
     term kind ``focus_kind`` gives it. *focus_path*: the (path, inverse, via_type) of
     the enclosing shape whose value nodes are the focus nodes here (below its sh:node
@@ -672,10 +671,10 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
 
 
 def _component_rows(graph, SH, shape, meta, unknown_focus, skipped, unusable):
-    """One row per value of each ``_components`` parameter: each is a constraint of its own
-    (SHACL §4.1). A component no engine implements stays visible as a row: the run metadata
-    names it, and a logical operator over such a member is not evaluated. The *unusable* triples
-    and the constraints only pyshacl evaluates (``_only_pyshacl``) are named in *skipped*."""
+    """One row per value of each ``_components`` parameter: each is a constraint of its own.
+    A component no engine implements stays visible as a row: the run metadata names it, and
+    a logical operator over such a member is not evaluated. The *unusable* triples and the
+    constraints only pyshacl evaluates (``_only_pyshacl``) are named in *skipped*."""
     rows = []
     stated = set(graph.predicates(shape))
     for triple in graph.triples((shape, None, None)):
@@ -962,7 +961,7 @@ def _components(SH, shape):
 
 
 # components that judge each value node on its own: on a shape without a path the value
-# node is the focus node (SHACL §2.3.2); the counts and the property pairs need a path
+# node is the focus node; the counts and the property pairs need a path
 NODE_LEVEL = {"sh:datatype", "sh:class", "sh:minInclusive", "sh:maxInclusive", "sh:minExclusive", "sh:maxExclusive",
               "sh:pattern", "sh:minLength", "sh:maxLength", "sh:nodeKind", "sh:hasValue", "sh:in"}
 
@@ -1028,8 +1027,8 @@ def _without_path(graph, SH):
 
 
 def _incomplete_qualified(graph, SH):
-    """{triple: the skip reason} of each sh:qualifiedValueShape without a count and each count
-    without a well-formed shape: pyshacl stops its run for them."""
+    """{triple: the skip reason} of the sh:qualified* triples of each shape that has some, but no
+    count or no well-formed sh:qualifiedValueShape: pyshacl stops its run for them."""
     unusable = {}
     terms = (SH.qualifiedValueShape, SH.qualifiedMinCount, SH.qualifiedMaxCount, SH.qualifiedValueShapesDisjoint)
     for shape in {shape for term in terms for shape in graph.subjects(term)}:
@@ -1080,9 +1079,8 @@ KNOWN_COMPONENTS = {
     "sh:closed", "sh:sparql", "sh:or", "sh:and", "sh:xone", "sh:not",
     "sh:property",      # a property shape's own property shapes, reported on its value nodes
     "triplets:range",   # schema references: the target's ANY type in the allowed
-                        # set (RDF types are cumulative — issue #100); a target
-                        # without a Type row is left to triplets:missing, one
-                        # typed with no known class is not judged
+                        # set; a target without a Type row is left to
+                        # triplets:missing, one typed with no known class is not judged
     "triplets:missing",  # schema references: the target has no Type row in the data
 }
 
@@ -1243,8 +1241,7 @@ def datatype_spec(rule, value_types, lexical=True):
 def member_values(members, kind, namespaces, undefined_namespace, value_prefix=None):
     """sh:in / sh:hasValue members → the VALUE texts they are on a path of *kind*
     (``path_kind``): an IRI member on a class path is its name, whatever its namespace,
-    as ``sh:targetClass`` / ``sh:class`` match classes (a deliberate divergence from
-    pyshacl, which compares the IRIs);
+    as ``sh:targetClass`` / ``sh:class`` match classes (pyshacl compares the IRIs);
     an enumeration value or node is the local VALUE of that kind
     (:func:`~triplets.iri.local_value`) when that VALUE stands for exactly this IRI
     (:func:`~triplets.iri.absolute_value` — an enumeration value in its schema
