@@ -1,17 +1,15 @@
 """CGMES tools — metadata, visualization, and data quality utilities.
 
-Functions accept triplet data in any supported flavor: pandas, polars, pyarrow
-Table/RecordBatch, or a DuckDB connection holding a triplets table (the connection's configured one). A dispatcher
-routes each call by input type:
+The functions take triplets as pandas, polars, a pyarrow Table or RecordBatch, or a
+DuckDB connection (its configured table). The type of the input chooses the engine:
 
-- polars input → native polars engine (polars_engine.py), no pandas round-trip;
-- pandas input → pandas engine (pandas_engine.py);
-- pyarrow / DuckDB input → converted to pandas at the boundary (Arrow-backed,
-  ~10 ms per million rows), run on the pandas engine, result converted back.
+- polars: polars_engine.py, the result is polars;
+- pandas: pandas_engine.py;
+- pyarrow, DuckDB: converted to pandas and run on pandas_engine.py. The result is
+  pyarrow for pyarrow, pandas for DuckDB.
 
-Functions without a polars implementation always take the pandas-boundary path;
-the draw_references_* visualizers have native polars engines that query references
-in polars and render via the shared pandas graph helper.
+The draw_references_* functions find the references in the engine of the input and
+draw them with the same pandas function.
 """
 import inspect
 import functools

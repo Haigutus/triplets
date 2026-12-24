@@ -1,34 +1,24 @@
-"""Shared engine registry — one dispatch pattern for every subsystem.
+"""The engine registry: chooses and imports the engines of every package.
 
-One pattern in one place: engine name → module imported on first use, alias
-resolution, "auto" preference order, availability probing, and an actionable
-error when an engine (or every auto candidate) is unavailable. Each package
-instantiates EngineRegistry with its engines and keeps thin public
-register_engine / get_engine wrappers, so the per-package API is unchanged.
+A registry holds the engine names, their modules and aliases, the "auto" order and
+the install hints. :func:`engines` lists all registries and what "auto" chooses now.
 
-Selection is eager, loading is lazy: registries are constructed at import
-time and probe availability with importlib.util.find_spec (microseconds,
-imports nothing), so what "auto" resolves to is fixed and inspectable from
-the moment ``import triplets`` returns — see :func:`engines`. The chosen
-module is only actually imported on first use.
+An engine is available when ``importlib.util.find_spec`` finds its module and its
+``requires`` (the optional libraries that the module imports). This check imports
+nothing and is done once. The engine module is imported on first use. If that import
+raises ``ImportError``, "auto" takes the next engine; a named engine raises the error
+with the install hint.
 
-The registry contract for engine modules: importing the module must fail with
-ImportError when the engine's backend is unavailable (compiled extension,
-optional dependency) — that is what makes "auto" fall through and what turns
-into the install/build hint. ``requires`` lists find_spec probe targets beyond
-the module itself (optional dependencies the module imports at its top).
+``policy`` says how "auto" chooses:
 
-``policy`` separates the two kinds of subsystems: ``"auto"`` registries pick
-the fastest available engine because their results are flavor-independent
-(parsed files, exported bytes, query results, violation reports); ``"input"``
-registries hold engines that are each bound to their input's flavor (tools,
-csv) — those cannot be overridden globally, only chosen per call or by
-passing input in the desired flavor.
+- ``"auto"``: the first available engine of the order. For results that do not depend
+  on the type of the input: parsed files, exported files, query results, findings.
+- ``"input"``: the engine of the input (tools, csv): pandas for pandas, polars for
+  polars. :func:`set_engine` cannot change it.
 
-Precedence for "auto" resolution: per-call ``engine=`` (any explicit name
-bypasses everything) > :func:`set_engine` override > probe order. ``set_engine``
-is a process-global startup-time control, not a per-thread one; concurrent
-code that needs a specific engine should pass ``engine=`` per call.
+``engine=`` in a call goes before :func:`set_engine`, and that before the order.
+``set_engine`` changes the whole process: code that runs in several threads uses
+``engine=``.
 """
 from __future__ import annotations
 
