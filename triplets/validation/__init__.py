@@ -1,4 +1,4 @@
-"""Validation of triplet data. Three validations; the caller says which data and which profiles:
+"""Validation of triplet data. The caller says which data and which profiles:
 
 - ``shacl.validate`` — SHACL shapes
 - ``schema.validate_structure`` — cardinality, datatypes and enumerations of the export schema,
