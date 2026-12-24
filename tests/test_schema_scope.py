@@ -189,14 +189,19 @@ def test_flat_schema_declares_no_profiles():
     assert scope_sections(flat, "*") == []
 
 
-@pytest.mark.parametrize("bundle, datatype_conflicts", [
-    ("ENTSOE_CGMES_2_4_15_552_ED2", ["Model.version"]), ("ENTSOE_CGMES_3_0_0_552_ED2", []),
-    ("ENTSOE_NC_2_4_1_552_ED2", []), ("ENTSOE_NC_2_5_0_552_ED2", [])])
-def test_shipped_bundles_merge_with_one_datatype_conflict(bundle, datatype_conflicts):
-    """Merging every section of a shipped bundle: only CGMES 2.4.15 FH Model.version
-    (integer) clashes with the other profiles (string)."""
+@pytest.mark.parametrize("bundle", ["ENTSOE_CGMES_2_4_15_552_ED2", "ENTSOE_CGMES_3_0_0_552_ED2",
+                                    "ENTSOE_NC_2_4_1_552_ED2", "ENTSOE_NC_2_5_0_552_ED2"])
+def test_shipped_bundles_merge_without_a_datatype_conflict(bundle):
     _, notes = scoped_rdf_map(load_rdf_map(getattr(schemas, bundle)), "*")
-    assert [entry.split(":")[0] for entry in notes["skipped_shapes"]] == datatype_conflicts
+    assert notes["skipped_shapes"] == []
+
+
+@pytest.mark.parametrize("bundle", ["ENTSOE_CGMES_2_4_15_552_ED1", "ENTSOE_CGMES_2_4_15_552_ED2",
+                                    "ENTSOE_CGMES_3_0_0_552_ED1", "ENTSOE_CGMES_3_0_0_552_ED2"])
+def test_model_version_is_an_integer_in_every_cgmes_profile(bundle):
+    """As in the CGMES header RDFS and the ENTSO-E shapes; the header file 2.3.5 has a string."""
+    sections = [section for section in load_rdf_map(getattr(schemas, bundle)).values() if "Model.version" in section]
+    assert {section["Model.version"]["xsd:type"] for section in sections} == {"xsd:integer"} and len(sections) >= 10
 
 
 SCOPED = {

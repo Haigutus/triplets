@@ -292,6 +292,17 @@ def test_engine_without_terms_serves_lexical_queries(monkeypatch):
         triplets.sparql.query(None, "ASK {}", engine="plain", terms=True)
 
 
+def test_rdflib_keeps_the_text_of_a_number_and_a_date():
+    """The values come back as in the data, and a typed text of the query matches the same text."""
+    xsd = "http://www.w3.org/2001/XMLSchema#"
+    entry = {"namespace": "http://e/", "type": "Attribute"}
+    rdf_map = {"P": {"Length": {**entry, "xsd:type": xsd + "float"}, "Time": {**entry, "xsd:type": xsd + "dateTime"}}}
+    data = small_frame(("x", "Length", "30", "i1"), ("x", "Time", "2020-06-01T12:00:00Z", "i1"))
+    select = triplets.sparql.query(data, "SELECT ?v WHERE { ?s ?p ?v } ORDER BY ?p", rdf_map=rdf_map, engine="rdflib")
+    assert list(select["v"]) == ["30", "2020-06-01T12:00:00Z"]
+    assert triplets.sparql.query(data, f'ASK {{ ?s ?p "30"^^<{xsd}float> }}', rdf_map=rdf_map, engine="rdflib")
+
+
 @pytest.mark.parametrize("engine", ["rdflib", "oxigraph", "qlever"])
 def test_lazyframe_input_is_the_collected_frame(engine):
     """A polars LazyFrame is queried as the DataFrame it collects to, polars out (#292)."""

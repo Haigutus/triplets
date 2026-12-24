@@ -421,6 +421,7 @@ CASES = {
                                   valued(WHEN, "2020-06-01T11:00:00Z", "2020-06-01T13:00:00Z")),
     "pattern": (prop('sh:path cim:IdentifiedObject.name ; sh:pattern "^B"'),
                 breaker("b1", (NAME, "B1")) + breaker("b2", (NAME, "xB")) + breaker("b3", (NAME, "x"))),
+    "pattern_number_text": (prop(f'sh:path cim:{LEN} ; sh:pattern "^30$" ; sh:maxLength 2'), valued(LEN, "30", "30.0")),
     "pattern_flags": (prop('sh:path cim:IdentifiedObject.name ; sh:pattern "^b" ; sh:flags "i"'),
                       breaker("b1", (NAME, "B1")) + breaker("b2", (NAME, "x"))),
     "minLength": (prop("sh:path cim:IdentifiedObject.name ; sh:minLength 2"),
@@ -510,6 +511,10 @@ CASES = {
                                  TRIO + [("bay1", DESC, "bd", "eq")]),
     "sparql_constraint": (prop("""sh:path cim:IdentifiedObject.name ;
         sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "B1") }' ]"""), TRIO),
+    # a rule on the text of a number or a dateTime reads the VALUE as it is in the data
+    "sparql_constraint_dateTime_text": (prop(f"""sh:path cim:{WHEN} ; sh:sparql [
+        sh:select 'SELECT $this ?value WHERE {{ $this $PATH ?value . FILTER (!STRENDS(str(?value), "Z")) }}' ]"""),
+                                        valued(WHEN, "2020-06-01T12:00:00Z", "2020-06-01T14:00:00+02:00")),
     "sparql_constraint_message": (prop("""sh:path cim:IdentifiedObject.name ;
         sh:sparql [ sh:message "no B1" ;
                     sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "B1") }' ]"""), TRIO),
@@ -1065,27 +1070,10 @@ def run(name, engine, **extra):
     return canon_violations(triplets.validation.shacl.validate(frame(rows), compiled(name), engine=engine, **kwargs))
 
 
-# the date and dateTime range cases and the pair cases, whose values rdflib's literal
-# normalisation rewrites (Z → +00:00, a date's zone dropped, fractions to six digits):
-# pyshacl reads them with the lexical form kept
-LEXICAL_VALUES = {case for case in CASES if case.startswith(("range_date_", "range_dateTime", "pair_"))}
-
-
 @functools.cache
 def reference(name):
-    """pyshacl, pure: lexical=False (the supplement would repeat the pandas datatype rows).
-    A LEXICAL_VALUES case loads its rows afresh with the normalisation off, in a cache
-    scope: a normalised load of the same rows is not reused, its own load is not kept."""
-    import rdflib
-    if name not in LEXICAL_VALUES:
-        return run(name, "pyshacl", lexical=False)
-    normalize, rdflib.NORMALIZE_LITERALS = rdflib.NORMALIZE_LITERALS, False
-    try:
-        with triplets.cache_scope():
-            triplets.clear_caches()
-            return run(name, "pyshacl", lexical=False)
-    finally:
-        rdflib.NORMALIZE_LITERALS = normalize
+    """pyshacl, pure: lexical=False (the supplement would repeat the pandas datatype rows)."""
+    return run(name, "pyshacl", lexical=False)
 
 
 def matrix():
@@ -1316,6 +1304,41 @@ def test_pyshacl_validation_failure_is_a_note_row():
     back = triplets.validation.shacl_report.report_to_violations(
         triplets.validation.shacl_report.violations_to_report_graph(violations))
     assert list(back["VIOLATION_TYPE"]) == ["triplets:validationFailure"]
+
+
+SERVICE = f"""{B} sh:property [ sh:path cim:{NAME} ; sh:maxLength 1 ] ; sh:sparql [ sh:prefixes cim: ;
+    sh:select "SELECT $this ?value WHERE {{ $this cim:Equipment.inService ?value }}" ] ."""
+
+
+@pytest.mark.parametrize("engine", ["pyshacl", *ENGINES])
+def test_query_pyshacl_takes_for_a_service_query(engine):
+    """pyshacl reads cim:Equipment.inService as the keyword SERVICE: it leaves the query out and
+    names it, the other rules run."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    violations = triplets.validation.shacl.validate(
+        frame(breaker("b1", (NAME, "B1"), ("Equipment.inService", "true"))), triplets.validation.shacl.compile(parsed(SERVICE)),
+        engine=engine, rdf_map=SCHEMA, rdf_map_scope="*")
+    skipped = violations.attrs["validation"]["skipped_shapes"]
+    if engine == "pyshacl":
+        assert list(violations["VIOLATION_TYPE"]) == ["sh:maxLength"]
+        assert len(skipped) == 1 and "sh:sparql not evaluated, pyshacl does not run a query with SERVICE" in skipped[0]
+    else:
+        assert sorted(violations["VIOLATION_TYPE"]) == ["sh:maxLength", "sh:sparql"] and skipped == []
+
+
+@pytest.mark.parametrize("engine", ["pyshacl", *ENGINES])
+def test_number_and_date_members_of_a_shapes_file(engine, tmp_path):
+    """The same text in the shapes file and in the data is the same value; another text of the same number is not (SHACL
+    compares the terms)."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    path = tmp_path / "shapes.ttl"
+    path.write_text(PREFIX + prop(f'sh:path cim:{LEN} ; sh:in ( "30"^^xsd:float ) ; sh:hasValue "30"^^xsd:float') + "\n"
+                    + f"cim:W a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:{WHEN} ; sh:in ( {AT_Z} ) ] .")
+    rows = (breaker("b1", (LEN, "30"), (WHEN, "2020-06-01T12:00:00Z")) + breaker("b2", (LEN, "30.0")))
+    violations = triplets.validation.shacl.validate(frame(rows), path, engine=engine, rdf_map=SCHEMA, rdf_map_scope="*")
+    assert sorted(violations[["ID", "VIOLATION_TYPE"]].values.tolist()) == [["b2", "sh:hasValue"], ["b2", "sh:in"]]
 
 
 DCAT = "http://www.w3.org/ns/dcat#"
