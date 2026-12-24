@@ -1,35 +1,31 @@
 # Building
 
-> **Single source of truth:** edit this file only. The published docs include it
-> from `docs/source/guides/building.md` via MyST `{include}`.
+<!-- For contributors: edit this file. docs/source/guides/building.md includes it in the published docs. -->
 
 ## Local Development Build
 
-The cython extension is compiled from the vendored pugixml source, so fetch that
-submodule first (`setup_cython_parser.py` hard-errors without it):
+Building the compiled parser and the compiled CIM XML export needs the pugixml source. Fetch it first:
 
 ```shell
 git submodule update --init vendor/pugixml
 ```
 
-Then build the cython extension for local development. The build runs under
-the uv venv's python and links that venv's pyarrow, so create the venv first
-and rebuild after a pyarrow bump:
+Then build the extensions. They use the Python and the pyarrow of the uv environment, so create it first. Build again
+after you change the pyarrow version.
 
 ```shell
 uv sync --all-extras
 
-# Option 1: pixi (recommended, supplies the C++ toolchain)
+# Option 1: pixi, which brings its own C++ compiler
 pixi run build-cython-pugixml-arrow
 
-# Option 2: manual (system C++ compiler)
+# Option 2: with the C++ compiler of your system
 uv run --with Cython --with setuptools python setup_cython_parser.py build_ext --inplace
 ```
 
-Tests always run in the uv venv (`uv run pytest -n auto -q`, see
-docs/testing.md); pixi only builds.
+Use pixi only to build. The tests run in the uv environment, see [Testing](testing.md).
 
-Verify:
+Check the result:
 ```python
 import triplets
 engine_name, _ = triplets.parser.get_engine("auto")
@@ -38,19 +34,20 @@ print(engine_name)  # "cython_pugixml_arrow" if built
 
 ## Local Wheel Build
 
-Build a wheel (includes cython extension if build deps are available):
+Build a wheel:
 
 ```shell
 python -m build --wheel --outdir dist/
 ```
 
-The wheel will have a `linux_x86_64` (or platform-specific) tag. This is fine for local testing but PyPI requires `manylinux` tags for Linux wheels.
+On Linux the wheel gets the tag `linux_x86_64`. You can install it on your own computer. PyPI needs a `manylinux` tag, see
+the next section.
 
 ## Testing Wheel Repair Locally
 
 ### Linux (auditwheel)
 
-PyPI rejects `linux_*` tags — wheels must have `manylinux_*` tags. `auditwheel` applies these tags and optionally bundles shared libraries.
+PyPI accepts only `manylinux_*` tags for Linux. `auditwheel` sets the tag:
 
 ```shell
 pip install build auditwheel patchelf
@@ -61,7 +58,7 @@ python -m build --wheel --outdir dist/
 # Inspect dependencies
 auditwheel show dist/triplets-*.whl
 
-# Repair (apply manylinux tag, exclude arrow libs provided by pyarrow at runtime)
+# Set the manylinux tag; leave out the arrow libraries, which come with pyarrow
 LD_LIBRARY_PATH=$(python -c 'import pyarrow; print(pyarrow.get_library_dirs()[0])') \
   auditwheel repair -w dist/repaired dist/triplets-*.whl \
   --exclude 'libarrow_python.so*' --exclude 'libarrow.so*'
@@ -72,22 +69,22 @@ ls dist/repaired/  # should show manylinux_*_x86_64.whl
 
 ### macOS (delocate)
 
-macOS wheels with `macosx_*` tags are accepted by PyPI without repair. Delocate is skipped in CI.
+Not needed: PyPI accepts the `macosx_*` tags as they are.
 
 ### Windows (delvewheel)
 
-Windows wheels with `win_amd64` tags are accepted by PyPI. `delvewheel` runs in CI to handle DLL dependencies, excluding arrow DLLs:
+PyPI accepts the `win_amd64` tag. `delvewheel` adds the DLLs that the wheel needs, except those of arrow:
 
 ```shell
 delvewheel repair -w dist/repaired dist/triplets-*.whl \
   --no-dll arrow_python.dll --no-dll arrow.dll
 ```
 
-Cannot test locally on Linux — Windows builds are tested via CI only.
+This works only on Windows. The CI does it for each release.
 
 ## Local cibuildwheel (Full CI Simulation)
 
-Test the full cibuildwheel pipeline locally (requires Docker for Linux builds):
+Run the same build as the CI on your computer. Linux builds need Docker:
 
 ```shell
 pip install cibuildwheel
@@ -100,76 +97,61 @@ CIBW_TEST_COMMAND='pytest {project}/tests/test_parser.py {project}/tests/test_co
 cibuildwheel --platform linux --output-dir dist/
 ```
 
-This pulls the manylinux Docker image, builds the wheel inside it, runs auditwheel repair, and runs tests against the installed wheel.
+It builds the wheel in the manylinux image, sets the tag and tests the installed wheel.
 
 ## CI Build Overview
 
-The GitHub Actions workflow (`.github/workflows/build-wheels.yml`) builds wheels using cibuildwheel
-on every release, on manual dispatch, and on pull requests that touch the build (its `paths:`
-filter, listed in [Testing](testing.md)):
+`.github/workflows/build-wheels.yml` builds the wheels with cibuildwheel. [Testing](testing.md) says when it runs.
 
-| Platform | Runner | Repair tool | Arrow lib handling |
+| Platform | Runner | Repair tool | Arrow libraries |
 |----------|--------|-------------|-------------------|
 | Linux x86_64 | ubuntu-latest (Docker) | auditwheel | `--exclude 'libarrow*.so*'` |
 | Linux aarch64 | ubuntu-24.04-arm (Docker) | auditwheel | `--exclude 'libarrow*.so*'` |
-| macOS arm64 | macos-15 | skipped | macosx_* tags accepted by PyPI |
+| macOS arm64 | macos-15 | none | – |
 | Windows AMD64 | windows-latest | delvewheel | `--no-dll arrow*.dll` |
 
-macOS x86_64 (macos-13) is commented out in the matrix.
-
-CPython 3.11–3.14. Arrow shared libraries are NOT bundled — they're provided by pyarrow at runtime.
+The wheels are for CPython 3.11 to 3.14. There is no wheel for macOS on Intel: `pip` builds the package from the sdist there.
+The arrow libraries are not in the wheel: they come with pyarrow, so the compiled engines need pyarrow installed.
 
 ## qlever SPARQL engine (optional, source-only)
 
-The embedded qlever engine (`triplets.sparql._qlever`) ships in **no wheel** — it
-is a local source build only; the pip-installable performance path is the
-`oxigraph` extra. There is no CI for it — verification is the local test run
-below, before/after any qlever bump.
+The qlever engine (`triplets.sparql._qlever`) is in no wheel. You build it from source. With `pip` alone, install the
+`oxigraph` extra instead. The CI does not build or test qlever: run the tests below after each change of it.
 
-**How the source is pinned.** `vendor/qlever` is a git submodule pointing at the
-fork `https://github.com/Haigutus/qlever.git`, branch `libqlever-parser-injection`
-(upstream master + the libqlever patch adding programmatic index building and
-SPARQL-protocol dataset clauses). The exact commit is the superproject's recorded
-gitlink; `.gitmodules` carries the fork URL and branch. Re-pin to
-`ad-freiburg/qlever` once the upstream PR merges.
+The source is the git submodule `vendor/qlever`. It points to a commit of the fork
+`https://github.com/Haigutus/qlever.git`, which adds two things that the engine needs: building an index from memory, and
+choosing the graphs of a query.
 
-**Reproduce the build** (fetch the pinned submodule first; the pixi `qlever`
-environment pins the whole C++ toolchain — compilers, cmake, boost, icu, openssl,
-zstd — via pixi.lock). The extension is compiled under the uv venv's python and
-links that venv's pyarrow, so `uv sync` comes first and `build-qlever` is
-re-run after every pyarrow bump:
+pixi installs the compiler and the C++ libraries. Run `build-qlever` again after you change the pyarrow version:
 
 ```bash
-git submodule update --init --checkout vendor/qlever   # update=none in .gitmodules: --checkout required
-uv sync --all-extras                                   # the venv whose pyarrow the extension links
-pixi run -e qlever build-qlever-lib                    # one-time qlever static-lib compile (long)
-pixi run -e qlever build-qlever                        # build triplets.sparql._qlever
+git submodule update --init --checkout vendor/qlever   # --checkout is required
+uv sync --all-extras
+pixi run -e qlever build-qlever-lib                    # compiles qlever: once, takes long
+pixi run -e qlever build-qlever                        # builds triplets.sparql._qlever
 uv run pytest tests/test_sparql_qlever.py tests/test_sparql_qlever_ingest.py -q
 ```
 
-An external checkout can override the source location: resolution order is
-`$QLEVER_SRC_DIR` → `vendor/qlever` → `../qlever` (see `setup_qlever_lib.py`).
-Without the extension nothing changes — the SPARQL engine registry falls back
-to oxigraph, then rdflib (see docs/sparql.md).
+The build looks for the qlever source in `$QLEVER_SRC_DIR`, then `vendor/qlever`, then `../qlever`. Without the extension,
+SPARQL uses oxigraph or rdflib, see [SPARQL](sparql.md).
 
 ## Troubleshooting
 
 ### `unsupported platform tag 'linux_*'`
-PyPI requires manylinux tags. Run `auditwheel repair` on the wheel (see above).
+Run `auditwheel repair` on the wheel, see above.
 
 ### `FileNotFoundError: Unable to find library: arrow.dll`
-Windows `delvewheel` can't find arrow DLLs. Add `--no-dll arrow.dll --no-dll arrow_python.dll` to exclude them.
+Add `--no-dll arrow.dll --no-dll arrow_python.dll` to the `delvewheel` command.
 
 ### Other known gotchas (already handled in CI)
-Windows versioneer cp1252 errors — set `PYTHONUTF8=1`. macOS delocate can't find
-arrow dylibs — skip it (macosx_* tags need no repair). `pyarrow` not yet installed
-when `CIBW_ENVIRONMENT` is evaluated — set `LD_LIBRARY_PATH` inline in the repair command.
+
+| Problem | Solution |
+|---|---|
+| Windows: encoding error (`cp1252`) from versioneer | set `PYTHONUTF8=1` |
+| macOS: delocate does not find the arrow libraries | do not run delocate |
+| cibuildwheel: `pyarrow` is not installed when `CIBW_ENVIRONMENT` is read | set `LD_LIBRARY_PATH` in the repair command |
 
 ## Shared Arrow accessor header
 
-`triplets/_arrow/string_column.h` is a build input for all three compiled
-extensions (parser, CIM XML export, qlever): the include dir is added in
-`setup.py`, `setup_cython_parser.py` and `setup_qlever.py`, and the header
-ships in the sdist (`MANIFEST.in`). `setup_cython_parser.py` lists it in
-`depends=`, so editing it rebuilds the parser extension; `setup.py` and
-`setup_qlever.py` do not — rebuild those by hand after editing the header.
+The three compiled extensions (parser, CIM XML export, qlever) use the header `triplets/_arrow/string_column.h`. The build
+does not notice a change in it: after you edit it, build all three again with `build_ext --inplace --force`.

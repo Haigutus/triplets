@@ -1,9 +1,12 @@
 ### About:
 
- - Parses CIM RDF/XML data to pandas dataframe with 4 columns [ID, KEY, VALUE, INSTANCE_ID] (triplestore like)
- - The solution does not care about CIM version nor namespaces
- - Input files can be xml or zip files (containing one or mutiple xml files)
- - All files are parsed into one and same Pandas DataFrame, thus if you want single file or single data model, you need to filter on INSTANCE_ID column
+ - Reads CIM RDF/XML into one table with four columns: `ID`, `KEY`, `VALUE`, `INSTANCE_ID`
+ - The table is a pandas or polars DataFrame, or a table in DuckDB
+ - Works with every CIM version and namespace
+ - Reads XML files and zip files (with one or more XML files inside)
+ - All files go into the same table. `INSTANCE_ID` tells which file a row comes from: filter on it to get one file
+
+The words used in the documentation are explained in [docs/terminology.md](https://github.com/Haigutus/triplets/blob/main/docs/terminology.md).
 
 ### Documentation:
 https://haigutus.github.io/triplets
@@ -14,27 +17,28 @@ From 0.0.x: [docs/migration_0.0_to_0.1.md](https://github.com/Haigutus/triplets/
 ### To get started:
 
 ```shell
-# Core (python_lxml_pandas engine, no extra deps)
+# Core: pandas and lxml
 pip install triplets
 
-# With pyarrow (enables python_lxml_arrow + cython_pugixml_arrow engines, ~11x faster)
+# With pyarrow: parsing is about 10 times faster
 pip install triplets[arrow]
 ```
 
-Install extras by feature:
+Extras:
 
-| Extra | Enables |
+| Extra | What it adds |
 |-------|---------|
-| `arrow` | compiled Arrow parser engines (~11x faster parsing) |
-| `polars` | polars DataFrames (`polars.read_rdf`, `.triplets` namespace) |
-| `duckdb` | DuckDB connections (`con.read_rdf`, SQL over triplets) |
-| `sparql` | SPARQL queries (rdflib reference engine) |
-| `oxigraph` | **recommended pip performance path** — embedded Rust SPARQL engine (auto-preferred over rdflib) |
-| `validation` | SHACL validation (pyshacl reference engine) |
-| `excel` / `networkx` / `visualization` | Excel export / graph export / drawing |
+| `arrow` | the compiled parser and the compiled CIM XML export |
+| `polars` | polars DataFrames (`polars.read_rdf`, `data.triplets`) |
+| `duckdb` | DuckDB connections (`data.read_rdf`, SQL over the triplets) |
+| `sparql` | SPARQL queries with rdflib |
+| `oxigraph` | SPARQL queries with oxigraph, faster than rdflib |
+| `validation` | SHACL validation (rdflib and pyshacl) |
+| `excel` | Excel export |
+| `networkx` / `visualization` | networkx graph export |
 
-The embedded qlever SPARQL engine (fastest) ships in no wheel — it is a local
-source build, see [docs/building.md](https://github.com/Haigutus/triplets/blob/main/docs/building.md).
+A third SPARQL engine, qlever, is not in the packages. You build it from source:
+[docs/building.md](https://github.com/Haigutus/triplets/blob/main/docs/building.md).
 
 ```python
 import pandas
@@ -49,10 +53,11 @@ data = pandas.read_RDF([path])
 ![image](https://user-images.githubusercontent.com/11408965/64228384-53350500-ceef-11e9-9a8b-473ed1dc6e4d.png)
 
 
-You can then query a dataframe of all same type elements and its parameters across all [EQ, SSH, TP, SV etc.] instance files, where parameters are columns and index is object ID-s
+Get all objects of one class as a table. Each row is an object, each column a KEY, and the values come from
+all loaded files (EQ, SSH, TP, SV, …):
 
 ```python
-data.tableview_by_type("ACLineSegment")
+data.type_tableview("ACLineSegment")
 ```
 
 ![image](https://user-images.githubusercontent.com/11408965/64228433-7eb7ef80-ceef-11e9-81d4-43e39ecf099d.png)
@@ -70,45 +75,42 @@ data.export_to_cimxml(
 )
 ```
 
-Export schemas are versioned and shipped per profile. Alongside the CGMES
-bundles (`schemas.ENTSOE_CGMES_2_4_15_552_ED1`,
-`schemas.ENTSOE_CGMES_3_0_0_552_ED1`, …) the versioned **NC (Network Code)**
-profiles are available as `schemas.ENTSOE_NC_2_4_1_552_ED1` / `_ED2` (NCP 2.4.1)
-and `schemas.ENTSOE_NC_2_5_0_552_ED1` / `_ED2` (NCP 2.5.0). The `_ED1` / `_ED2` suffix selects the
-serialization edition; profile resolution is schema-driven: every profile
-section the instance header declares is matched and used.
+An export schema (`rdf_map`) defines the classes, KEYs and namespaces to write. These come with the package:
 
-Look into examples folders for more
+| Data | `schemas.` |
+|------|-----------|
+| CGMES 2.4.15 | `ENTSOE_CGMES_2_4_15_552_ED1`, `ENTSOE_CGMES_2_4_15_552_ED2` |
+| CGMES 3.0.0 | `ENTSOE_CGMES_3_0_0_552_ED1`, `ENTSOE_CGMES_3_0_0_552_ED2` |
+| NC profiles 2.4.1 | `ENTSOE_NC_2_4_1_552_ED1`, `ENTSOE_NC_2_4_1_552_ED2` |
+| NC profiles 2.5.0 | `ENTSOE_NC_2_5_0_552_ED1`, `ENTSOE_NC_2_5_0_552_ED2` |
+
+`ED1` and `ED2` are the two editions of the CIM XML file format (IEC 61970-552). Each file is written with the
+profiles its header declares.
+
+More examples are in the [examples](https://github.com/Haigutus/triplets/tree/main/examples) folder.
 
 ## Parser engines
 
-Three parser engines with automatic fallback (fastest available):
+The parser has three engines. The fastest one that is installed is used:
 
 | Engine | Install | Speed |
 |--------|---------|-------|
-| `python_lxml_pandas` | `pip install triplets` | 1x baseline, **always works** |
-| `python_lxml_arrow` | `pip install triplets[arrow]` | ~1x, better interop |
-| `cython_pugixml_arrow` | `pip install triplets[arrow]` (included in wheels) | **~11x faster** |
+| `cython_pugixml_arrow` | `pip install triplets[arrow]` | about 10 times faster |
+| `python_lxml_arrow` | `pip install triplets[arrow]` | same as below |
+| `python_lxml_pandas` | `pip install triplets` | the core engine |
 
-The `cython_pugixml_arrow` engine is a compiled C++ extension included in published wheels.
-It requires pyarrow at runtime, so install with `triplets[arrow]` to enable it.
+The compiled engine is in the packages for Linux, macOS (Apple Silicon) and Windows.
 
-The cython engine is pre-built in published wheels — no compilation needed.
-
-Engine selection is automatic across the library (parser, exports, SPARQL,
-validation): installing an extra makes everything that can use it faster, with
-no code changes. Inspect and steer it globally:
+The exports, SPARQL and validation choose their engine the same way. See the choice, or change it for all calls:
 
 ```python
-triplets.engines()                        # what "auto" resolved to, per subsystem
+triplets.engines()                        # the engine in use for each part of the library
 triplets.set_engine(parser_cimxml="python_lxml_pandas", sparql="rdflib")
-triplets.set_engine(parser_cimxml="auto") # restore auto-selection
+triplets.set_engine(parser_cimxml="auto") # choose automatically again
 ```
 
-Per-call `engine=` arguments always win over `set_engine`. Operations on your
-DataFrame itself (filters, tableviews, references) always run in the engine of
-the object you call them on — pandas frames stay pandas, polars stays polars.
-
+`engine=` in a call wins over `set_engine`. Filters, tableviews and references run in the library of the
+object you call them on: a pandas DataFrame gives a pandas DataFrame, a polars DataFrame gives a polars DataFrame.
 
 ## Polars
 
@@ -119,15 +121,14 @@ import triplets
 data = polars.read_rdf(["grid_EQ.xml", "data.zip"])   # returns polars DataFrame
 
 data.triplets.get_types_count()
-data.triplets.tableview_by_type("ACLineSegment")
+data.triplets.type_tableview("ACLineSegment")
 data.triplets.filter_triplets(KEY="Type", VALUE=".*Generator.*", regex=True)
 data.triplets.export_to_csv(export_to_memory=True)
 data.triplets.export_to_nquads("/tmp/output.nq")
-data = polars.read_nquads("/tmp/output.nq")           # round-trips N-Quads back to triplets
+data = polars.read_nquads("/tmp/output.nq")           # reads the N-Quads back into triplets
 ```
 
-`read_nquads` is registered as `pandas.read_nquads` / `polars.read_nquads` and
-is also exposed top-level as `triplets.read_nquads`.
+`pandas.read_nquads` and `triplets.read_nquads` read N-Quads too.
 
 ## DuckDB
 
@@ -136,33 +137,32 @@ import duckdb
 import triplets
 
 data = duckdb.connect()                              # default table "triplets"
-data = duckdb.connect("grid.duckdb", table="grid", schema="cim")  # per-connection defaults
-# explicit table/schema config is stored in the database file — reopening
-# duckdb.connect("grid.duckdb") later resolves cim.grid automatically
+data = duckdb.connect("grid.duckdb", table="grid", schema="cim")  # your own table and schema
+# the database file remembers them: duckdb.connect("grid.duckdb") uses cim.grid again
 
-data.read_rdf(["grid_EQ.xml", "data.zip"])           # streams into the connection's table
-data.read_rdf(["update.zip"], append=True)           # adds rows instead of replacing
-data.get_types_count()                               # uses connection table/schema
-data.tableview_by_type("ACLineSegment").df()
+data.read_rdf(["grid_EQ.xml", "data.zip"])           # replaces the table
+data.read_rdf(["update.zip"], append=True)           # adds rows
+data.get_types_count()
+data.type_tableview("ACLineSegment").df()
 data.filter_triplets(KEY="Type", VALUE=".*Sub.*", regex=True).df()
 data.references_to("some-uuid").df()
 data.export_to_nquads("/tmp/output.nq")
 
-# Per-call override; rebind defaults with set_triplets_table(...)
+# Another table for one call; set_triplets_table(...) changes it for all calls
 data.types_dict(table="other", schema="main")
 
-# Direct SQL (your identifiers — tools always quote theirs)
+# SQL
 data.sql('SELECT VALUE, COUNT(*) FROM "cim"."grid" WHERE KEY = \'Type\' GROUP BY VALUE').df()
 
-# The same tools are also on the `.triplets` namespace (parity with pandas/polars)
-data.triplets.tableview_by_type("ACLineSegment").df()
+# The same functions are on .triplets, as on pandas and polars
+data.triplets.type_tableview("ACLineSegment").df()
 data.triplets.get_types_count()
 ```
 
 ## SPARQL queries
 
-SPARQL 1.1 over the loaded data — `SELECT` → DataFrame, `ASK` → bool,
-`CONSTRUCT` → triplet DataFrame. Works on pandas, polars and DuckDB inputs:
+Query the loaded data with SPARQL 1.1. It works on pandas, polars and DuckDB data. `SELECT` gives a DataFrame,
+`ASK` gives True or False, and `CONSTRUCT` gives triplets:
 
 ```python
 PREFIXES = """
@@ -172,97 +172,91 @@ PREFIX cim: <http://iec.ch/TC57/CIM100#>
 names = data.sparql.query(PREFIXES + "SELECT ?s ?name WHERE { ?s cim:IdentifiedObject.name ?name }")
 ```
 
-Three engines behind one API (auto picks the fastest available):
+There are three engines. The first one in this table that is installed is used:
 
-| Engine | Install | Role |
-|--------|---------|------|
-| `qlever` | local source build ([docs/building.md](https://github.com/Haigutus/triplets/blob/main/docs/building.md)) | fastest — embedded C++, persistent on-disk index |
-| `oxigraph` | `pip install triplets[oxigraph]` | embedded Rust — ~3x faster import, 2–5x faster queries than rdflib |
-| `rdflib` | `pip install triplets[sparql]` | pure-Python reference |
+| Engine | Install |
+|--------|---------|
+| `qlever` | build from source: [docs/building.md](https://github.com/Haigutus/triplets/blob/main/docs/building.md) |
+| `oxigraph` | `pip install triplets[oxigraph]` |
+| `rdflib` | `pip install triplets[sparql]` |
 
-Details and measured numbers: [docs/sparql.md](https://github.com/Haigutus/triplets/blob/main/docs/sparql.md).
+qlever is the fastest and rdflib the slowest. Details: [docs/sparql.md](https://github.com/Haigutus/triplets/blob/main/docs/sparql.md).
 
 ## SHACL validation
 
-Validate against SHACL shape files; the result is a violations DataFrame
-(empty = conforms) with the same shape across all engines:
+Check the data against SHACL shape files or against an export schema. The result is a DataFrame with one row per
+finding. It is empty when there is nothing to report. All engines give the same columns:
 
 ```python
 import triplets
 from triplets.export_schema import schemas
 
 rdf_map = schemas.ENTSOE_CGMES_3_0_0_552_ED1
+# SHACL shapes
 violations = data.validation.shacl.validate("shapes.ttl", rdf_map=rdf_map, rdf_map_scope=["EQ"])
 
-# schema validation: structure (cardinality / datatypes / enumerations) per instance;
-# associations (reference types) only when every referenced instance is loaded
-violations = data.validation.schema.validate_structure(rdf_map, rdf_map_scope=["EQ", "OP", "SC"])  # an EQ file
-violations = triplets.cgmes_tools.validate_by_header(data, rdf_map)  # a full model, each instance by its header
+# export schema: required and repeated KEYs, datatypes, enumeration values. Here for an EQ file
+violations = data.validation.schema.validate_structure(rdf_map, rdf_map_scope=["EQ", "OP", "SC"])
 
-# context pass, a separate call: what was found, source file, object
-# type/name, shape sh:name/sh:description, schema attribute/class definitions
+# a full model: each file against the profiles its header declares, and the classes its references point to
+violations = triplets.cgmes_tools.validate_by_header(data, rdf_map)
+
+# add the file, the class and name of the object, and the descriptions from the shapes and the schema
 violations = violations.validation.report.enrich(data=data, rdf_map=rdf_map)
 
-# SARIF 2.1.0 for GitHub / SonarQube / any SARIF viewer — grouped by default
-# (one result per rule with occurrenceCount + sample findings)
+# SARIF, for GitHub and other SARIF viewers: one result per rule, with examples
 violations.validation.report.to_sarif(path="report.sarif")
 
-# standard SHACL sh:ValidationReport — format from path suffix (or format=)
+# SHACL validation report: the format comes from the file name
 violations.validation.report.to_shacl_report(path="report.ttl")
 violations.validation.report.to_shacl_report(path="report.xml", report_source="model.xml",
                                              report_references=["equipment.ttl"])
 ```
 
-Engines: `polars` (auto, real profiles in ~2 s) → `pandas` → `pyshacl`
-(reference); `duckdb` for larger-than-memory data. `sh:sparql` constraints
-ride the SPARQL engine above (milliseconds on oxigraph/qlever, minutes on rdflib).
+The first installed engine of `polars`, `pandas`, `pyshacl` is used. Choose `engine="duckdb"` for data that does not
+fit in memory. Rules written in SPARQL (`sh:sparql`) use the SPARQL engine; they are slow on rdflib, so install
+`triplets[oxigraph]` for them.
 Details: [docs/validation.md](https://github.com/Haigutus/triplets/blob/main/docs/validation.md).
 
 ## Accessor namespace
 
-pandas and polars DataFrames use `df.triplets.*`; a DuckDB connection uses
-`con.triplets.*`. The same method names are available on both (DuckDB returns
-relations — add `.df()` or `.pl()` when needed):
+The functions are on `data.triplets` for pandas and polars DataFrames and for DuckDB connections, with the same
+names. They are also directly on the object:
 
 ```python
 # pandas / polars
-df.triplets.tableview_by_type("ACLineSegment")
-df.triplets.export_to_nquads("/tmp/output.nq")
+data.triplets.type_tableview("ACLineSegment")
+data.type_tableview("ACLineSegment")             # the same
 
-# DuckDB
-con.triplets.tableview_by_type("ACLineSegment").df()
-con.triplets.get_types_count()
+# DuckDB: the result is a relation, .df() or .pl() makes a DataFrame of it
+data.triplets.type_tableview("ACLineSegment").df()
 ```
-
-Root-level methods (`df.type_tableview(...)`, `con.filter_triplets(...)`) are the
-same functions bound directly on the class.
 
 ## Cache lifecycle
 
-Engines keep internal state (compiled shapes, SPARQL indexes) cached across
-calls. Reset it explicitly with `triplets.clear_caches()`, or scope it to a
-block so it is cleared on exit:
+Validation keeps compiled shapes and SPARQL keeps the loaded data in memory, so the next call is faster. Free
+that memory with `triplets.clear_caches()`, or use a `with` block:
 
 ```python
 import triplets
 
 with triplets.cache_scope():
-    ...            # caches populated here are dropped when the block exits
+    ...            # what is cached here is freed at the end of the block
 
-triplets.clear_caches()   # or clear everything manually
+triplets.clear_caches()   # frees everything
 ```
 
 ## CLI tools
 
-Install the commands on your PATH with [uv](https://docs.astral.sh/uv/), or run them without installing:
+Install the commands with [uv](https://docs.astral.sh/uv/), or run them without installing:
 
 ```shell
-uv tool install "triplets[arrow,excel]"        # cim-spreadsheet, cim-diff for the user
+uv tool install "triplets[arrow,excel]"        # installs cim-spreadsheet and cim-diff
 uv tool upgrade triplets
-uvx --from "triplets[arrow,excel]" cim-diff original.xml modified.xml   # one-off run
+uvx --from "triplets[arrow,excel]" cim-diff original.xml modified.xml   # run once
 ```
 
-`excel` is needed for `.xlsx`; `arrow` makes parsing ~11x faster.
+`excel` is needed for `.xlsx` files. `arrow` makes parsing faster.
 
 ```shell
 cim-spreadsheet -i model.xml -o output.xlsx                  # one sheet per class
@@ -274,35 +268,39 @@ cim-diff original.xml modified.xml --include ACLineSegment --context IdentifiedO
 cim-diff original.xml modified.xml --stat                     # counts per type only
 ```
 
-Both tools take the same type options. They leave out `NamespaceMap` and `Distribution`
-(parser metadata: source path, file name, zip name) unless `--keep-metadata` or `--include` names them.
-`--include TYPE` keeps only these classes, `-ex TYPE` leaves out more (also from
-`--include`); repeat them or comma-separate names.
-`cim-diff --context KEY` also shows the unchanged values of KEY in each changed object.
-`cim-diff` exits 0 when the models match, 1 when they differ and
-2 on error, as `diff` does.
+Options of both tools:
 
-With `--keep-metadata`, to-cim writes each model back to the path it was parsed
-from (`Distribution` label): an absolute path overwrites the source, a relative one
-is created under `-o`. Without the metadata the files are `<uuid>.xml` in `-o`.
-Without `--rdf-map`, to-cim warns and writes the classes in the triplets namespace.
+| Option | Meaning |
+|--------|---------|
+| `--include TYPE` | keep only these classes |
+| `-ex TYPE` | leave out these classes |
+| `--keep-metadata` | keep `NamespaceMap` and `Distribution`, the rows the parser adds (namespaces, file path and name) |
 
-Spreadsheet values come back as written, except numbers, which can change their
-written form (`500` -> `500.0`). Excel keeps 15 significant digits and sheet names of
-up to 31 characters; use CSV (`-f csv`) to keep longer numbers and class names.
+Give several classes with commas, or repeat the option.
 
-## Performance (RealGrid, 1.14M rows)
+`cim-diff --context KEY` also shows KEY for every changed object. `cim-diff` exits with 0 when the models are the
+same, 1 when they differ and 2 on an error.
 
-Committed benchmark results live in `tests/performance_results/`; re-run with
-`pytest -m performance`. Representative numbers (2026-11-09; parse to pandas:
-lxml engine 1.44 s, cython engine 0.127 s, ~11x):
+`cim-spreadsheet` back to CIM XML:
+
+- The result is one zip, `Export.zip`, in `-o`. `--no-zip` writes the XML files themselves. They are named `<uuid>.xml`.
+- With `--keep-metadata` in both directions, the files keep the path they were read from. Together with `--no-zip`, an
+  absolute path overwrites the source file, and a relative path is created under `-o`.
+- Without `--rdf-map` the classes and KEYs are written in the triplets namespace, with a warning.
+- Values are written as text and come back unchanged. A number cell that you make in Excel keeps only about 15 digits.
+- Excel allows 31 characters in a sheet name. Use CSV (`-f csv`) for models with longer class names.
+
+## Performance
+
+Times for RealGrid, a CGMES 2.4.15 test model with 1.14 million rows. Run the benchmarks with
+`pytest -m performance`. The results are in `tests/performance_results/`.
 
 | Operation | pandas | polars | DuckDB |
 |-----------|--------|--------|--------|
-| Parse (cython engine) | 127ms | 151ms | 262ms (streamed `read_rdf`) |
-| tableview_by_type | 67ms | **19ms** | 43ms |
-| filter_triplets_by_type | 33ms | **9ms** | 45ms |
-| get_types_count | 35ms | **8ms** | 8ms |
+| parse (compiled engine) | 127 ms | 151 ms | 262 ms |
+| `type_tableview` | 67 ms | 19 ms | 43 ms |
+| `filter_triplets_by_type` | 33 ms | 9 ms | 45 ms |
+| `get_types_count` | 35 ms | 8 ms | 8 ms |
 
-`rdf_parser` functions emit `DeprecationWarning`; their replacements are listed in
+Most functions of `triplets.rdf_parser` are deprecated and give a `DeprecationWarning`. Their replacements are in
 [docs/migration_0.0_to_0.1.md](https://github.com/Haigutus/triplets/blob/main/docs/migration_0.0_to_0.1.md).
