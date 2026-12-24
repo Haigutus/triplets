@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.iri - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.iri - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -284,7 +286,7 @@
 <span></span><span class="sd">"""The triplet ↔ IRI contract — one definition for ID, KEY and VALUE.</span>
 
 <span class="sd">Instance data in a triplet frame is stored *local*: bare IDs, ``Class.attr``</span>
-<span class="sd">KEYs, local-name VALUEs (W3C: *local name*). RDF serializations (N-Quads,</span>
+<span class="sd">KEYs, local-name VALUEs. RDF serializations (N-Quads,</span>
 <span class="sd">SPARQL stores, SHACL reports) are *absolute*: absolute IRIs. This package owns</span>
 <span class="sd">both directions.</span>
 
@@ -302,23 +304,26 @@
 <span class="sd">One split, :func:`split_iri`, underlies every name. Two policies sit on top: a</span>
 <span class="sd">*name* (KEY, class, enum value) always drops its namespace — the schema restores it;</span>
 <span class="sd">a *node* (ID, reference) drops only what a convention restores (:func:`local_id`:</span>
-<span class="sd">``urn:uuid:``, ``#_``, ``_``) and otherwise stays whole. The local form is for people</span>
+<span class="sd">``urn:uuid:``, ``#_``, ``#``, ``_``) and otherwise stays whole. The local form is for people</span>
 <span class="sd">working on imported data; where local names collide (``type`` is both</span>
 <span class="sd">``rdf:type`` and ``dcterms:type``), only the absolute form is exact.</span>
 
 <span class="sd">Local rules are schema-free (a parse has no schema). Absolute rules take the</span>
 <span class="sd">flat maps built from the export schema — :func:`namespaces`, :func:`value_types`,</span>
-<span class="sd">:func:`datatypes`, :func:`languages`, :func:`prefixes`, one dict each, only the ones a call</span>
-<span class="sd">site needs. The schema entry type decides the serialisation form (Attribute → literal,</span>
+<span class="sd">:func:`value_prefixes`, :func:`class_id_prefixes`, :func:`datatypes`, :func:`languages`,</span>
+<span class="sd">:func:`prefixes`, one dict each, only the ones a call site needs. The schema entry type decides the serialisation form (Attribute → literal,</span>
 <span class="sd">Association → reference, Enumeration → enum IRI); ``xsd:type`` only annotates literals —</span>
 <span class="sd">any prefixed name or IRI, expanded by the schema's ``ProfileNamespaceMap`` — and</span>
 <span class="sd">``language`` tags them instead (a tagged literal has no datatype annotation). A name</span>
 <span class="sd">the schema does not declare — every name without a schema — takes</span>
 <span class="sd">``undefined_namespace`` (``http://triplets#`` unless the caller says otherwise).</span>
 
+<span class="sd">:doc:`/guides/terminology` maps these words (ID, KEY, VALUE, ID prefix, ``value_prefix``) to the</span>
+<span class="sd">RDF and SHACL ones.</span>
+
 <span class="sd">Flavors: :mod:`triplets.iri.iri_pandas`, :mod:`triplets.iri.iri_polars` and</span>
 <span class="sd">:mod:`triplets.iri.iri_duckdb` implement the same names over Series / Expr /</span>
-<span class="sd">SQL text. The cython parser and the qlever C++ ingest mirror the same rules</span>
+<span class="sd">SQL text (:func:`absolute_ids` also over a pyarrow Table, :mod:`triplets.iri.iri_arrow`). The cython parser and the qlever C++ ingest mirror the same rules</span>
 <span class="sd">natively. All of them are held to one case</span>
 <span class="sd">table in ``tests/test_iri.py`` — the scalar functions here are the readable</span>
 <span class="sd">definition, the table is the contract.</span>
@@ -326,9 +331,8 @@
 <span class="sd">This module imports only the standard library: the parser imports it on</span>
 <span class="sd">every file.</span>
 <span class="sd">"""</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">importlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urljoin</span>
 
@@ -350,13 +354,23 @@
 <span class="sd">"""``Type`` VALUE of an ``rdf:Description`` element: no typed-node shorthand, so not a class —</span>
 <span class="sd">exported as ``rdf:Description`` in CIM XML and as no ``rdf:type`` in N-Quads."""</span>
 
+<span class="n">METADATA_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"NamespaceMap"</span><span class="p">,</span> <span class="s2">"Distribution"</span><span class="p">)</span>
+<span class="sd">"""``Type`` VALUEs of the objects the parsers add to every file (its namespace prefixes, its</span>
+<span class="sd">file name): not model content."""</span>
+<span class="n">DISTRIBUTION_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="n">TYPE_KEY</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">,</span> <span class="s2">"fileName"</span><span class="p">,</span> <span class="s2">"belongsToContainer"</span><span class="p">)</span>
+<span class="sd">"""Every KEY of the ``Distribution`` object the parsers write (``label`` always): a</span>
+<span class="sd">``dcat:Distribution`` of the data has other properties, or is referenced."""</span>
+
 <span class="n">UUID_PREFIX</span> <span class="o">=</span> <span class="s2">"urn:uuid:"</span>
-<span class="n">ID_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"urn:uuid:"</span><span class="p">,</span> <span class="s2">"#_"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">)</span>           <span class="c1"># longest first; exactly one is stripped</span>
+<span class="n">ID_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"urn:uuid:"</span><span class="p">,</span> <span class="s2">"#_"</span><span class="p">,</span> <span class="s2">"#"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">)</span>      <span class="c1"># longest first; exactly one is stripped ("#x" references rdf:ID="x")</span>
+<span class="n">ID_REPLACEMENT</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\1"</span>                            <span class="c1"># what ID_PREFIX_RE is replaced with: the character after a bare "#"</span>
 <span class="n">URI_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"http://"</span><span class="p">,</span> <span class="s2">"https://"</span><span class="p">,</span> <span class="s2">"urn:"</span><span class="p">)</span>
 
 <span class="c1"># Flavors consume ``.pattern`` — keep case and anchors inside the pattern text,</span>
 <span class="c1"># never in flags, so pandas / polars / duckdb / C++ see the same regex.</span>
-<span class="n">ID_PREFIX_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"^(?:"</span> <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span> <span class="n">ID_PREFIXES</span><span class="p">))</span> <span class="o">+</span> <span class="s2">")"</span><span class="p">)</span>
+<span class="c1"># a bare "#" is a prefix only when something follows (group 1; "#" alone is the document itself)</span>
+<span class="n">ID_PREFIX_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"^(?:"</span> <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"(.)"</span> <span class="k">if</span> <span class="n">prefix</span> <span class="o">==</span> <span class="s2">"#"</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+                                            <span class="k">for</span> <span class="n">prefix</span> <span class="ow">in</span> <span class="n">ID_PREFIXES</span><span class="p">)</span> <span class="o">+</span> <span class="s2">")"</span><span class="p">)</span>
 <span class="n">URI_PREFIX_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"^(?:"</span> <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span> <span class="n">URI_PREFIXES</span><span class="p">))</span> <span class="o">+</span> <span class="s2">")"</span><span class="p">)</span>
 <span class="n">SPLIT_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^(?:.*[#/]|urn:.*:)"</span><span class="p">)</span>  <span class="c1"># the namespace: up to the last "#" or "/", else a URN's last ":"</span>
 <span class="n">GUESS_NAME_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^http.*#(?:.*/)?"</span><span class="p">)</span>   <span class="c1"># local_value guess: split_iri's namespace, only for http IRIs with a "#"; an empty rest keeps the value whole</span>
@@ -383,12 +397,13 @@
 <div class="viewcode-block" id="local_id">
 <a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.local_id">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">local_id</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""``urn:uuid:x`` / ``#_x`` / ``_x`` → ``x``. One prefix, longest first. None → None."""</span>
+<span class="w">    </span><span class="sd">"""``urn:uuid:x`` / ``#_x`` / ``#x`` / ``_x`` → ``x``. One prefix, longest first; a lone</span>
+<span class="sd">    ``#`` stays. None → None."""</span>
     <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">prefix</span> <span class="ow">in</span> <span class="n">ID_PREFIXES</span><span class="p">:</span>          <span class="c1"># a startswith loop beats ID_PREFIX_RE.sub per call</span>
-        <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="ow">and</span> <span class="n">text</span> <span class="o">!=</span> <span class="s2">"#"</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">text</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">):]</span>
     <span class="k">return</span> <span class="n">text</span></div>
 
@@ -425,9 +440,22 @@
 
 
 
-<span class="n">VALUE_KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"class"</span><span class="p">,</span> <span class="s2">"enum"</span><span class="p">,</span> <span class="s2">"reference"</span><span class="p">)</span>
+<span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="n">LITERAL</span> <span class="o">=</span> <span class="s2">"class"</span><span class="p">,</span> <span class="s2">"enum"</span><span class="p">,</span> <span class="s2">"reference"</span><span class="p">,</span> <span class="s2">"literal"</span>
+<span class="n">VALUE_KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">)</span>
 <span class="sd">"""``local_value`` kinds: ``class`` (a ``Type`` VALUE) and ``enum`` are names,</span>
 <span class="sd">``reference`` a node; ``None`` guesses without a schema."""</span>
+<span class="n">TERM_KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">VALUE_KINDS</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">)</span>
+<span class="sd">"""The kind of a VALUE or ID term: a :data:`VALUE_KINDS` IRI or a ``literal`` (the</span>
+<span class="sd">``value_types`` kind of an Attribute KEY) — the VALUE_KIND / ID_KIND column values."""</span>
+
+
+<div class="viewcode-block" id="name_kind">
+<a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.name_kind">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">name_kind</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The kind of an IRI held as its local name, schema-free: ``enum`` for the CIM</span>
+<span class="sd">    enumeration value form ``Enumeration.value``, else ``class``."""</span>
+    <span class="k">return</span> <span class="n">ENUM</span> <span class="k">if</span> <span class="s2">"."</span> <span class="ow">in</span> <span class="n">name</span> <span class="k">else</span> <span class="n">CLASS</span></div>
+
 
 
 <div class="viewcode-block" id="local_value">
@@ -444,7 +472,7 @@
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">iri</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"class"</span><span class="p">,</span> <span class="s2">"enum"</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">split_iri</span><span class="p">(</span><span class="n">iri</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
     <span class="n">iri</span> <span class="o">=</span> <span class="n">local_id</span><span class="p">(</span><span class="n">iri</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">iri</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"http"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"#"</span> <span class="ow">in</span> <span class="n">iri</span><span class="p">:</span>
@@ -473,8 +501,8 @@
 <div class="viewcode-block" id="resolve_iri">
 <a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.resolve_iri">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">resolve_iri</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">base</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""RDF/XML reference → absolute IRI against *base* (``xml:base``, else the document URI),</span>
-<span class="sd">    RFC 3986: an absolute IRI passes through, ``#frag`` / ``""`` → base without its fragment</span>
+<span class="w">    </span><span class="sd">"""RDF/XML reference → absolute IRI against *base* (``xml:base``, else the document URI).</span>
+<span class="sd">    An absolute IRI passes through, ``#frag`` / ``""`` → base without its fragment</span>
 <span class="sd">    + reference, else a relative-path join. No *base* → unchanged. None → None."""</span>
     <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">base</span> <span class="ow">or</span> <span class="n">is_iri</span><span class="p">(</span><span class="n">reference</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">reference</span>
@@ -518,18 +546,6 @@
         <span class="k">return</span> <span class="n">rdf_map</span>
     <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">file</span><span class="p">)</span></div>
-
-
-
-<div class="viewcode-block" id="load_schema">
-<a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.load_schema">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">load_schema</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""dict or path → (schema dict, content digest, source name) — for compile caches keyed on content."""</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span> <span class="s2">"rdf_map"</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
-        <span class="n">content</span> <span class="o">=</span> <span class="n">file</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">content</span><span class="p">),</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">content</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">))</span></div>
 
 
 
@@ -580,8 +596,11 @@
 <div class="viewcode-block" id="key_types">
 <a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.key_types">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">key_types</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""name → schema entry type (Class | Attribute | Association | Enumeration | EnumerationValue | …)."""</span>
-    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">rdf_map_entries</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span> <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)}</span></div>
+<span class="w">    </span><span class="sd">"""name → ``{"type": …, "stereotype": [...], "rdf:type": [...]}``: the entry type (Class | Attribute |</span>
+<span class="sd">    Association | Enumeration | EnumerationValue | ExternalValue | Primitive | CIMDatatype | …) and whichever of the</span>
+<span class="sd">    RDFS source lists (``cims:stereotype``, ``rdf:type``) the entry carries."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="p">{</span><span class="n">field</span><span class="p">:</span> <span class="n">entry</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"type"</span><span class="p">,</span> <span class="s2">"stereotype"</span><span class="p">,</span> <span class="s2">"rdf:type"</span><span class="p">)</span> <span class="k">if</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">}</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">rdf_map_entries</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span> <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)}</span></div>
 
 
 
@@ -616,6 +635,22 @@
     <span class="k">if</span> <span class="n">prefix</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">prefixes</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">: xsd:type </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2"> — prefix </span><span class="si">{</span><span class="n">prefix</span><span class="si">!r}</span><span class="s2"> is not bound in ProfileNamespaceMap"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">prefixes</span><span class="p">[</span><span class="n">prefix</span><span class="p">]</span> <span class="o">+</span> <span class="n">local</span></div>
+
+
+
+<div class="viewcode-block" id="xsd_base">
+<a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.xsd_base">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">xsd_base</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">entry</span><span class="p">,</span> <span class="n">entries</span><span class="p">,</span> <span class="n">prefixes</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The datatype IRI *key*'s values are checked and compared by, from its schema *entry*: its</span>
+<span class="sd">    expanded ``xsd:type`` when that is an XSD or plain-literal type, else the ``xsd:type`` of the</span>
+<span class="sd">    datatype entry in *entries* it names (``dataType``, else the IRI's local name — the</span>
+<span class="sd">    CIMDatatype entry a bundle carries); "" when that entry has none."""</span>
+    <span class="n">datatype</span> <span class="o">=</span> <span class="n">absolute_datatype</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"xsd:type"</span><span class="p">]),</span> <span class="n">prefixes</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">datatype</span> <span class="ow">in</span> <span class="n">_PLAIN_DATATYPES</span> <span class="ow">or</span> <span class="n">datatype</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">XSD_NS</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">datatype</span>
+    <span class="n">support</span> <span class="o">=</span> <span class="n">entries</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dataType"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">entries</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">split_iri</span><span class="p">(</span><span class="n">datatype</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">support</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"xsd:type"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">support</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">absolute_datatype</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">base</span><span class="p">),</span> <span class="n">prefixes</span><span class="p">)</span> <span class="k">if</span> <span class="n">base</span> <span class="k">else</span> <span class="s2">""</span></div>
 
 
 
@@ -674,7 +709,7 @@
 
 
 
-<span class="n">_VALUE_TYPES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Attribute"</span><span class="p">:</span> <span class="s2">"literal"</span><span class="p">,</span> <span class="s2">"Association"</span><span class="p">:</span> <span class="s2">"reference"</span><span class="p">,</span> <span class="s2">"Enumeration"</span><span class="p">:</span> <span class="s2">"enum"</span><span class="p">}</span>
+<span class="n">_VALUE_TYPES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Attribute"</span><span class="p">:</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="s2">"Association"</span><span class="p">:</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="s2">"Enumeration"</span><span class="p">:</span> <span class="n">ENUM</span><span class="p">}</span>
 
 
 <div class="viewcode-block" id="value_types">
@@ -683,6 +718,57 @@
 <span class="w">    </span><span class="sd">"""KEY → ``"literal"`` | ``"reference"`` | ``"enum"`` by schema entry type; absent = undefined KEY."""</span>
     <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">_VALUE_TYPES</span><span class="p">[</span><span class="n">kind</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">rdf_map_entries</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
             <span class="k">if</span> <span class="p">(</span><span class="n">kind</span> <span class="o">:=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">))</span> <span class="ow">in</span> <span class="n">_VALUE_TYPES</span><span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="value_prefixes">
+<a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.value_prefixes">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">value_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""KEY → the ``attrib.value_prefix`` of an Association or Enumeration that decides its value</span>
+<span class="sd">    IRIs, as the CIM XML export reads it: an absolute namespace (``http://…#``: namespace +</span>
+<span class="sd">    value), or ``""`` on an Association (the value is a schema name, resolved like an</span>
+<span class="sd">    enumeration value). Left out: the CIM XML ID forms (``urn:uuid:``, ``#_``, ``_``) — a</span>
+<span class="sd">    reference is :func:`absolute_id` in every serialization — and an Enumeration's ``""``,</span>
+<span class="sd">    which is the enumeration rule already; an entry without ``value_prefix`` as well. Read from</span>
+<span class="sd">    the first entry of each name, as the profile merge of a validation scope takes it."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">prefix</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">(</span><span class="n">rdf_map_entries</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">))</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">kind</span> <span class="o">:=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">))</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Association"</span><span class="p">,</span> <span class="s2">"Enumeration"</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">attrib</span> <span class="o">:=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attrib"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="n">prefix</span> <span class="o">:=</span> <span class="n">attrib</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value_prefix"</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="p">((</span><span class="n">is_iri</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="ow">and</span> <span class="n">prefix</span> <span class="o">!=</span> <span class="n">UUID_PREFIX</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">prefix</span> <span class="o">==</span> <span class="s2">""</span> <span class="ow">and</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"Association"</span><span class="p">))}</span></div>
+
+
+
+<div class="viewcode-block" id="class_id_prefixes">
+<a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.class_id_prefixes">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">class_id_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Class → the ID prefix of its IDs: the keys are the ``Class`` entries whose</span>
+<span class="sd">    ``attrib.value_prefix`` (of their ``rdf:about`` IRIs) is an absolute namespace</span>
+<span class="sd">    (``http://example.org/``). An ID of the class is the IRI prefix + ID, in CIM XML and</span>
+<span class="sd">    N-Quads alike. Left out: the CIM XML ID forms (``urn:uuid:``, ``#_``, ``_``) — such an ID</span>
+<span class="sd">    is :func:`absolute_id` in every serialization. Read from the first entry of each name, as</span>
+<span class="sd">    the profile merge of a validation scope takes it."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">prefix</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="nb">dict</span><span class="p">(</span><span class="n">rdf_map_entries</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">))</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"Class"</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">attrib</span> <span class="o">:=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attrib"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">is_iri</span><span class="p">(</span><span class="n">prefix</span> <span class="o">:=</span> <span class="n">attrib</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value_prefix"</span><span class="p">))</span> <span class="ow">and</span> <span class="n">prefix</span> <span class="o">!=</span> <span class="n">UUID_PREFIX</span><span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reference_value_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Association → its absolute :func:`value_prefixes` namespace, the one its reference</span>
+<span class="sd">    VALUEs are written in. The entry types are read only when a namespace is found: no</span>
+<span class="sd">    bundled schema has one."""</span>
+    <span class="n">absolute</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">prefix</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">prefix</span> <span class="ow">in</span> <span class="n">value_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">prefix</span><span class="p">}</span>
+    <span class="n">kinds</span> <span class="o">=</span> <span class="n">value_types</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span> <span class="k">if</span> <span class="n">absolute</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">prefix</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">prefix</span> <span class="ow">in</span> <span class="n">absolute</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">kinds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="n">REFERENCE</span><span class="p">}</span>
+
+
+<div class="viewcode-block" id="value_kind">
+<a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.value_kind">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">value_kind</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">prefix</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The term rule of a KEY of *kind* with *prefix* from :func:`value_prefixes`: an Association</span>
+<span class="sd">    whose prefix is ``""`` holds names, resolved as enumeration values; else *kind*."""</span>
+    <span class="k">return</span> <span class="n">ENUM</span> <span class="k">if</span> <span class="n">prefix</span> <span class="o">==</span> <span class="s2">""</span> <span class="ow">and</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">REFERENCE</span> <span class="k">else</span> <span class="n">kind</span></div>
 
 
 
@@ -720,53 +806,99 @@
 
 <div class="viewcode-block" id="defined">
 <a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.defined">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">defined</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">namespaces</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">value_types</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">defined</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">namespaces</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">value_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Does the schema account for this row? ``Type`` → the class is declared; else the KEY is</span>
-<span class="sd">    declared and, for an enum KEY, so is the value. Without a schema nothing is defined."""</span>
+<span class="sd">    declared and, for an enum KEY (:func:`value_kind`), so is the value — unless the KEY gives</span>
+<span class="sd">    its values a namespace (:func:`value_prefixes`). Without a schema nothing is defined."""</span>
     <span class="n">namespaces</span><span class="p">,</span> <span class="n">value_types</span> <span class="o">=</span> <span class="n">namespaces</span> <span class="ow">or</span> <span class="p">{},</span> <span class="n">value_types</span> <span class="ow">or</span> <span class="p">{}</span>
     <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">namespaces</span>
-    <span class="k">return</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">value_types</span> <span class="ow">and</span> <span class="p">(</span><span class="n">value_types</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"enum"</span> <span class="ow">or</span> <span class="n">is_iri</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">namespaces</span><span class="p">)</span></div>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="p">(</span><span class="n">value_prefixes</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">value_types</span> <span class="ow">and</span> <span class="p">(</span><span class="n">value_kind</span><span class="p">(</span><span class="n">value_types</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">prefix</span><span class="p">)</span> <span class="o">!=</span> <span class="n">ENUM</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span>
+                                   <span class="ow">or</span> <span class="n">is_iri</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">namespaces</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="absolute_value">
 <a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.absolute_value">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">absolute_value</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">namespaces</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">value_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">datatypes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">TRIPLETS_NS</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">absolute_value</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">namespaces</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">value_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">datatypes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">TRIPLETS_NS</span><span class="p">,</span>
+                   <span class="n">kind</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""VALUE → ``("iri", iri)`` or ``("literal", datatype_iri_or_None)``.</span>
 
-<span class="sd">    Type → class IRI. Otherwise the schema entry type of the KEY decides, never</span>
-<span class="sd">    the shape of the text: enum → enum IRI, reference → :func:`absolute_id` of</span>
-<span class="sd">    the value (absolute passes through, else ``urn:uuid:``), literal → datatype</span>
-<span class="sd">    annotation (an Attribute stays a literal even when its text looks like an</span>
-<span class="sd">    IRI or a UUID). An undefined KEY falls to the shape heuristic: absolute IRI</span>
-<span class="sd">    or canonical UUID → reference, else plain literal. Quoting and escaping</span>
-<span class="sd">    belong to the serializer, not here.</span>
+<span class="sd">    The term kind (:data:`TERM_KINDS`) is *kind* when given, else the KEY's: Type →</span>
+<span class="sd">    class, otherwise the schema entry type of the KEY, never the shape of the text.</span>
+<span class="sd">    class / enum → the name's IRI, reference → :func:`absolute_id` of the value</span>
+<span class="sd">    (absolute passes through, else ``urn:uuid:``), literal → datatype annotation</span>
+<span class="sd">    (an Attribute stays a literal even when its text looks like an IRI or a UUID).</span>
+<span class="sd">    A KEY in *value_prefixes* writes its values in that namespace, or — prefix ``""``</span>
+<span class="sd">    on an Association — as names (:func:`value_kind`).</span>
+<span class="sd">    An undefined KEY falls to the shape heuristic: absolute IRI or canonical UUID →</span>
+<span class="sd">    reference, else plain literal. Quoting and escaping belong to the serializer,</span>
+<span class="sd">    not here.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>                    <span class="c1"># no term — same answer as the flavors' null rows</span>
-        <span class="k">return</span> <span class="s2">"literal"</span><span class="p">,</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="n">kind</span> <span class="ow">or</span> <span class="p">(</span><span class="n">CLASS</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span> <span class="k">else</span> <span class="p">(</span><span class="n">value_types</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="p">(</span><span class="n">value_prefixes</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="n">value_kind</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">prefix</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">prefix</span> <span class="ow">and</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ENUM</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"iri"</span><span class="p">,</span> <span class="n">absolute_name</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">prefix</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">):</span>
         <span class="k">return</span> <span class="s2">"iri"</span><span class="p">,</span> <span class="n">absolute_name</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">namespaces</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">)</span>
-    <span class="n">kind</span> <span class="o">=</span> <span class="p">(</span><span class="n">value_types</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"enum"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">"iri"</span><span class="p">,</span> <span class="n">absolute_name</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">namespaces</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"reference"</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">REFERENCE</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"iri"</span><span class="p">,</span> <span class="n">absolute_id</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"literal"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">"literal"</span><span class="p">,</span> <span class="p">(</span><span class="n">datatypes</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">LITERAL</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="p">(</span><span class="n">datatypes</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">is_iri</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="n">UUID_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)):</span>
         <span class="k">return</span> <span class="s2">"iri"</span><span class="p">,</span> <span class="n">absolute_id</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
-    <span class="k">return</span> <span class="s2">"literal"</span><span class="p">,</span> <span class="kc">None</span></div>
+    <span class="k">return</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="kc">None</span></div>
 
 
 
-<div class="viewcode-block" id="node_kind">
-<a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.node_kind">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">node_kind</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">value_types</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""``sh:nodeKind`` by schema entry type, the same rule the exporters apply: Association /</span>
-<span class="sd">    Enumeration → ``"iri"``, Attribute → ``"literal"``; ``None`` (undefined KEY) → check the</span>
-<span class="sd">    value form."""</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">"reference"</span><span class="p">:</span> <span class="s2">"iri"</span><span class="p">,</span> <span class="s2">"enum"</span><span class="p">:</span> <span class="s2">"iri"</span><span class="p">,</span> <span class="s2">"literal"</span><span class="p">:</span> <span class="s2">"literal"</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">value_types</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">))</span></div>
+<span class="n">_ABSOLUTE_IDS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"pandas"</span><span class="p">:</span> <span class="s2">"iri_pandas"</span><span class="p">,</span> <span class="s2">"polars"</span><span class="p">:</span> <span class="s2">"iri_polars"</span><span class="p">,</span> <span class="s2">"pyarrow"</span><span class="p">:</span> <span class="s2">"iri_arrow"</span><span class="p">}</span>
+<span class="sd">"""Input flavor → the module of its :func:`absolute_ids`; a DuckDB connection gets the SQL of</span>
+<span class="sd">:mod:`triplets.iri.iri_duckdb`."""</span>
+
+
+<div class="viewcode-block" id="absolute_ids">
+<a class="viewcode-back" href="../../triplets.iri.html#triplets.iri.absolute_ids">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">absolute_ids</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The triplets with each ID of a class with an ID prefix and each reference VALUE of a KEY</span>
+<span class="sd">    with an absolute ``value_prefix`` written as the full IRI — the IRIs a parsed file of the</span>
+<span class="sd">    schema holds, and the ones the N-Quads export writes for the bare text.</span>
+
+<span class="sd">    - An ID (not :func:`is_iri`) whose ``Type`` rows name a class in :func:`class_id_prefixes`</span>
+<span class="sd">      becomes ID prefix + ID in every row of the ID; of several such classes, the smallest</span>
+<span class="sd">      prefix in text order, so the row order decides nothing. The ID → prefix map is built</span>
+<span class="sd">      over the whole input, so run the step before any instance filter.</span>
+<span class="sd">    - A VALUE (not :func:`is_iri`) of an Association with an absolute :func:`value_prefixes`</span>
+<span class="sd">      namespace becomes ``value_prefix`` + VALUE.</span>
+
+<span class="sd">    That is :func:`absolute_id` / :func:`absolute_value`'s prefix without the escaping, which</span>
+<span class="sd">    the serializers add. Nothing else changes: ``Type`` VALUEs, INSTANCE_ID, nulls, literals,</span>
+<span class="sd">    a text already absolute, and a reference under a KEY without ``value_prefix`` (it stays</span>
+<span class="sd">    bare: ``urn:uuid:`` in N-Quads, another node than the prefixed ID). Idempotent; the input</span>
+<span class="sd">    is never changed.</span>
+
+<span class="sd">    *data*: pandas, polars (a LazyFrame stays lazy; an Enum ID / VALUE becomes String, its</span>
+<span class="sd">    categories lack the IRIs), pyarrow → the same flavor, in the input row order; a DuckDB</span>
+<span class="sd">    connection → a DuckDB relation over its triplets table (``table`` / ``schema`` /</span>
+<span class="sd">    ``table_name`` as for the duckdb engine), nothing written, in the table's row order</span>
+<span class="sd">    through a sort. A schema without such a prefix — every bundled one — returns *data*</span>
+<span class="sd">    itself, unread.</span>
+<span class="sd">    """</span>
+    <span class="n">rdf_map</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+    <span class="n">id_prefixes</span><span class="p">,</span> <span class="n">reference_prefixes</span> <span class="o">=</span> <span class="n">class_id_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">_reference_value_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">id_prefixes</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">reference_prefixes</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">data</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">_duckdb_ref</span><span class="p">,</span> <span class="n">flavor</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"duckdb"</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">iri_duckdb</span>
+        <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="n">iri_duckdb</span><span class="o">.</span><span class="n">absolute_ids</span><span class="p">(</span><span class="n">_duckdb_ref</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="p">),</span> <span class="n">id_prefixes</span><span class="p">,</span>
+                                                <span class="n">reference_prefixes</span><span class="p">))</span>
+    <span class="n">module</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">_ABSOLUTE_IDS</span><span class="p">[</span><span class="n">kind</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="vm">__name__</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">module</span><span class="o">.</span><span class="n">absolute_ids</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">id_prefixes</span><span class="p">,</span> <span class="n">reference_prefixes</span><span class="p">)</span></div>
 
 </pre></div>
         </article>
@@ -800,7 +932,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

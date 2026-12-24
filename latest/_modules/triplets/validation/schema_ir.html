@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.schema_ir - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.validation.schema_ir - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -282,17 +284,17 @@
         <article role="main" id="furo-main-content">
           <h1>Source code for triplets.validation.schema_ir</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""Schema-based validation: compile the export schema (rdf_map) into engine</span>
-<span class="sd">IR — cardinality, datatypes and enumerations (``compile_schema``) and the</span>
-<span class="sd">reference types of associations (``compile_references``), validated by the same</span>
+<span class="sd">IR — cardinality, datatypes and enumerations (``compile``) and the</span>
+<span class="sd">reference types of associations (``compile_associations``), validated by the same</span>
 <span class="sd">vectorized engines that run SHACL shapes.</span>
 
-<span class="sd">``compile_schema`` compiles the profiles of an ``rdf_map_scope``, merged into</span>
+<span class="sd">``compile`` compiles the profiles of an ``rdf_map_scope``, merged into</span>
 <span class="sd">one (``triplets.validation.schema_scope``): a CGMES 3.0 EQ file is</span>
 <span class="sd">``["EQ", "OP", "SC"]``. One profile = that profile's own rules.</span>
 
 <span class="sd">The IR keeps the engines' ``sh:*`` dispatch keys (registries stay shared);</span>
-<span class="sd">results present with vocabulary-accurate types instead — schema validation</span>
-<span class="sd">does not masquerade as SHACL (constraint language ``"rdfs"``):</span>
+<span class="sd">the findings name the schema term instead, and their constraint language</span>
+<span class="sd">is ``"rdfs"``, not ``"shacl"``:</span>
 
 <span class="sd">    sh:minCount → xsd:minOccurs      sh:maxCount → xsd:maxOccurs</span>
 <span class="sd">    sh:datatype → xsd:type           sh:in       → rdfs:range</span>
@@ -309,16 +311,21 @@
 <span class="sd">attributes. No rdflib on this path: ``graph`` is None and the pyshacl engine</span>
 <span class="sd">refuses schema-compiled shapes.</span>
 <span class="sd">"""</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._header</span><span class="w"> </span><span class="kn">import</span> <span class="n">_PROPERTY_TYPES</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">_PLAIN_DATATYPES</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">XSD_NS</span><span class="p">,</span> <span class="n">absolute_datatype</span><span class="p">,</span> <span class="n">language_tag</span><span class="p">,</span> <span class="n">load_schema</span><span class="p">,</span> <span class="n">local_value</span><span class="p">,</span>
-                   <span class="n">prefixes</span><span class="p">,</span> <span class="n">split_iri</span><span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">_PLAIN_DATATYPES</span><span class="p">,</span> <span class="n">CLASS</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">XSD_NS</span><span class="p">,</span> <span class="n">language_tag</span><span class="p">,</span> <span class="n">load_rdf_map</span><span class="p">,</span> <span class="n">local_value</span><span class="p">,</span> <span class="n">prefixes</span><span class="p">,</span> <span class="n">xsd_base</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.schema_scope</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">SCOPE_KEY</span><span class="p">,</span> <span class="n">_merged_entries</span><span class="p">,</span> <span class="n">class_ancestors</span><span class="p">,</span> <span class="n">require_entries</span><span class="p">,</span>
                            <span class="n">scope_sections</span><span class="p">,</span> <span class="n">scoped_rdf_map</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">CompiledShapes</span><span class="p">,</span> <span class="n">IR_COLUMNS</span><span class="p">,</span> <span class="n">_COMPILE_CACHE</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">SCHEMA_SHAPES</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -329,9 +336,9 @@
 <span class="n">_SEVERITIES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Violation"</span><span class="p">,</span> <span class="s2">"Warning"</span><span class="p">,</span> <span class="s2">"Info"</span><span class="p">)</span>
 
 
-<div class="viewcode-block" id="compile_schema">
-<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.schema_ir.compile_schema">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compile_schema</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">report_undefined_keys</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">severity</span><span class="o">=</span><span class="s2">"Violation"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CompiledShapes</span><span class="p">:</span>
+<div class="viewcode-block" id="compile">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.schema.compile">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">compile</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">report_undefined_keys</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">severity</span><span class="o">=</span><span class="s2">"Violation"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CompiledShapes</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Compile the scoped profiles of an export schema (dict or path), merged into one.</span>
 
 <span class="sd">    rdf_map_scope : profile identifier or sequence of them</span>
@@ -345,11 +352,12 @@
 <span class="sd">        The severity of every rule.</span>
 <span class="sd">    """</span>
     <span class="n">_require_severity</span><span class="p">(</span><span class="n">severity</span><span class="p">)</span>
-    <span class="n">schema</span><span class="p">,</span> <span class="n">digest</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">load_schema</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+    <span class="n">schema</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">schema_name</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
     <span class="n">sections</span> <span class="o">=</span> <span class="n">scope_sections</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="p">)</span>
-    <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"schema|</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">sections</span><span class="si">}</span><span class="s2">|undefined=</span><span class="si">{</span><span class="n">report_undefined_keys</span><span class="si">}</span><span class="s2">|severity=</span><span class="si">{</span><span class="n">severity</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">content</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"schema|</span><span class="si">{</span><span class="n">_digest</span><span class="p">(</span><span class="n">schema</span><span class="p">)</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">sections</span><span class="si">}</span><span class="s2">|undefined=</span><span class="si">{</span><span class="n">report_undefined_keys</span><span class="si">}</span><span class="s2">|severity=</span><span class="si">{</span><span class="n">severity</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_COMPILE_CACHE</span><span class="p">:</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"schema compile cache hit: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">key</span><span class="p">[:</span><span class="mi">40</span><span class="p">])</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"schema compile cache hit: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">content</span><span class="p">[:</span><span class="mi">40</span><span class="p">])</span>
         <span class="k">return</span> <span class="n">_COMPILE_CACHE</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
 
     <span class="n">scoped</span><span class="p">,</span> <span class="n">notes</span> <span class="o">=</span> <span class="n">scoped_rdf_map</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="p">)</span>
@@ -360,7 +368,7 @@
     <span class="n">ir</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ir</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">ir</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">ir</span><span class="p">[</span><span class="s2">"severity"</span><span class="p">]</span> <span class="o">=</span> <span class="n">severity</span>
     <span class="n">compiled</span> <span class="o">=</span> <span class="n">CompiledShapes</span><span class="p">(</span>
-        <span class="n">graph</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ir</span><span class="o">=</span><span class="n">ir</span><span class="p">,</span> <span class="nb">hash</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">(</span><span class="n">source</span><span class="p">,),</span> <span class="n">language</span><span class="o">=</span><span class="s2">"rdfs"</span><span class="p">,</span>
+        <span class="n">graph</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ir</span><span class="o">=</span><span class="n">ir</span><span class="p">,</span> <span class="nb">hash</span><span class="o">=</span><span class="n">content</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">(</span><span class="n">source</span><span class="p">,),</span> <span class="n">language</span><span class="o">=</span><span class="s2">"rdfs"</span><span class="p">,</span> <span class="n">count_elements</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">stats</span><span class="o">=</span><span class="p">{</span><span class="s2">"node_shapes"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">ir</span><span class="p">[</span><span class="s2">"target_on"</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()),</span> <span class="s2">"constraints"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">ir</span><span class="p">),</span>
                <span class="s2">"skipped_shapes"</span><span class="p">:</span> <span class="n">notes</span><span class="p">[</span><span class="s2">"skipped_shapes"</span><span class="p">],</span>
                <span class="s2">"relaxed_constraints"</span><span class="p">:</span> <span class="n">notes</span><span class="p">[</span><span class="s2">"relaxed_constraints"</span><span class="p">],</span> <span class="s2">"unknown_components"</span><span class="p">:</span> <span class="p">[]})</span>
@@ -370,32 +378,40 @@
 
 
 
-<div class="viewcode-block" id="compile_references">
-<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.schema_ir.compile_references">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compile_references</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="p">,</span> <span class="n">target_rdf_map_scope</span><span class="o">=</span><span class="p">(),</span> <span class="n">report_missing_targets</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-                       <span class="n">inheritance</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">severity</span><span class="o">=</span><span class="s2">"Violation"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CompiledShapes</span><span class="p">:</span>
+<div class="viewcode-block" id="compile_associations">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.schema.compile_associations">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">compile_associations</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="p">,</span> <span class="n">target_rdf_map_scope</span><span class="o">=</span><span class="p">(),</span> <span class="n">report_missing_targets</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                         <span class="n">inheritance</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">severity</span><span class="o">=</span><span class="s2">"Violation"</span><span class="p">,</span> <span class="n">ignored_references</span><span class="o">=</span><span class="p">())</span> <span class="o">-&gt;</span> <span class="n">CompiledShapes</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Compile the association reference checks of the scoped (source) profiles, merged.</span>
 
-<span class="sd">    A reference conforms when ANY type of the referenced object (RDF types are</span>
-<span class="sd">    cumulative — issue #100) is the range class or, with *inheritance*, a class</span>
+<span class="sd">    A reference conforms when ANY type of the referenced object is the range class or, with *inheritance*, a class</span>
 <span class="sd">    whose :func:`~triplets.validation.schema_scope.class_ancestors` over the source</span>
-<span class="sd">    and target profiles reach it. A range class none of those profiles defines</span>
-<span class="sd">    cannot be decided: the association is listed in ``skipped_shapes``.</span>
+<span class="sd">    and target profiles reach it. A class none of those profiles defines cannot be</span>
+<span class="sd">    decided: as the range, the association is listed in ``skipped_shapes``; as the</span>
+<span class="sd">    only types of a referenced object (``known_classes``), that reference is not judged.</span>
 
 <span class="sd">    report_missing_targets : bool, default True</span>
 <span class="sd">        Also report references whose object is not in the validated data</span>
 <span class="sd">        (``triplets:missing``); False leaves them silent.</span>
+<span class="sd">    ignored_references : str or sequence of str, default ()</span>
+<span class="sd">        Association KEYs and class names whose references are not checked. A name</span>
+<span class="sd">        the schema does not have is logged as a warning.</span>
 <span class="sd">    severity : {"Violation", "Warning", "Info"}, default "Violation"</span>
 <span class="sd">        The severity of every rule.</span>
 <span class="sd">    """</span>
     <span class="n">_require_severity</span><span class="p">(</span><span class="n">severity</span><span class="p">)</span>
-    <span class="n">schema</span><span class="p">,</span> <span class="n">digest</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">load_schema</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+    <span class="n">schema</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">schema_name</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
     <span class="n">sources</span> <span class="o">=</span> <span class="n">scope_sections</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="p">)</span>
     <span class="n">targets</span> <span class="o">=</span> <span class="n">scope_sections</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">target_rdf_map_scope</span><span class="p">)</span> <span class="k">if</span> <span class="n">target_rdf_map_scope</span> <span class="k">else</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">sources</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">targets</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"target_rdf_map_scope names profiles — name the source profiles too"</span><span class="p">)</span>
-    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"references|</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">sources</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">targets</span><span class="si">}</span><span class="s2">|missing=</span><span class="si">{</span><span class="n">report_missing_targets</span><span class="si">}</span><span class="s2">"</span>
-           <span class="sa">f</span><span class="s2">"|inheritance=</span><span class="si">{</span><span class="n">inheritance</span><span class="si">}</span><span class="s2">|severity=</span><span class="si">{</span><span class="n">severity</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">ignored</span> <span class="o">=</span> <span class="p">{</span><span class="n">ignored_references</span><span class="p">}</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ignored_references</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">set</span><span class="p">(</span><span class="n">ignored_references</span> <span class="ow">or</span> <span class="p">())</span>
+    <span class="n">unknown</span> <span class="o">=</span> <span class="n">ignored</span> <span class="o">-</span> <span class="n">_reference_names</span><span class="p">(</span><span class="n">schema</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"ignored_references names no Association or Class of the schema: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)))</span>
+    <span class="n">content</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"references|</span><span class="si">{</span><span class="n">_digest</span><span class="p">(</span><span class="n">schema</span><span class="p">)</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">sources</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">targets</span><span class="si">}</span><span class="s2">|missing=</span><span class="si">{</span><span class="n">report_missing_targets</span><span class="si">}</span><span class="s2">"</span>
+               <span class="sa">f</span><span class="s2">"|inheritance=</span><span class="si">{</span><span class="n">inheritance</span><span class="si">}</span><span class="s2">|severity=</span><span class="si">{</span><span class="n">severity</span><span class="si">}</span><span class="s2">|ignored=</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">ignored</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_COMPILE_CACHE</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_COMPILE_CACHE</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
 
@@ -406,11 +422,13 @@
     <span class="n">accepted</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">steps</span> <span class="ow">in</span> <span class="n">ancestors</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">accepted</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="p">(</span><span class="n">local_value</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="s2">"class"</span><span class="p">)</span> <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">)</span> <span class="k">if</span> <span class="n">inheritance</span> <span class="k">else</span> <span class="p">():</span>
+        <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="p">(</span><span class="n">local_value</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">CLASS</span><span class="p">)</span> <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">)</span> <span class="k">if</span> <span class="n">inheritance</span> <span class="k">else</span> <span class="p">():</span>
             <span class="n">accepted</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
     <span class="n">rows</span><span class="p">,</span> <span class="n">skipped</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">meta</span><span class="p">,</span> <span class="n">prop</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">_associations</span><span class="p">(</span><span class="n">sources</span><span class="p">,</span> <span class="n">entries</span><span class="p">):</span>
-        <span class="n">classes</span> <span class="o">=</span> <span class="n">accepted</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">local_value</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"range"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="s2">"class"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">prop</span> <span class="ow">in</span> <span class="n">ignored</span> <span class="ow">or</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"target_on"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">ignored</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">classes</span> <span class="o">=</span> <span class="n">accepted</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">local_value</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"range"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="n">CLASS</span><span class="p">))</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">classes</span><span class="p">:</span>
             <span class="n">skipped</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">meta</span><span class="p">[</span><span class="s1">'target_on'</span><span class="p">]</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">prop</span><span class="si">}</span><span class="s2">: association range </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'range'</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> "</span>
                            <span class="s2">"matches no Class entry of the source or target profiles"</span><span class="p">)</span>
@@ -422,12 +440,34 @@
     <span class="n">ir</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ir</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">ir</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">ir</span><span class="p">[</span><span class="s2">"severity"</span><span class="p">]</span> <span class="o">=</span> <span class="n">severity</span>
     <span class="n">compiled</span> <span class="o">=</span> <span class="n">CompiledShapes</span><span class="p">(</span>
-        <span class="n">graph</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ir</span><span class="o">=</span><span class="n">ir</span><span class="p">,</span> <span class="nb">hash</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">(</span><span class="n">source</span><span class="p">,),</span> <span class="n">language</span><span class="o">=</span><span class="s2">"rdfs"</span><span class="p">,</span>
+        <span class="n">graph</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ir</span><span class="o">=</span><span class="n">ir</span><span class="p">,</span> <span class="nb">hash</span><span class="o">=</span><span class="n">content</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">(</span><span class="n">source</span><span class="p">,),</span> <span class="n">language</span><span class="o">=</span><span class="s2">"rdfs"</span><span class="p">,</span> <span class="n">known_classes</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">ancestors</span><span class="p">),</span>
         <span class="n">stats</span><span class="o">=</span><span class="p">{</span><span class="s2">"node_shapes"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">ir</span><span class="p">[</span><span class="s2">"target_on"</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()),</span> <span class="s2">"constraints"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">ir</span><span class="p">),</span>
                <span class="c1"># no cardinality or enumeration rows here: nothing the merge relaxes is checked</span>
-               <span class="s2">"skipped_shapes"</span><span class="p">:</span> <span class="n">skipped</span><span class="p">,</span> <span class="s2">"relaxed_constraints"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"unknown_components"</span><span class="p">:</span> <span class="p">[]})</span>
+               <span class="s2">"skipped_shapes"</span><span class="p">:</span> <span class="n">skipped</span><span class="p">,</span> <span class="s2">"relaxed_constraints"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"unknown_components"</span><span class="p">:</span> <span class="p">[],</span>
+               <span class="s2">"ignored_references"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">ignored</span><span class="p">)})</span>
     <span class="n">_COMPILE_CACHE</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">compiled</span>
     <span class="k">return</span> <span class="n">compiled</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reference_names</span><span class="p">(</span><span class="n">schema</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The Association KEYs and class names of every section of the schema, or of its root entries."""</span>
+    <span class="n">sections</span> <span class="o">=</span> <span class="p">[</span><span class="n">schema</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">section</span> <span class="k">for</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">schema</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">section</span><span class="p">,</span> <span class="nb">dict</span><span class="p">))]</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">name</span> <span class="k">for</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">sections</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">section</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Association"</span><span class="p">,</span> <span class="s2">"Class"</span><span class="p">)}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_digest</span><span class="p">(</span><span class="n">schema</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The loaded schema's content, the same for a path or a dict."""</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="schema_name">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.schema.schema_name">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">schema_name</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The schema file name the compile reports — in the cache key, not in the hash: a compile is never</span>
+<span class="sd">    shared between names, and one content has one hash under any name."""</span>
+    <span class="k">return</span> <span class="s2">"rdf_map"</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">))</span></div>
 
 
 
@@ -450,8 +490,9 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">_shape_prefix</span><span class="p">(</span><span class="n">sections</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Shape-id namespace of a scope: one per scope, so findings of different</span>
 <span class="sd">    scopes never share a shape (SARIF groups by shape); the local name is the</span>
-<span class="sd">    class (``Breaker`` / ``Breaker.IdentifiedObject.name``)."""</span>
-    <span class="k">return</span> <span class="s2">"urn:triplets:schema"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">":</span><span class="si">{</span><span class="n">section</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">sections</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">+</span> <span class="s2">"#"</span>
+<span class="sd">    class (``Breaker`` / ``Breaker.IdentifiedObject.name``). ``:`` and ``#`` separate</span>
+<span class="sd">    the parts, so a section name is percent-encoded (``EQ#1`` → ``EQ%231``)."""</span>
+    <span class="k">return</span> <span class="n">SCHEMA_SHAPES</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">":</span><span class="si">{</span><span class="n">quote</span><span class="p">(</span><span class="n">section</span><span class="p">,</span><span class="w"> </span><span class="n">safe</span><span class="o">=</span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">sections</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">+</span> <span class="s2">"#"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_class_meta</span><span class="p">(</span><span class="n">sections</span><span class="p">,</span> <span class="n">entries</span><span class="p">):</span>
@@ -467,9 +508,9 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_xsd_bases</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">prefixes</span><span class="p">,</span> <span class="n">skipped</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Attribute KEY → its ``sh:datatype`` params ``xsd:&lt;local&gt;``: the expanded ``xsd:type``</span>
-<span class="sd">    when it is an XSD type, else the XSD type of the datatype entry it names (``dataType``,</span>
-<span class="sd">    else the IRI's local name). A plain literal type or base (``xsd:string``,</span>
+<span class="w">    </span><span class="sd">"""Attribute KEY → its ``sh:datatype`` params ``xsd:&lt;local&gt;``: the XSD type</span>
+<span class="sd">    :func:`~triplets.iri.xsd_base` resolves (the expanded ``xsd:type``, else the XSD type of the</span>
+<span class="sd">    datatype entry it names). A plain literal type or base (``xsd:string``,</span>
 <span class="sd">    ``rdf:langString``) has nothing to check, nor has a tagged KEY (``language``: its tag and type</span>
 <span class="sd">    raise as in the export, :func:`~triplets.iri.language_tag`); a KEY with no XSD type is noted</span>
 <span class="sd">    in *skipped*, once."""</span>
@@ -478,18 +519,13 @@
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"Attribute"</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"language"</span><span class="p">):</span>
             <span class="n">language_tag</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"language"</span><span class="p">],</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"xsd:type"</span><span class="p">),</span> <span class="n">prefixes</span><span class="p">)</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"Attribute"</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"xsd:type"</span><span class="p">):</span>
-            <span class="n">declared</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"xsd:type"</span><span class="p">])</span>
-            <span class="n">datatype</span> <span class="o">=</span> <span class="n">absolute_datatype</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">declared</span><span class="p">,</span> <span class="n">prefixes</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">datatype</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_PLAIN_DATATYPES</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">datatype</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">XSD_NS</span><span class="p">):</span>
-                <span class="n">support</span> <span class="o">=</span> <span class="n">entries</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dataType"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">entries</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">split_iri</span><span class="p">(</span><span class="n">datatype</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span>
-                <span class="n">base</span> <span class="o">=</span> <span class="n">support</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"xsd:type"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">support</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-                <span class="n">datatype</span> <span class="o">=</span> <span class="n">absolute_datatype</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">base</span><span class="p">),</span> <span class="n">prefixes</span><span class="p">)</span> <span class="k">if</span> <span class="n">base</span> <span class="k">else</span> <span class="s2">""</span>
+            <span class="n">datatype</span> <span class="o">=</span> <span class="n">xsd_base</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">entry</span><span class="p">,</span> <span class="n">entries</span><span class="p">,</span> <span class="n">prefixes</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">datatype</span> <span class="ow">in</span> <span class="n">_PLAIN_DATATYPES</span><span class="p">:</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="n">datatype</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">XSD_NS</span><span class="p">):</span>
                 <span class="n">bases</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"xsd:"</span> <span class="o">+</span> <span class="n">datatype</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="n">XSD_NS</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">skipped</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: datatype </span><span class="si">{</span><span class="n">declared</span><span class="si">}</span><span class="s2"> has no xsd base type — not checked"</span><span class="p">)</span>
+                <span class="n">skipped</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: datatype </span><span class="si">{</span><span class="n">entry</span><span class="p">[</span><span class="s1">'xsd:type'</span><span class="p">]</span><span class="si">}</span><span class="s2"> has no xsd base type — not checked"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">bases</span>
 
 
@@ -564,7 +600,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

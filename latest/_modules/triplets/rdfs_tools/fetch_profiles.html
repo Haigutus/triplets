@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.rdfs_tools.fetch_profiles - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.rdfs_tools.fetch_profiles - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -285,13 +287,11 @@
 
 <span class="sd">The PROF descriptors (``prof_path``) go to rdfs/&lt;bundle&gt;/PROF/: they hold the profile</span>
 <span class="sd">IRI instances declare in ``dcterms:conformsTo``, which the RDFS does not carry. A spec</span>
-<span class="sd">with only ``prof_path`` refreshes PROF/ alone (CGMES: the RDFS is a legacy snapshot) and</span>
-<span class="sd">keeps its SOURCE.json there. ``ref`` is a release branch, or a commit where no release</span>
-<span class="sd">branch carries the files (CGMES PROF lived only on the library's main branch).</span>
+<span class="sd">with only ``prof_path`` refreshes PROF/ alone (CGMES) and keeps its SOURCE.json there. ``ref`` is</span>
+<span class="sd">a release branch, or a commit when no release branch has the files.</span>
 
-<span class="sd">Each snapshot is committed to this repo together with a SOURCE.json recording the</span>
-<span class="sd">upstream repo, ref, commit and fetch date, so schema generation stays reproducible</span>
-<span class="sd">offline while the provenance of every bundle remains visible.</span>
+<span class="sd">Each snapshot is committed to this repository with a SOURCE.json: the source repository, ref,</span>
+<span class="sd">commit and fetch date. The schemas are generated from the snapshots, without network access.</span>
 
 <span class="sd">Usage: python -m triplets.rdfs_tools.fetch_profiles [bundle ...]   (default: all)</span>
 <span class="sd">"""</span>
@@ -315,7 +315,7 @@
     <span class="s2">"ENTSOE_CGMES_3.0.0"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">UPSTREAM</span><span class="p">,</span> <span class="s2">"ref"</span><span class="p">:</span> <span class="s2">"f256fdb119b57737d086db47425285c248d8ca1e"</span><span class="p">,</span>
                            <span class="s2">"prof_path"</span><span class="p">:</span> <span class="s2">"CGMES/PROF"</span><span class="p">},</span>
     <span class="s2">"ENTSOE_NC_2.4.1"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">UPSTREAM</span><span class="p">,</span> <span class="s2">"ref"</span><span class="p">:</span> <span class="s2">"ncp-v2-4-1"</span><span class="p">,</span> <span class="s2">"path"</span><span class="p">:</span> <span class="s2">"NCP/RDFS"</span><span class="p">,</span> <span class="s2">"prof_path"</span><span class="p">:</span> <span class="s2">"NCP/PROF"</span><span class="p">},</span>
-    <span class="c1"># DatasetMetadata class linkage via schema:domainIncludes (application-profiles-library#99, fixes #92)</span>
+    <span class="c1"># 2.5.0 binds the DatasetMetadata attributes to their class with schema:domainIncludes</span>
     <span class="s2">"ENTSOE_NC_2.5.0"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="n">UPSTREAM</span><span class="p">,</span> <span class="s2">"ref"</span><span class="p">:</span> <span class="s2">"ncp-v2-5-0"</span><span class="p">,</span> <span class="s2">"path"</span><span class="p">:</span> <span class="s2">"NCP/RDFS"</span><span class="p">,</span> <span class="s2">"prof_path"</span><span class="p">:</span> <span class="s2">"NCP/PROF"</span><span class="p">},</span>
 <span class="p">}</span>
 
@@ -407,7 +407,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

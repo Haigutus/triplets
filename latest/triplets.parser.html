@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.iri package" href="triplets.iri.html"><link rel="prev" title="triplets package" href="triplets.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.parser - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.parser - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -290,10 +292,11 @@
 <span id="triplets-parser"></span><h1>triplets.parser<a class="headerlink" href="#module-triplets.parser" title="Link to this heading">¶</a></h1>
 <p>CIM/RDF XML parser package.</p>
 <p>Provides pluggable engines for parsing CIM RDF/XML to DataFrames or Arrow tables:
-- python_lxml_pandas  (pure Python + lxml → pd.DataFrame, always available, default)
+- python_lxml_pandas  (pure Python + lxml → pandas.DataFrame, always available)
 - python_lxml_arrow   (pure Python + lxml → Arrow RecordBatch, needs pyarrow)
 - cython_pugixml_arrow (Cython + pugixml C++ → Arrow RecordBatch, needs build + pyarrow)</p>
-<p>Fallback: cython_pugixml_arrow → python_lxml_arrow → python_lxml_pandas</p>
+<p>“auto” (the default) takes the first available of cython_pugixml_arrow, python_lxml_arrow,
+python_lxml_pandas.</p>
 <dl class="simple">
 <dt>Usage:</dt><dd><p>from triplets.parser import parse, read_rdf
 df = parse([“file.xml”, “data.zip”], engine=”python_lxml_pandas”)
@@ -304,7 +307,7 @@ table = parse(path, return_type=”arrow”)</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.register_engine">
 <span class="sig-prename descclassname"><span class="pre">triplets.parser.</span></span><span class="sig-name descname"><span class="pre">register_engine</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">module_or_factory</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="_modules/triplets/parser.html#register_engine"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.register_engine" title="Link to this definition">¶</a></dt>
-<dd><p>Register a custom engine for future extensibility.</p>
+<dd><p>Register a custom parser engine.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -315,14 +318,15 @@ table = parse(path, return_type=”arrow”)</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.parse">
-<span class="sig-prename descclassname"><span class="pre">triplets.parser.</span></span><span class="sig-name descname"><span class="pre">parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">List</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'pandas'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">categorical_columns</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">('INSTANCE_ID',</span> <span class="pre">'KEY')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="_modules/triplets/parser.html#parse"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.parse" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.</span></span><span class="sig-name descname"><span class="pre">parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">List</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'pandas'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">categorical_columns</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">('INSTANCE_ID',</span> <span class="pre">'KEY')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="_modules/triplets/parser.html#parse"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.parse" title="Link to this definition">¶</a></dt>
 <dd><p>Main entry: parse CIM RDF/XML (or zips) using chosen engine.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>debug</strong> (<em>bool</em><em>, </em><em>default False</em>) – Enable verbose debug output (file discovery, row counts, timing in some engines, etc.).
-When False but the logger is at DEBUG level (logging.basicConfig(level=logging.DEBUG) or
-getLogger(“triplets.parser”).setLevel(logging.DEBUG)), debug output is auto-enabled.</p></li>
+<li><p><strong>list_of_paths_to_zip_globalzip_xml</strong> (<em>str</em><em>, </em><em>path</em><em>, </em><em>file object</em><em>, or </em><em>a list</em><em> of </em><em>them</em>) – <code class="docutils literal notranslate"><span class="pre">.xml</span></code> / <code class="docutils literal notranslate"><span class="pre">.rdf</span></code> / <code class="docutils literal notranslate"><span class="pre">.owl</span></code> files and <code class="docutils literal notranslate"><span class="pre">.zip</span></code> files, whose members are read too (also
+a zip in a zip). A file object needs a <code class="docutils literal notranslate"><span class="pre">.name</span></code> with the extension. A missing or other
+file is skipped with a warning.</p></li>
+<li><p><strong>max_workers</strong> (<em>int</em><em>, </em><em>optional</em>) – Number of threads that parse the files. None = one file after the other.</p></li>
 <li><p><strong>engine</strong> (<em>str</em><em>, </em><em>default &quot;auto&quot;</em>) – Parser engine. “auto” picks best available.
 Options: “python_lxml_pandas”, “python_lxml_arrow”, “cython_pugixml_arrow”.</p></li>
 <li><p><strong>return_type</strong> (<em>str</em><em>, </em><em>default &quot;pandas&quot;</em>) – Output format: “pandas”, “arrow”, or “polars”.</p></li>
@@ -334,8 +338,8 @@ Options: “python_lxml_pandas”, “python_lxml_arrow”, “cython_pugixml_ar
 False is the absolute form: IDs and resource references are resolved against the
 document’s declared absolute <code class="docutils literal notranslate"><span class="pre">xml:base</span></code> at parse time, <code class="docutils literal notranslate"><span class="pre">triplets.iri.resolve_iri</span></code>
 (<code class="docutils literal notranslate"><span class="pre">rdf:ID=&quot;X&quot;</span></code> → <code class="docutils literal notranslate"><span class="pre">base#X</span></code>; e.g. RDFS schema parsing); only the python engines
-support this.</p></li>
-<li><p><strong>string_type</strong> (<em>str</em><em>, </em><em>default &quot;auto&quot;</em>) – Arrow layout of the ID and VALUE string columns (arrow/polars output,
+support this: name one, because “auto” takes cython_pugixml_arrow when it is built.</p></li>
+<li><p><strong>string_type</strong> (<em>str</em><em>, </em><em>default &quot;auto&quot;</em>) – Arrow layout of the string columns that are not in <em>categorical_columns</em> (arrow/polars output,
 and pandas via ArrowDtype): “utf8” (32-bit offsets), “large_utf8”
 (64-bit), or “string_view” (polars’ native layout, adopted zero-copy;
 needs pyarrow &gt;= 16). “auto” picks the layout the return_type adopts
@@ -346,12 +350,22 @@ pandas engine (python_lxml_pandas).</p></li>
 (the file location is never used as a base).</p></li>
 </ul>
 </dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Triplets of all files with columns ID, KEY, VALUE, INSTANCE_ID (one INSTANCE_ID per
+file); empty when no file is found.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame, pyarrow.Table or polars.DataFrame</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – <code class="docutils literal notranslate"><span class="pre">local_resources=False</span></code> with the cython_pugixml_arrow engine.</p>
+</dd>
 </dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.parse_batches">
-<span class="sig-prename descclassname"><span class="pre">triplets.parser.</span></span><span class="sig-name descname"><span class="pre">parse_batches</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">List</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="_modules/triplets/parser.html#parse_batches"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.parse_batches" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.</span></span><span class="sig-name descname"><span class="pre">parse_batches</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">List</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference internal" href="_modules/triplets/parser.html#parse_batches"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.parse_batches" title="Link to this definition">¶</a></dt>
 <dd><p>Parse CIM RDF/XML lazily into a <code class="docutils literal notranslate"><span class="pre">pyarrow.RecordBatchReader</span></code>.</p>
 <p>One RecordBatch per XML file, produced as the reader is consumed — the
 dataset is never materialized in Python (out-of-core ingest, e.g. the
@@ -375,39 +389,43 @@ installed); raises ValueError otherwise — no silent pandas fallback.</p>
 
 <section id="module-triplets.parser.python_lxml_pandas">
 <span id="triplets-parser-python-lxml-pandas"></span><h2>triplets.parser.python_lxml_pandas<a class="headerlink" href="#module-triplets.parser.python_lxml_pandas" title="Link to this heading">¶</a></h2>
-<p>python_lxml_pandas engine: pure Python + lxml → list-of-tuples → pandas DataFrame.</p>
-<p>The default parser engine. Requires only lxml + pandas (core deps, no pyarrow).
-Restored from the original rdf_parser.py load_RDF_to_list logic with fixes:
-- rdf:nodeID support (parity with arrow engines)
-- Empty string instead of None for missing values (parity with arrow engines)
-- Namespace map None key → “” (lxml uses None for default namespace)</p>
+<p>python_lxml_pandas engine: lxml → pandas DataFrame. Requires only the core dependencies (no pyarrow).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.python_lxml_pandas.load_rdf_to_dataframe">
-<span class="sig-prename descclassname"><span class="pre">triplets.parser.python_lxml_pandas.</span></span><span class="sig-name descname"><span class="pre">load_rdf_to_dataframe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">IO</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">DataFrame</span></span></span><a class="reference internal" href="_modules/triplets/parser/python_lxml_pandas.html#load_rdf_to_dataframe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.python_lxml_pandas.load_rdf_to_dataframe" title="Link to this definition">¶</a></dt>
-<dd><p>Parse single RDF/XML file to pandas DataFrame using lxml + list-of-tuples.</p>
-<p>This is the old proven path: lxml parse → iterate → build Python list → pd.DataFrame.
-No pyarrow dependency.</p>
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.python_lxml_pandas.</span></span><span class="sig-name descname"><span class="pre">load_rdf_to_dataframe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">DataFrame</span></span></span><a class="reference internal" href="_modules/triplets/parser/python_lxml_pandas.html#load_rdf_to_dataframe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.python_lxml_pandas.load_rdf_to_dataframe" title="Link to this definition">¶</a></dt>
+<dd><p>Parse one RDF/XML file (path or file object) to a pandas DataFrame.</p>
 </dd></dl>
 
 </section>
 <section id="module-triplets.parser.python_lxml_arrow">
 <span id="triplets-parser-python-lxml-arrow"></span><h2>triplets.parser.python_lxml_arrow<a class="headerlink" href="#module-triplets.parser.python_lxml_arrow" title="Link to this heading">¶</a></h2>
-<p>python_lxml_arrow engine: pure Python + lxml + pyarrow streaming to RecordBatch.</p>
-<p>Uses lxml for XML parsing but streams to Arrow StringBuilder builders
-instead of Python lists, producing pa.RecordBatch. Better for polars interop
-and dictionary-encoding (categorical columns). Requires pyarrow.</p>
+<p>python_lxml_arrow engine: lxml → pyarrow RecordBatch. Requires pyarrow.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.python_lxml_arrow.load_rdf_to_dataframe">
-<span class="sig-prename descclassname"><span class="pre">triplets.parser.python_lxml_arrow.</span></span><span class="sig-name descname"><span class="pre">load_rdf_to_dataframe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">IO</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">pyarrow.RecordBatch</span></span></span><a class="reference internal" href="_modules/triplets/parser/python_lxml_arrow.html#load_rdf_to_dataframe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.python_lxml_arrow.load_rdf_to_dataframe" title="Link to this definition">¶</a></dt>
-<dd><p>Parse single RDF/XML (path or fileobj) to pyarrow RecordBatch using lxml + lists.</p>
-<p>Streaming in the sense of column-wise collection then direct Arrow (no 4-tuple list).</p>
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.python_lxml_arrow.</span></span><span class="sig-name descname"><span class="pre">load_rdf_to_dataframe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">pyarrow.RecordBatch</span></span></span><a class="reference internal" href="_modules/triplets/parser/python_lxml_arrow.html#load_rdf_to_dataframe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.python_lxml_arrow.load_rdf_to_dataframe" title="Link to this definition">¶</a></dt>
+<dd><p>Parse one RDF/XML file (path or file object) to a pyarrow RecordBatch.</p>
 </dd></dl>
 
 </section>
 <section id="module-triplets.parser.utils">
 <span id="triplets-parser-utils"></span><h2>triplets.parser.utils<a class="headerlink" href="#module-triplets.parser.utils" title="Link to this heading">¶</a></h2>
 <p>Shared utilities for CIM/RDF XML parsers (python_lxml and cython_pugixml).</p>
-<p>Extracted/adapted from rdf_parser.py and rdf_parser_lxml_arrow.py cues.</p>
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.parser.utils.opens_as_rdf_xml">
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">opens_as_rdf_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">content</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bytes</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference internal" href="_modules/triplets/parser/utils.html#opens_as_rdf_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.opens_as_rdf_xml" title="Link to this definition">¶</a></dt>
+<dd><p>Whether <em>content</em> is an XML document whose root element is in a namespace, as
+every RDF/XML node element is — read by the XML parser up to the root’s start tag,
+in any encoding XML declares (a BOM, UTF-16). An ontology in Turtle is not: it is no
+XML, or its first <code class="docutils literal notranslate"><span class="pre">&lt;a&gt;</span></code> is an element without a namespace.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.parser.utils.is_rdf_xml">
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">is_rdf_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference internal" href="_modules/triplets/parser/utils.html#is_rdf_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.is_rdf_xml" title="Link to this definition">¶</a></dt>
+<dd><p>Whether a path or zip member name ends in an RDF/XML suffix (<code class="xref py py-data docutils literal notranslate"><span class="pre">RDF_XML_SUFFIXES</span></code>,
+any case) — its file name, never a directory of the path.</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.utils.document_base">
 <span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">document_base</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/utils.html#document_base"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.document_base" title="Link to this definition">¶</a></dt>
@@ -421,8 +439,9 @@ it is not an identity and would differ per machine.</p>
 <span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">iter_rdf_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rdf_objects</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/utils.html#iter_rdf_rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.iter_rdf_rows" title="Link to this definition">¶</a></dt>
 <dd><p>RDF/XML object elements (lxml) → <code class="docutils literal notranslate"><span class="pre">(ID,</span> <span class="pre">KEY,</span> <span class="pre">VALUE)</span></code> rows, the one python copy of the
 XML → triplet rules (the cython engine mirrors the local form in C++).</p>
-<p>KEY and Type VALUE: the element local name. VALUE: element text, else the
-<code class="docutils literal notranslate"><span class="pre">rdf:resource</span></code> / <code class="docutils literal notranslate"><span class="pre">rdf:nodeID</span></code> reference; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when there is neither. The ID
+<p>KEY and Type VALUE: the element local name. VALUE: the <code class="docutils literal notranslate"><span class="pre">rdf:resource</span></code> /
+<code class="docutils literal notranslate"><span class="pre">rdf:nodeID</span></code> reference, else the element text (whitespace-only text included);
+<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when there is neither. The ID
 (<code class="docutils literal notranslate"><span class="pre">rdf:ID</span></code> &gt; <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code> &gt; <code class="docutils literal notranslate"><span class="pre">rdf:nodeID</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when none) and references are:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">local_resources=True</span></code> — local: <a class="reference internal" href="triplets.iri.html#triplets.iri.local_id" title="triplets.iri.local_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">local_id()</span></code></a> for the ID,
@@ -436,29 +455,43 @@ not supported).</p></li>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.parser.utils.base_name">
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">base_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference internal" href="_modules/triplets/parser/utils.html#base_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.base_name" title="Link to this definition">¶</a></dt>
+<dd><p>The file name in a source label (<code class="docutils literal notranslate"><span class="pre">nfo:fileName</span></code>): the part after the last <code class="docutils literal notranslate"><span class="pre">/</span></code>
+or <code class="docutils literal notranslate"><span class="pre">\</span></code>, on any platform; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for an empty label.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.parser.utils.read_cimrdf_xml">
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">read_cimrdf_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_resources</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/utils.html#read_cimrdf_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.read_cimrdf_xml" title="Link to this definition">¶</a></dt>
+<dd><p>One CIM RDF/XML file, read with lxml → its <code class="docutils literal notranslate"><span class="pre">(ID,</span> <span class="pre">KEY,</span> <span class="pre">VALUE)</span></code> rows, one at a time: the
+<code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object (the names of the file), the <code class="docutils literal notranslate"><span class="pre">NamespaceMap</span></code> object (the prefixes and the
+<code class="docutils literal notranslate"><span class="pre">xml:base</span></code> the root declares), then the RDF objects (<a class="reference internal" href="#triplets.parser.utils.iter_rdf_rows" title="triplets.parser.utils.iter_rdf_rows"><code class="xref py py-func docutils literal notranslate"><span class="pre">iter_rdf_rows()</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.utils.iter_all_xml">
-<span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">iter_all_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">List</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/utils.html#iter_all_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.iter_all_xml" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">iter_all_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">List</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Any</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/utils.html#iter_all_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.iter_all_xml" title="Link to this definition">¶</a></dt>
 <dd><p>Yield XML file objects and/or str paths, one at a time (lazy).</p>
-<p>Supports str paths, file-like, .xml/.rdf, .zip (recursive). Same items and
-order as <a class="reference internal" href="#triplets.parser.utils.find_all_xml" title="triplets.parser.utils.find_all_xml"><code class="xref py py-func docutils literal notranslate"><span class="pre">find_all_xml()</span></code></a>: direct .xml/.rdf items first in input order,
+<p>Supports str paths, file-like, .xml/.rdf/.owl, .zip (recursive). Same items and
+order as <a class="reference internal" href="#triplets.parser.utils.find_all_xml" title="triplets.parser.utils.find_all_xml"><code class="xref py py-func docutils literal notranslate"><span class="pre">find_all_xml()</span></code></a>: direct .xml/.rdf/.owl items first in input order,
 then zip members in zip order. Zip members are read into memory only when
 yielded, so a consumer that processes-and-drops each file keeps at most one
 member in RAM (out-of-core ingest). Zip handles this function opens are
 closed after their archive is exhausted.</p>
+<p>A zip member is a <code class="docutils literal notranslate"><span class="pre">BytesIO</span></code> with <code class="docutils literal notranslate"><span class="pre">.name</span></code> = its member name and <code class="docutils literal notranslate"><span class="pre">.container</span></code> =
+the file name of the zip it came from, without directories (<a class="reference internal" href="#triplets.parser.utils.base_name" title="triplets.parser.utils.base_name"><code class="xref py py-func docutils literal notranslate"><span class="pre">base_name()</span></code></a> of the
+zip path, of the zip file object’s <code class="docutils literal notranslate"><span class="pre">.name</span></code>, or of a nested zip’s member name).</p>
+<p>A missing file is skipped with a warning; an input that names no RDF/XML file
+yields nothing and logs a warning.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.utils.find_all_xml">
-<span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">find_all_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">List</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span></span></span><a class="reference internal" href="_modules/triplets/parser/utils.html#find_all_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.find_all_xml" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">find_all_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">List</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span></span></span><a class="reference internal" href="_modules/triplets/parser/utils.html#find_all_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.find_all_xml" title="Link to this definition">¶</a></dt>
 <dd><p>Returns list of XML file objects and/or paths in ZIP file.</p>
-<p>Supports str paths, file-like, .xml/.rdf, .zip (recursive). Eager form of
+<p>Supports str paths, file-like, .xml/.rdf/.owl, .zip (recursive). Eager form of
 <a class="reference internal" href="#triplets.parser.utils.iter_all_xml" title="triplets.parser.utils.iter_all_xml"><code class="xref py py-func docutils literal notranslate"><span class="pre">iter_all_xml()</span></code></a> — every zip member is read into memory up front.</p>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="triplets.parser.utils.get_namespace_map_from_root">
-<span class="sig-prename descclassname"><span class="pre">triplets.parser.utils.</span></span><span class="sig-name descname"><span class="pre">get_namespace_map_from_root</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span></span></span><a class="reference internal" href="_modules/triplets/parser/utils.html#get_namespace_map_from_root"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.utils.get_namespace_map_from_root" title="Link to this definition">¶</a></dt>
-<dd><p>Best effort ns map + xml_base from element (lxml or pygixml style).</p>
 </dd></dl>
 
 </section>
@@ -478,7 +511,7 @@ CONSTRUCT/DESCRIBE results: the qlever engine feeds it Arrow-decoded term
 columns, the oxigraph engine feeds read_nquads its serialized result bytes.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.nquads.read_nquads">
-<span class="sig-prename descclassname"><span class="pre">triplets.parser.nquads.</span></span><span class="sig-name descname"><span class="pre">read_nquads</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'pandas'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/nquads.html#read_nquads"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.nquads.read_nquads" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.nquads.</span></span><span class="sig-name descname"><span class="pre">read_nquads</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'pandas'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/nquads.html#read_nquads"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.nquads.read_nquads" title="Link to this definition">¶</a></dt>
 <dd><p>Parse N-Quads (or N-Triples) into a triplet DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -486,8 +519,6 @@ columns, the oxigraph engine feeds read_nquads its serialized result bytes.</p>
 <li><p><strong>source</strong> (<em>str/Path</em><em>, </em><em>bytes</em><em>, or </em><em>file-like</em>) – Path to a .nq/.nt file, the serialized content as bytes/str, or an
 open file object (text or binary).</p></li>
 <li><p><strong>return_type</strong> (<em>str</em><em>, </em><em>default &quot;pandas&quot;</em>) – “pandas”, “polars”, or “arrow”.</p></li>
-<li><p><strong>rdf_map</strong> (<em>dict</em><em> or </em><em>str</em><em>, </em><em>optional</em>) – Export schema. With it every VALUE IRI is shortened by its KEY’s schema entry
-(Association → node rule, Enumeration → name rule) instead of the schema-free guess.</p></li>
 <li><p><strong>type_key</strong> (<em>str</em><em>, </em><em>default &quot;Type&quot;</em>) – KEY for <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> triples. N-Quads has no typed-node shorthand, so every type is
 an <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> triple: <code class="docutils literal notranslate"><span class="pre">&quot;Type&quot;</span></code> for CIM data (one type per object), another key
 (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;type&quot;</span></code>) to read every type as an ordinary statement.</p></li>
@@ -507,7 +538,7 @@ an <code class="docutils literal notranslate"><span class="pre">rdf:type</span><
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.parser.nquads.terms_to_triplets">
-<span class="sig-prename descclassname"><span class="pre">triplets.parser.nquads.</span></span><span class="sig-name descname"><span class="pre">terms_to_triplets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">frame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/nquads.html#terms_to_triplets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.nquads.terms_to_triplets" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.nquads.</span></span><span class="sig-name descname"><span class="pre">terms_to_triplets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">frame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/nquads.html#terms_to_triplets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.nquads.terms_to_triplets" title="Link to this definition">¶</a></dt>
 <dd><p>N-Triples-form term columns → triplet values, converted in place.</p>
 <p>frame carries columns [ID, KEY, VALUE] and optionally INSTANCE_ID (the
 graph term; a missing column → None, a constructed graph has no source
@@ -517,9 +548,23 @@ lexical form; string escapes decoded), or bare turtle-shorthand
 numbers/booleans. IRI escapes the exporter wrote (<code class="docutils literal notranslate"><span class="pre">%20</span></code>) are decoded once,
 then the triplets.iri column rules apply: <code class="docutils literal notranslate"><span class="pre">local_id</span></code> for ID / INSTANCE_ID,
 <code class="docutils literal notranslate"><span class="pre">local_key</span></code> for KEY (<code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> → <em>type_key</em>), <code class="docutils literal notranslate"><span class="pre">local_value</span></code> for VALUE —
-kind <code class="docutils literal notranslate"><span class="pre">class</span></code> on type rows, else by <em>kinds</em> (<code class="docutils literal notranslate"><span class="pre">iri.value_types</span></code> of a schema).
-A guessed VALUE (no schema, or a KEY the schema does not declare) that is a
-subject of the same frame shortens like its ID, so the reference still joins it.</p>
+kind <code class="docutils literal notranslate"><span class="pre">class</span></code> on type rows, else guessed. No schema: the export applies it. A
+guessed http#… VALUE that is a subject of the same frame shortens like its ID, so
+the reference still joins it.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.parser.nquads.term_text">
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.nquads.</span></span><span class="sig-name descname"><span class="pre">term_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">terms</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/nquads.html#term_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.nquads.term_text" title="Link to this definition">¶</a></dt>
+<dd><p>N-Triples terms → their text, as SPARQL CSV results give it: an IRI without its
+brackets (as written), a literal’s lexical form (<code class="docutils literal notranslate"><span class="pre">^^&lt;datatype&gt;</span></code> / <code class="docutils literal notranslate"><span class="pre">&#64;lang</span></code> dropped,
+string escapes decoded), a blank node or turtle-shorthand number as written, null as null.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.parser.nquads.is_node">
+<span class="sig-prename descclassname"><span class="pre">triplets.parser.nquads.</span></span><span class="sig-name descname"><span class="pre">is_node</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">terms</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/parser/nquads.html#is_node"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.parser.nquads.is_node" title="Link to this definition">¶</a></dt>
+<dd><p>Boolean mask of the N-Triples terms that are IRIs (<code class="docutils literal notranslate"><span class="pre">&lt;…&gt;</span></code>).</p>
 </dd></dl>
 
 </section>
@@ -595,16 +640,21 @@ subject of the same frame shortens like its ID, so the reference still joins it.
 </ul>
 </li>
 <li><a class="reference internal" href="#module-triplets.parser.utils">triplets.parser.utils</a><ul>
+<li><a class="reference internal" href="#triplets.parser.utils.opens_as_rdf_xml"><code class="docutils literal notranslate"><span class="pre">opens_as_rdf_xml()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.parser.utils.is_rdf_xml"><code class="docutils literal notranslate"><span class="pre">is_rdf_xml()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.parser.utils.document_base"><code class="docutils literal notranslate"><span class="pre">document_base()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.parser.utils.iter_rdf_rows"><code class="docutils literal notranslate"><span class="pre">iter_rdf_rows()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.parser.utils.base_name"><code class="docutils literal notranslate"><span class="pre">base_name()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.parser.utils.read_cimrdf_xml"><code class="docutils literal notranslate"><span class="pre">read_cimrdf_xml()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.parser.utils.iter_all_xml"><code class="docutils literal notranslate"><span class="pre">iter_all_xml()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.parser.utils.find_all_xml"><code class="docutils literal notranslate"><span class="pre">find_all_xml()</span></code></a></li>
-<li><a class="reference internal" href="#triplets.parser.utils.get_namespace_map_from_root"><code class="docutils literal notranslate"><span class="pre">get_namespace_map_from_root()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-triplets.parser.nquads">triplets.parser.nquads</a><ul>
 <li><a class="reference internal" href="#triplets.parser.nquads.read_nquads"><code class="docutils literal notranslate"><span class="pre">read_nquads()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.parser.nquads.terms_to_triplets"><code class="docutils literal notranslate"><span class="pre">terms_to_triplets()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.parser.nquads.term_text"><code class="docutils literal notranslate"><span class="pre">term_text()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.parser.nquads.is_node"><code class="docutils literal notranslate"><span class="pre">is_node()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -618,7 +668,7 @@ subject of the same frame shortens like its ID, so the reference still joins it.
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

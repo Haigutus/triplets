@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.tools.duckdb_engine - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.tools.duckdb_engine - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -309,6 +311,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="kn">import</span> <span class="n">WeakKeyDictionary</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._diff_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">print_diff</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">any_pattern</span><span class="p">,</span> <span class="n">as_list</span><span class="p">,</span> <span class="n">types_containing</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -373,7 +376,7 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_table_parts</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""``(schema, table)`` for one call: call kwargs → connection → package</span>
-<span class="sd">    defaults. ``table_name`` is a legacy alias for a bare table name (no schema)."""</span>
+<span class="sd">    defaults. ``table_name`` is the same as ``table``."""</span>
     <span class="n">cfg_schema</span><span class="p">,</span> <span class="n">cfg_table</span> <span class="o">=</span> <span class="n">_get_table</span><span class="p">(</span><span class="n">connection</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">table</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">table</span> <span class="o">=</span> <span class="n">table_name</span> <span class="k">if</span> <span class="n">table_name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">cfg_table</span>
@@ -468,7 +471,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pivot_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">view_name</span><span class="p">,</span> <span class="n">id_predicate</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">ord_expr</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-                <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+                <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Create a named view pivoting the triplets of the IDs selected by</span>
 <span class="sd">    id_predicate (a subquery or literal list usable inside ``ID IN (...)``).</span>
 
@@ -476,13 +479,15 @@
 <span class="sd">    up front: the column set is fixed at creation time, while the values stay lazy.</span>
 <span class="sd">    With ``multivalue=True`` a key holding several values renders the literal</span>
 <span class="sd">    ``['a', 'b']`` text (single values stay bare) — the same string encoding the</span>
-<span class="sd">    pandas/polars engines produce.</span>
+<span class="sd">    pandas/polars engines produce. With *sort* the rows are ordered by ID.</span>
 <span class="sd">    """</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="s2">" ORDER BY ID"</span> <span class="k">if</span> <span class="n">sort</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"SELECT DISTINCT KEY FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> WHERE ID IN (</span><span class="si">{</span><span class="n">id_predicate</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()]</span>
+        <span class="sa">f</span><span class="s2">"SELECT KEY FROM (SELECT KEY, </span><span class="si">{</span><span class="n">ord_expr</span><span class="si">}</span><span class="s2"> AS _view_ord FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> WHERE ID IN (</span><span class="si">{</span><span class="n">id_predicate</span><span class="si">}</span><span class="s2">)) "</span>
+        <span class="s2">"GROUP BY KEY ORDER BY min(_view_ord)"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">keys</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_create_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">view_name</span><span class="p">,</span>
-                            <span class="sa">f</span><span class="s2">"SELECT ID FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> WHERE ID IN (</span><span class="si">{</span><span class="n">id_predicate</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span> <span class="n">schema</span><span class="p">)</span>
+                            <span class="sa">f</span><span class="s2">"SELECT ID FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> WHERE ID IN (</span><span class="si">{</span><span class="n">id_predicate</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">order</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">schema</span><span class="p">)</span>
     <span class="n">in_list</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_lit</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">multivalue</span><span class="p">:</span>
         <span class="c1"># element order = load order (matches pandas/polars maintain_order)</span>
@@ -498,7 +503,7 @@
 <span class="s2">        WITH s AS (SELECT ID, KEY, VALUE, </span><span class="si">{</span><span class="n">ord_expr</span><span class="si">}</span><span class="s2"> AS _view_ord FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">),</span>
 <span class="s2">             d AS (SELECT ID, KEY, </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2"> AS VALUE FROM s</span>
 <span class="s2">                   WHERE ID IN (</span><span class="si">{</span><span class="n">id_predicate</span><span class="si">}</span><span class="s2">) GROUP BY ID, KEY)</span>
-<span class="s2">        PIVOT d ON KEY IN (</span><span class="si">{</span><span class="n">in_list</span><span class="si">}</span><span class="s2">) USING FIRST(VALUE) GROUP BY ID</span>
+<span class="s2">        SELECT * FROM (PIVOT d ON KEY IN (</span><span class="si">{</span><span class="n">in_list</span><span class="si">}</span><span class="s2">) USING FIRST(VALUE) GROUP BY ID)</span><span class="si">{</span><span class="n">order</span><span class="si">}</span>
 <span class="s2">    """</span><span class="p">,</span> <span class="n">schema</span><span class="p">)</span>
 
 
@@ -516,36 +521,39 @@
 <span class="s2">        FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span>
 <span class="s2">        WHERE KEY = 'Type'</span>
 <span class="s2">        GROUP BY VALUE</span>
-<span class="s2">        ORDER BY count DESC</span>
+<span class="s2">        ORDER BY count DESC, VALUE</span>
 <span class="s2">    """</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
     <span class="n">types_dictionary</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">contains</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">types_dictionary</span>
-    <span class="n">needle</span> <span class="o">=</span> <span class="n">contains</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">if</span> <span class="n">case_insensitive</span> <span class="k">else</span> <span class="n">contains</span>
-    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span> <span class="k">if</span> <span class="n">case_insensitive</span> <span class="k">else</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="p">)</span>
-    <span class="k">return</span> <span class="p">{</span><span class="n">t</span><span class="p">:</span> <span class="n">n</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">types_dictionary</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">needle</span> <span class="ow">in</span> <span class="n">key</span><span class="p">(</span><span class="n">t</span><span class="p">)}</span></div>
+    <span class="k">return</span> <span class="n">types_containing</span><span class="p">(</span><span class="n">types_dictionary</span><span class="p">,</span> <span class="n">contains</span><span class="p">,</span> <span class="n">case_insensitive</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="type_tableview">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.type_tableview">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">type_tableview</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">type_name</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">view_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-                   <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+                   <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Create a named SQL view pivoting all objects of a type; return a relation</span>
 <span class="sd">    over it. *type_name* is a string or a sequence of strings (a plain string is</span>
 <span class="sd">    a one-item list). The view defaults to the type name, or ``FullModel/Dataset``</span>
 <span class="sd">    style join for several types (override with view_name). multivalue=True renders</span>
 <span class="sd">    multi-valued keys as the literal ['a', 'b'] text (pandas/polars encoding);</span>
-<span class="sd">    string_to_number is accepted for signature parity but not implemented."""</span>
+<span class="sd">    string_to_number is accepted for signature parity but not implemented.</span>
+<span class="sd">    ``sort=False`` leaves the view's rows in no fixed order (no ORDER BY ID)."""</span>
     <span class="n">_check_string_to_number</span><span class="p">(</span><span class="n">string_to_number</span><span class="p">)</span>
-    <span class="n">types</span> <span class="o">=</span> <span class="p">[</span><span class="n">type_name</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">type_name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">type_name</span><span class="p">)</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="n">as_list</span><span class="p">(</span><span class="n">type_name</span><span class="p">)</span>
     <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span> <span class="o">=</span> <span class="n">_table_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
     <span class="n">ref</span> <span class="o">=</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">)</span>
     <span class="n">ids</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"SELECT DISTINCT ID FROM </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2"> WHERE KEY = 'Type' AND VALUE IN (</span><span class="si">{</span><span class="n">_in_list</span><span class="p">(</span><span class="n">types</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
     <span class="k">return</span> <span class="n">_pivot_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">view_name</span> <span class="ow">or</span> <span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">types</span><span class="p">),</span> <span class="n">ids</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">sch</span><span class="p">,</span>
-                       <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">)</span></div>
+                       <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="n">sort</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_matches</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">regex</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""SQL condition: *column* has (regex: matches) one of the value(s)."""</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">as_list</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"regexp_matches(</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">any_pattern</span><span class="p">(</span><span class="n">values</span><span class="p">))</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">regex</span> <span class="ow">and</span> <span class="n">values</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2"> IN (</span><span class="si">{</span><span class="n">_in_list</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
 
 
 <div class="viewcode-block" id="filter_triplets">
@@ -563,18 +571,7 @@
     <span class="k">for</span> <span class="n">col</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">ID</span><span class="p">),</span> <span class="p">(</span><span class="s2">"KEY"</span><span class="p">,</span> <span class="n">KEY</span><span class="p">),</span> <span class="p">(</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">VALUE</span><span class="p">),</span> <span class="p">(</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="n">INSTANCE_ID</span><span class="p">)]:</span>
         <span class="k">if</span> <span class="n">val</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">)):</span>
-            <span class="n">values</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">values</span><span class="p">:</span>
-                <span class="n">conditions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"FALSE"</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">regex</span><span class="p">:</span>
-                <span class="n">conditions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"("</span> <span class="o">+</span> <span class="s2">" OR "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"regexp_matches(</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span><span class="p">)</span> <span class="o">+</span> <span class="s2">")"</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">conditions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2"> IN (</span><span class="si">{</span><span class="n">_in_list</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">regex</span><span class="p">:</span>
-            <span class="n">conditions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"regexp_matches(</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">val</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">conditions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">val</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">conditions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_matches</span><span class="p">(</span><span class="n">col</span><span class="p">,</span> <span class="n">val</span><span class="p">,</span> <span class="n">regex</span><span class="p">))</span>
     <span class="n">where</span> <span class="o">=</span> <span class="s2">" AND "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">conditions</span><span class="p">)</span> <span class="k">if</span> <span class="n">conditions</span> <span class="k">else</span> <span class="s2">"TRUE"</span>
     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT * FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> WHERE </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
@@ -585,7 +582,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">filter_triplets_by_type</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">type_name</span><span class="p">,</span> <span class="n">type_key</span><span class="o">=</span><span class="s2">"Type"</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Filter to only objects of a specific type (str or list-like of str). Returns DuckDBPyRelation (lazy)."""</span>
     <span class="n">table_name</span> <span class="o">=</span> <span class="n">_resolve_table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
-    <span class="n">type_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">type_name</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">type_name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">type_name</span><span class="p">)</span>
+    <span class="n">type_names</span> <span class="o">=</span> <span class="n">as_list</span><span class="p">(</span><span class="n">type_name</span><span class="p">)</span>
     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"""</span>
 <span class="s2">        SELECT d.* FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> d</span>
 <span class="s2">        WHERE d.ID IN (</span>
@@ -609,7 +606,7 @@
 <span class="sd">    row first within each ID.</span>
 <span class="sd">    """</span>
     <span class="n">table_name</span> <span class="o">=</span> <span class="n">_resolve_table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
-    <span class="n">match</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"regexp_matches(VALUE, </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">VALUE</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">regex</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"VALUE = </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">VALUE</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">_matches</span><span class="p">(</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">VALUE</span><span class="p">,</span> <span class="n">regex</span><span class="p">)</span>
     <span class="n">probe_ids</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"SELECT DISTINCT ID FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> WHERE </span><span class="si">{</span><span class="n">match</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">if</span> <span class="n">detailed</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT * FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> WHERE ID IN (</span><span class="si">{</span><span class="n">probe_ids</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
@@ -626,38 +623,57 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_refs_to_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="s2">"rowid"</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""SQL for references_to: object (level 0) + multi-level referrers, with</span>
-<span class="sd">    level/ID_TO/ID_FROM — matches the pandas engine."""</span>
+<span class="sd">    level/ID_TO/ID_FROM once per reference — matches the pandas engine. `nodes`</span>
+<span class="sd">    keeps each object once, at the lowest level it is reached (USING KEY, anti-joined</span>
+<span class="sd">    on the recurring table), so a cycle ends the recursion; `refs` then takes every</span>
+<span class="sd">    reference of a node below `levels` once."""</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"""</span>
-<span class="s2">        WITH RECURSIVE nodes(node, lvl, id_to, id_from) AS (</span>
-<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR)</span>
+<span class="s2">        WITH RECURSIVE nodes(node, lvl) USING KEY (node) AS (</span>
+<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0</span>
 <span class="s2">            UNION</span>
-<span class="s2">            SELECT t.ID, n.lvl + 1, n.node, t.ID</span>
+<span class="s2">            SELECT DISTINCT t.ID, n.lvl + 1</span>
+<span class="s2">            FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t JOIN nodes n ON t.VALUE = n.node</span>
+<span class="s2">            WHERE n.lvl &lt; </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span><span class="si">}</span><span class="s2"> AND t.ID NOT IN (SELECT node FROM recurring.nodes)</span>
+<span class="s2">        ),</span>
+<span class="s2">        refs(node, lvl, id_to, id_from) AS (</span>
+<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR)</span>
+<span class="s2">            UNION ALL</span>
+<span class="s2">            SELECT DISTINCT t.ID, n.lvl + 1, t.VALUE, t.ID</span>
 <span class="s2">            FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t JOIN nodes n ON t.VALUE = n.node</span>
 <span class="s2">            WHERE n.lvl &lt; </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span><span class="si">}</span>
 <span class="s2">        )</span>
-<span class="s2">        SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, n.lvl AS level,</span>
-<span class="s2">               n.id_to AS ID_TO, n.id_from AS ID_FROM, t._ord</span>
-<span class="s2">        FROM nodes n</span>
+<span class="s2">        SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, r.lvl AS level,</span>
+<span class="s2">               r.id_to AS ID_TO, r.id_from AS ID_FROM, t._ord</span>
+<span class="s2">        FROM refs r</span>
 <span class="s2">        JOIN (SELECT ID, KEY, VALUE, INSTANCE_ID, </span><span class="si">{</span><span class="n">ord_expr</span><span class="si">}</span><span class="s2"> AS _ord FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">) t</span>
-<span class="s2">        ON t.ID = n.node</span>
+<span class="s2">        ON t.ID = r.node</span>
 <span class="s2">    """</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_refs_from_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="s2">"rowid"</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""SQL for references_from: object (level 0) + multi-level referenced objects."""</span>
+<span class="w">    </span><span class="sd">"""SQL for references_from: object (level 0) + multi-level referenced objects,</span>
+<span class="sd">    once per reference; `nodes` and `refs` as in _refs_to_sql."""</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"""</span>
-<span class="s2">        WITH RECURSIVE nodes(node, lvl, id_to, id_from) AS (</span>
-<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR)</span>
+<span class="s2">        WITH RECURSIVE nodes(node, lvl) USING KEY (node) AS (</span>
+<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0</span>
 <span class="s2">            UNION</span>
-<span class="s2">            SELECT t.VALUE, n.lvl + 1, t.VALUE, n.node</span>
+<span class="s2">            SELECT DISTINCT t.VALUE, n.lvl + 1</span>
 <span class="s2">            FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t JOIN nodes n ON t.ID = n.node</span>
 <span class="s2">            WHERE n.lvl &lt; </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span><span class="si">}</span><span class="s2"> AND t.VALUE IN (SELECT ID FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">)</span>
+<span class="s2">              AND t.VALUE NOT IN (SELECT node FROM recurring.nodes)</span>
+<span class="s2">        ),</span>
+<span class="s2">        refs(node, lvl, id_to, id_from) AS (</span>
+<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR)</span>
+<span class="s2">            UNION ALL</span>
+<span class="s2">            SELECT DISTINCT t.VALUE, n.lvl + 1, t.VALUE, t.ID</span>
+<span class="s2">            FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t JOIN nodes n ON t.ID = n.node</span>
+<span class="s2">            WHERE n.lvl &lt; </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span><span class="si">}</span>
 <span class="s2">        )</span>
-<span class="s2">        SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, n.lvl AS level,</span>
-<span class="s2">               n.id_to AS ID_TO, n.id_from AS ID_FROM, t._ord</span>
-<span class="s2">        FROM nodes n</span>
+<span class="s2">        SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, r.lvl AS level,</span>
+<span class="s2">               r.id_to AS ID_TO, r.id_from AS ID_FROM, t._ord</span>
+<span class="s2">        FROM refs r</span>
 <span class="s2">        JOIN (SELECT ID, KEY, VALUE, INSTANCE_ID, </span><span class="si">{</span><span class="n">ord_expr</span><span class="si">}</span><span class="s2"> AS _ord FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">) t</span>
-<span class="s2">        ON t.ID = n.node</span>
+<span class="s2">        ON t.ID = r.node</span>
 <span class="s2">    """</span>
 
 
@@ -683,7 +699,10 @@
 <div class="viewcode-block" id="references_to">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.references_to">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">references_to</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Objects that reference the given ID, multi-level. Returns DuckDBPyRelation."""</span>
+<span class="w">    </span><span class="sd">"""Objects that reference the given ID, multi-level. Returns DuckDBPyRelation.</span>
+
+<span class="sd">    Each reference is followed once, at the lowest level it is reached, and the walk</span>
+<span class="sd">    stops when a level adds nothing new."""</span>
     <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span> <span class="o">=</span> <span class="n">_table_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
     <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_to_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT * EXCLUDE (_ord) FROM (</span><span class="si">{</span><span class="n">refs</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span></div>
@@ -693,7 +712,10 @@
 <div class="viewcode-block" id="references_from">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.references_from">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">references_from</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Objects referenced BY the given ID, multi-level. Returns DuckDBPyRelation."""</span>
+<span class="w">    </span><span class="sd">"""Objects referenced BY the given ID, multi-level. Returns DuckDBPyRelation.</span>
+
+<span class="sd">    Each reference is followed once, at the lowest level it is reached, and the walk</span>
+<span class="sd">    stops when a level adds nothing new."""</span>
     <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span> <span class="o">=</span> <span class="n">_table_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
     <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_from_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT * EXCLUDE (_ord) FROM (</span><span class="si">{</span><span class="n">refs</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span></div>
@@ -705,32 +727,34 @@
 <div class="viewcode-block" id="key_tableview">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.key_tableview">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">key_tableview</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">view_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-                  <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+                  <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Create a named SQL view pivoting objects carrying a given KEY; return a</span>
-<span class="sd">    relation over it. The view defaults to the key name (override with view_name)."""</span>
+<span class="sd">    relation over it. The view defaults to the key name (override with view_name).</span>
+<span class="sd">    ``sort=False`` leaves the view's rows in no fixed order (no ORDER BY ID)."""</span>
     <span class="n">_check_string_to_number</span><span class="p">(</span><span class="n">string_to_number</span><span class="p">)</span>
     <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span> <span class="o">=</span> <span class="n">_table_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
     <span class="n">ref</span> <span class="o">=</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">)</span>
     <span class="n">ids</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"SELECT DISTINCT ID FROM </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2"> WHERE KEY = </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">return</span> <span class="n">_pivot_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">view_name</span> <span class="ow">or</span> <span class="n">key</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">sch</span><span class="p">,</span>
-                       <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">)</span></div>
+                       <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="n">sort</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="id_tableview">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.id_tableview">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">id_tableview</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">view_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-                 <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+                 <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Create a named SQL view pivoting the given ID(s) — a single id or an</span>
 <span class="sd">    iterable — and return a relation over it. The view defaults to the id when a</span>
-<span class="sd">    single one is given, else 'id_tableview' (override with view_name)."""</span>
+<span class="sd">    single one is given, else 'id_tableview' (override with view_name).</span>
+<span class="sd">    ``sort=False`` leaves the view's rows in no fixed order (no ORDER BY ID)."""</span>
     <span class="n">_check_string_to_number</span><span class="p">(</span><span class="n">string_to_number</span><span class="p">)</span>
     <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span> <span class="o">=</span> <span class="n">_table_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
-    <span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="nb">id</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="n">as_list</span><span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">view_name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">view_name</span> <span class="o">=</span> <span class="n">ids</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">"id_tableview"</span>
     <span class="k">return</span> <span class="n">_pivot_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">view_name</span><span class="p">,</span> <span class="n">_in_list</span><span class="p">(</span><span class="n">ids</span><span class="p">),</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span>
-                       <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">sch</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">)</span></div>
+                       <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">sch</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="n">sort</span><span class="p">)</span></div>
 
 
 
@@ -763,10 +787,12 @@
 <div class="viewcode-block" id="triplets_to_tableviews">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.triplets_to_tableviews">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">triplets_to_tableviews</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-                           <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Return {type_name: tableview relation} for every type in the dataset."""</span>
+                           <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return {type_name: tableview relation} for every type in the dataset</span>
+<span class="sd">    (*multivalue* / *string_to_number* / *sort* as in the pandas and polars engines;</span>
+<span class="sd">    ``string_to_number=True`` is not implemented here, see ``type_tableview``)."""</span>
     <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">type_tableview</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">,</span>
-                                 <span class="n">string_to_number</span><span class="o">=</span><span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">)</span>
+                                 <span class="n">string_to_number</span><span class="o">=</span><span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="n">sort</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">types_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)}</span></div>
 
 
@@ -900,27 +926,35 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_apply_update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">has_instance</span><span class="p">,</span> <span class="n">update</span><span class="p">,</span> <span class="n">add</span><span class="p">,</span> <span class="n">table_name</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Merge the normalized TEMP TABLE _update_data (ID, KEY, VALUE, INSTANCE_ID)</span>
-<span class="sd">    into table_name. Merge keys are ID+KEY, plus INSTANCE_ID when has_instance.</span>
-
-<span class="sd">    Like pandas, update overwrites only VALUE on matched rows (preserving their</span>
-<span class="sd">    original INSTANCE_ID); add appends rows with no existing match. UPDATE runs</span>
-<span class="sd">    before INSERT so updated rows are never re-inserted.</span>
+<span class="sd">    into table_name, as the pandas engine does: the n-th value of a KEY replaces the</span>
+<span class="sd">    object's n-th value of that KEY, and add appends the rows with no value to replace.</span>
+<span class="sd">    Unless has_instance the object changes in every instance, and a repeated value</span>
+<span class="sd">    counts once. UPDATE runs before INSERT, so an updated row is not inserted too.</span>
 <span class="sd">    """</span>
-    <span class="n">on</span> <span class="o">=</span> <span class="s2">"u.ID = t.ID AND u.KEY = t.KEY"</span> <span class="o">+</span> <span class="p">(</span><span class="s2">" AND u.INSTANCE_ID = t.INSTANCE_ID"</span> <span class="k">if</span> <span class="n">has_instance</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">]</span> <span class="o">+</span> <span class="p">([</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span> <span class="k">if</span> <span class="n">has_instance</span> <span class="k">else</span> <span class="p">[])</span>
+    <span class="n">once</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">has_instance</span> <span class="k">else</span> <span class="s2">"QUALIFY row_number() OVER (PARTITION BY ID, KEY, VALUE ORDER BY rowid) = 1"</span>
+    <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT * FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">columns</span>
+    <span class="n">place</span> <span class="o">=</span> <span class="p">[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">)</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">]</span>
+    <span class="n">old</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"(SELECT rowid AS _row, </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">place</span><span class="p">)</span><span class="si">}</span><span class="s2">, "</span>
+           <span class="sa">f</span><span class="s2">"row_number() OVER (PARTITION BY </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">place</span><span class="p">)</span><span class="si">}</span><span class="s2"> ORDER BY rowid) AS _n "</span>
+           <span class="sa">f</span><span class="s2">"FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> WHERE ID IN (SELECT ID FROM _update_data))"</span><span class="p">)</span>
+    <span class="n">new</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"(SELECT *, row_number() OVER (PARTITION BY </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span><span class="si">}</span><span class="s2"> ORDER BY _row) AS _n "</span>
+           <span class="sa">f</span><span class="s2">"FROM (SELECT *, rowid AS _row FROM _update_data </span><span class="si">{</span><span class="n">once</span><span class="si">}</span><span class="s2">))"</span><span class="p">)</span>
+    <span class="n">on</span> <span class="o">=</span> <span class="s2">" AND "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"u.</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> IS NOT DISTINCT FROM o.</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">keys</span><span class="p">,</span> <span class="s2">"_n"</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">update</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"UPDATE </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t SET VALUE = u.VALUE FROM _update_data u WHERE </span><span class="si">{</span><span class="n">on</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"UPDATE </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t SET VALUE = u.VALUE FROM </span><span class="si">{</span><span class="n">old</span><span class="si">}</span><span class="s2"> o JOIN </span><span class="si">{</span><span class="n">new</span><span class="si">}</span><span class="s2"> u ON </span><span class="si">{</span><span class="n">on</span><span class="si">}</span><span class="s2"> WHERE t.rowid = o._row"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">add</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INSERT INTO </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> BY NAME "</span>
-                     <span class="sa">f</span><span class="s2">"SELECT u.ID, u.KEY, u.VALUE, u.INSTANCE_ID FROM _update_data u "</span>
-                     <span class="sa">f</span><span class="s2">"WHERE NOT EXISTS (SELECT 1 FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t WHERE </span><span class="si">{</span><span class="n">on</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INSERT INTO </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> BY NAME SELECT </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">'u.</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s1">'</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">column</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="p">[</span><span class="o">*</span><span class="n">place</span><span class="p">,</span><span class="w"> </span><span class="s1">'VALUE'</span><span class="p">])</span><span class="si">}</span><span class="s2"> "</span>
+                     <span class="sa">f</span><span class="s2">"FROM </span><span class="si">{</span><span class="n">new</span><span class="si">}</span><span class="s2"> u ANTI JOIN </span><span class="si">{</span><span class="n">old</span><span class="si">}</span><span class="s2"> o ON </span><span class="si">{</span><span class="n">on</span><span class="si">}</span><span class="s2"> ORDER BY u._row"</span><span class="p">)</span>
     <span class="k">return</span> <span class="bp">self</span>
 
 
 <div class="viewcode-block" id="update_triplets_from_triplets">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.update_triplets_from_triplets">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">update_triplets_from_triplets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">update_data</span><span class="p">,</span> <span class="n">update</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Update existing and/or add new rows from another triplet dataset. Merges on</span>
-<span class="sd">    ID+KEY (plus INSTANCE_ID when update_data has it). Mutates the table; returns self."""</span>
+<span class="w">    </span><span class="sd">"""Update values and/or add new rows from another triplet dataset. Merges on</span>
+<span class="sd">    ID+KEY (plus INSTANCE_ID when update_data has it) and the position of the value</span>
+<span class="sd">    among the object's values of that KEY. Mutates the table; returns self."""</span>
     <span class="n">table_name</span> <span class="o">=</span> <span class="n">_resolve_table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"_reg_update"</span><span class="p">,</span> <span class="n">update_data</span><span class="p">)</span>
     <span class="n">has_instance</span> <span class="o">=</span> <span class="s2">"INSTANCE_ID"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="s2">"SELECT * FROM _reg_update"</span><span class="p">)</span><span class="o">.</span><span class="n">columns</span>
@@ -962,7 +996,7 @@
 <span class="w">    </span><span class="sd">"""Remove rows matching `what_triplet` on `columns`. Mutates the table; returns self."""</span>
     <span class="n">table_name</span> <span class="o">=</span> <span class="n">_resolve_table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
     <span class="n">_materialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">what_triplet</span><span class="p">,</span> <span class="s2">"_what_triplet"</span><span class="p">)</span>
-    <span class="n">on</span> <span class="o">=</span> <span class="s2">" AND "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"t.</span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2"> = w.</span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">)</span>
+    <span class="n">on</span> <span class="o">=</span> <span class="s2">" AND "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"t.</span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2"> IS NOT DISTINCT FROM w.</span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">)</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DELETE FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t "</span>
                  <span class="sa">f</span><span class="s2">"WHERE EXISTS (SELECT 1 FROM _what_triplet w WHERE </span><span class="si">{</span><span class="n">on</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
     <span class="k">return</span> <span class="bp">self</span></div>
@@ -999,11 +1033,11 @@
     <span class="n">table_name</span> <span class="o">=</span> <span class="n">_resolve_table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
     <span class="n">scope</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"INSTANCE_ID IN (</span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">INSTANCE_ID_1</span><span class="p">)</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">INSTANCE_ID_2</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"""</span>
-<span class="s2">        SELECT * FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span>
-<span class="s2">        WHERE </span><span class="si">{</span><span class="n">scope</span><span class="si">}</span><span class="s2"> AND (ID, KEY, VALUE) IN (</span>
+<span class="s2">        SELECT t.* FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t SEMI JOIN (</span>
 <span class="s2">            SELECT ID, KEY, VALUE FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span>
 <span class="s2">            WHERE </span><span class="si">{</span><span class="n">scope</span><span class="si">}</span><span class="s2"> GROUP BY ID, KEY, VALUE HAVING COUNT(*) = 1</span>
-<span class="s2">        )</span>
+<span class="s2">        ) one ON t.ID = one.ID AND t.KEY = one.KEY AND t.VALUE IS NOT DISTINCT FROM one.VALUE</span>
+<span class="s2">        WHERE t.</span><span class="si">{</span><span class="n">scope</span><span class="si">}</span>
 <span class="s2">    """</span><span class="p">)</span></div>
 
 
@@ -1134,7 +1168,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

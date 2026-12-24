@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.export_schema package" href="triplets.export_schema.html"><link rel="prev" title="triplets.rdfs_tools package" href="triplets.rdfs_tools.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.rdf_parser (deprecated) - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.rdf_parser (deprecated) - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -302,53 +304,22 @@ See <a class="reference internal" href="triplets.tools.html"><span class="doc">t
 <dl class="py function">
 <dt class="sig sig-object py">
 <span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">clean_ID</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#clean_ID"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
-<dd><p>Deprecated: use <a class="reference internal" href="triplets.iri.html#triplets.iri.local_id" title="triplets.iri.local_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.local_id()</span></code></a> (strips one of <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>).</p>
+<dd><p>Deprecated: use <a class="reference internal" href="triplets.iri.html#triplets.iri.local_id" title="triplets.iri.local_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.local_id()</span></code></a> (strips one of <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">#</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">load_RDF_objects_from_XML</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#load_RDF_objects_from_XML"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
-<dd><p>Parse an XML file and return an iterator of RDF objects with instance ID and namespace map.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>path_or_fileobject</strong> (<em>str</em><em> or </em><em>file-like object</em>) – Path to the XML file or a file-like object containing RDF XML data.</p></li>
-<li><p><strong>debug</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, log timing information for debugging (default is False).</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A tuple containing:
-- RDF_objects (iterator): Iterator over RDF objects in the XML.
-- instance_id (str): Unique UUID for the loaded instance.
-- namespace_map (dict): Dictionary of namespace prefixes and URIs.</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>tuple</p>
-</dd>
-</dl>
-<p class="rubric">Examples</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">rdf_objects</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">ns_map</span> <span class="o">=</span> <span class="n">load_RDF_objects_from_XML</span><span class="p">(</span><span class="s2">"file.xml"</span><span class="p">)</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">find_all_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#find_all_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">find_all_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#find_all_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Delegated to triplets.parser.utils. Deprecated: use triplets.parser.find_all_xml().</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">load_RDF_to_list</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep_ns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#load_RDF_to_list"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">load_RDF_to_list</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#load_RDF_to_list"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Parse a single RDF XML file into a triplestore list.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>path_or_fileobject</strong> (<em>str</em><em> or </em><em>file-like object</em>) – Path to the XML file or a file-like object containing RDF XML data.</p></li>
-<li><p><strong>debug</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, log timing information for debugging (default is False).</p></li>
-<li><p><strong>keep_ns</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, retain namespace information in the output (default is False, unused).</p></li>
-</ul>
+<dd class="field-odd"><p><strong>path_or_fileobject</strong> (<em>str</em><em> or </em><em>file-like object</em>) – Path to the XML file or a file-like object containing RDF XML data.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>List of tuples in the format (ID, KEY, VALUE, INSTANCE_ID) representing the triplestore.</p>
@@ -365,13 +336,13 @@ See <a class="reference internal" href="triplets.tools.html"><span class="doc">t
 
 <dl class="py function">
 <dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">load_RDF_to_dataframe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'string'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#load_RDF_to_dataframe"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">load_RDF_to_dataframe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path_or_fileobject</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'string'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#load_RDF_to_dataframe"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Parse single file via triplets.parser. Deprecated: use triplets.parser.parse() directly.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">load_all_to_dataframe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'string'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'pandas'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">categorical_columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('INSTANCE_ID',</span> <span class="pre">'KEY')</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kw</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#load_all_to_dataframe"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">load_all_to_dataframe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">list_of_paths_to_zip_globalzip_xml</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'string'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'pandas'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">categorical_columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('INSTANCE_ID',</span> <span class="pre">'KEY')</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kw</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#load_all_to_dataframe"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Parse via triplets.parser. Deprecated: use triplets.parser.parse() directly.</p>
 <dl class="simple">
 <dt>Supports:</dt><dd><p>engine=”python_lxml_pandas” | “python_lxml_arrow” | “cython_pugixml_arrow” | “auto”
@@ -567,13 +538,13 @@ categorical_columns: tuple of cols to dictionary-encode (default INSTANCE_ID, KE
 
 <dl class="py function">
 <dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">generate_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#generate_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">generate_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#generate_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Deprecated: use triplets.export.generate_xml()</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">export_to_cimxml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">ExportType.XML_PER_INSTANCE_ZIP_PER_XML</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">global_zip_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Export.zip'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_base_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#export_to_cimxml"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.rdf_parser.</span></span><span class="sig-name descname"><span class="pre">export_to_cimxml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">ExportType.XML_PER_INSTANCE_ZIP_PER_XML</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">global_zip_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Export.zip'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_base_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdf_parser.html#export_to_cimxml"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Deprecated: use triplets.export.export_to_cimxml()</p>
 </dd></dl>
 
@@ -634,7 +605,7 @@ categorical_columns: tuple of cols to dictionary-encode (default INSTANCE_ID, KE
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

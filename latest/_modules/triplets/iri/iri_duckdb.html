@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.iri.iri_duckdb - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.iri.iri_duckdb - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -283,12 +285,13 @@
           <h1>Source code for triplets.iri.iri_duckdb</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""duckdb flavor of :mod:`triplets.iri` — SQL expression text in, SQL expression text out, same names.</span>
 
-<span class="sd">Only the names the duckdb SHACL engine uses; each is held to ``tests/test_iri.py``</span>
+<span class="sd">Only the names the duckdb SHACL engine and :func:`triplets.iri.absolute_ids` use; each is held to ``tests/test_iri.py``</span>
 <span class="sd">like the other flavors.</span>
 <span class="sd">"""</span>
 
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">GUESS_NAME_RE</span><span class="p">,</span> <span class="n">ID_PREFIX_RE</span><span class="p">,</span> <span class="n">SPLIT_RE</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="n">GUESS_NAME_RE</span><span class="p">,</span> <span class="n">ID_PREFIX_RE</span><span class="p">,</span> <span class="n">ID_REPLACEMENT</span><span class="p">,</span> <span class="n">IRI_ESCAPES</span><span class="p">,</span> <span class="n">IRI_UNSAFE_RE</span><span class="p">,</span> <span class="n">SPLIT_RE</span><span class="p">,</span>
+               <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">URI_PREFIX_RE</span><span class="p">,</span> <span class="n">UUID_PREFIX</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_local</span><span class="p">(</span><span class="n">column</span><span class="p">):</span>
@@ -299,11 +302,71 @@
 <a class="viewcode-back" href="../../../triplets.iri.html#triplets.iri.iri_duckdb.local_value">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">local_value</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""The scalar ``local_value`` rule as SQL; *kind*: None (guess) or one of ``VALUE_KINDS``."""</span>
-    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"class"</span><span class="p">,</span> <span class="s2">"enum"</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">_local</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
-    <span class="n">node</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"regexp_replace(</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2">, '</span><span class="si">{</span><span class="n">ID_PREFIX_RE</span><span class="o">.</span><span class="n">pattern</span><span class="si">}</span><span class="s2">', '')"</span>
+    <span class="n">node</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"regexp_replace(</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2">, '</span><span class="si">{</span><span class="n">ID_PREFIX_RE</span><span class="o">.</span><span class="n">pattern</span><span class="si">}</span><span class="s2">', '</span><span class="si">{</span><span class="n">ID_REPLACEMENT</span><span class="si">}</span><span class="s2">')"</span>
     <span class="c1"># a namespace IRI ("...#") has no name: keep it whole</span>
-    <span class="k">return</span> <span class="n">node</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"reference"</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"COALESCE(NULLIF(regexp_replace(</span><span class="si">{</span><span class="n">node</span><span class="si">}</span><span class="s2">, '</span><span class="si">{</span><span class="n">GUESS_NAME_RE</span><span class="o">.</span><span class="n">pattern</span><span class="si">}</span><span class="s2">', ''), ''), </span><span class="si">{</span><span class="n">node</span><span class="si">}</span><span class="s2">)"</span></div>
+    <span class="k">return</span> <span class="n">node</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">REFERENCE</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"COALESCE(NULLIF(regexp_replace(</span><span class="si">{</span><span class="n">node</span><span class="si">}</span><span class="s2">, '</span><span class="si">{</span><span class="n">GUESS_NAME_RE</span><span class="o">.</span><span class="n">pattern</span><span class="si">}</span><span class="s2">', ''), ''), </span><span class="si">{</span><span class="n">node</span><span class="si">}</span><span class="s2">)"</span></div>
+
+
+
+<div class="viewcode-block" id="is_iri">
+<a class="viewcode-back" href="../../../triplets.iri.html#triplets.iri.iri_duckdb.is_iri">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_iri</span><span class="p">(</span><span class="n">column</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Absolute IRI already; NULL → false, as the scalar."""</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"COALESCE(regexp_matches(</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2">, '</span><span class="si">{</span><span class="n">URI_PREFIX_RE</span><span class="o">.</span><span class="n">pattern</span><span class="si">}</span><span class="s2">'), false)"</span></div>
+
+
+
+<div class="viewcode-block" id="encode_iri">
+<a class="viewcode-back" href="../../../triplets.iri.html#triplets.iri.iri_duckdb.encode_iri">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">encode_iri</span><span class="p">(</span><span class="n">column</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Percent-encode the characters an IRI may not hold; a text without them as it is."""</span>
+    <span class="n">encoded</span> <span class="o">=</span> <span class="n">column</span>
+    <span class="k">for</span> <span class="n">char</span><span class="p">,</span> <span class="n">escape</span> <span class="ow">in</span> <span class="n">IRI_ESCAPES</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">encoded</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"replace(</span><span class="si">{</span><span class="n">encoded</span><span class="si">}</span><span class="s2">, chr(</span><span class="si">{</span><span class="nb">ord</span><span class="p">(</span><span class="n">char</span><span class="p">)</span><span class="si">}</span><span class="s2">), '</span><span class="si">{</span><span class="n">escape</span><span class="si">}</span><span class="s2">')"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"CASE WHEN regexp_matches(</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">IRI_UNSAFE_RE</span><span class="o">.</span><span class="n">pattern</span><span class="p">)</span><span class="si">}</span><span class="s2">) THEN </span><span class="si">{</span><span class="n">encoded</span><span class="si">}</span><span class="s2"> ELSE </span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2"> END"</span></div>
+
+
+
+<div class="viewcode-block" id="absolute_id">
+<a class="viewcode-back" href="../../../triplets.iri.html#triplets.iri.iri_duckdb.absolute_id">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">absolute_id</span><span class="p">(</span><span class="n">column</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Bare ID → ``urn:uuid:…``, an absolute IRI as it is; then :func:`encode_iri`."""</span>
+    <span class="k">return</span> <span class="n">encode_iri</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CASE WHEN </span><span class="si">{</span><span class="n">is_iri</span><span class="p">(</span><span class="n">column</span><span class="p">)</span><span class="si">}</span><span class="s2"> THEN </span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2"> ELSE '</span><span class="si">{</span><span class="n">UUID_PREFIX</span><span class="si">}</span><span class="s2">' || </span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2"> END"</span><span class="p">)</span></div>
+
+
+
+<span class="n">_ORDINAL</span> <span class="o">=</span> <span class="s2">"triplets_row_number"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_text</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+    <span class="k">return</span> <span class="s2">"'"</span> <span class="o">+</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="s2">"''"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"'"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_lookup</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">mapping</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""*mapping* of *column* as a CASE; NULL where absent."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">mapping</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"NULL"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"CASE </span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2"> "</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"WHEN </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2"> THEN </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">mapping</span><span class="o">.</span><span class="n">items</span><span class="p">())</span> <span class="o">+</span> <span class="s2">" END"</span>
+
+
+<div class="viewcode-block" id="absolute_ids">
+<a class="viewcode-back" href="../../../triplets.iri.html#triplets.iri.iri_duckdb.absolute_ids">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">absolute_ids</span><span class="p">(</span><span class="n">relation</span><span class="p">,</span> <span class="n">class_id_prefixes</span><span class="p">,</span> <span class="n">reference_value_prefixes</span><span class="p">,</span> <span class="n">ordered</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">""":func:`triplets.iri.absolute_ids` of the SQL *relation*, with its flat maps: a SELECT over</span>
+<span class="sd">    it, every other column as it is. The smallest ID prefix of each ID is joined from a</span>
+<span class="sd">    GROUP BY of the Type rows — a small aggregate, nothing registered or written. The join</span>
+<span class="sd">    keeps no row order: *ordered* numbers the rows of *relation* and sorts by that number."""</span>
+    <span class="n">source</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"(SELECT *, row_number() OVER () AS </span><span class="si">{</span><span class="n">_ORDINAL</span><span class="si">}</span><span class="s2"> FROM </span><span class="si">{</span><span class="n">relation</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">ordered</span> <span class="k">else</span> <span class="n">relation</span>
+    <span class="n">value_prefix</span> <span class="o">=</span> <span class="n">_lookup</span><span class="p">(</span><span class="s2">"t.KEY"</span><span class="p">,</span> <span class="n">reference_value_prefixes</span><span class="p">)</span>
+    <span class="n">select</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT t.* REPLACE ("</span>
+              <span class="sa">f</span><span class="s2">"CASE WHEN p.prefix IS NULL OR </span><span class="si">{</span><span class="n">is_iri</span><span class="p">(</span><span class="s1">'t.ID'</span><span class="p">)</span><span class="si">}</span><span class="s2"> THEN t.ID ELSE p.prefix || t.ID END AS ID, "</span>
+              <span class="sa">f</span><span class="s2">"CASE WHEN </span><span class="si">{</span><span class="n">value_prefix</span><span class="si">}</span><span class="s2"> IS NULL OR t.VALUE IS NULL OR </span><span class="si">{</span><span class="n">is_iri</span><span class="p">(</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2"> THEN t.VALUE "</span>
+              <span class="sa">f</span><span class="s2">"ELSE </span><span class="si">{</span><span class="n">value_prefix</span><span class="si">}</span><span class="s2"> || t.VALUE END AS VALUE) "</span>
+              <span class="sa">f</span><span class="s2">"FROM </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> t LEFT JOIN (SELECT ID, min(</span><span class="si">{</span><span class="n">_lookup</span><span class="p">(</span><span class="s1">'VALUE'</span><span class="p">,</span><span class="w"> </span><span class="n">class_id_prefixes</span><span class="p">)</span><span class="si">}</span><span class="s2">) AS prefix "</span>
+              <span class="sa">f</span><span class="s2">"FROM </span><span class="si">{</span><span class="n">relation</span><span class="si">}</span><span class="s2"> WHERE KEY = </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">TYPE_KEY</span><span class="p">)</span><span class="si">}</span><span class="s2"> GROUP BY ID) p ON t.ID = p.ID"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"SELECT * EXCLUDE (</span><span class="si">{</span><span class="n">_ORDINAL</span><span class="si">}</span><span class="s2">) FROM (</span><span class="si">{</span><span class="n">select</span><span class="si">}</span><span class="s2">) ORDER BY </span><span class="si">{</span><span class="n">_ORDINAL</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">ordered</span> <span class="k">else</span> <span class="n">select</span></div>
 
 </pre></div>
         </article>
@@ -337,7 +400,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -3,10 +3,10 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Parser Architecture" href="guides/parsers.html"><link rel="prev" title="triplets" href="index.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Terminology" href="guides/terminology.html"><link rel="prev" title="triplets" href="index.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Quickstart - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>Quickstart - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -291,61 +293,67 @@
 <section id="about">
 <h2>About:<a class="headerlink" href="#about" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p>Parses CIM RDF/XML data to pandas dataframe with 4 columns [ID, KEY, VALUE, INSTANCE_ID] (triplestore like)</p></li>
-<li><p>The solution does not care about CIM version nor namespaces</p></li>
-<li><p>Input files can be xml or zip files (containing one or mutiple xml files)</p></li>
-<li><p>All files are parsed into one and same Pandas DataFrame, thus if you want single file or single data model, you need to filter on INSTANCE_ID column</p></li>
+<li><p>Reads CIM RDF/XML into one table with four columns: <code class="docutils literal notranslate"><span class="pre">ID</span></code>, <code class="docutils literal notranslate"><span class="pre">KEY</span></code>, <code class="docutils literal notranslate"><span class="pre">VALUE</span></code>, <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code></p></li>
+<li><p>The table is a pandas or polars DataFrame, or a table in DuckDB</p></li>
+<li><p>Works with every CIM version and namespace</p></li>
+<li><p>Reads XML files and zip files (with one or more XML files inside)</p></li>
+<li><p>All files go into the same table. <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> tells which file a row comes from: filter on it to get one file</p></li>
 </ul>
+<p>The words used in the documentation are explained in <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/terminology.md">docs/terminology.md</a>.</p>
 </section>
 <section id="documentation">
 <h2>Documentation:<a class="headerlink" href="#documentation" title="Link to this heading">¶</a></h2>
 <p>https://haigutus.github.io/triplets</p>
-<p>Upgrading from 0.0.x? See <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/migration_0.0_to_0.1.md">docs/migration_0.0_to_0.1.md</a>.</p>
+<p>Upgrading from 0.2? See <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/migration_0.2_to_0.3.md">docs/migration_0.2_to_0.3.md</a>.
+From 0.0.x: <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/migration_0.0_to_0.1.md">docs/migration_0.0_to_0.1.md</a>.</p>
 </section>
 <section id="to-get-started">
 <h2>To get started:<a class="headerlink" href="#to-get-started" title="Link to this heading">¶</a></h2>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># Core (python_lxml_pandas engine, no extra deps)</span>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># Core: pandas and lxml</span>
 pip<span class="w"> </span>install<span class="w"> </span>triplets
 
-<span class="c1"># With pyarrow (enables python_lxml_arrow + cython_pugixml_arrow engines, ~11x faster)</span>
+<span class="c1"># With pyarrow: parsing is about 10 times faster</span>
 pip<span class="w"> </span>install<span class="w"> </span>triplets<span class="o">[</span>arrow<span class="o">]</span>
 </pre></div>
 </div>
-<p>Install extras by feature:</p>
+<p>Extras:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Extra</p></th>
-<th class="head"><p>Enables</p></th>
+<th class="head"><p>What it adds</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">arrow</span></code></p></td>
-<td><p>compiled Arrow parser engines (~11x faster parsing)</p></td>
+<td><p>the compiled parser and the compiled CIM XML export</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">polars</span></code></p></td>
-<td><p>polars DataFrames (<code class="docutils literal notranslate"><span class="pre">polars.read_rdf</span></code>, <code class="docutils literal notranslate"><span class="pre">.triplets</span></code> namespace)</p></td>
+<td><p>polars DataFrames (<code class="docutils literal notranslate"><span class="pre">polars.read_rdf</span></code>, <code class="docutils literal notranslate"><span class="pre">data.triplets</span></code>)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">duckdb</span></code></p></td>
-<td><p>DuckDB connections (<code class="docutils literal notranslate"><span class="pre">con.read_rdf</span></code>, SQL over triplets)</p></td>
+<td><p>DuckDB connections (<code class="docutils literal notranslate"><span class="pre">data.read_rdf</span></code>, SQL over the triplets)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sparql</span></code></p></td>
-<td><p>SPARQL queries (rdflib reference engine)</p></td>
+<td><p>SPARQL queries with rdflib</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">oxigraph</span></code></p></td>
-<td><p><strong>recommended pip performance path</strong> — embedded Rust SPARQL engine (auto-preferred over rdflib)</p></td>
+<td><p>SPARQL queries with oxigraph, faster than rdflib</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">validation</span></code></p></td>
-<td><p>SHACL validation (pyshacl reference engine)</p></td>
+<td><p>SHACL validation (rdflib and pyshacl)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">excel</span></code> / <code class="docutils literal notranslate"><span class="pre">networkx</span></code> / <code class="docutils literal notranslate"><span class="pre">visualization</span></code></p></td>
-<td><p>Excel export / graph export / drawing</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">excel</span></code></p></td>
+<td><p>Excel export</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">networkx</span></code> / <code class="docutils literal notranslate"><span class="pre">visualization</span></code></p></td>
+<td><p>networkx graph export</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The embedded qlever SPARQL engine (fastest) ships in no wheel — it is a local
-source build, see <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/building.md">docs/building.md</a>.</p>
+<p>A third SPARQL engine, qlever, is not in the packages. You build it from source:
+<a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/building.md">docs/building.md</a>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
 
@@ -357,8 +365,9 @@ source build, see <a class="reference external" href="https://github.com/Haigutu
 <section id="result">
 <h2>Result:<a class="headerlink" href="#result" title="Link to this heading">¶</a></h2>
 <p><img alt="image" src="https://user-images.githubusercontent.com/11408965/64228384-53350500-ceef-11e9-9a8b-473ed1dc6e4d.png" /></p>
-<p>You can then query a dataframe of all same type elements and its parameters across all [EQ, SSH, TP, SV etc.] instance files, where parameters are columns and index is object ID-s</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">data</span><span class="o">.</span><span class="n">tableview_by_type</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span>
+<p>Get all objects of one class as a table. Each row is an object, each column a KEY, and the values come from
+all loaded files (EQ, SSH, TP, SV, …):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><img alt="image" src="https://user-images.githubusercontent.com/11408965/64228433-7eb7ef80-ceef-11e9-81d4-43e39ecf099d.png" /></p>
@@ -374,18 +383,37 @@ source build, see <a class="reference external" href="https://github.com/Haigutu
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>Export schemas are versioned and shipped per profile. Alongside the CGMES
-bundles (<code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_CGMES_2_4_15_552_ED1</span></code>,
-<code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_CGMES_3_0_0_552_ED1</span></code>, …) the versioned <strong>NC (Network Code)</strong>
-profiles are available as <code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_NC_2_4_1_552_ED1</span></code> / <code class="docutils literal notranslate"><span class="pre">_ED2</span></code> (NCP 2.4.1)
-and <code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_NC_2_5_0_552_ED1</span></code> / <code class="docutils literal notranslate"><span class="pre">_ED2</span></code> (NCP 2.5.0). The <code class="docutils literal notranslate"><span class="pre">_ED1</span></code> / <code class="docutils literal notranslate"><span class="pre">_ED2</span></code> suffix selects the
-serialization edition; profile resolution is schema-driven: every profile
-section the instance header declares is matched and used.</p>
-<p>Look into examples folders for more</p>
+<p>An export schema (<code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>) defines the classes, KEYs and namespaces to write. These come with the package:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Data</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">schemas.</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>CGMES 2.4.15</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_2_4_15_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_2_4_15_552_ED2</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>CGMES 3.0.0</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_3_0_0_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_3_0_0_552_ED2</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>NC profiles 2.4.1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2_4_1_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2_4_1_552_ED2</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>NC profiles 2.5.0</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2_5_0_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2_5_0_552_ED2</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">ED1</span></code> and <code class="docutils literal notranslate"><span class="pre">ED2</span></code> are the two editions of the CIM XML file format (IEC 61970-552). Each file is written with the
+profiles its header declares.</p>
+<p>More examples are in the <a class="reference external" href="https://github.com/Haigutus/triplets/tree/main/examples">examples</a> folder.</p>
 </section>
 <section id="parser-engines">
 <h2>Parser engines<a class="headerlink" href="#parser-engines" title="Link to this heading">¶</a></h2>
-<p>Three parser engines with automatic fallback (fastest available):</p>
+<p>The parser has three engines. The fastest one that is installed is used:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -395,35 +423,30 @@ section the instance header declares is matched and used.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets</span></code></p></td>
-<td><p>1x baseline, <strong>always works</strong></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[arrow]</span></code></p></td>
+<td><p>about 10 times faster</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[arrow]</span></code></p></td>
-<td><p>~1x, better interop</p></td>
+<td><p>same as below</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[arrow]</span></code> (included in wheels)</p></td>
-<td><p><strong>~11x faster</strong></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets</span></code></p></td>
+<td><p>the core engine</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code> engine is a compiled C++ extension included in published wheels.
-It requires pyarrow at runtime, so install with <code class="docutils literal notranslate"><span class="pre">triplets[arrow]</span></code> to enable it.</p>
-<p>The cython engine is pre-built in published wheels — no compilation needed.</p>
-<p>Engine selection is automatic across the library (parser, exports, SPARQL,
-validation): installing an extra makes everything that can use it faster, with
-no code changes. Inspect and steer it globally:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">triplets</span><span class="o">.</span><span class="n">engines</span><span class="p">()</span>                        <span class="c1"># what "auto" resolved to, per subsystem</span>
+<p>The compiled engine is in the packages for Linux, macOS (Apple Silicon) and Windows.</p>
+<p>The exports, SPARQL and validation choose their engine the same way. See the choice, or change it for all calls:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">triplets</span><span class="o">.</span><span class="n">engines</span><span class="p">()</span>                        <span class="c1"># the engine in use for each part of the library</span>
 <span class="n">triplets</span><span class="o">.</span><span class="n">set_engine</span><span class="p">(</span><span class="n">parser_cimxml</span><span class="o">=</span><span class="s2">"python_lxml_pandas"</span><span class="p">,</span> <span class="n">sparql</span><span class="o">=</span><span class="s2">"rdflib"</span><span class="p">)</span>
-<span class="n">triplets</span><span class="o">.</span><span class="n">set_engine</span><span class="p">(</span><span class="n">parser_cimxml</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">)</span> <span class="c1"># restore auto-selection</span>
+<span class="n">triplets</span><span class="o">.</span><span class="n">set_engine</span><span class="p">(</span><span class="n">parser_cimxml</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">)</span> <span class="c1"># choose automatically again</span>
 </pre></div>
 </div>
-<p>Per-call <code class="docutils literal notranslate"><span class="pre">engine=</span></code> arguments always win over <code class="docutils literal notranslate"><span class="pre">set_engine</span></code>. Operations on your
-DataFrame itself (filters, tableviews, references) always run in the engine of
-the object you call them on — pandas frames stay pandas, polars stays polars.</p>
+<p><code class="docutils literal notranslate"><span class="pre">engine=</span></code> in a call wins over <code class="docutils literal notranslate"><span class="pre">set_engine</span></code>. Filters, tableviews and references run in the library of the
+object you call them on: a pandas DataFrame gives a pandas DataFrame, a polars DataFrame gives a polars DataFrame.</p>
 </section>
 <section id="polars">
 <h2>Polars<a class="headerlink" href="#polars" title="Link to this heading">¶</a></h2>
@@ -433,15 +456,14 @@ the object you call them on — pandas frames stay pandas, polars stays polars.<
 <span class="n">data</span> <span class="o">=</span> <span class="n">polars</span><span class="o">.</span><span class="n">read_rdf</span><span class="p">([</span><span class="s2">"grid_EQ.xml"</span><span class="p">,</span> <span class="s2">"data.zip"</span><span class="p">])</span>   <span class="c1"># returns polars DataFrame</span>
 
 <span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">get_types_count</span><span class="p">()</span>
-<span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">tableview_by_type</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span>
 <span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">filter_triplets</span><span class="p">(</span><span class="n">KEY</span><span class="o">=</span><span class="s2">"Type"</span><span class="p">,</span> <span class="n">VALUE</span><span class="o">=</span><span class="s2">".*Generator.*"</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">export_to_csv</span><span class="p">(</span><span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">export_to_nquads</span><span class="p">(</span><span class="s2">"/tmp/output.nq"</span><span class="p">)</span>
-<span class="n">data</span> <span class="o">=</span> <span class="n">polars</span><span class="o">.</span><span class="n">read_nquads</span><span class="p">(</span><span class="s2">"/tmp/output.nq"</span><span class="p">)</span>           <span class="c1"># round-trips N-Quads back to triplets</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">polars</span><span class="o">.</span><span class="n">read_nquads</span><span class="p">(</span><span class="s2">"/tmp/output.nq"</span><span class="p">)</span>           <span class="c1"># reads the N-Quads back into triplets</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">read_nquads</span></code> is registered as <code class="docutils literal notranslate"><span class="pre">pandas.read_nquads</span></code> / <code class="docutils literal notranslate"><span class="pre">polars.read_nquads</span></code> and
-is also exposed top-level as <code class="docutils literal notranslate"><span class="pre">triplets.read_nquads</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">pandas.read_nquads</span></code> and <code class="docutils literal notranslate"><span class="pre">triplets.read_nquads</span></code> read N-Quads too.</p>
 </section>
 <section id="duckdb">
 <h2>DuckDB<a class="headerlink" href="#duckdb" title="Link to this heading">¶</a></h2>
@@ -449,34 +471,33 @@ is also exposed top-level as <code class="docutils literal notranslate"><span cl
 <span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
 
 <span class="n">data</span> <span class="o">=</span> <span class="n">duckdb</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span>                              <span class="c1"># default table "triplets"</span>
-<span class="n">data</span> <span class="o">=</span> <span class="n">duckdb</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s2">"grid.duckdb"</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="s2">"grid"</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="s2">"cim"</span><span class="p">)</span>  <span class="c1"># per-connection defaults</span>
-<span class="c1"># explicit table/schema config is stored in the database file — reopening</span>
-<span class="c1"># duckdb.connect("grid.duckdb") later resolves cim.grid automatically</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">duckdb</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s2">"grid.duckdb"</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="s2">"grid"</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="s2">"cim"</span><span class="p">)</span>  <span class="c1"># your own table and schema</span>
+<span class="c1"># the database file remembers them: duckdb.connect("grid.duckdb") uses cim.grid again</span>
 
-<span class="n">data</span><span class="o">.</span><span class="n">read_rdf</span><span class="p">([</span><span class="s2">"grid_EQ.xml"</span><span class="p">,</span> <span class="s2">"data.zip"</span><span class="p">])</span>           <span class="c1"># streams into the connection's table</span>
-<span class="n">data</span><span class="o">.</span><span class="n">read_rdf</span><span class="p">([</span><span class="s2">"update.zip"</span><span class="p">],</span> <span class="n">append</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>           <span class="c1"># adds rows instead of replacing</span>
-<span class="n">data</span><span class="o">.</span><span class="n">get_types_count</span><span class="p">()</span>                               <span class="c1"># uses connection table/schema</span>
-<span class="n">data</span><span class="o">.</span><span class="n">tableview_by_type</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span>
+<span class="n">data</span><span class="o">.</span><span class="n">read_rdf</span><span class="p">([</span><span class="s2">"grid_EQ.xml"</span><span class="p">,</span> <span class="s2">"data.zip"</span><span class="p">])</span>           <span class="c1"># replaces the table</span>
+<span class="n">data</span><span class="o">.</span><span class="n">read_rdf</span><span class="p">([</span><span class="s2">"update.zip"</span><span class="p">],</span> <span class="n">append</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>           <span class="c1"># adds rows</span>
+<span class="n">data</span><span class="o">.</span><span class="n">get_types_count</span><span class="p">()</span>
+<span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span>
 <span class="n">data</span><span class="o">.</span><span class="n">filter_triplets</span><span class="p">(</span><span class="n">KEY</span><span class="o">=</span><span class="s2">"Type"</span><span class="p">,</span> <span class="n">VALUE</span><span class="o">=</span><span class="s2">".*Sub.*"</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span>
 <span class="n">data</span><span class="o">.</span><span class="n">references_to</span><span class="p">(</span><span class="s2">"some-uuid"</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span>
 <span class="n">data</span><span class="o">.</span><span class="n">export_to_nquads</span><span class="p">(</span><span class="s2">"/tmp/output.nq"</span><span class="p">)</span>
 
-<span class="c1"># Per-call override; rebind defaults with set_triplets_table(...)</span>
+<span class="c1"># Another table for one call; set_triplets_table(...) changes it for all calls</span>
 <span class="n">data</span><span class="o">.</span><span class="n">types_dict</span><span class="p">(</span><span class="n">table</span><span class="o">=</span><span class="s2">"other"</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="s2">"main"</span><span class="p">)</span>
 
-<span class="c1"># Direct SQL (your identifiers — tools always quote theirs)</span>
+<span class="c1"># SQL</span>
 <span class="n">data</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="s1">'SELECT VALUE, COUNT(*) FROM "cim"."grid" WHERE KEY = </span><span class="se">\'</span><span class="s1">Type</span><span class="se">\'</span><span class="s1"> GROUP BY VALUE'</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span>
 
-<span class="c1"># The same tools are also on the `.triplets` namespace (parity with pandas/polars)</span>
-<span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">tableview_by_type</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span>
+<span class="c1"># The same functions are on .triplets, as on pandas and polars</span>
+<span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span>
 <span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">get_types_count</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
 <section id="sparql-queries">
 <h2>SPARQL queries<a class="headerlink" href="#sparql-queries" title="Link to this heading">¶</a></h2>
-<p>SPARQL 1.1 over the loaded data — <code class="docutils literal notranslate"><span class="pre">SELECT</span></code> → DataFrame, <code class="docutils literal notranslate"><span class="pre">ASK</span></code> → bool,
-<code class="docutils literal notranslate"><span class="pre">CONSTRUCT</span></code> → triplet DataFrame. Works on pandas, polars and DuckDB inputs:</p>
+<p>Query the loaded data with SPARQL 1.1. It works on pandas, polars and DuckDB data. <code class="docutils literal notranslate"><span class="pre">SELECT</span></code> gives a DataFrame,
+<code class="docutils literal notranslate"><span class="pre">ASK</span></code> gives True or False, and <code class="docutils literal notranslate"><span class="pre">CONSTRUCT</span></code> gives triplets:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">PREFIXES</span> <span class="o">=</span> <span class="s2">"""</span>
 <span class="s2">PREFIX rdf: &lt;http://www.w3.org/1999/02/22-rdf-syntax-ns#&gt;</span>
 <span class="s2">PREFIX cim: &lt;http://iec.ch/TC57/CIM100#&gt;</span>
@@ -484,107 +505,98 @@ is also exposed top-level as <code class="docutils literal notranslate"><span cl
 <span class="n">names</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">sparql</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">PREFIXES</span> <span class="o">+</span> <span class="s2">"SELECT ?s ?name WHERE { ?s cim:IdentifiedObject.name ?name }"</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Three engines behind one API (auto picks the fastest available):</p>
+<p>There are three engines. The first one in this table that is installed is used:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Engine</p></th>
 <th class="head"><p>Install</p></th>
-<th class="head"><p>Role</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">qlever</span></code></p></td>
-<td><p>local source build (<a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/building.md">docs/building.md</a>)</p></td>
-<td><p>fastest — embedded C++, persistent on-disk index</p></td>
+<td><p>build from source: <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/building.md">docs/building.md</a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">oxigraph</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[oxigraph]</span></code></p></td>
-<td><p>embedded Rust — ~3x faster import, 2–5x faster queries than rdflib</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rdflib</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[sparql]</span></code></p></td>
-<td><p>pure-Python reference</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Details and measured numbers: <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/sparql.md">docs/sparql.md</a>.</p>
+<p>qlever is the fastest and rdflib the slowest. Details: <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/sparql.md">docs/sparql.md</a>.</p>
 </section>
 <section id="shacl-validation">
 <h2>SHACL validation<a class="headerlink" href="#shacl-validation" title="Link to this heading">¶</a></h2>
-<p>Validate against SHACL shape files; the result is a violations DataFrame
-(empty = conforms) with the same shape across all engines:</p>
+<p>Check the data against SHACL shape files or against an export schema. The result is a DataFrame with one row per
+finding. It is empty when there is nothing to report. All engines give the same columns:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">triplets.export_schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span>
 
 <span class="n">rdf_map</span> <span class="o">=</span> <span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED1</span>
-<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate_shacl</span><span class="p">(</span><span class="s2">"shapes.ttl"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
+<span class="c1"># SHACL shapes</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="s2">"shapes.ttl"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
 
-<span class="c1"># schema validation: cardinality / datatypes per instance, reference types</span>
-<span class="c1"># against target instances — or by instance header via cgmes_tools</span>
-<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate_schema</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
-<span class="n">violations</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">cgmes_tools</span><span class="o">.</span><span class="n">validate_by_header</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">references</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="c1"># export schema: required and repeated KEYs, datatypes, enumeration values. Here for an EQ file</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">validate_structure</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">,</span> <span class="s2">"OP"</span><span class="p">,</span> <span class="s2">"SC"</span><span class="p">])</span>
 
-<span class="c1"># context pass, a separate call: what was found, source file, object</span>
-<span class="c1"># type/name, shape sh:name/sh:description, schema attribute/class definitions</span>
-<span class="n">violations</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">enrich</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>
+<span class="c1"># a full model: each file against the profiles its header declares, and the classes its references point to</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">cgmes_tools</span><span class="o">.</span><span class="n">validate_by_header</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">)</span>
 
-<span class="c1"># SARIF 2.1.0 for GitHub / SonarQube / any SARIF viewer — grouped by default</span>
-<span class="c1"># (one result per rule with occurrenceCount + sample instances)</span>
-<span class="n">violations</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">to_sarif</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">"report.sarif"</span><span class="p">)</span>
+<span class="c1"># add the file, the class and name of the object, and the descriptions from the shapes and the schema</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">enrich</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>
 
-<span class="c1"># standard SHACL sh:ValidationReport — format from path suffix (or format=)</span>
-<span class="n">violations</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">to_shacl_report</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">"report.ttl"</span><span class="p">)</span>
-<span class="n">violations</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">to_shacl_report</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">"report.xml"</span><span class="p">,</span> <span class="n">report_source</span><span class="o">=</span><span class="s2">"model.xml"</span><span class="p">,</span>
-                                 <span class="n">report_references</span><span class="o">=</span><span class="p">[</span><span class="s2">"equipment.ttl"</span><span class="p">])</span>
+<span class="c1"># SARIF, for GitHub and other SARIF viewers: one result per rule, with examples</span>
+<span class="n">violations</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">to_sarif</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">"report.sarif"</span><span class="p">)</span>
+
+<span class="c1"># SHACL validation report: the format comes from the file name</span>
+<span class="n">violations</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">to_shacl_report</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">"report.ttl"</span><span class="p">)</span>
+<span class="n">violations</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">to_shacl_report</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">"report.xml"</span><span class="p">,</span> <span class="n">report_source</span><span class="o">=</span><span class="s2">"model.xml"</span><span class="p">,</span>
+                                             <span class="n">report_references</span><span class="o">=</span><span class="p">[</span><span class="s2">"equipment.ttl"</span><span class="p">])</span>
 </pre></div>
 </div>
-<p>Engines: <code class="docutils literal notranslate"><span class="pre">polars</span></code> (auto, real profiles in ~2 s) → <code class="docutils literal notranslate"><span class="pre">pandas</span></code> → <code class="docutils literal notranslate"><span class="pre">pyshacl</span></code>
-(reference); <code class="docutils literal notranslate"><span class="pre">duckdb</span></code> for larger-than-memory data. <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> constraints
-ride the SPARQL engine above (milliseconds on oxigraph/qlever, minutes on rdflib).
+<p>The first installed engine of <code class="docutils literal notranslate"><span class="pre">polars</span></code>, <code class="docutils literal notranslate"><span class="pre">pandas</span></code>, <code class="docutils literal notranslate"><span class="pre">pyshacl</span></code> is used. Choose <code class="docutils literal notranslate"><span class="pre">engine=&quot;duckdb&quot;</span></code> for data that does not
+fit in memory. Rules written in SPARQL (<code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code>) use the SPARQL engine; they are slow on rdflib, so install
+<code class="docutils literal notranslate"><span class="pre">triplets[oxigraph]</span></code> for them.
 Details: <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/validation.md">docs/validation.md</a>.</p>
 </section>
 <section id="accessor-namespace">
 <h2>Accessor namespace<a class="headerlink" href="#accessor-namespace" title="Link to this heading">¶</a></h2>
-<p>pandas and polars DataFrames use <code class="docutils literal notranslate"><span class="pre">df.triplets.*</span></code>; a DuckDB connection uses
-<code class="docutils literal notranslate"><span class="pre">con.triplets.*</span></code>. The same method names are available on both (DuckDB returns
-relations — add <code class="docutils literal notranslate"><span class="pre">.df()</span></code> or <code class="docutils literal notranslate"><span class="pre">.pl()</span></code> when needed):</p>
+<p>The functions are on <code class="docutils literal notranslate"><span class="pre">data.triplets</span></code> for pandas and polars DataFrames and for DuckDB connections, with the same
+names. They are also directly on the object:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># pandas / polars</span>
-<span class="n">df</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">tableview_by_type</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span>
-<span class="n">df</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">export_to_nquads</span><span class="p">(</span><span class="s2">"/tmp/output.nq"</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span>             <span class="c1"># the same</span>
 
-<span class="c1"># DuckDB</span>
-<span class="n">con</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">tableview_by_type</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span>
-<span class="n">con</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">get_types_count</span><span class="p">()</span>
+<span class="c1"># DuckDB: the result is a relation, .df() or .pl() makes a DataFrame of it</span>
+<span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"ACLineSegment"</span><span class="p">)</span><span class="o">.</span><span class="n">df</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>Root-level methods (<code class="docutils literal notranslate"><span class="pre">df.type_tableview(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">con.filter_triplets(...)</span></code>) are the
-same functions bound directly on the class.</p>
 </section>
 <section id="cache-lifecycle">
 <h2>Cache lifecycle<a class="headerlink" href="#cache-lifecycle" title="Link to this heading">¶</a></h2>
-<p>Engines keep internal state (compiled shapes, SPARQL indexes) cached across
-calls. Reset it explicitly with <code class="docutils literal notranslate"><span class="pre">triplets.clear_caches()</span></code>, or scope it to a
-block so it is cleared on exit:</p>
+<p>Validation keeps compiled shapes and SPARQL keeps the loaded data in memory, so the next call is faster. Free
+that memory with <code class="docutils literal notranslate"><span class="pre">triplets.clear_caches()</span></code>, or use a <code class="docutils literal notranslate"><span class="pre">with</span></code> block:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
 
 <span class="k">with</span> <span class="n">triplets</span><span class="o">.</span><span class="n">cache_scope</span><span class="p">():</span>
-    <span class="o">...</span>            <span class="c1"># caches populated here are dropped when the block exits</span>
+    <span class="o">...</span>            <span class="c1"># what is cached here is freed at the end of the block</span>
 
-<span class="n">triplets</span><span class="o">.</span><span class="n">clear_caches</span><span class="p">()</span>   <span class="c1"># or clear everything manually</span>
+<span class="n">triplets</span><span class="o">.</span><span class="n">clear_caches</span><span class="p">()</span>   <span class="c1"># frees everything</span>
 </pre></div>
 </div>
 </section>
 <section id="cli-tools">
 <h2>CLI tools<a class="headerlink" href="#cli-tools" title="Link to this heading">¶</a></h2>
-<p>Install the commands on your PATH with <a class="reference external" href="https://docs.astral.sh/uv/">uv</a>, or run them without installing:</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span><span class="s2">"triplets[arrow,excel]"</span><span class="w">        </span><span class="c1"># cim-spreadsheet, cim-diff for the user</span>
+<p>Install the commands with <a class="reference external" href="https://docs.astral.sh/uv/">uv</a>, or run them without installing:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span><span class="s2">"triplets[arrow,excel]"</span><span class="w">        </span><span class="c1"># installs cim-spreadsheet and cim-diff</span>
 uv<span class="w"> </span>tool<span class="w"> </span>upgrade<span class="w"> </span>triplets
-uvx<span class="w"> </span>--from<span class="w"> </span><span class="s2">"triplets[arrow,excel]"</span><span class="w"> </span>cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml<span class="w">   </span><span class="c1"># one-off run</span>
+uvx<span class="w"> </span>--from<span class="w"> </span><span class="s2">"triplets[arrow,excel]"</span><span class="w"> </span>cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml<span class="w">   </span><span class="c1"># run once</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">excel</span></code> is needed for <code class="docutils literal notranslate"><span class="pre">.xlsx</span></code>; <code class="docutils literal notranslate"><span class="pre">arrow</span></code> makes parsing ~11x faster.</p>
+<p><code class="docutils literal notranslate"><span class="pre">excel</span></code> is needed for <code class="docutils literal notranslate"><span class="pre">.xlsx</span></code> files. <code class="docutils literal notranslate"><span class="pre">arrow</span></code> makes parsing faster.</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>cim-spreadsheet<span class="w"> </span>-i<span class="w"> </span>model.xml<span class="w"> </span>-o<span class="w"> </span>output.xlsx<span class="w">                  </span><span class="c1"># one sheet per class</span>
 cim-spreadsheet<span class="w"> </span>-i<span class="w"> </span>output.xlsx<span class="w"> </span>-o<span class="w"> </span>out/<span class="w"> </span>--rdf-map<span class="w"> </span>schema.json<span class="w">  </span><span class="c1"># back to CIM XML</span>
 cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml
@@ -594,26 +606,44 @@ cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml
 cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml<span class="w"> </span>--stat<span class="w">                     </span><span class="c1"># counts per type only</span>
 </pre></div>
 </div>
-<p>Both tools take the same type options. They leave out <code class="docutils literal notranslate"><span class="pre">NamespaceMap</span></code> and <code class="docutils literal notranslate"><span class="pre">Distribution</span></code>
-(parser metadata, source file path) unless <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code> or <code class="docutils literal notranslate"><span class="pre">--include</span></code> names them.
-<code class="docutils literal notranslate"><span class="pre">--include</span> <span class="pre">TYPE</span></code> keeps only these classes, <code class="docutils literal notranslate"><span class="pre">-ex</span> <span class="pre">TYPE</span></code> leaves out more (also from
-<code class="docutils literal notranslate"><span class="pre">--include</span></code>); repeat them or comma-separate names.
-<code class="docutils literal notranslate"><span class="pre">cim-diff</span> <span class="pre">--context</span> <span class="pre">KEY</span></code> also shows the unchanged values of KEY in each changed object.
-<code class="docutils literal notranslate"><span class="pre">cim-diff</span></code> exits 0 when the models match, 1 when they differ and
-2 on error, as <code class="docutils literal notranslate"><span class="pre">diff</span></code> does.</p>
-<p>With <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code>, to-cim writes each model back to the path it was parsed
-from (<code class="docutils literal notranslate"><span class="pre">Distribution</span></code> label): an absolute path overwrites the source, a relative one
-is created under <code class="docutils literal notranslate"><span class="pre">-o</span></code>. Without the metadata the files are <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;.xml</span></code> in <code class="docutils literal notranslate"><span class="pre">-o</span></code>.
-Without <code class="docutils literal notranslate"><span class="pre">--rdf-map</span></code>, to-cim warns and writes the classes in the triplets namespace.</p>
-<p>Spreadsheet values come back as written, except numbers, which can change their
-written form (<code class="docutils literal notranslate"><span class="pre">500</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">500.0</span></code>). Excel keeps 15 significant digits and sheet names of
-up to 31 characters; use CSV (<code class="docutils literal notranslate"><span class="pre">-f</span> <span class="pre">csv</span></code>) to keep longer numbers and class names.</p>
+<p>Options of both tools:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--include</span> <span class="pre">TYPE</span></code></p></td>
+<td><p>keep only these classes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-ex</span> <span class="pre">TYPE</span></code></p></td>
+<td><p>leave out these classes</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code></p></td>
+<td><p>keep <code class="docutils literal notranslate"><span class="pre">NamespaceMap</span></code> and <code class="docutils literal notranslate"><span class="pre">Distribution</span></code>, the rows the parser adds (namespaces, file path and name)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Give several classes with commas, or repeat the option.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cim-diff</span> <span class="pre">--context</span> <span class="pre">KEY</span></code> also shows KEY for every changed object. <code class="docutils literal notranslate"><span class="pre">cim-diff</span></code> exits with 0 when the models are the
+same, 1 when they differ and 2 on an error.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cim-spreadsheet</span></code> back to CIM XML:</p>
+<ul class="simple">
+<li><p>The result is one zip, <code class="docutils literal notranslate"><span class="pre">Export.zip</span></code>, in <code class="docutils literal notranslate"><span class="pre">-o</span></code>. <code class="docutils literal notranslate"><span class="pre">--no-zip</span></code> writes the XML files themselves. They are named <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;.xml</span></code>.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code> in both directions, the files keep the path they were read from. Together with <code class="docutils literal notranslate"><span class="pre">--no-zip</span></code>, an
+absolute path overwrites the source file, and a relative path is created under <code class="docutils literal notranslate"><span class="pre">-o</span></code>.</p></li>
+<li><p>Without <code class="docutils literal notranslate"><span class="pre">--rdf-map</span></code> the classes and KEYs are written in the triplets namespace, with a warning.</p></li>
+<li><p>Values are written as text and come back unchanged. A number cell that you make in Excel keeps only about 15 digits.</p></li>
+<li><p>Excel allows 31 characters in a sheet name. Use CSV (<code class="docutils literal notranslate"><span class="pre">-f</span> <span class="pre">csv</span></code>) for models with longer class names.</p></li>
+</ul>
 </section>
-<section id="performance-realgrid-1-14m-rows">
-<span id="performance-realgrid-114m-rows"></span><h2>Performance (RealGrid, 1.14M rows)<a class="headerlink" href="#performance-realgrid-1-14m-rows" title="Link to this heading">¶</a></h2>
-<p>Committed benchmark results live in <code class="docutils literal notranslate"><span class="pre">tests/performance_results/</span></code>; re-run with
-<code class="docutils literal notranslate"><span class="pre">pytest</span> <span class="pre">-m</span> <span class="pre">performance</span></code>. Representative numbers (2026-11-09; parse to pandas:
-lxml engine 1.44 s, cython engine 0.127 s, ~11x):</p>
+<section id="performance">
+<h2>Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h2>
+<p>Times for RealGrid, a CGMES 2.4.15 test model with 1.14 million rows. Run the benchmarks with
+<code class="docutils literal notranslate"><span class="pre">pytest</span> <span class="pre">-m</span> <span class="pre">performance</span></code>. The results are in <code class="docutils literal notranslate"><span class="pre">tests/performance_results/</span></code>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -624,30 +654,30 @@ lxml engine 1.44 s, cython engine 0.127 s, ~11x):</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Parse (cython engine)</p></td>
-<td><p>127ms</p></td>
-<td><p>151ms</p></td>
-<td><p>262ms (streamed <code class="docutils literal notranslate"><span class="pre">read_rdf</span></code>)</p></td>
+<tr class="row-even"><td><p>parse (compiled engine)</p></td>
+<td><p>127 ms</p></td>
+<td><p>151 ms</p></td>
+<td><p>262 ms</p></td>
 </tr>
-<tr class="row-odd"><td><p>tableview_by_type</p></td>
-<td><p>67ms</p></td>
-<td><p><strong>19ms</strong></p></td>
-<td><p>43ms</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">type_tableview</span></code></p></td>
+<td><p>67 ms</p></td>
+<td><p>19 ms</p></td>
+<td><p>43 ms</p></td>
 </tr>
-<tr class="row-even"><td><p>filter_triplets_by_type</p></td>
-<td><p>33ms</p></td>
-<td><p><strong>9ms</strong></p></td>
-<td><p>45ms</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">filter_triplets_by_type</span></code></p></td>
+<td><p>33 ms</p></td>
+<td><p>9 ms</p></td>
+<td><p>45 ms</p></td>
 </tr>
-<tr class="row-odd"><td><p>get_types_count</p></td>
-<td><p>35ms</p></td>
-<td><p><strong>8ms</strong></p></td>
-<td><p>8ms</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_types_count</span></code></p></td>
+<td><p>35 ms</p></td>
+<td><p>8 ms</p></td>
+<td><p>8 ms</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">rdf_parser</span></code> functions emit <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>; their replacements are listed in
+<p>Most functions of <code class="docutils literal notranslate"><span class="pre">triplets.rdf_parser</span></code> are deprecated and give a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>. Their replacements are in
 <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/migration_0.0_to_0.1.md">docs/migration_0.0_to_0.1.md</a>.</p>
 </section>
 </section>
@@ -657,12 +687,12 @@ lxml engine 1.44 s, cython engine 0.127 s, ~11x):</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="guides/parsers.html">
+          <a class="next-page" href="guides/terminology.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Parser Architecture</div>
+                <div class="title">Terminology</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -721,7 +751,7 @@ lxml engine 1.44 s, cython engine 0.127 s, ~11x):</p>
 <li><a class="reference internal" href="#accessor-namespace">Accessor namespace</a></li>
 <li><a class="reference internal" href="#cache-lifecycle">Cache lifecycle</a></li>
 <li><a class="reference internal" href="#cli-tools">CLI tools</a></li>
-<li><a class="reference internal" href="#performance-realgrid-1-14m-rows">Performance (RealGrid, 1.14M rows)</a></li>
+<li><a class="reference internal" href="#performance">Performance</a></li>
 </ul>
 </li>
 </ul>
@@ -733,7 +763,7 @@ lxml engine 1.44 s, cython engine 0.127 s, ~11x):</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

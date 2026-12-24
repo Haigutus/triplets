@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.tools" href="triplets.tools.html"><link rel="prev" title="triplets.parser" href="triplets.parser.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.iri package - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.iri package - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -290,7 +292,7 @@
 <span id="triplets-iri-package"></span><h1>triplets.iri package<a class="headerlink" href="#module-triplets.iri" title="Link to this heading">¶</a></h1>
 <p>The triplet ↔ IRI contract — one definition for ID, KEY and VALUE.</p>
 <p>Instance data in a triplet frame is stored <em>local</em>: bare IDs, <code class="docutils literal notranslate"><span class="pre">Class.attr</span></code>
-KEYs, local-name VALUEs (W3C: <em>local name</em>). RDF serializations (N-Quads,
+KEYs, local-name VALUEs. RDF serializations (N-Quads,
 SPARQL stores, SHACL reports) are <em>absolute</em>: absolute IRIs. This package owns
 both directions.</p>
 <section id="which-function-for-which-column">
@@ -326,21 +328,23 @@ both directions.</p>
 <p>One split, <a class="reference internal" href="#triplets.iri.split_iri" title="triplets.iri.split_iri"><code class="xref py py-func docutils literal notranslate"><span class="pre">split_iri()</span></code></a>, underlies every name. Two policies sit on top: a
 <em>name</em> (KEY, class, enum value) always drops its namespace — the schema restores it;
 a <em>node</em> (ID, reference) drops only what a convention restores (<a class="reference internal" href="#triplets.iri.local_id" title="triplets.iri.local_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">local_id()</span></code></a>:
-<code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>) and otherwise stays whole. The local form is for people
+<code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">#</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>) and otherwise stays whole. The local form is for people
 working on imported data; where local names collide (<code class="docutils literal notranslate"><span class="pre">type</span></code> is both
 <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> and <code class="docutils literal notranslate"><span class="pre">dcterms:type</span></code>), only the absolute form is exact.</p>
 <p>Local rules are schema-free (a parse has no schema). Absolute rules take the
 flat maps built from the export schema — <a class="reference internal" href="#triplets.iri.namespaces" title="triplets.iri.namespaces"><code class="xref py py-func docutils literal notranslate"><span class="pre">namespaces()</span></code></a>, <a class="reference internal" href="#triplets.iri.value_types" title="triplets.iri.value_types"><code class="xref py py-func docutils literal notranslate"><span class="pre">value_types()</span></code></a>,
-<a class="reference internal" href="#triplets.iri.datatypes" title="triplets.iri.datatypes"><code class="xref py py-func docutils literal notranslate"><span class="pre">datatypes()</span></code></a>, <a class="reference internal" href="#triplets.iri.languages" title="triplets.iri.languages"><code class="xref py py-func docutils literal notranslate"><span class="pre">languages()</span></code></a>, <a class="reference internal" href="#triplets.iri.prefixes" title="triplets.iri.prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">prefixes()</span></code></a>, one dict each, only the ones a call
-site needs. The schema entry type decides the serialisation form (Attribute → literal,
+<a class="reference internal" href="#triplets.iri.value_prefixes" title="triplets.iri.value_prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">value_prefixes()</span></code></a>, <a class="reference internal" href="#triplets.iri.class_id_prefixes" title="triplets.iri.class_id_prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">class_id_prefixes()</span></code></a>, <a class="reference internal" href="#triplets.iri.datatypes" title="triplets.iri.datatypes"><code class="xref py py-func docutils literal notranslate"><span class="pre">datatypes()</span></code></a>, <a class="reference internal" href="#triplets.iri.languages" title="triplets.iri.languages"><code class="xref py py-func docutils literal notranslate"><span class="pre">languages()</span></code></a>,
+<a class="reference internal" href="#triplets.iri.prefixes" title="triplets.iri.prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">prefixes()</span></code></a>, one dict each, only the ones a call site needs. The schema entry type decides the serialisation form (Attribute → literal,
 Association → reference, Enumeration → enum IRI); <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> only annotates literals —
 any prefixed name or IRI, expanded by the schema’s <code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code> — and
 <code class="docutils literal notranslate"><span class="pre">language</span></code> tags them instead (a tagged literal has no datatype annotation). A name
 the schema does not declare — every name without a schema — takes
 <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code> (<code class="docutils literal notranslate"><span class="pre">http://triplets#</span></code> unless the caller says otherwise).</p>
+<p><a class="reference internal" href="guides/terminology.html"><span class="doc">Terminology</span></a> maps these words (ID, KEY, VALUE, ID prefix, <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code>) to the
+RDF and SHACL ones.</p>
 <p>Flavors: <a class="reference internal" href="#module-triplets.iri.iri_pandas" title="triplets.iri.iri_pandas"><code class="xref py py-mod docutils literal notranslate"><span class="pre">triplets.iri.iri_pandas</span></code></a>, <a class="reference internal" href="#module-triplets.iri.iri_polars" title="triplets.iri.iri_polars"><code class="xref py py-mod docutils literal notranslate"><span class="pre">triplets.iri.iri_polars</span></code></a> and
 <a class="reference internal" href="#module-triplets.iri.iri_duckdb" title="triplets.iri.iri_duckdb"><code class="xref py py-mod docutils literal notranslate"><span class="pre">triplets.iri.iri_duckdb</span></code></a> implement the same names over Series / Expr /
-SQL text. The cython parser and the qlever C++ ingest mirror the same rules
+SQL text (<a class="reference internal" href="#triplets.iri.absolute_ids" title="triplets.iri.absolute_ids"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_ids()</span></code></a> also over a pyarrow Table, <a class="reference internal" href="#module-triplets.iri.iri_arrow" title="triplets.iri.iri_arrow"><code class="xref py py-mod docutils literal notranslate"><span class="pre">triplets.iri.iri_arrow</span></code></a>). The cython parser and the qlever C++ ingest mirror the same rules
 natively. All of them are held to one case
 table in <code class="docutils literal notranslate"><span class="pre">tests/test_iri.py</span></code> — the scalar functions here are the readable
 definition, the table is the contract.</p>
@@ -361,6 +365,25 @@ exported as <code class="docutils literal notranslate"><span class="pre">rdf:Des
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">Type</span></code> VALUE of an <code class="docutils literal notranslate"><span class="pre">rdf:Description</span></code> element</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="triplets.iri.METADATA_TYPES">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">METADATA_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('NamespaceMap',</span> <span class="pre">'Distribution')</span></span><a class="headerlink" href="#triplets.iri.METADATA_TYPES" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">Type</span></code> VALUEs of the objects the parsers add to every file (its namespace prefixes, its
+file name): not model content.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="triplets.iri.DISTRIBUTION_KEYS">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">DISTRIBUTION_KEYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('Type',</span> <span class="pre">'label',</span> <span class="pre">'fileName',</span> <span class="pre">'belongsToContainer')</span></span><a class="headerlink" href="#triplets.iri.DISTRIBUTION_KEYS" title="Link to this definition">¶</a></dt>
+<dd><p>a
+<code class="docutils literal notranslate"><span class="pre">dcat:Distribution</span></code> of the data has other properties, or is referenced.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Every KEY of the <code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object the parsers write (<code class="docutils literal notranslate"><span class="pre">label</span></code> always)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -393,7 +416,8 @@ says nothing about a key. Not the RDF term rule — <a class="reference internal
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.local_id">
 <span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">local_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#local_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.local_id" title="Link to this definition">¶</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">urn:uuid:x</span></code> / <code class="docutils literal notranslate"><span class="pre">#_x</span></code> / <code class="docutils literal notranslate"><span class="pre">_x</span></code> → <code class="docutils literal notranslate"><span class="pre">x</span></code>. One prefix, longest first. None → None.</p>
+<dd><p><code class="docutils literal notranslate"><span class="pre">urn:uuid:x</span></code> / <code class="docutils literal notranslate"><span class="pre">#_x</span></code> / <code class="docutils literal notranslate"><span class="pre">#x</span></code> / <code class="docutils literal notranslate"><span class="pre">_x</span></code> → <code class="docutils literal notranslate"><span class="pre">x</span></code>. One prefix, longest first; a lone
+<code class="docutils literal notranslate"><span class="pre">#</span></code> stays. None → None.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -423,6 +447,25 @@ for an IRI string — an XML local name holds neither <code class="docutils lite
 <dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">local_value</span></code> kinds</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="triplets.iri.TERM_KINDS">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">TERM_KINDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('class',</span> <span class="pre">'enum',</span> <span class="pre">'reference',</span> <span class="pre">'literal')</span></span><a class="headerlink" href="#triplets.iri.TERM_KINDS" title="Link to this definition">¶</a></dt>
+<dd><p>a <a class="reference internal" href="#triplets.iri.VALUE_KINDS" title="triplets.iri.VALUE_KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">VALUE_KINDS</span></code></a> IRI or a <code class="docutils literal notranslate"><span class="pre">literal</span></code> (the
+<code class="docutils literal notranslate"><span class="pre">value_types</span></code> kind of an Attribute KEY) — the VALUE_KIND / ID_KIND column values.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The kind of a VALUE or ID term</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.name_kind">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">name_kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#name_kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.name_kind" title="Link to this definition">¶</a></dt>
+<dd><p>The kind of an IRI held as its local name, schema-free: <code class="docutils literal notranslate"><span class="pre">enum</span></code> for the CIM
+enumeration value form <code class="docutils literal notranslate"><span class="pre">Enumeration.value</span></code>, else <code class="docutils literal notranslate"><span class="pre">class</span></code>.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -455,8 +498,8 @@ ending in <code class="docutils literal notranslate"><span class="pre">#</span><
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.resolve_iri">
 <span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">resolve_iri</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#resolve_iri"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.resolve_iri" title="Link to this definition">¶</a></dt>
-<dd><p>RDF/XML reference → absolute IRI against <em>base</em> (<code class="docutils literal notranslate"><span class="pre">xml:base</span></code>, else the document URI),
-RFC 3986: an absolute IRI passes through, <code class="docutils literal notranslate"><span class="pre">#frag</span></code> / <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> → base without its fragment
+<dd><p>RDF/XML reference → absolute IRI against <em>base</em> (<code class="docutils literal notranslate"><span class="pre">xml:base</span></code>, else the document URI).
+An absolute IRI passes through, <code class="docutils literal notranslate"><span class="pre">#frag</span></code> / <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> → base without its fragment
 + reference, else a relative-path join. No <em>base</em> → unchanged. None → None.</p>
 </dd></dl>
 
@@ -481,12 +524,6 @@ None → None.</p>
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="triplets.iri.load_schema">
-<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">load_schema</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#load_schema"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.load_schema" title="Link to this definition">¶</a></dt>
-<dd><p>dict or path → (schema dict, content digest, source name) — for compile caches keyed on content.</p>
-</dd></dl>
-
-<dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.rdf_map_entries">
 <span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">rdf_map_entries</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#rdf_map_entries"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.rdf_map_entries" title="Link to this definition">¶</a></dt>
 <dd><p>Every <code class="docutils literal notranslate"><span class="pre">(name,</span> <span class="pre">entry)</span></code> of the schema: the root entries, then each profile section’s in
@@ -504,7 +541,9 @@ what validation reads by default (<code class="docutils literal notranslate"><sp
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.key_types">
 <span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">key_types</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#key_types"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.key_types" title="Link to this definition">¶</a></dt>
-<dd><p>name → schema entry type (Class | Attribute | Association | Enumeration | EnumerationValue | …).</p>
+<dd><p>name → <code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">…,</span> <span class="pre">&quot;stereotype&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;rdf:type&quot;:</span> <span class="pre">[...]}</span></code>: the entry type (Class | Attribute |
+Association | Enumeration | EnumerationValue | ExternalValue | Primitive | CIMDatatype | …) and whichever of the
+RDFS source lists (<code class="docutils literal notranslate"><span class="pre">cims:stereotype</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code>) the entry carries.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -522,6 +561,15 @@ where no map binds them — a bundle need not declare <code class="docutils lite
 → the prefix’s namespace + local. A text without a prefix, or with one <em>prefixes</em> does not
 bind, raises ValueError naming <em>key</em> — the schema is configuration, so a typo fails
 loudly instead of leaving the key untyped.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.xsd_base">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">xsd_base</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entry</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entries</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefixes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#xsd_base"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.xsd_base" title="Link to this definition">¶</a></dt>
+<dd><p>The datatype IRI <em>key</em>’s values are checked and compared by, from its schema <em>entry</em>: its
+expanded <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> when that is an XSD or plain-literal type, else the <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> of the
+datatype entry in <em>entries</em> it names (<code class="docutils literal notranslate"><span class="pre">dataType</span></code>, else the IRI’s local name — the
+CIMDatatype entry a bundle carries); “” when that entry has none.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -557,6 +605,36 @@ it (first entry with one). The literal is written <code class="docutils literal 
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.value_prefixes">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">value_prefixes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#value_prefixes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.value_prefixes" title="Link to this definition">¶</a></dt>
+<dd><p>KEY → the <code class="docutils literal notranslate"><span class="pre">attrib.value_prefix</span></code> of an Association or Enumeration that decides its value
+IRIs, as the CIM XML export reads it: an absolute namespace (<code class="docutils literal notranslate"><span class="pre">http://…#</span></code>: namespace +
+value), or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> on an Association (the value is a schema name, resolved like an
+enumeration value). Left out: the CIM XML ID forms (<code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>) — a
+reference is <a class="reference internal" href="#triplets.iri.absolute_id" title="triplets.iri.absolute_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_id()</span></code></a> in every serialization — and an Enumeration’s <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>,
+which is the enumeration rule already; an entry without <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> as well. Read from
+the first entry of each name, as the profile merge of a validation scope takes it.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.class_id_prefixes">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">class_id_prefixes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#class_id_prefixes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.class_id_prefixes" title="Link to this definition">¶</a></dt>
+<dd><p>Class → the ID prefix of its IDs: the keys are the <code class="docutils literal notranslate"><span class="pre">Class</span></code> entries whose
+<code class="docutils literal notranslate"><span class="pre">attrib.value_prefix</span></code> (of their <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code> IRIs) is an absolute namespace
+(<code class="docutils literal notranslate"><span class="pre">http://example.org/</span></code>). An ID of the class is the IRI prefix + ID, in CIM XML and
+N-Quads alike. Left out: the CIM XML ID forms (<code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>) — such an ID
+is <a class="reference internal" href="#triplets.iri.absolute_id" title="triplets.iri.absolute_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_id()</span></code></a> in every serialization. Read from the first entry of each name, as
+the profile merge of a validation scope takes it.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.value_kind">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">value_kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#value_kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.value_kind" title="Link to this definition">¶</a></dt>
+<dd><p>The term rule of a KEY of <em>kind</em> with <em>prefix</em> from <a class="reference internal" href="#triplets.iri.value_prefixes" title="triplets.iri.value_prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">value_prefixes()</span></code></a>: an Association
+whose prefix is <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> holds names, resolved as enumeration values; else <em>kind</em>.</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.absolute_id">
 <span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">absolute_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#absolute_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.absolute_id" title="Link to this definition">¶</a></dt>
 <dd><p>Bare ID / INSTANCE_ID → <code class="docutils literal notranslate"><span class="pre">urn:uuid:…</span></code>; an absolute IRI passes through; then
@@ -578,30 +656,53 @@ it (first entry with one). The literal is written <code class="docutils literal 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.defined">
-<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">defined</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#defined"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.defined" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">defined</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#defined"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.defined" title="Link to this definition">¶</a></dt>
 <dd><p>Does the schema account for this row? <code class="docutils literal notranslate"><span class="pre">Type</span></code> → the class is declared; else the KEY is
-declared and, for an enum KEY, so is the value. Without a schema nothing is defined.</p>
+declared and, for an enum KEY (<a class="reference internal" href="#triplets.iri.value_kind" title="triplets.iri.value_kind"><code class="xref py py-func docutils literal notranslate"><span class="pre">value_kind()</span></code></a>), so is the value — unless the KEY gives
+its values a namespace (<a class="reference internal" href="#triplets.iri.value_prefixes" title="triplets.iri.value_prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">value_prefixes()</span></code></a>). Without a schema nothing is defined.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.absolute_value">
-<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">absolute_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#absolute_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.absolute_value" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">absolute_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#absolute_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.absolute_value" title="Link to this definition">¶</a></dt>
 <dd><p>VALUE → <code class="docutils literal notranslate"><span class="pre">(&quot;iri&quot;,</span> <span class="pre">iri)</span></code> or <code class="docutils literal notranslate"><span class="pre">(&quot;literal&quot;,</span> <span class="pre">datatype_iri_or_None)</span></code>.</p>
-<p>Type → class IRI. Otherwise the schema entry type of the KEY decides, never
-the shape of the text: enum → enum IRI, reference → <a class="reference internal" href="#triplets.iri.absolute_id" title="triplets.iri.absolute_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_id()</span></code></a> of
-the value (absolute passes through, else <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>), literal → datatype
-annotation (an Attribute stays a literal even when its text looks like an
-IRI or a UUID). An undefined KEY falls to the shape heuristic: absolute IRI
-or canonical UUID → reference, else plain literal. Quoting and escaping
-belong to the serializer, not here.</p>
+<p>The term kind (<a class="reference internal" href="#triplets.iri.TERM_KINDS" title="triplets.iri.TERM_KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">TERM_KINDS</span></code></a>) is <em>kind</em> when given, else the KEY’s: Type →
+class, otherwise the schema entry type of the KEY, never the shape of the text.
+class / enum → the name’s IRI, reference → <a class="reference internal" href="#triplets.iri.absolute_id" title="triplets.iri.absolute_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_id()</span></code></a> of the value
+(absolute passes through, else <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>), literal → datatype annotation
+(an Attribute stays a literal even when its text looks like an IRI or a UUID).
+A KEY in <em>value_prefixes</em> writes its values in that namespace, or — prefix <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>
+on an Association — as names (<a class="reference internal" href="#triplets.iri.value_kind" title="triplets.iri.value_kind"><code class="xref py py-func docutils literal notranslate"><span class="pre">value_kind()</span></code></a>).
+An undefined KEY falls to the shape heuristic: absolute IRI or canonical UUID →
+reference, else plain literal. Quoting and escaping belong to the serializer,
+not here.</p>
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="triplets.iri.node_kind">
-<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">node_kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#node_kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.node_kind" title="Link to this definition">¶</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">sh:nodeKind</span></code> by schema entry type, the same rule the exporters apply: Association /
-Enumeration → <code class="docutils literal notranslate"><span class="pre">&quot;iri&quot;</span></code>, Attribute → <code class="docutils literal notranslate"><span class="pre">&quot;literal&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> (undefined KEY) → check the
-value form.</p>
+<dt class="sig sig-object py" id="triplets.iri.absolute_ids">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">absolute_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#absolute_ids"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.absolute_ids" title="Link to this definition">¶</a></dt>
+<dd><p>The triplets with each ID of a class with an ID prefix and each reference VALUE of a KEY
+with an absolute <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> written as the full IRI — the IRIs a parsed file of the
+schema holds, and the ones the N-Quads export writes for the bare text.</p>
+<ul class="simple">
+<li><p>An ID (not <a class="reference internal" href="#triplets.iri.is_iri" title="triplets.iri.is_iri"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_iri()</span></code></a>) whose <code class="docutils literal notranslate"><span class="pre">Type</span></code> rows name a class in <a class="reference internal" href="#triplets.iri.class_id_prefixes" title="triplets.iri.class_id_prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">class_id_prefixes()</span></code></a>
+becomes ID prefix + ID in every row of the ID; of several such classes, the smallest
+prefix in text order, so the row order decides nothing. The ID → prefix map is built
+over the whole input, so run the step before any instance filter.</p></li>
+<li><p>A VALUE (not <a class="reference internal" href="#triplets.iri.is_iri" title="triplets.iri.is_iri"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_iri()</span></code></a>) of an Association with an absolute <a class="reference internal" href="#triplets.iri.value_prefixes" title="triplets.iri.value_prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">value_prefixes()</span></code></a>
+namespace becomes <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> + VALUE.</p></li>
+</ul>
+<p>That is <a class="reference internal" href="#triplets.iri.absolute_id" title="triplets.iri.absolute_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_id()</span></code></a> / <a class="reference internal" href="#triplets.iri.absolute_value" title="triplets.iri.absolute_value"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_value()</span></code></a>’s prefix without the escaping, which
+the serializers add. Nothing else changes: <code class="docutils literal notranslate"><span class="pre">Type</span></code> VALUEs, INSTANCE_ID, nulls, literals,
+a text already absolute, and a reference under a KEY without <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> (it stays
+bare: <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code> in N-Quads, another node than the prefixed ID). Idempotent; the input
+is never changed.</p>
+<p><em>data</em>: pandas, polars (a LazyFrame stays lazy; an Enum ID / VALUE becomes String, its
+categories lack the IRIs), pyarrow → the same flavor, in the input row order; a DuckDB
+connection → a DuckDB relation over its triplets table (<code class="docutils literal notranslate"><span class="pre">table</span></code> / <code class="docutils literal notranslate"><span class="pre">schema</span></code> /
+<code class="docutils literal notranslate"><span class="pre">table_name</span></code> as for the duckdb engine), nothing written, in the table’s row order
+through a sort. A schema without such a prefix — every bundled one — returns <em>data</em>
+itself, unread.</p>
 </dd></dl>
 
 <section id="module-triplets.iri.iri_pandas">
@@ -630,8 +731,8 @@ downcast is deprecated on object columns).</p>
 <dt class="sig sig-object py" id="triplets.iri.iri_pandas.by_distinct">
 <span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_pandas.</span></span><span class="sig-name descname"><span class="pre">by_distinct</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rule</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_pandas.html#by_distinct"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_pandas.by_distinct" title="Link to this definition">¶</a></dt>
 <dd><p><em>rule</em> applied once per distinct value — dictionary-encode, apply, take — for
-low-cardinality columns (KEY, INSTANCE_ID, class / enum names). Returns
-arrow-backed strings; nulls stay null.</p>
+low-cardinality columns (KEY, INSTANCE_ID, class / enum names). Keeps the
+string dtype of <em>series</em>; nulls stay null.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -672,17 +773,24 @@ arrow-backed strings; nulls stay null.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.iri_pandas.defined">
-<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_pandas.</span></span><span class="sig-name descname"><span class="pre">defined</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_pandas.html#defined"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_pandas.defined" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_pandas.</span></span><span class="sig-name descname"><span class="pre">defined</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_pandas.html#defined"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_pandas.defined" title="Link to this definition">¶</a></dt>
 <dd><p>Boolean mask of rows the schema accounts for — see the scalar rule.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.iri_pandas.absolute_value">
-<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_pandas.</span></span><span class="sig-name descname"><span class="pre">absolute_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_pandas.html#absolute_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_pandas.absolute_value" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_pandas.</span></span><span class="sig-name descname"><span class="pre">absolute_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_pandas.html#absolute_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_pandas.absolute_value" title="Link to this definition">¶</a></dt>
 <dd><p>→ <code class="docutils literal notranslate"><span class="pre">(kind,</span> <span class="pre">payload)</span></code> Series: kind ∈ {“iri”, “literal”}; payload is the
 IRI, or the xsd datatype IRI / null for literals. Same precedence as the
 scalar rule, applied as masks from lowest to highest — stays in the
 string dtype (no object arrays).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.iri_pandas.absolute_ids">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_pandas.</span></span><span class="sig-name descname"><span class="pre">absolute_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_id_prefixes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference_value_prefixes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_pandas.html#absolute_ids"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_pandas.absolute_ids" title="Link to this definition">¶</a></dt>
+<dd><p><a class="reference internal" href="#triplets.iri.absolute_ids" title="triplets.iri.absolute_ids"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.absolute_ids()</span></code></a> of a frame, with its flat maps; <em>data</em> itself when no
+row changes.</p>
 </dd></dl>
 
 </section>
@@ -745,26 +853,80 @@ Categorical first, as the N-Quads exporter does).</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.iri_polars.defined">
-<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_polars.</span></span><span class="sig-name descname"><span class="pre">defined</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_polars.html#defined"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_polars.defined" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_polars.</span></span><span class="sig-name descname"><span class="pre">defined</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_polars.html#defined"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_polars.defined" title="Link to this definition">¶</a></dt>
 <dd><p>Boolean Expr of rows the schema accounts for — see the scalar rule.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.iri_polars.key_rules">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_polars.</span></span><span class="sig-name descname"><span class="pre">key_rules</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_polars.html#key_rules"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_polars.key_rules" title="Link to this definition">¶</a></dt>
+<dd><p>What the schema says of a KEY, as a struct Expr (schema, prefix, datatype): one column a plan
+materializes once for <a class="reference internal" href="#triplets.iri.iri_polars.absolute_value" title="triplets.iri.iri_polars.absolute_value"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_value()</span></code></a>, whose branches read it many times.</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.iri_polars.absolute_value">
-<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_polars.</span></span><span class="sig-name descname"><span class="pre">absolute_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_polars.html#absolute_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_polars.absolute_value" title="Link to this definition">¶</a></dt>
-<dd><p>→ <code class="docutils literal notranslate"><span class="pre">(kind,</span> <span class="pre">payload)</span></code> Exprs; same branch order as the scalar rule.</p>
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_polars.</span></span><span class="sig-name descname"><span class="pre">absolute_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rules</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_polars.html#absolute_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_polars.absolute_value" title="Link to this definition">¶</a></dt>
+<dd><p>→ <code class="docutils literal notranslate"><span class="pre">(kind,</span> <span class="pre">payload)</span></code> Exprs; same branch order as the scalar rule. <em>rules</em>: the column of
+<a class="reference internal" href="#triplets.iri.iri_polars.key_rules" title="triplets.iri.iri_polars.key_rules"><code class="xref py py-func docutils literal notranslate"><span class="pre">key_rules()</span></code></a> when the plan holds it.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.iri_polars.absolute_ids">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_polars.</span></span><span class="sig-name descname"><span class="pre">absolute_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_id_prefixes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference_value_prefixes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_polars.html#absolute_ids"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_polars.absolute_ids" title="Link to this definition">¶</a></dt>
+<dd><p><a class="reference internal" href="#triplets.iri.absolute_ids" title="triplets.iri.absolute_ids"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.absolute_ids()</span></code></a> of a DataFrame or LazyFrame (kept lazy), with its flat maps.
+The smallest ID prefix of an ID is a window over its rows: no join, no added column.</p>
 </dd></dl>
 
 </section>
 <section id="module-triplets.iri.iri_duckdb">
 <span id="triplets-iri-iri-duckdb"></span><h2>triplets.iri.iri_duckdb<a class="headerlink" href="#module-triplets.iri.iri_duckdb" title="Link to this heading">¶</a></h2>
 <p>duckdb flavor of <a class="reference internal" href="#module-triplets.iri" title="triplets.iri"><code class="xref py py-mod docutils literal notranslate"><span class="pre">triplets.iri</span></code></a> — SQL expression text in, SQL expression text out, same names.</p>
-<p>Only the names the duckdb SHACL engine uses; each is held to <code class="docutils literal notranslate"><span class="pre">tests/test_iri.py</span></code>
+<p>Only the names the duckdb SHACL engine and <a class="reference internal" href="#triplets.iri.absolute_ids" title="triplets.iri.absolute_ids"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.absolute_ids()</span></code></a> use; each is held to <code class="docutils literal notranslate"><span class="pre">tests/test_iri.py</span></code>
 like the other flavors.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.iri.iri_duckdb.local_value">
 <span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_duckdb.</span></span><span class="sig-name descname"><span class="pre">local_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">column</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_duckdb.html#local_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_duckdb.local_value" title="Link to this definition">¶</a></dt>
 <dd><p>The scalar <code class="docutils literal notranslate"><span class="pre">local_value</span></code> rule as SQL; <em>kind</em>: None (guess) or one of <code class="docutils literal notranslate"><span class="pre">VALUE_KINDS</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.iri_duckdb.is_iri">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_duckdb.</span></span><span class="sig-name descname"><span class="pre">is_iri</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">column</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_duckdb.html#is_iri"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_duckdb.is_iri" title="Link to this definition">¶</a></dt>
+<dd><p>Absolute IRI already; NULL → false, as the scalar.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.iri_duckdb.encode_iri">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_duckdb.</span></span><span class="sig-name descname"><span class="pre">encode_iri</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">column</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_duckdb.html#encode_iri"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_duckdb.encode_iri" title="Link to this definition">¶</a></dt>
+<dd><p>Percent-encode the characters an IRI may not hold; a text without them as it is.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.iri_duckdb.absolute_id">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_duckdb.</span></span><span class="sig-name descname"><span class="pre">absolute_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">column</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_duckdb.html#absolute_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_duckdb.absolute_id" title="Link to this definition">¶</a></dt>
+<dd><p>Bare ID → <code class="docutils literal notranslate"><span class="pre">urn:uuid:…</span></code>, an absolute IRI as it is; then <a class="reference internal" href="#triplets.iri.iri_duckdb.encode_iri" title="triplets.iri.iri_duckdb.encode_iri"><code class="xref py py-func docutils literal notranslate"><span class="pre">encode_iri()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.iri_duckdb.absolute_ids">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_duckdb.</span></span><span class="sig-name descname"><span class="pre">absolute_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">relation</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_id_prefixes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference_value_prefixes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ordered</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_duckdb.html#absolute_ids"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_duckdb.absolute_ids" title="Link to this definition">¶</a></dt>
+<dd><p><a class="reference internal" href="#triplets.iri.absolute_ids" title="triplets.iri.absolute_ids"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.absolute_ids()</span></code></a> of the SQL <em>relation</em>, with its flat maps: a SELECT over
+it, every other column as it is. The smallest ID prefix of each ID is joined from a
+GROUP BY of the Type rows — a small aggregate, nothing registered or written. The join
+keeps no row order: <em>ordered</em> numbers the rows of <em>relation</em> and sorts by that number.</p>
+</dd></dl>
+
+</section>
+<section id="module-triplets.iri.iri_arrow">
+<span id="triplets-iri-iri-arrow"></span><h2>triplets.iri.iri_arrow<a class="headerlink" href="#module-triplets.iri.iri_arrow" title="Link to this heading">¶</a></h2>
+<p>pyarrow flavor of <a class="reference internal" href="#triplets.iri.absolute_ids" title="triplets.iri.absolute_ids"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.absolute_ids()</span></code></a> — a Table in, a Table out, through
+<code class="docutils literal notranslate"><span class="pre">pyarrow.compute</span></code> (no other flavor).</p>
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.iri.iri_arrow.absolute_ids">
+<span class="sig-prename descclassname"><span class="pre">triplets.iri.iri_arrow.</span></span><span class="sig-name descname"><span class="pre">absolute_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_id_prefixes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference_value_prefixes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri/iri_arrow.html#absolute_ids"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.iri_arrow.absolute_ids" title="Link to this definition">¶</a></dt>
+<dd><p><a class="reference internal" href="#triplets.iri.absolute_ids" title="triplets.iri.absolute_ids"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.absolute_ids()</span></code></a> of a Table, with its flat maps; <em>table</em> itself when no
+row changes. A changed column keeps its type (a <code class="docutils literal notranslate"><span class="pre">null</span></code> column never changes).</p>
 </dd></dl>
 
 </section>
@@ -829,6 +991,8 @@ like the other flavors.</p>
 <li><a class="reference internal" href="#which-function-for-which-column">Which function for which column</a></li>
 <li><a class="reference internal" href="#triplets.iri.TYPE_KEY"><code class="docutils literal notranslate"><span class="pre">TYPE_KEY</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.DESCRIPTION_TYPE"><code class="docutils literal notranslate"><span class="pre">DESCRIPTION_TYPE</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.METADATA_TYPES"><code class="docutils literal notranslate"><span class="pre">METADATA_TYPES</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.DISTRIBUTION_KEYS"><code class="docutils literal notranslate"><span class="pre">DISTRIBUTION_KEYS</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.UUID_RE"><code class="docutils literal notranslate"><span class="pre">UUID_RE</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.REFERENCE_LIKE"><code class="docutils literal notranslate"><span class="pre">REFERENCE_LIKE</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.LANGUAGE_TAG_RE"><code class="docutils literal notranslate"><span class="pre">LANGUAGE_TAG_RE</span></code></a></li>
@@ -837,6 +1001,8 @@ like the other flavors.</p>
 <li><a class="reference internal" href="#triplets.iri.split_iri"><code class="docutils literal notranslate"><span class="pre">split_iri()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.local_key"><code class="docutils literal notranslate"><span class="pre">local_key()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.VALUE_KINDS"><code class="docutils literal notranslate"><span class="pre">VALUE_KINDS</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.TERM_KINDS"><code class="docutils literal notranslate"><span class="pre">TERM_KINDS</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.name_kind"><code class="docutils literal notranslate"><span class="pre">name_kind()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.local_value"><code class="docutils literal notranslate"><span class="pre">local_value()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.is_iri"><code class="docutils literal notranslate"><span class="pre">is_iri()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.is_absolute"><code class="docutils literal notranslate"><span class="pre">is_absolute()</span></code></a></li>
@@ -844,22 +1010,25 @@ like the other flavors.</p>
 <li><a class="reference internal" href="#triplets.iri.encode_iri"><code class="docutils literal notranslate"><span class="pre">encode_iri()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.decode_iri"><code class="docutils literal notranslate"><span class="pre">decode_iri()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.load_rdf_map"><code class="docutils literal notranslate"><span class="pre">load_rdf_map()</span></code></a></li>
-<li><a class="reference internal" href="#triplets.iri.load_schema"><code class="docutils literal notranslate"><span class="pre">load_schema()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.rdf_map_entries"><code class="docutils literal notranslate"><span class="pre">rdf_map_entries()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.namespaces"><code class="docutils literal notranslate"><span class="pre">namespaces()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.key_types"><code class="docutils literal notranslate"><span class="pre">key_types()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.prefixes"><code class="docutils literal notranslate"><span class="pre">prefixes()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.absolute_datatype"><code class="docutils literal notranslate"><span class="pre">absolute_datatype()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.xsd_base"><code class="docutils literal notranslate"><span class="pre">xsd_base()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.datatypes"><code class="docutils literal notranslate"><span class="pre">datatypes()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.language_tag"><code class="docutils literal notranslate"><span class="pre">language_tag()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.languages"><code class="docutils literal notranslate"><span class="pre">languages()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.value_types"><code class="docutils literal notranslate"><span class="pre">value_types()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.value_prefixes"><code class="docutils literal notranslate"><span class="pre">value_prefixes()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.class_id_prefixes"><code class="docutils literal notranslate"><span class="pre">class_id_prefixes()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.value_kind"><code class="docutils literal notranslate"><span class="pre">value_kind()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.absolute_id"><code class="docutils literal notranslate"><span class="pre">absolute_id()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.absolute_name"><code class="docutils literal notranslate"><span class="pre">absolute_name()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.absolute_key"><code class="docutils literal notranslate"><span class="pre">absolute_key()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.defined"><code class="docutils literal notranslate"><span class="pre">defined()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.absolute_value"><code class="docutils literal notranslate"><span class="pre">absolute_value()</span></code></a></li>
-<li><a class="reference internal" href="#triplets.iri.node_kind"><code class="docutils literal notranslate"><span class="pre">node_kind()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.absolute_ids"><code class="docutils literal notranslate"><span class="pre">absolute_ids()</span></code></a></li>
 <li><a class="reference internal" href="#module-triplets.iri.iri_pandas">triplets.iri.iri_pandas</a><ul>
 <li><a class="reference internal" href="#triplets.iri.iri_pandas.split_iri"><code class="docutils literal notranslate"><span class="pre">split_iri()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.iri_pandas.local_id"><code class="docutils literal notranslate"><span class="pre">local_id()</span></code></a></li>
@@ -874,6 +1043,7 @@ like the other flavors.</p>
 <li><a class="reference internal" href="#triplets.iri.iri_pandas.absolute_key"><code class="docutils literal notranslate"><span class="pre">absolute_key()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.iri_pandas.defined"><code class="docutils literal notranslate"><span class="pre">defined()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.iri_pandas.absolute_value"><code class="docutils literal notranslate"><span class="pre">absolute_value()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.iri_pandas.absolute_ids"><code class="docutils literal notranslate"><span class="pre">absolute_ids()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-triplets.iri.iri_polars">triplets.iri.iri_polars</a><ul>
@@ -888,11 +1058,21 @@ like the other flavors.</p>
 <li><a class="reference internal" href="#triplets.iri.iri_polars.absolute_name"><code class="docutils literal notranslate"><span class="pre">absolute_name()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.iri_polars.absolute_key"><code class="docutils literal notranslate"><span class="pre">absolute_key()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.iri_polars.defined"><code class="docutils literal notranslate"><span class="pre">defined()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.iri_polars.key_rules"><code class="docutils literal notranslate"><span class="pre">key_rules()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.iri.iri_polars.absolute_value"><code class="docutils literal notranslate"><span class="pre">absolute_value()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.iri_polars.absolute_ids"><code class="docutils literal notranslate"><span class="pre">absolute_ids()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-triplets.iri.iri_duckdb">triplets.iri.iri_duckdb</a><ul>
 <li><a class="reference internal" href="#triplets.iri.iri_duckdb.local_value"><code class="docutils literal notranslate"><span class="pre">local_value()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.iri_duckdb.is_iri"><code class="docutils literal notranslate"><span class="pre">is_iri()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.iri_duckdb.encode_iri"><code class="docutils literal notranslate"><span class="pre">encode_iri()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.iri_duckdb.absolute_id"><code class="docutils literal notranslate"><span class="pre">absolute_id()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.iri.iri_duckdb.absolute_ids"><code class="docutils literal notranslate"><span class="pre">absolute_ids()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-triplets.iri.iri_arrow">triplets.iri.iri_arrow</a><ul>
+<li><a class="reference internal" href="#triplets.iri.iri_arrow.absolute_ids"><code class="docutils literal notranslate"><span class="pre">absolute_ids()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -906,7 +1086,7 @@ like the other flavors.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

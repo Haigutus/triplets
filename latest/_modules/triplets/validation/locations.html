@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.locations - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.validation.locations - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -284,38 +286,48 @@
 <span></span><span class="sd">"""Exact source locations for violations — one grep-style pass over the CIM/XML.</span>
 
 <span class="sd">RDF objects carry no text coordinates through the triplets frame, so locations</span>
-<span class="sd">are recovered from the original files at *export* time: each source file is</span>
-<span class="sd">read once and every ``rdf:ID`` / ``rdf:about`` definition is indexed with its</span>
-<span class="sd">line number — one sequential pass per file, cost independent of how many IDs</span>
-<span class="sd">are wanted. For each violation, the violated property's own position is then</span>
-<span class="sd">searched inside that object's text window, so the annotation lands on the</span>
-<span class="sd">offending property element, not just the object.</span>
+<span class="sd">are recovered from the original files at *export* time. The files are read one</span>
+<span class="sd">after the other, each at most once, until every wanted object and KEY is found; a file</span>
+<span class="sd">that a finding names (INSTANCE_LABEL) is read in any case. In each file the</span>
+<span class="sd">``rdf:ID`` / ``rdf:about`` definitions of the wanted objects get their line</span>
+<span class="sd">number, and the violated property's own position is searched inside that object's</span>
+<span class="sd">text window, so the annotation lands on the offending property element, not just</span>
+<span class="sd">the object.</span>
 
-<span class="sd">``locate_violations`` is the public pass: it stamps ``LOCATION_COLUMNS``</span>
-<span class="sd">(SOURCE_URI, SOURCE_LINE, SOURCE_SNIPPET — the located line's text) onto a</span>
-<span class="sd">violations frame — both the SARIF and the sh:ValidationReport exports call</span>
-<span class="sd">it when given ``sources=``, and it is exposed as</span>
-<span class="sd">``violations.shacl.locate(sources=...)``.</span>
+<span class="sd">``locate`` is the public pass: it stamps ``LOCATION_COLUMNS``</span>
+<span class="sd">(SOURCE_URI, SOURCE_LINE, SOURCE_SNIPPET — the located line's text — and the</span>
+<span class="sd">same three TARGET_* columns for the referenced object of a reference finding)</span>
+<span class="sd">onto a violations frame, and it is exposed as</span>
+<span class="sd">``triplets.validation.report.locate`` and</span>
+<span class="sd">``violations.validation.report.locate(sources=...)``. It stamps the source names as</span>
+<span class="sd">given, a zip member as ``&lt;zip file name&gt;/&lt;member name&gt;``. Both the SARIF and</span>
+<span class="sd">the sh:ValidationReport exports, given ``sources=``, run it through</span>
+<span class="sd">``locate_missing``: only the columns the frame lacks are stamped, and the</span>
+<span class="sd">sh:ValidationReport export, which writes no referenced-object location, asks</span>
+<span class="sd">for the SOURCE_* columns only. ``relative_sources`` is the one pass both</span>
+<span class="sd">report exports run for ``source_root=``: every file name they write goes</span>
+<span class="sd">through ``relative_name``.</span>
 
-<span class="sd">The parse/validate hot paths are untouched: nothing here runs unless sources</span>
-<span class="sd">are handed to an export. When the same object is defined in several files</span>
-<span class="sd">(``rdf:about`` continuation across profiles), the first definition wins — a</span>
-<span class="sd">violated KEY living in a later profile file falls back to the definition</span>
-<span class="sd">position. Positions are whole lines (1-based), deliberately: RDF text</span>
-<span class="sd">serializations put one statement per line, so the line IS the reference —</span>
-<span class="sd">columns add per-format anchor rules (byte vs UTF-16 units, element shapes)</span>
-<span class="sd">and broke SARIF viewers, for no extra information. Line-only is also what</span>
-<span class="sd">keeps the pass extensible beyond XML: IDs and KEYs appear as literal</span>
-<span class="sd">substrings in every serialization (N-Quads, Turtle, JSON-LD).</span>
+<span class="sd">The source files are read only when ``sources`` is given. A finding whose instance file is known</span>
+<span class="sd">(INSTANCE_LABEL) is located in that file. Otherwise, when the same object is</span>
+<span class="sd">defined in several files (``rdf:about`` continuation across profiles), the first</span>
+<span class="sd">definition is the object's position, and a violated KEY is located at its</span>
+<span class="sd">element in the file that holds it (an SSH property of an EQ object); a KEY in no</span>
+<span class="sd">file falls back to the definition position. A position is a whole line (1-based), without a column.</span>
 <span class="sd">"""</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pathlib</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_pandas</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">ID_PREFIXES</span><span class="p">,</span> <span class="n">TYPE_KEY</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
-<span class="n">LOCATION_COLUMNS</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"SOURCE_URI"</span><span class="p">,</span> <span class="s2">"SOURCE_LINE"</span><span class="p">,</span> <span class="s2">"SOURCE_SNIPPET"</span><span class="p">]</span>
+<span class="n">LOCATION_COLUMNS</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"SOURCE_URI"</span><span class="p">,</span> <span class="s2">"SOURCE_LINE"</span><span class="p">,</span> <span class="s2">"SOURCE_SNIPPET"</span><span class="p">,</span>   <span class="c1"># the finding: ID (+ KEY)</span>
+                    <span class="s2">"TARGET_URI"</span><span class="p">,</span> <span class="s2">"TARGET_LINE"</span><span class="p">,</span> <span class="s2">"TARGET_SNIPPET"</span><span class="p">]</span>   <span class="c1"># the referenced object: TARGET_ID</span>
 
 <span class="c1"># an object definition: &lt;cim:Breaker rdf:ID="_uuid"&gt; / rdf:about="#_uuid" /</span>
 <span class="c1"># rdf:about="urn:uuid:uuid" — group(1) is the bare ID (one prefix stripped,</span>
@@ -324,85 +336,187 @@
                          <span class="o">+</span> <span class="sa">rb</span><span class="s1">')?([^"]+)"'</span><span class="p">)</span>
 
 
-<div class="viewcode-block" id="locate">
-<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.locations.locate">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">locate</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">sources</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Find the wanted objects in the source XML.</span>
+<div class="viewcode-block" id="member_name">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.member_name">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">member_name</span><span class="p">(</span><span class="n">container</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The name of a file read from a zip: ``&lt;zip file name&gt;/&lt;member name&gt;`` —</span>
+<span class="sd">    a relative name that is not the path of a file on disk. *container* is the</span>
+<span class="sd">    zip's file name without directories (``.container`` of a zip member, the</span>
+<span class="sd">    ``belongsToContainer`` row of a parsed file); without one, *name* as it is."""</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">container</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">container</span> <span class="k">else</span> <span class="n">name</span></div>
+
+
+
+<div class="viewcode-block" id="find_objects">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.find_objects">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">find_objects</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="n">files</span><span class="o">=</span><span class="p">()):</span>
+<span class="w">    </span><span class="sd">"""Find the wanted objects in the source XML: ``{(ID, KEY, file): (uri, line, snippet)}``.</span>
+
+<span class="sd">    KEY None is the object's definition, its rdf:ID / rdf:about element; any other KEY</span>
+<span class="sd">    is the property element inside one of the object's windows. File None is the first</span>
+<span class="sd">    such place in read order — the plain files as given, then the members of the zips —</span>
+<span class="sd">    in whichever file (an SSH property of an object an EQ file defines): an rdf:about</span>
+<span class="sd">    element in a file read earlier wins over the rdf:ID element in a later one. An ID</span>
+<span class="sd">    or KEY in none of the files read has no entry.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    wanted : dict {ID: set of KEYs}</span>
 <span class="sd">        Objects to locate; the KEY sets name the violated properties whose</span>
-<span class="sd">        own lines are worth pinpointing (may be empty).</span>
+<span class="sd">        own lines are worth pinpointing (may be empty; Type is the definition).</span>
 <span class="sd">    sources : str/Path to .xml/.rdf/.zip, file-like, or a list of those —</span>
 <span class="sd">        the same shapes ``parse()``/``read_rdf`` accept.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    dict {ID: {"uri": str, "startLine": int, "snippet": str,</span>
-<span class="sd">               "keyLines": {KEY: (line, snippet)}}}</span>
-<span class="sd">        IDs not present in the sources are absent from the result.</span>
+<span class="sd">        "uri" and file are the source name as given (the path, a file-like's</span>
+<span class="sd">        ``.name``); a zip member is ``&lt;zip file name&gt;/&lt;member name&gt;``, the</span>
+<span class="sd">        zip's name without directories.</span>
+<span class="sd">    files : names of sources to read in any case, optional</span>
+<span class="sd">        The other sources are read in order until every wanted ID and KEY is found; one</span>
+<span class="sd">        missing makes the pass read them all. A name that is no source's is ignored.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">..parser.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_all_xml</span>
 
-    <span class="n">remaining</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">object_id</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">():</span> <span class="n">object_id</span> <span class="k">for</span> <span class="n">object_id</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">}</span>
+    <span class="n">sources</span> <span class="o">=</span> <span class="p">[(</span><span class="n">_name</span><span class="p">(</span><span class="n">source</span><span class="p">),</span> <span class="n">source</span><span class="p">)</span> <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">find_all_xml</span><span class="p">(</span><span class="n">sources</span><span class="p">)]</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">object_id</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">():</span> <span class="n">object_id</span> <span class="k">for</span> <span class="n">object_id</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">}</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">{</span><span class="n">object_id</span><span class="p">:</span> <span class="nb">set</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">}</span> <span class="k">for</span> <span class="n">object_id</span><span class="p">,</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">wanted</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="n">missing</span> <span class="o">=</span> <span class="p">{(</span><span class="n">object_id</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">object_id</span><span class="p">,</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">keys</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="n">found</span><span class="p">)}</span>
+    <span class="n">unread</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">files</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">{</span><span class="n">uri</span> <span class="k">for</span> <span class="n">uri</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">sources</span><span class="p">}</span>
     <span class="n">located</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">find_all_xml</span><span class="p">(</span><span class="n">sources</span><span class="p">):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">remaining</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">uri</span><span class="p">,</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">sources</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">missing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">unread</span><span class="p">:</span>
             <span class="k">break</span>
-        <span class="n">uri</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
-        <span class="n">matches</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">_DEFINITION</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+        <span class="n">unread</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">uri</span><span class="p">)</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">uri</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
+        <span class="n">starts</span> <span class="o">=</span> <span class="p">[(</span><span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">ids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span> <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">_DEFINITION</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+        <span class="n">ends</span> <span class="o">=</span> <span class="p">[</span><span class="n">start</span> <span class="k">for</span> <span class="n">start</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">starts</span><span class="p">[</span><span class="mi">1</span><span class="p">:]]</span> <span class="o">+</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
         <span class="n">line</span><span class="p">,</span> <span class="n">previous</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span>
-        <span class="k">for</span> <span class="n">position</span><span class="p">,</span> <span class="n">match</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">matches</span><span class="p">):</span>
-            <span class="n">line</span> <span class="o">+=</span> <span class="n">text</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">previous</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">())</span>
-            <span class="n">previous</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-            <span class="n">object_id</span> <span class="o">=</span> <span class="n">remaining</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">for</span> <span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">object_id</span><span class="p">),</span> <span class="n">window_end</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">starts</span><span class="p">,</span> <span class="n">ends</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">object_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="n">window_end</span> <span class="o">=</span> <span class="n">matches</span><span class="p">[</span><span class="n">position</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="k">if</span> <span class="n">position</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-            <span class="n">located</span><span class="p">[</span><span class="n">object_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-                <span class="s2">"uri"</span><span class="p">:</span> <span class="n">uri</span><span class="p">,</span> <span class="s2">"startLine"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span> <span class="s2">"snippet"</span><span class="p">:</span> <span class="n">_line_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">()),</span>
-                <span class="s2">"keyLines"</span><span class="p">:</span> <span class="n">_key_lines</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">window_end</span><span class="p">,</span> <span class="n">line</span><span class="p">,</span> <span class="n">wanted</span><span class="p">[</span><span class="n">object_id</span><span class="p">]),</span>
-            <span class="p">}</span>
-    <span class="k">if</span> <span class="n">remaining</span><span class="p">:</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"</span><span class="si">%d</span><span class="s2"> violating object(s) not found in the sources"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">remaining</span><span class="p">))</span>
+            <span class="n">line</span> <span class="o">+=</span> <span class="n">text</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">previous</span><span class="p">,</span> <span class="n">start</span><span class="p">)</span>
+            <span class="n">previous</span> <span class="o">=</span> <span class="n">start</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">_key_lines</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">window_end</span><span class="p">,</span> <span class="n">line</span><span class="p">,</span> <span class="n">keys</span><span class="p">[</span><span class="n">object_id</span><span class="p">])</span>
+            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">place</span> <span class="ow">in</span> <span class="p">{</span><span class="kc">None</span><span class="p">:</span> <span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">_line_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">start</span><span class="p">)),</span> <span class="o">**</span><span class="n">found</span><span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">for</span> <span class="n">file</span> <span class="ow">in</span> <span class="p">(</span><span class="n">uri</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>   <span class="c1"># the first window that holds it wins</span>
+                    <span class="n">located</span><span class="o">.</span><span class="n">setdefault</span><span class="p">((</span><span class="n">object_id</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">file</span><span class="p">),</span> <span class="p">(</span><span class="n">uri</span><span class="p">,</span> <span class="o">*</span><span class="n">place</span><span class="p">))</span>
+        <span class="n">missing</span> <span class="o">-=</span> <span class="n">located</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"</span><span class="si">%d</span><span class="s2"> violating object(s) or KEY(s) not found in the sources"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">missing</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">located</span></div>
 
 
 
-<div class="viewcode-block" id="locate_violations">
-<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.locations.locate_violations">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">locate_violations</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">sources</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Stamp LOCATION_COLUMNS onto a violations frame — one locate() pass.</span>
+<span class="c1"># findings of a property the object lacks: their KEY is searched in no file</span>
+<span class="n">ABSENT_KEY_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"sh:minCount"</span><span class="p">,</span> <span class="s2">"sh:qualifiedMinCount"</span><span class="p">,</span> <span class="s2">"xsd:minOccurs"</span><span class="p">})</span>
 
-<span class="sd">    Per row (ID, KEY): the violated property element's own position when it</span>
-<span class="sd">    was found inside the object's text window, else the object definition's;</span>
-<span class="sd">    rows whose object is not in the sources get nulls.</span>
+
+<div class="viewcode-block" id="locate">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.locate">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">locate</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="n">targets</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Stamp LOCATION_COLUMNS onto a violations frame — one find_objects() pass.</span>
+
+<span class="sd">    Enrich before locate: the validations name a finding's instance</span>
+<span class="sd">    (INSTANCE_ID), ``enrich`` turns it into its file name (INSTANCE_LABEL) —</span>
+<span class="sd">    the name this pass matches exactly (name the sources as they were parsed);</span>
+<span class="sd">    a row without one, or whose label names no source, is located by the first</span>
+<span class="sd">    definition in read order.</span>
+
+<span class="sd">    Per row (ID, KEY): a row whose INSTANCE_LABEL names one of the sources</span>
+<span class="sd">    (``enrich`` stamps the instance's file name, a zip member as</span>
+<span class="sd">    ``&lt;zip file name&gt;/&lt;member name&gt;``) is located in that file first — at the</span>
+<span class="sd">    violated property element when the object's text window there holds it,</span>
+<span class="sd">    else at the object's definition there, unless the KEY is found in another</span>
+<span class="sd">    file (a property of an object another file defines). Every other row is</span>
+<span class="sd">    located at the violated property element's own position when it was found</span>
+<span class="sd">    inside one of the object's text windows (in the file that holds it, which</span>
+<span class="sd">    need not be the defining one), else at the object definition's; rows whose</span>
+<span class="sd">    object is not in the sources get nulls. A finding whose ID is no object of the</span>
+<span class="sd">    data (``enrich`` found no INSTANCE_ID for it: the constant ``sh:targetNode`` of a</span>
+<span class="sd">    check over the whole data) but whose VALUE is one (TARGET_ID) is located at that</span>
+<span class="sd">    object's definition. A finding of an absent</span>
+<span class="sd">    property (``ABSENT_KEY_TYPES``: ``sh:minCount``, ``xsd:minOccurs``) does not</span>
+<span class="sd">    search its KEY, so a KEY in no file does not make the pass read every source;</span>
+<span class="sd">    it is located at the definition. The referenced object</span>
+<span class="sd">    of a reference finding found in the data (TARGET_ID — context.enrich) is</span>
+<span class="sd">    located in the same pass, at its definition, into the TARGET_* columns; a</span>
+<span class="sd">    frame without TARGET_ID gets nulls there. A definition is the first</span>
+<span class="sd">    rdf:ID / rdf:about element with the id, in read order (see find_objects).</span>
+<span class="sd">    SOURCE_URI / TARGET_URI are the source names as given, a zip member</span>
+<span class="sd">    ``&lt;zip file name&gt;/&lt;member name&gt;`` (see find_objects). ``targets=False`` does</span>
+<span class="sd">    not search the referenced objects: the TARGET_* columns get nulls.</span>
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
 
-    <span class="n">wanted</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">object_id</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">],</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">object_id</span><span class="p">):</span>
-            <span class="n">wanted</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">object_id</span><span class="p">),</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="kc">None</span> <span class="k">if</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
-    <span class="n">located</span> <span class="o">=</span> <span class="n">locate</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">sources</span><span class="p">)</span>
+    <span class="n">violations</span> <span class="o">=</span> <span class="n">to_pandas</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">position</span><span class="p">(</span><span class="n">object_id</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
-        <span class="n">entry</span> <span class="o">=</span> <span class="n">located</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">object_id</span><span class="p">))</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">object_id</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
-        <span class="n">key</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-        <span class="n">line</span><span class="p">,</span> <span class="n">snippet</span> <span class="o">=</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"keyLines"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"startLine"</span><span class="p">],</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"snippet"</span><span class="p">]))</span>
-        <span class="k">return</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"uri"</span><span class="p">],</span> <span class="n">line</span><span class="p">,</span> <span class="n">snippet</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">column</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">used</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">used</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">violations</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">violations</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">text</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The cells as str, None for a missing one."""</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">value</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="p">]</span>
+
+    <span class="n">ids</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="n">text</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]),</span> <span class="n">text</span><span class="p">(</span><span class="n">column</span><span class="p">(</span><span class="s2">"INSTANCE_LABEL"</span><span class="p">))</span>
+    <span class="c1"># the KEY each row is located at: none for a finding of an absent property (its definition)</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span> <span class="k">if</span> <span class="n">violation_type</span> <span class="ow">in</span> <span class="n">ABSENT_KEY_TYPES</span> <span class="k">else</span> <span class="n">key</span>
+            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">violation_type</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">text</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]),</span> <span class="n">column</span><span class="p">(</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">))]</span>
+    <span class="k">if</span> <span class="s2">"INSTANCE_ID"</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>   <span class="c1"># no object of the data has the ID: the finding is about the one it names</span>
+        <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="p">(</span><span class="n">instance</span><span class="p">,</span> <span class="n">named</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">text</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]),</span> <span class="n">text</span><span class="p">(</span><span class="n">column</span><span class="p">(</span><span class="s2">"TARGET_ID"</span><span class="p">)))):</span>
+            <span class="k">if</span> <span class="n">instance</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">named</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">ids</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">keys</span><span class="p">[</span><span class="n">row</span><span class="p">]</span> <span class="o">=</span> <span class="n">named</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="n">targets</span> <span class="o">=</span> <span class="n">text</span><span class="p">(</span><span class="n">column</span><span class="p">(</span><span class="s2">"TARGET_ID"</span><span class="p">,</span> <span class="n">targets</span><span class="p">))</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">object_id</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="nb">zip</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">keys</span><span class="p">),</span> <span class="o">*</span><span class="p">((</span><span class="n">target</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">)]:</span>
+        <span class="k">if</span> <span class="n">object_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">wanted</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">object_id</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="n">located</span> <span class="o">=</span> <span class="n">find_objects</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="p">{</span><span class="n">label</span> <span class="k">for</span> <span class="n">object_id</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">object_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">})</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">position</span><span class="p">(</span><span class="n">object_id</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The KEY in the row's own file, else in any file, else the definition in the same order."""</span>
+        <span class="n">places</span> <span class="o">=</span> <span class="p">((</span><span class="n">object_id</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">label</span><span class="p">),</span> <span class="p">(</span><span class="n">object_id</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="p">(</span><span class="n">object_id</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">label</span><span class="p">),</span> <span class="p">(</span><span class="n">object_id</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+        <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">located</span><span class="p">[</span><span class="n">place</span><span class="p">]</span> <span class="k">for</span> <span class="n">place</span> <span class="ow">in</span> <span class="n">places</span> <span class="k">if</span> <span class="n">place</span> <span class="ow">in</span> <span class="n">located</span><span class="p">),</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
 
     <span class="n">frame</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-    <span class="n">positions</span> <span class="o">=</span> <span class="p">[</span><span class="n">position</span><span class="p">(</span><span class="n">object_id</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span> <span class="k">for</span> <span class="n">object_id</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">frame</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">],</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">])]</span>
-    <span class="k">if</span> <span class="n">positions</span><span class="p">:</span>
-        <span class="n">stamped</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">positions</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">LOCATION_COLUMNS</span><span class="p">,</span>
-                                   <span class="n">index</span><span class="o">=</span><span class="n">frame</span><span class="o">.</span><span class="n">index</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
-        <span class="n">frame</span><span class="p">[</span><span class="n">LOCATION_COLUMNS</span><span class="p">]</span> <span class="o">=</span> <span class="n">stamped</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">stamped</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">frame</span><span class="p">[</span><span class="n">LOCATION_COLUMNS</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">positions</span> <span class="o">=</span> <span class="p">[</span><span class="n">position</span><span class="p">(</span><span class="n">object_id</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span> <span class="o">+</span> <span class="n">position</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
+                 <span class="k">for</span> <span class="n">object_id</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span> <span class="n">target</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="n">targets</span><span class="p">)]</span>
+    <span class="c1"># object columns: a line stays an int next to the None of a row not located</span>
+    <span class="n">frame</span><span class="p">[</span><span class="n">LOCATION_COLUMNS</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">positions</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">LOCATION_COLUMNS</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">frame</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">frame</span></div>
+
+
+
+<div class="viewcode-block" id="locate_missing">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.locate_missing">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">locate_missing</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="n">targets</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""locate for a report export: stamp only what the frame lacks.</span>
+
+<span class="sd">    The SOURCE_* columns are located unless the frame carries all three;</span>
+<span class="sd">    all three on the frame are kept as they are, hand-stamped ones too. The</span>
+<span class="sd">    TARGET_* columns are located when the frame has referenced objects</span>
+<span class="sd">    (TARGET_ID) and none of them located (no TARGET_URI value) — it was</span>
+<span class="sd">    located before context.enrich filled TARGET_ID, or never, or its</span>
+<span class="sd">    referenced objects are in none of the sources read before; else the</span>
+<span class="sd">    TARGET_* columns on the frame are kept. ``targets=False`` — an export</span>
+<span class="sd">    that writes no referenced-object location — leaves that half out: the</span>
+<span class="sd">    sources are read for the SOURCE_* columns only, and the referenced objects</span>
+<span class="sd">    are not searched in them. With neither half to</span>
+<span class="sd">    locate, the sources are not read and the frame is returned as it is.</span>
+
+<span class="sd">    Both tests are on the frame, not per row: a frame located in part (rows</span>
+<span class="sd">    of a located and of a not located frame concatenated) counts as located,</span>
+<span class="sd">    and its rows without a position stay without one.</span>
+<span class="sd">    """</span>
+    <span class="n">present</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">violations</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+    <span class="n">source</span> <span class="o">=</span> <span class="ow">not</span> <span class="nb">set</span><span class="p">(</span><span class="n">LOCATION_COLUMNS</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">present</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="p">(</span><span class="n">targets</span> <span class="ow">and</span> <span class="s2">"TARGET_ID"</span> <span class="ow">in</span> <span class="n">present</span> <span class="ow">and</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"TARGET_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
+              <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="s2">"TARGET_URI"</span> <span class="ow">in</span> <span class="n">present</span> <span class="ow">and</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"TARGET_URI"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">()))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">source</span> <span class="ow">or</span> <span class="n">target</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">violations</span>
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">locate</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="n">targets</span><span class="o">=</span><span class="n">targets</span><span class="p">)</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">lacking</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">LOCATION_COLUMNS</span><span class="p">,</span> <span class="p">[</span><span class="n">source</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span> <span class="o">+</span> <span class="p">[</span><span class="n">target</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">lacking</span> <span class="ow">and</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">present</span><span class="p">]</span>
+    <span class="n">frame</span><span class="p">[</span><span class="n">kept</span><span class="p">]</span> <span class="o">=</span> <span class="n">violations</span><span class="p">[</span><span class="n">kept</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">frame</span></div>
 
 
@@ -411,15 +525,17 @@
 <span class="w">    </span><span class="sd">"""(line, snippet) of each violated property element inside the object's window."""</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span> <span class="ow">or</span> <span class="n">key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span><span class="p">:</span>         <span class="c1"># the type is the definition element itself</span>
-            <span class="k">continue</span>
-        <span class="n">pattern</span> <span class="o">=</span> <span class="sa">rb</span><span class="s2">"&lt;[\w.-]+:"</span> <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span> <span class="o">+</span> <span class="sa">rb</span><span class="s2">"[\s&gt;/]"</span>
-        <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">text</span><span class="p">[</span><span class="n">definition_start</span><span class="p">:</span><span class="n">window_end</span><span class="p">])</span>
+        <span class="n">match</span> <span class="o">=</span> <span class="n">_key_element</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">definition_start</span><span class="p">,</span> <span class="n">window_end</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">start</span> <span class="o">=</span> <span class="n">definition_start</span> <span class="o">+</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-            <span class="n">lines</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">definition_line</span> <span class="o">+</span> <span class="n">text</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">definition_start</span><span class="p">,</span> <span class="n">start</span><span class="p">),</span>
-                          <span class="n">_line_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">start</span><span class="p">))</span>
+            <span class="n">lines</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">definition_line</span> <span class="o">+</span> <span class="n">text</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">definition_start</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">()),</span>
+                          <span class="n">_line_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">()))</span>
     <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="nd">@functools</span><span class="o">.</span><span class="n">cache</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_key_element</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The pattern of a KEY's property element, ``&lt;prefix:KEY`` — compiled once per KEY."""</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"&lt;[\w.-]+:"</span> <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span> <span class="o">+</span> <span class="sa">rb</span><span class="s2">"[\s&gt;/]"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_line_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">position</span><span class="p">):</span>
@@ -430,12 +546,94 @@
     <span class="k">return</span> <span class="n">text</span><span class="p">[</span><span class="n">line_start</span><span class="p">:</span><span class="n">line_end</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_read</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""(uri, bytes) for a path or a file-like (zip members from find_all_xml)."""</span>
+<div class="viewcode-block" id="relative_name">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.relative_name">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">relative_name</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""*name* relative to *root* with forward slashes when *name* is an</span>
+<span class="sd">    absolute path of a file in *root* or a directory below it; else None.</span>
+<span class="sd">    *root* is an absolute path with its symlinks resolved (os.path.realpath),</span>
+<span class="sd">    and the symlinks of *name* are resolved the same way, so a path through a</span>
+<span class="sd">    symlink and the real path compare equal. A relative name — a zip member,</span>
+<span class="sd">    a bare file name — is never read against the working directory."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">PurePath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span> <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">is_relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="check_source_root">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.check_source_root">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">check_source_root</span><span class="p">(</span><span class="n">source_root</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""ValueError for a *source_root* that is not a directory (None passes) — what an</span>
+<span class="sd">    export checks first, before it reads any data or source."""</span>
+    <span class="k">if</span> <span class="n">source_root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">source_root</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"source_root is not a directory: </span><span class="si">{</span><span class="n">source_root</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="relative_sources">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.relative_sources">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">relative_sources</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">source_root</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The file names a report export writes, relative to *source_root*.</span>
+
+<span class="sd">    One rule for every name (relative_name): an absolute path under the root</span>
+<span class="sd">    is written relative to it; any other name is written as given. Symlinks</span>
+<span class="sd">    are resolved in the root and in the names before they compare. Applied to</span>
+<span class="sd">    the SOURCE_URI, TARGET_URI and INSTANCE_LABEL columns of *violations*</span>
+<span class="sd">    (where present) and to each list of *names* ({key: [file name, ...]} — the</span>
+<span class="sd">    run metadata's source / references). Absolute names outside the root are</span>
+<span class="sd">    named in one warning. Returns (frame, names); the inputs are not changed, and</span>
+<span class="sd">    ``source_root=None`` returns them as they are. A *source_root* that is not</span>
+<span class="sd">    a directory raises ValueError.</span>
+<span class="sd">    """</span>
+    <span class="n">check_source_root</span><span class="p">(</span><span class="n">source_root</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">source_root</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">violations</span><span class="p">,</span> <span class="n">names</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">source_root</span><span class="p">)</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="p">{}</span>                              <span class="c1"># name → relative name or None: each name is checked once</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">relative</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
+            <span class="n">known</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">relative_name</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="n">root</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">known</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="ow">or</span> <span class="n">name</span>
+
+    <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"SOURCE_URI"</span><span class="p">,</span> <span class="s2">"TARGET_URI"</span><span class="p">,</span> <span class="s2">"INSTANCE_LABEL"</span><span class="p">)</span>
+               <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="n">column</span><span class="p">:</span> <span class="n">violations</span><span class="p">[</span><span class="n">column</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">relative</span><span class="p">,</span> <span class="n">na_action</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">)</span>
+                                 <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">})</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="p">[</span><span class="n">relative</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">values</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">names</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="n">outside</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">inside</span> <span class="ow">in</span> <span class="n">known</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">inside</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">))]</span>
+    <span class="k">if</span> <span class="n">outside</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"</span><span class="si">%d</span><span class="s2"> file name(s) outside source_root </span><span class="si">%s</span><span class="s2"> keep their names: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+                       <span class="nb">len</span><span class="p">(</span><span class="n">outside</span><span class="p">),</span> <span class="n">root</span><span class="p">,</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">outside</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">frame</span><span class="p">,</span> <span class="n">names</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_name</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The name a source is located under: a path as given, a file-like's ``.name``</span>
+<span class="sd">    (``&lt;memory&gt;`` without one), a zip member ``&lt;zip file name&gt;/&lt;member name&gt;`` (its</span>
+<span class="sd">    ``.container``, see member_name)."""</span>
     <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">):</span>
-        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="s2">"&lt;memory&gt;"</span><span class="p">)),</span> <span class="n">source</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">member_name</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="s2">"container"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="s2">"&lt;memory&gt;"</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_read</span><span class="p">(</span><span class="n">uri</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The bytes of a path or a file-like (zip members from find_all_xml) named *uri*.</span>
+<span class="sd">    A seekable file-like is read from its start, so one open handle serves every pass</span>
+<span class="sd">    it is given to; a file-like that gives no bytes (a stream that cannot be rewound,</span>
+<span class="sd">    read before) is named in a warning."""</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="s2">"seekable"</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="kc">False</span><span class="p">)():</span>
+            <span class="n">source</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">source</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Nothing to read from source </span><span class="si">%s</span><span class="s2">: no object is located in it"</span><span class="p">,</span> <span class="n">uri</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">text</span>
     <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">source</span><span class="p">),</span> <span class="n">file</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">file</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
 </pre></div>
         </article>
       </div>
@@ -468,7 +666,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

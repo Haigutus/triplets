@@ -3,10 +3,10 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Migration: 0.0 → 0.1" href="migration_0.0_to_0.1.html"><link rel="prev" title="Testing" href="testing.html">
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Migration: 0.2 → 0.3" href="migration_0.2_to_0.3.html"><link rel="prev" title="Testing" href="testing.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Development Notes - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>Development Notes - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -288,99 +290,137 @@
         <article role="main" id="furo-main-content">
           <section id="development-notes">
 <h1>Development Notes<a class="headerlink" href="#development-notes" title="Link to this heading">¶</a></h1>
-<p>Engine-implementation and contributor notes live here — the design rules a new
-engine or a change to an existing one must respect. User-facing behavior is
-documented in the reference guides (<a class="reference internal" href="validation.html"><span class="std std-doc">validation.md</span></a>,
-<a class="reference internal" href="sparql.html"><span class="std std-doc">sparql.md</span></a>, …).</p>
+<p>Rules for changing the code. What the functions do for a user is in the other guides. The words are in
+<a class="reference internal" href="terminology.html"><span class="std std-doc">terminology.md</span></a>, the tests in <a class="reference internal" href="testing.html"><span class="std std-doc">testing.md</span></a>.</p>
 <section id="engine-model">
 <h2>Engine model<a class="headerlink" href="#engine-model" title="Link to this heading">¶</a></h2>
-<p>The one rule that decides where automatic engine selection is allowed:</p>
-<blockquote>
-<div><p><strong>Auto-selection of the fastest available engine applies only to operations
-whose result is flavor-independent</strong> (parsed files, exported bytes/XML, query
-results, violation reports). <strong>Frame-in → frame-out operations always run in
-the input object’s engine</strong> — never auto-hop pandas → polars.</p>
-</div></blockquote>
-<p>All engine dispatch goes through <strong><code class="docutils literal notranslate"><span class="pre">triplets._registry.EngineRegistry</span></code></strong> — do
-not hand-roll module maps or local try-import blocks. Registries are
-constructed at import time and probe availability with <code class="docutils literal notranslate"><span class="pre">find_spec</span></code>
-(microseconds, imports nothing); the chosen module imports lazily on first
-use. An engine module must raise <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> on import when its backend is
-missing — that is what makes <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> fall through.</p>
-<p>Kind names carry a role prefix when the subsystem is format-specific
-(<code class="docutils literal notranslate"><span class="pre">parser_</span></code>/<code class="docutils literal notranslate"><span class="pre">exporter_</span></code>), so “cimxml” is never ambiguous between the parser
-and the exporter:</p>
+<p>A registry has one of two policies:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Kind</p></th>
-<th class="head"><p>Policy</p></th>
-<th class="head"><p>Auto order</p></th>
-<th class="head"><p>Availability probes (<code class="docutils literal notranslate"><span class="pre">requires</span></code>)</p></th>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">policy</span></code></p></th>
+<th class="head"><p>Used for</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> takes</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>parser_cimxml</p></td>
-<td><p>auto</p></td>
-<td><p>cython_pugixml_arrow → python_lxml_arrow → python_lxml_pandas</p></td>
-<td><p>compiled ext, pyarrow</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code></p></td>
+<td><p>parsed files, exported files, query results, findings: the result is the same for every input type</p></td>
+<td><p>the first installed engine of the auto order</p></td>
 </tr>
-<tr class="row-odd"><td><p>sparql</p></td>
-<td><p>auto</p></td>
-<td><p>qlever → oxigraph → rdflib</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">._qlever</span></code>+pyarrow, pyoxigraph, rdflib</p></td>
-</tr>
-<tr class="row-even"><td><p>validation</p></td>
-<td><p>auto</p></td>
-<td><p>polars → pandas → pyshacl (duckdb explicit-only)</p></td>
-<td><p>polars, duckdb, pyshacl+rdflib</p></td>
-</tr>
-<tr class="row-odd"><td><p>exporter_nquads</p></td>
-<td><p>auto</p></td>
-<td><p>polars → pandas</p></td>
-<td><p>polars</p></td>
-</tr>
-<tr class="row-even"><td><p>exporter_cimxml</p></td>
-<td><p>auto</p></td>
-<td><p>cython_pugixml → python_lxml</p></td>
-<td><p>compiled ext, pyarrow</p></td>
-</tr>
-<tr class="row-odd"><td><p>exporter_csv</p></td>
-<td><p><strong>input</strong></p></td>
-<td><p>— (engine = input flavor)</p></td>
-<td><p>polars</p></td>
-</tr>
-<tr class="row-even"><td><p>tools</p></td>
-<td><p><strong>input</strong></p></td>
-<td><p>— (engine = input flavor)</p></td>
-<td><p>polars, duckdb</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;input&quot;</span></code></p></td>
+<td><p>functions that take a table and return a table</p></td>
+<td><p>the engine of the input: pandas for pandas, polars for polars. Never convert to run faster</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">policy=&quot;input&quot;</span></code> marks the frame-bound subsystems: csv exists as two engines
-because each is fastest for its own input flavor, and tools operates on the
-caller’s frame — neither may be steered by a global override, and their
-<code class="docutils literal notranslate"><span class="pre">engines()</span></code> row reports <code class="docutils literal notranslate"><span class="pre">engine:</span> <span class="pre">None,</span> <span class="pre">source:</span> <span class="pre">&quot;input&quot;</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">cgmes_tools</span></code> is deliberately NOT a registry: its data functions run natively
-for pandas and polars input, while duckdb/arrow input crosses the pandas
-boundary (<code class="docutils literal notranslate"><span class="pre">to_pandas(plain=True)</span></code> → pandas engine → <code class="docutils literal notranslate"><span class="pre">match_flavor</span></code> back) —
-the engines mutate VALUE in place, which needs a plain materialized frame.
-That is a design decision, not an unfinished migration.</p>
-<p>User-facing controls: <code class="docutils literal notranslate"><span class="pre">triplets.engines()</span></code> reports what <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> resolved to
-per subsystem (plus available alternatives); <code class="docutils literal notranslate"><span class="pre">triplets.set_engine(parser_cimxml=...,</span> <span class="pre">sparql=...,</span> <span class="pre">...)</span></code> overrides it globally (loads eagerly, fails fast).
-Precedence: per-call <code class="docutils literal notranslate"><span class="pre">engine=</span></code> &gt; <code class="docutils literal notranslate"><span class="pre">set_engine()</span></code> &gt; auto probe order.
-<code class="docutils literal notranslate"><span class="pre">set_engine</span></code> is process-global startup configuration, not a per-thread
-control — concurrent code passes <code class="docutils literal notranslate"><span class="pre">engine=</span></code> per call. Per-call capability
-constraints still apply regardless of overrides (a streaming N-Quads export
-of a <code class="docutils literal notranslate"><span class="pre">RecordBatchReader</span></code> requires polars; validation keeps duckdb out of auto
-because it is the explicit larger-than-memory choice).</p>
+<p>All engines are chosen by <code class="docutils literal notranslate"><span class="pre">triplets._registry.EngineRegistry</span></code>. Do not write another list of modules or <code class="docutils literal notranslate"><span class="pre">try:</span> <span class="pre">import</span></code>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Registry</p></th>
+<th class="head"><p>Policy</p></th>
+<th class="head"><p>Auto order</p></th>
+<th class="head"><p>Needs (<code class="docutils literal notranslate"><span class="pre">requires</span></code>)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parser_cimxml</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code></p></td>
+<td><p>pyarrow for the first two</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sparql</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">qlever</span></code>, <code class="docutils literal notranslate"><span class="pre">oxigraph</span></code>, <code class="docutils literal notranslate"><span class="pre">rdflib</span></code></p></td>
+<td><p>the <code class="docutils literal notranslate"><span class="pre">_qlever</span></code> extension and pyarrow; pyoxigraph; rdflib</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validation</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">polars</span></code>, <code class="docutils literal notranslate"><span class="pre">pandas</span></code>, <code class="docutils literal notranslate"><span class="pre">pyshacl</span></code>. <code class="docutils literal notranslate"><span class="pre">duckdb</span></code> only by name</p></td>
+<td><p>polars; duckdb; pyshacl and rdflib</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">exporter_nquads</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">polars</span></code>, <code class="docutils literal notranslate"><span class="pre">pandas</span></code></p></td>
+<td><p>polars</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">exporter_cimxml</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code>, <code class="docutils literal notranslate"><span class="pre">python_lxml</span></code></p></td>
+<td><p>the compiled extension and pyarrow</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">exporter_csv</span></code></p></td>
+<td><p>input</p></td>
+<td><p></p></td>
+<td><p>polars</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tools</span></code></p></td>
+<td><p>input</p></td>
+<td><p></p></td>
+<td><p>polars; duckdb</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>A registry for one file format has a name that starts with <code class="docutils literal notranslate"><span class="pre">parser_</span></code> or <code class="docutils literal notranslate"><span class="pre">exporter_</span></code>.</p></li>
+<li><p>It looks for an engine with <code class="docutils literal notranslate"><span class="pre">find_spec</span></code>, which imports nothing. The module is imported on first use.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triplets.engines()</span></code> shows the engine and the alternatives. An <code class="docutils literal notranslate"><span class="pre">&quot;input&quot;</span></code> registry has <code class="docutils literal notranslate"><span class="pre">engine:</span> <span class="pre">None</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triplets.set_engine(sparql=&quot;rdflib&quot;)</span></code> sets the engine for the whole process. It raises an error for an engine that is unknown
+or not installed, and for an <code class="docutils literal notranslate"><span class="pre">&quot;input&quot;</span></code> registry.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">engine=</span></code> in a call wins over <code class="docutils literal notranslate"><span class="pre">set_engine</span></code>. Code that runs in parallel uses <code class="docutils literal notranslate"><span class="pre">engine=</span></code>.</p></li>
+<li><p>An N-Quads export of a <code class="docutils literal notranslate"><span class="pre">RecordBatchReader</span></code> works only with polars and raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> without it.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">cgmes_tools</span></code> has no registry. pandas and polars tables run in their own engine. pyarrow and DuckDB data is converted with
+<code class="docutils literal notranslate"><span class="pre">to_pandas(plain=True)</span></code>, because the pandas engine changes VALUE in place. The result is pyarrow for pyarrow, and pandas for
+DuckDB.</p>
+<section id="add-an-engine">
+<h3>Add an engine<a class="headerlink" href="#add-an-engine" title="Link to this heading">¶</a></h3>
+<ol class="arabic simple">
+<li><p>Write a module with the same functions and parameters as the modules of the other engines. For the validation see the
+<a class="reference internal" href="validation.html#engine-contract"><span class="std std-ref">engine contract</span></a>. Its import must raise <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> when a library is missing: <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> then
+takes the next engine.</p></li>
+<li><p>Add it to <code class="docutils literal notranslate"><span class="pre">modules</span></code> of the <code class="docutils literal notranslate"><span class="pre">EngineRegistry</span></code>, and set <code class="docutils literal notranslate"><span class="pre">auto</span></code> (the order), <code class="docutils literal notranslate"><span class="pre">requires</span></code> (what to look for) and <code class="docutils literal notranslate"><span class="pre">hints</span></code> (how to
+install it).</p></li>
+<li><p>Add it to the parity tests (<code class="docutils literal notranslate"><span class="pre">tests/test_parity_*.py</span></code>), which compare the engines.</p></li>
+</ol>
+<p><code class="docutils literal notranslate"><span class="pre">register_engine(name,</span> <span class="pre">module)</span></code> of <code class="docutils literal notranslate"><span class="pre">triplets.parser</span></code>, <code class="docutils literal notranslate"><span class="pre">triplets.sparql</span></code> and <code class="docutils literal notranslate"><span class="pre">triplets.validation</span></code> adds an engine from outside
+the package. Choose it with <code class="docutils literal notranslate"><span class="pre">engine=name</span></code>.</p>
+</section>
+<section id="engine-file-names">
+<h3>Engine file names<a class="headerlink" href="#engine-file-names" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Files of</p></th>
+<th class="head"><p>Name</p></th>
+<th class="head"><p>Example</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the parser</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{runtime}_{lib}_{output}</span></code>: <code class="docutils literal notranslate"><span class="pre">python</span></code> or <code class="docutils literal notranslate"><span class="pre">cython</span></code> (compiled), the XML library, <code class="docutils literal notranslate"><span class="pre">pandas</span></code> (DataFrame) or <code class="docutils literal notranslate"><span class="pre">arrow</span></code> (RecordBatch)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_arrow.py</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>the exports</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{format}_{engine}.py</span></code>. <code class="docutils literal notranslate"><span class="pre">{format}_utils.py</span></code> has what the engines of one format share</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cimxml_pugixml.py</span></code>, <code class="docutils literal notranslate"><span class="pre">cimxml_utils.py</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>SPARQL, the validation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{purpose}_{engine}.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sparql_oxigraph.py</span></code>, <code class="docutils literal notranslate"><span class="pre">shacl_polars.py</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
 </section>
 <section id="iri-contract-triplets-iri">
 <span id="iri-contract-tripletsiri"></span><h2>IRI contract (<code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code>)<a class="headerlink" href="#iri-contract-triplets-iri" title="Link to this heading">¶</a></h2>
-<p>Short triplet names ↔ absolute IRIs is defined once, in <code class="docutils literal notranslate"><span class="pre">triplets/iri/</span></code>. Never
-split on <code class="docutils literal notranslate"><span class="pre">#</span></code>, strip <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code> or prepend <code class="docutils literal notranslate"><span class="pre">CIM100#</span></code> at a call site — pick the
-function for the column:</p>
+<p><code class="docutils literal notranslate"><span class="pre">triplets/iri/</span></code> has the only rules for the change between local names and absolute IRIs. Never split on <code class="docutils literal notranslate"><span class="pre">#</span></code>, remove <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>
+or add <code class="docutils literal notranslate"><span class="pre">CIM100#</span></code> in other code. Take the function for the column:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -395,83 +435,115 @@ function for the column:</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">absolute_id</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">KEY</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">local_key(iri,</span> <span class="pre">type_key=&quot;Type&quot;)</span></code> (<code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> → <em>type_key</em>, else the split’s local name)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">local_key(iri,</span> <span class="pre">type_key=&quot;Type&quot;)</span></code>: <em>type_key</em> for <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code>, else the local name</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">absolute_key</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">local_value(iri,</span> <span class="pre">kind)</span></code>: <code class="docutils literal notranslate"><span class="pre">class</span></code> / <code class="docutils literal notranslate"><span class="pre">enum</span></code> → name, <code class="docutils literal notranslate"><span class="pre">reference</span></code> → <code class="docutils literal notranslate"><span class="pre">local_id</span></code>, <code class="docutils literal notranslate"><span class="pre">None</span></code> → guess</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">absolute_value</span></code> → <code class="docutils literal notranslate"><span class="pre">(kind,</span> <span class="pre">payload)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">local_value(iri,</span> <span class="pre">kind)</span></code>: the name for <code class="docutils literal notranslate"><span class="pre">class</span></code> and <code class="docutils literal notranslate"><span class="pre">enum</span></code>, <code class="docutils literal notranslate"><span class="pre">local_id</span></code> for <code class="docutils literal notranslate"><span class="pre">reference</span></code>, a guess for <code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">absolute_value</span></code>, gives <code class="docutils literal notranslate"><span class="pre">(kind,</span> <span class="pre">payload)</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>namespace + local name of any IRI (vocabulary labels, RDFS tools)</p></td>
+<tr class="row-odd"><td><p>namespace and local name of any IRI</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">split_iri</span></code></p></td>
-<td><p>—</p></td>
+<td><p></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>One split, <code class="docutils literal notranslate"><span class="pre">split_iri</span></code> (last <code class="docutils literal notranslate"><span class="pre">#</span></code> or <code class="docutils literal notranslate"><span class="pre">/</span></code>, else a URN’s last <code class="docutils literal notranslate"><span class="pre">:</span></code>; lossless), and two
-policies on top: a <strong>name</strong> (KEY, class, enum value) always drops its namespace —
-the schema restores it; a <strong>node</strong> (ID, reference) drops only what a convention
-restores (<code class="docutils literal notranslate"><span class="pre">local_id</span></code>: <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>) and otherwise stays whole. Without
-a schema <code class="docutils literal notranslate"><span class="pre">local_value</span></code> guesses: an <code class="docutils literal notranslate"><span class="pre">http(s)</span></code> IRI with <code class="docutils literal notranslate"><span class="pre">#</span></code> is a name, anything else
-a node or an external URL. <code class="docutils literal notranslate"><span class="pre">read_nquads(rdf_map=…)</span></code> gives the exact kind from
-<code class="docutils literal notranslate"><span class="pre">iri.value_types</span></code>. SHACL terms use the rule of the column they land on: paths →
-<code class="docutils literal notranslate"><span class="pre">local_key</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:class</span></code> / targets → <code class="docutils literal notranslate"><span class="pre">local_value(…,</span> <span class="pre">&quot;class&quot;)</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:in</span></code> /
-<code class="docutils literal notranslate"><span class="pre">sh:hasValue</span></code> → <code class="docutils literal notranslate"><span class="pre">local_value</span></code>; labels (severity, <code class="docutils literal notranslate"><span class="pre">xsd:</span></code> names, components) →
-<code class="docutils literal notranslate"><span class="pre">split_iri(…)[1]</span></code>.</p>
-<ul>
-<li><p>The absolute side takes flat maps built from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>, one function per
-map, each a single comprehension over <code class="docutils literal notranslate"><span class="pre">rdf_map_entries</span></code> (the root entries
-of a flat schema, then every profile section; first occurrence wins): <code class="docutils literal notranslate"><span class="pre">namespaces</span></code> (name → namespace IRI),
-<code class="docutils literal notranslate"><span class="pre">key_types</span></code> (name → schema entry type), <code class="docutils literal notranslate"><span class="pre">value_types</span></code> (KEY → <code class="docutils literal notranslate"><span class="pre">literal</span></code> /
-<code class="docutils literal notranslate"><span class="pre">reference</span></code> / <code class="docutils literal notranslate"><span class="pre">enum</span></code>, by entry type only), <code class="docutils literal notranslate"><span class="pre">datatypes</span></code> (Attribute KEY →
-datatype IRI, <code class="docutils literal notranslate"><span class="pre">None</span></code> = <code class="docutils literal notranslate"><span class="pre">xsd:string</span></code> / <code class="docutils literal notranslate"><span class="pre">rdf:langString</span></code> / a tagged KEY; anyURI
-included), <code class="docutils literal notranslate"><span class="pre">languages</span></code> (Attribute KEY → fixed language tag, written <code class="docutils literal notranslate"><span class="pre">&quot;text&quot;&#64;tag</span></code> /
-<code class="docutils literal notranslate"><span class="pre">xml:lang</span></code>), and <code class="docutils literal notranslate"><span class="pre">prefixes</span></code> (prefix → namespace; the one map read from the
-<code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code>s instead of the entries, first binding wins; <code class="docutils literal notranslate"><span class="pre">xsd</span></code>,
-<code class="docutils literal notranslate"><span class="pre">rdf</span></code>, <code class="docutils literal notranslate"><span class="pre">rdfs</span></code> built in where no map binds them). No cache: each is built on
-demand. Public entry points (<code class="docutils literal notranslate"><span class="pre">validate_shacl</span></code>,
-<code class="docutils literal notranslate"><span class="pre">validate_schema</span></code>, <code class="docutils literal notranslate"><span class="pre">export_to_*</span></code>, the qlever ingest) call <code class="docutils literal notranslate"><span class="pre">load_rdf_map</span></code>
-once; below them only dicts flow, so a path is parsed once per call. The
-validations hand the engines the scoped, merged schema
-(<code class="docutils literal notranslate"><span class="pre">validation.schema_scope.scoped_rdf_map</span></code>), so first-wins never decides
-between profiles there.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> is any prefixed name or absolute IRI, expanded by <code class="docutils literal notranslate"><span class="pre">prefixes</span></code>
-(<code class="docutils literal notranslate"><span class="pre">absolute_datatype</span></code>); N-Quads and both CIM XML engines write it as is
-(<code class="docutils literal notranslate"><span class="pre">cim:ActivePower</span></code> → <code class="docutils literal notranslate"><span class="pre">^^&lt;…#ActivePower&gt;</span></code>). A prefix no <code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code>
-binds raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> naming the KEY when the map is built — in every
-entry point that builds <code class="docutils literal notranslate"><span class="pre">datatypes</span></code>, whether or not the KEY occurs in the data.</p></li>
-<li><p><strong>The schema entry type decides the serialisation form, never <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code></strong>
-and never the shape of the text: an Attribute value is a literal even when
-it reads <code class="docutils literal notranslate"><span class="pre">https://…</span></code> or looks like a UUID (<code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> only annotates it), an
-Association value is <code class="docutils literal notranslate"><span class="pre">absolute_id(value)</span></code> (absolute passes through, else
-<code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>), an Enumeration value an enum IRI. The absolute-IRI / canonical-
-UUID heuristic applies only to a KEY the schema does not declare.
-<code class="docutils literal notranslate"><span class="pre">node_kind</span></code> gives the SHACL engines the same decision for <code class="docutils literal notranslate"><span class="pre">sh:nodeKind</span></code>.</p></li>
-<li><p>An IRI stays an IRI: <code class="docutils literal notranslate"><span class="pre">absolute_id</span></code> / <code class="docutils literal notranslate"><span class="pre">absolute_name</span></code> percent-encode what an
-IRIREF may not hold (<code class="docutils literal notranslate"><span class="pre">encode_iri</span></code>); the N-Quads / SPARQL readers reverse only
-those escapes (<code class="docutils literal notranslate"><span class="pre">decode_iri</span></code>). Literals are never encoded.</p></li>
-<li><p><strong>Undefined names</strong> — a class not in the schema (abstract CIM classes such as
-<code class="docutils literal notranslate"><span class="pre">Equipment</span></code> included), a KEY not in it, an enum value not in it, and every
-name when there is no <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> — take <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code>.
-<code class="docutils literal notranslate"><span class="pre">absolute_name</span></code> has no schema branch: the map answers or the parameter does.
-<code class="docutils literal notranslate"><span class="pre">iri.defined(key,</span> <span class="pre">value,</span> <span class="pre">namespaces,</span> <span class="pre">value_types)</span></code> names the row-level test.
-Every exporter has the same two knobs: <code class="docutils literal notranslate"><span class="pre">export_undefined</span></code> (write such rows
-or drop them — N-Quads keeps them by default, CIM XML drops them) and
-<code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code> (default <code class="docutils literal notranslate"><span class="pre">http://triplets#</span></code>). <code class="docutils literal notranslate"><span class="pre">sparql.query</span></code>,
-<code class="docutils literal notranslate"><span class="pre">validate_shacl</span></code>, <code class="docutils literal notranslate"><span class="pre">validate_schema</span></code> and <code class="docutils literal notranslate"><span class="pre">export_to_shacl_report</span></code> always load every
-row and default the namespace to CIM100 so schema-less data answers <code class="docutils literal notranslate"><span class="pre">cim:</span></code>
-queries; the same frame therefore exports <code class="docutils literal notranslate"><span class="pre">triplets#Equipment</span></code> and is
-queried as <code class="docutils literal notranslate"><span class="pre">CIM100#Equipment</span></code> unless the parameter is passed.</p></li>
-<li><p>Flavors: <code class="docutils literal notranslate"><span class="pre">iri_pandas</span></code> (Series in/out), <code class="docutils literal notranslate"><span class="pre">iri_polars</span></code> (Expr in/out, no UDFs),
-<code class="docutils literal notranslate"><span class="pre">iri_duckdb</span></code> (SQL text in/out) carry the same names.
-<code class="docutils literal notranslate"><span class="pre">__init__</span></code> imports only the standard library — the parser imports it per file.</p></li>
-<li><p><strong>Types:</strong> <code class="docutils literal notranslate"><span class="pre">Type</span></code> (<code class="docutils literal notranslate"><span class="pre">iri.TYPE_KEY</span></code>) is the typed-node element name, one per CIM
-object; <code class="docutils literal notranslate"><span class="pre">Description</span></code> (<code class="docutils literal notranslate"><span class="pre">iri.DESCRIPTION_TYPE</span></code>) means <code class="docutils literal notranslate"><span class="pre">rdf:Description</span></code>, not a
-class. An explicit <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> child is the ordinary KEY <code class="docutils literal notranslate"><span class="pre">type</span></code>, which collides
-with <code class="docutils literal notranslate"><span class="pre">dcterms:type</span></code> on export (known limitation):
-<a class="reference internal" href="parsers.html#types-type-vs-rdf-type"><span class="std std-ref">parsers.md — Types</span></a>.</p></li>
-<li><p><strong>Importers have two sources of truth</strong>, each held to the rows above:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">split_iri</span></code> cuts after the last <code class="docutils literal notranslate"><span class="pre">#</span></code> or <code class="docutils literal notranslate"><span class="pre">/</span></code>, or after the last <code class="docutils literal notranslate"><span class="pre">:</span></code> of a <code class="docutils literal notranslate"><span class="pre">urn:</span></code>.</p></li>
+<li><p>A KEY, class or enumeration value loses its namespace. The schema puts it back in the export.</p></li>
+<li><p>An ID or reference loses only one of <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">#</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>. Other IRIs stay whole.</p></li>
+<li><p>The guess takes an <code class="docutils literal notranslate"><span class="pre">http(s)</span></code> IRI with a <code class="docutils literal notranslate"><span class="pre">#</span></code> as a name, and everything else as an ID or a link.</p></li>
+<li><p>A name in a SHACL shape follows the column it is compared with: <code class="docutils literal notranslate"><span class="pre">local_key</span></code> for a path, <code class="docutils literal notranslate"><span class="pre">local_value(…,</span> <span class="pre">&quot;class&quot;)</span></code> for
+<code class="docutils literal notranslate"><span class="pre">sh:class</span></code> and targets, <code class="docutils literal notranslate"><span class="pre">local_value</span></code> for <code class="docutils literal notranslate"><span class="pre">sh:in</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:hasValue</span></code>.</p></li>
+</ul>
+<p><strong>Maps from the schema.</strong> Each function makes one flat dict from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>. The first entry of a name wins: top level, then the
+sections in their order.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Function</p></th>
+<th class="head"><p>Gives</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">namespaces</span></code></p></td>
+<td><p>name → namespace</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">key_types</span></code></p></td>
+<td><p>name → <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">stereotype</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">value_types</span></code></p></td>
+<td><p>KEY → <code class="docutils literal notranslate"><span class="pre">literal</span></code>, <code class="docutils literal notranslate"><span class="pre">reference</span></code> or <code class="docutils literal notranslate"><span class="pre">enum</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">value_prefixes</span></code></p></td>
+<td><p>KEY → absolute <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for an Association. The ID forms of CIM XML are left out</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">class_id_prefixes</span></code></p></td>
+<td><p>class → ID prefix, for <code class="docutils literal notranslate"><span class="pre">absolute_ids</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">datatypes</span></code></p></td>
+<td><p>Attribute KEY → datatype IRI. <code class="docutils literal notranslate"><span class="pre">None</span></code> for <code class="docutils literal notranslate"><span class="pre">xsd:string</span></code> and <code class="docutils literal notranslate"><span class="pre">rdf:langString</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">languages</span></code></p></td>
+<td><p>Attribute KEY → language tag</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">prefixes</span></code></p></td>
+<td><p>prefix → namespace, from every <code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Nothing is cached. A public function calls <code class="docutils literal notranslate"><span class="pre">load_rdf_map</span></code> once and passes the dict on. The validation passes the merged schema
+of its scope (<code class="docutils literal notranslate"><span class="pre">validation.schema_scope.scoped_rdf_map</span></code>). <code class="docutils literal notranslate"><span class="pre">xsd_base</span></code> gives the XSD type for a datatype such as <code class="docutils literal notranslate"><span class="pre">cim:ActivePower</span></code>.</p>
+<p><strong>The entry type decides the form</strong>, never <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> and never the text:</p>
+<ul class="simple">
+<li><p>An Attribute is a literal, also when the text is a UUID or starts with <code class="docutils literal notranslate"><span class="pre">https://</span></code>.</p></li>
+<li><p>An Association is <code class="docutils literal notranslate"><span class="pre">absolute_id(value)</span></code>, an Enumeration is the IRI of a name. A <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> in <code class="docutils literal notranslate"><span class="pre">value_prefixes</span></code> goes first.</p></li>
+<li><p>Only for a KEY that the schema does not have, the text decides: an absolute IRI or a UUID is a reference.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">shacl_ir.value_node_kind</span></code> gives the SHACL engines the same answer.</p>
+<p><strong>Characters.</strong> <code class="docutils literal notranslate"><span class="pre">encode_iri</span></code> encodes what an IRI cannot hold, and <code class="docutils literal notranslate"><span class="pre">decode_iri</span></code> in the readers decodes only that. Literals are
+never encoded.</p>
+<p><strong>Names that the schema does not have</strong> get <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code>: every name without an <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>, and CIM classes that no
+profile lists, such as <code class="docutils literal notranslate"><span class="pre">ConductingEquipment</span></code>. <code class="docutils literal notranslate"><span class="pre">iri.defined</span></code> tests a row. The exports have <code class="docutils literal notranslate"><span class="pre">export_undefined</span></code>
+(<a class="reference internal" href="exports.html#names-that-the-schema-does-not-have"><span class="std std-ref">exports.md</span></a>). <code class="docutils literal notranslate"><span class="pre">sparql.query</span></code>, <code class="docutils literal notranslate"><span class="pre">shacl.validate</span></code> and <code class="docutils literal notranslate"><span class="pre">report.to_shacl_report</span></code>
+always use these rows, with CIM100 as the default. So a table without a schema gives <code class="docutils literal notranslate"><span class="pre">triplets#Breaker</span></code> in N-Quads and
+<code class="docutils literal notranslate"><span class="pre">CIM100#Breaker</span></code> in SPARQL.</p>
+<p><strong>Flavors.</strong> The same rules, with the same function names, for whole columns:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Module</p></th>
+<th class="head"><p>Takes and gives</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">iri_pandas</span></code></p></td>
+<td><p>Series</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">iri_polars</span></code></p></td>
+<td><p>expressions, no Python functions</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">iri_duckdb</span></code></p></td>
+<td><p>SQL text. Only the functions that the DuckDB validation and <code class="docutils literal notranslate"><span class="pre">absolute_ids</span></code> need</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">iri_arrow</span></code></p></td>
+<td><p>a table. Only <code class="docutils literal notranslate"><span class="pre">absolute_ids</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">triplets/iri/__init__.py</span></code> imports only the standard library.</p></li>
+<li><p>The compiled parser (<code class="docutils literal notranslate"><span class="pre">clean_id</span></code>, <code class="docutils literal notranslate"><span class="pre">clean_ref_value</span></code>) and the qlever ingest (<code class="docutils literal notranslate"><span class="pre">isUri</span></code>, <code class="docutils literal notranslate"><span class="pre">isUuid</span></code>, <code class="docutils literal notranslate"><span class="pre">namespaceFor</span></code>, <code class="docutils literal notranslate"><span class="pre">encodeIri</span></code>)
+have the rules in C++. Change them together with the Python functions.</p></li>
+<li><p>Take the patterns from the constants <code class="docutils literal notranslate"><span class="pre">ID_PREFIX_RE</span></code>, <code class="docutils literal notranslate"><span class="pre">URI_PREFIXES</span></code>, <code class="docutils literal notranslate"><span class="pre">URI_PREFIX_RE</span></code> and <code class="docutils literal notranslate"><span class="pre">UUID_RE</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">UUID_RE</span></code> (lower case only) is for the export. <code class="docutils literal notranslate"><span class="pre">REFERENCE_LIKE</span></code> accepts more and is only for <code class="docutils literal notranslate"><span class="pre">sh:nodeKind</span></code>.</p></li>
+</ul>
+<p><strong>Types.</strong> The constants are <code class="docutils literal notranslate"><span class="pre">iri.TYPE_KEY</span></code> (<code class="docutils literal notranslate"><span class="pre">Type</span></code>) and <code class="docutils literal notranslate"><span class="pre">iri.DESCRIPTION_TYPE</span></code> (<code class="docutils literal notranslate"><span class="pre">Description</span></code>, not a class):
+<a class="reference internal" href="parsers.html#types-type-vs-rdf-type"><span class="std std-ref">parsers.md</span></a>.</p>
+<p><strong>Importers:</strong></p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -481,99 +553,87 @@ with <code class="docutils literal notranslate"><span class="pre">dcterms:type</
 </thead>
 <tbody>
 <tr class="row-even"><td><p>CIM XML: <code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code>, <code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf_parser.load_RDF_to_list</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">parser.utils.iter_rdf_rows</span></code> — the one python row loop</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">parser.utils.iter_rdf_rows</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>CIM XML: <code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code></p></td>
-<td><p>C++ mirror of that loop (<code class="docutils literal notranslate"><span class="pre">clean_id</span></code>, <code class="docutils literal notranslate"><span class="pre">clean_ref_value</span></code>, tag <code class="docutils literal notranslate"><span class="pre">local_name</span></code>)</p></td>
+<td><p>the same rules in C++</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">read_nquads</span></code>, oxigraph / qlever CONSTRUCT (<code class="docutils literal notranslate"><span class="pre">terms_to_triplets</span></code>), rdflib CONSTRUCT, <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> results, the pyshacl report</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">iri.decode_iri</span></code> once, then <code class="docutils literal notranslate"><span class="pre">local_id</span></code> / <code class="docutils literal notranslate"><span class="pre">local_key</span></code> / <code class="docutils literal notranslate"><span class="pre">local_value</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">read_nquads</span></code>, SPARQL <code class="docutils literal notranslate"><span class="pre">CONSTRUCT</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> results, the pyshacl report</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">iri.decode_iri</span></code>, then <code class="docutils literal notranslate"><span class="pre">local_id</span></code>, <code class="docutils literal notranslate"><span class="pre">local_key</span></code> or <code class="docutils literal notranslate"><span class="pre">local_value</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>SPARQL SELECT</p></td>
-<td><p>none — absolute IRIs as stored</p></td>
+<tr class="row-odd"><td><p>SPARQL <code class="docutils literal notranslate"><span class="pre">SELECT</span></code></p></td>
+<td><p>none: absolute IRIs stay as they are</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The XML side splits element QNames natively (XML already separates namespace
-and local name, so no IRI string exists for <code class="docutils literal notranslate"><span class="pre">local_key</span></code>) and finds the RDF
-attributes by namespace (the cython engine resolves the prefix the root binds to
-it). <code class="docutils literal notranslate"><span class="pre">test_parse_engines_follow_iri_rules</span></code> derives every object row from lxml’s
-resolved QNames with the <code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code> functions and requires each parser to
-produce exactly those rows, for any RDF prefix. The XML side has no <code class="docutils literal notranslate"><span class="pre">%XX</span></code>
-decoding and no subject join (see <em>Known limitations</em> in parsers.md).</p>
-</li>
-<li><p>Native mirrors (cython parser <code class="docutils literal notranslate"><span class="pre">clean_id</span></code>/<code class="docutils literal notranslate"><span class="pre">clean_ref_value</span></code>, qlever C++
-<code class="docutils literal notranslate"><span class="pre">isUri</span></code>/<code class="docutils literal notranslate"><span class="pre">isUuid</span></code>/<code class="docutils literal notranslate"><span class="pre">namespaceFor</span></code>/<code class="docutils literal notranslate"><span class="pre">encodeIri</span></code>) are commented as such and checked by the
-parse / ingest parity tests. Vectorized patterns derive from the constants
-(<code class="docutils literal notranslate"><span class="pre">ID_PREFIX_RE</span></code>, <code class="docutils literal notranslate"><span class="pre">URI_PREFIXES</span></code> / <code class="docutils literal notranslate"><span class="pre">URI_PREFIX_RE</span></code>, <code class="docutils literal notranslate"><span class="pre">UUID_RE.pattern</span></code>), so a prefix change
-cannot miss a flavor.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">UUID_RE</span></code> (strict lowercase, export rule) and <code class="docutils literal notranslate"><span class="pre">REFERENCE_LIKE</span></code> (loose
-nodeKind heuristic) are different contracts on purpose.</p></li>
-<li><p>CIM XML export is <em>not</em> on <code class="docutils literal notranslate"><span class="pre">absolute_id</span></code>: <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code> / <code class="docutils literal notranslate"><span class="pre">rdf:resource</span></code> prefixes
-are the per-class schema <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code>, and enum namespaces come from the
-resolved instance profile map (both CIM XML engines agree); only the
-<code class="docutils literal notranslate"><span class="pre">rdf:datatype</span></code> annotation uses <code class="docutils literal notranslate"><span class="pre">iri.datatypes</span></code>.</p></li>
-</ul>
+<p>The CIM XML parsers find the RDF attributes by namespace and do not decode <code class="docutils literal notranslate"><span class="pre">%XX</span></code>
+(<a class="reference internal" href="parsers.html#known-limitations"><span class="std std-ref">Known limitations</span></a>).</p>
+<p><strong>CIM XML export.</strong> It does not use <code class="docutils literal notranslate"><span class="pre">absolute_id</span></code>, but the <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> of the entry:
+<a class="reference internal" href="exports.html#ids-and-references"><span class="std std-ref">exports.md</span></a>.</p>
 </section>
 <section id="flavor-conversion">
 <h2>Flavor conversion<a class="headerlink" href="#flavor-conversion" title="Link to this heading">¶</a></h2>
-<p>Triplet data arrives as pandas, polars, pyarrow, or a DuckDB connection. Convert
-at subsystem boundaries with <strong><code class="docutils literal notranslate"><span class="pre">triplets._engine_detect</span></code></strong> — do not add local
-<code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">polars</span> <span class="pre">/</span> <span class="pre">if</span> <span class="pre">duckdb</span></code> materialization blocks:</p>
+<p>Data is a pandas or polars DataFrame, a pyarrow Table or a DuckDB connection. Convert it where it enters a function, with
+<code class="docutils literal notranslate"><span class="pre">triplets._engine_detect</span></code>. Do not write your own <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">polars</span></code> / <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">duckdb</span></code> blocks:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Helper</p></th>
-<th class="head"><p>Role</p></th>
+<th class="head"><p>Gives</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">flavor(data)</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;pandas&quot;</span></code> / <code class="docutils literal notranslate"><span class="pre">&quot;polars&quot;</span></code> / <code class="docutils literal notranslate"><span class="pre">&quot;pyarrow&quot;</span></code> / <code class="docutils literal notranslate"><span class="pre">&quot;duckdb&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;pandas&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;polars&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;pyarrow&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;duckdb&quot;</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">to_pandas(data,</span> <span class="pre">plain=False,</span> <span class="pre">…)</span></code></p></td>
-<td><p>any → pandas (<code class="docutils literal notranslate"><span class="pre">plain=True</span></code> for mutation-safe cgmes frames)</p></td>
+<td><p>pandas. <code class="docutils literal notranslate"><span class="pre">plain=True</span></code> for code that changes VALUE in place</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">to_arrow(data,</span> <span class="pre">columns=…,</span> <span class="pre">…)</span></code></p></td>
-<td><p>any → pyarrow (DuckDB uses native arrow, no pandas)</p></td>
+<td><p>pyarrow</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">to_polars(data,</span> <span class="pre">…)</span></code></p></td>
-<td><p>any → polars (Arrow path for duckdb/pyarrow)</p></td>
+<td><p>polars</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">as_frame(data)</span></code></p></td>
-<td><p>pandas/polars unchanged; arrow/duckdb → pandas</p></td>
+<td><p>pandas and polars unchanged, others as pandas</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">match_flavor(result,</span> <span class="pre">template)</span></code></p></td>
-<td><p>pandas result → template’s flavor (cgmes dispatch)</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">collected(data)</span></code></p></td>
+<td><p>a polars <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code> as <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code>, others unchanged</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">to_return_type(frame,</span> <span class="pre">return_type)</span></code></p></td>
-<td><p>pandas frame → “pandas”/”polars”/”arrow” (explicit return_type params)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">as_lazy_as(frame,</span> <span class="pre">data)</span></code></p></td>
+<td><p>the polars <em>frame</em>, lazy when <em>data</em> is lazy</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">with_instance_id(data,</span> <span class="pre">…)</span></code></p></td>
+<td><p>data that has an <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> column</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">match_flavor(result,</span> <span class="pre">template)</span></code></p></td>
+<td><p>the pandas <em>result</em> in the flavor of <em>template</em>. For DuckDB it stays pandas</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">to_return_type(frame,</span> <span class="pre">return_type)</span></code></p></td>
+<td><p>a pandas frame as <code class="docutils literal notranslate"><span class="pre">&quot;pandas&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;polars&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;arrow&quot;</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>DuckDB table/schema defaults stay in <code class="docutils literal notranslate"><span class="pre">tools.duckdb_engine</span></code>; converters pass
-optional <code class="docutils literal notranslate"><span class="pre">table</span></code> / <code class="docutils literal notranslate"><span class="pre">schema</span></code> / <code class="docutils literal notranslate"><span class="pre">table_name</span></code> through <code class="docutils literal notranslate"><span class="pre">_resolve_table</span></code>.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">table</span></code>, <code class="docutils literal notranslate"><span class="pre">schema</span></code> and <code class="docutils literal notranslate"><span class="pre">table_name</span></code> choose the DuckDB table. The defaults are in <code class="docutils literal notranslate"><span class="pre">tools.duckdb_engine</span></code>.</p></li>
+<li><p>The functions of <code class="docutils literal notranslate"><span class="pre">tools</span></code>, <code class="docutils literal notranslate"><span class="pre">export</span></code>, <code class="docutils literal notranslate"><span class="pre">cgmes_tools</span></code>, <code class="docutils literal notranslate"><span class="pre">sparql</span></code> and <code class="docutils literal notranslate"><span class="pre">validation</span></code> accept a polars <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code>. Those in
+<code class="docutils literal notranslate"><span class="pre">tools._LAZY</span></code> (filters, setters, updates, diffs, tableviews to triplets) also return one. All others collect it first.</p></li>
+<li><p>The methods on a DataFrame call the engine directly and take only DataFrames. A <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code> does not have them.</p></li>
+</ul>
 </section>
 <section id="polars-engine-guidance">
 <h2>Polars Engine Guidance<a class="headerlink" href="#polars-engine-guidance" title="Link to this heading">¶</a></h2>
-<p>The lazy validation engine’s design rules. Speed always wins over memory:</p>
+<p>Rules for the polars validation engine (<code class="docutils literal notranslate"><span class="pre">validation/shacl_polars.py</span></code>). Speed is more important than memory:</p>
 <ul class="simple">
-<li><p>Build <strong>one LazyFrame plan per IR constraint</strong> against a shared <code class="docutils literal notranslate"><span class="pre">.lazy()</span></code>
-base; execute everything with a single <code class="docutils literal notranslate"><span class="pre">polars.collect_all(plans)</span></code> (parallel
-execution + common-subplan elimination). Pre-materialize shared indices once
-(per-Type row index, the set of all IDs) and reuse them across plans.</p></li>
-<li><p>Use expressions only (<code class="docutils literal notranslate"><span class="pre">polars.col</span></code>), <code class="docutils literal notranslate"><span class="pre">Categorical</span></code>/<code class="docutils literal notranslate"><span class="pre">Enum</span></code> dtype for KEY and
-Type, <code class="docutils literal notranslate"><span class="pre">.cast(strict=False)</span></code> + null-check for datatype casts,
-<code class="docutils literal notranslate"><span class="pre">str.contains(literal=True)</span></code> when no regex is needed, join-based membership
-for large <code class="docutils literal notranslate"><span class="pre">sh:in</span></code> lists (<code class="docutils literal notranslate"><span class="pre">is_in</span></code> only for small ones).</p></li>
-<li><p>Avoid <code class="docutils literal notranslate"><span class="pre">map_elements</span></code>/<code class="docutils literal notranslate"><span class="pre">map_rows</span></code> (Python UDFs serialize execution),
-per-constraint eager <code class="docutils literal notranslate"><span class="pre">.collect()</span></code>, <code class="docutils literal notranslate"><span class="pre">.to_pandas()</span></code> round-trips mid-pipeline,
-<code class="docutils literal notranslate"><span class="pre">iter_rows</span></code>, object dtype, eager <code class="docutils literal notranslate"><span class="pre">pivot</span></code> on large frames.</p></li>
-<li><p>No streaming collect — that trades speed for memory, which is the duckdb
-engine’s job. Keep the base frame and indices materialized; rechunk once
-after load.</p></li>
+<li><p>Make lazy plans and run all of them with one <code class="docutils literal notranslate"><span class="pre">polars.collect_all</span></code>. Components with many rules (<code class="docutils literal notranslate"><span class="pre">BATCH_BUILDERS</span></code>) make one
+plan for all their rules, the others one plan per rule.</p></li>
+<li><p>Make the shared parts once per run: the IDs of each class, the set of all IDs.</p></li>
+<li><p>Use expressions and joins only. No <code class="docutils literal notranslate"><span class="pre">map_elements</span></code>, <code class="docutils literal notranslate"><span class="pre">map_rows</span></code> or <code class="docutils literal notranslate"><span class="pre">iter_rows</span></code>, and no <code class="docutils literal notranslate"><span class="pre">.collect()</span></code> or <code class="docutils literal notranslate"><span class="pre">.to_pandas()</span></code> between.</p></li>
+<li><p>Read a number or a date with <code class="docutils literal notranslate"><span class="pre">strict=False</span></code> and check for null.</p></li>
+<li><p>Do not use the streaming engine of polars. For data that does not fit in memory there is the DuckDB engine.</p></li>
 </ul>
 </section>
 </section>
@@ -583,12 +643,12 @@ after load.</p></li>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="migration_0.0_to_0.1.html">
+          <a class="next-page" href="migration_0.2_to_0.3.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Migration: 0.0 → 0.1</div>
+                <div class="title">Migration: 0.2 → 0.3</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -634,7 +694,11 @@ after load.</p></li>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Development Notes</a><ul>
-<li><a class="reference internal" href="#engine-model">Engine model</a></li>
+<li><a class="reference internal" href="#engine-model">Engine model</a><ul>
+<li><a class="reference internal" href="#add-an-engine">Add an engine</a></li>
+<li><a class="reference internal" href="#engine-file-names">Engine file names</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#iri-contract-triplets-iri">IRI contract (<code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code>)</a></li>
 <li><a class="reference internal" href="#flavor-conversion">Flavor conversion</a></li>
 <li><a class="reference internal" href="#polars-engine-guidance">Polars Engine Guidance</a></li>
@@ -649,7 +713,7 @@ after load.</p></li>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

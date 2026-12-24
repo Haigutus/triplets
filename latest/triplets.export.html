@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.sparql package" href="triplets.sparql.html"><link rel="prev" title="triplets.tools" href="triplets.tools.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.export - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.export - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -295,14 +297,14 @@ Each format has its own {format}_{engine}.py file.</p>
 - python_lxml    (pure Python + lxml, always available)
 - cython_pugixml (compiled Arrow → pugixml extension, fastest)
 Fallback: cython_pugixml → python_lxml</p>
-<p>Engine auto-selection differs by format (by design):
+<p>The engine that “auto” picks:
 - CSV: by input type — a polars DataFrame uses the polars engine, else pandas.
 - N-Quads: polars when installed (pandas input is converted), else pandas.
 - CIM XML: the fastest available compiled engine (cython_pugixml → python_lxml).
 - Excel / NetworkX: pandas only — polars input is converted to pandas first.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.export_to_excel">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">export_to_excel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export.html#export_to_excel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.export_to_excel" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">export_to_excel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_formatting</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/excel_pandas.html#export_to_excel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.export_to_excel" title="Link to this definition">¶</a></dt>
 <dd><p>Export triplet data to Excel file(s), with each type on a separate sheet.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -311,13 +313,22 @@ Fallback: cython_pugixml → python_lxml</p>
 <li><p><strong>path</strong> (<em>str</em><em>, </em><em>optional</em>) – Directory path to save Excel file(s), or file path when single_file=True.</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists.</p></li>
 <li><p><strong>export_to_memory</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, return BytesIO objects; if False, save to disk.</p></li>
-<li><p><strong>single_file</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, export all data to a single file instead of one file per INSTANCE_ID.</p></li>
-<li><p><strong>filename</strong> (<em>str</em><em>, </em><em>optional</em>) – Filename to use when single_file=True. If None, uses ‘export.xlsx’.</p></li>
+<li><p><strong>single_file</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, export all data to a single file. Else one file per INSTANCE_ID:
+<code class="docutils literal notranslate"><span class="pre">&lt;label&gt;.xlsx</span></code>, the <code class="docutils literal notranslate"><span class="pre">label</span></code> of the instance’s <code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object (the
+source file name, as CIM XML names its files) with its extension replaced — a
+directory in the label is kept, under <em>path</em>; <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;.xlsx</span></code> without one.</p></li>
+<li><p><strong>filename</strong> (<em>str</em><em>, </em><em>optional</em>) – Filename to use when single_file=True. If None, uses ‘export.xlsx’. A <em>path</em>
+that ends in .xlsx names the file itself.</p></li>
 <li><p><strong>apply_formatting</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, apply column width and freeze panes formatting.</p></li>
+<li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>default False</em>) – False writes every VALUE as a text cell with its text (<code class="docutils literal notranslate"><span class="pre">1.0</span></code> stays <code class="docutils literal notranslate"><span class="pre">1.0</span></code>
+and reads back unchanged). True writes the columns that hold only numbers as
+number cells, for sums and charts in Excel: the text form is not kept
+(<code class="docutils literal notranslate"><span class="pre">1.0</span></code> → <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">007</span></code> → <code class="docutils literal notranslate"><span class="pre">7</span></code>).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Depends on single_file and export_to_memory flags.</p>
+<dd class="field-even"><p>Depends on single_file and export_to_memory flags. Data without a <code class="docutils literal notranslate"><span class="pre">Type</span></code> row has no
+sheet to write: a warning is logged and there is no file (None with <code class="docutils literal notranslate"><span class="pre">single_file=True</span></code>).</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>BytesIO, str, or list</p>
@@ -327,14 +338,16 @@ Fallback: cython_pugixml → python_lxml</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.export_to_csv">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">export_to_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export.html#export_to_csv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.export_to_csv" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">export_to_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export.html#export_to_csv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.export_to_csv" title="Link to this definition">¶</a></dt>
 <dd><p>Export triplet DataFrame to CSV files.</p>
-<p>Auto-detects engine: polars if input is polars DataFrame, else pandas.</p>
+<p>Auto-detects engine: polars if input is polars DataFrame, else pandas.
+<em>string_to_number</em>: False writes every VALUE as its text, True the columns that
+hold only numbers in the number’s form.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.export_to_cimxml">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">export_to_cimxml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">ExportType.XML_PER_INSTANCE_ZIP_PER_XML</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">global_zip_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Export.zip'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_base_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export.html#export_to_cimxml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.export_to_cimxml" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">export_to_cimxml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">ExportType.XML_PER_INSTANCE_ZIP_PER_XML</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">global_zip_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Export.zip'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_base_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export.html#export_to_cimxml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.export_to_cimxml" title="Link to this definition">¶</a></dt>
 <dd><p>Export a full triplet dataset to CIM RDF XML files or ZIP archives.</p>
 <p>Processes all instances (grouped by <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code>) and exports them according to the
 specified <code class="docutils literal notranslate"><span class="pre">export_type</span></code>. Supports parallel processing and in-memory or disk output.</p>
@@ -342,25 +355,29 @@ specified <code class="docutils literal notranslate"><span class="pre">export_ty
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Full triplet dataset with columns [‘INSTANCE_ID’, ‘ID’, ‘KEY’, ‘VALUE’].</p></li>
-<li><p><strong>rdf_map</strong> (<em>dict</em><em> or </em><em>str</em><em>, </em><em>optional</em>) – RDF mapping configuration (see <a class="reference internal" href="#triplets.export.generate_xml" title="triplets.export.generate_xml"><code class="xref py py-func docutils literal notranslate"><span class="pre">generate_xml()</span></code></a>).</p></li>
+<li><p><strong>rdf_map</strong> (<em>dict</em><em> or </em><em>str</em><em>, </em><em>optional</em>) – RDF mapping configuration (see <a class="reference internal" href="#triplets.export.generate_xml" title="triplets.export.generate_xml"><code class="xref py py-func docutils literal notranslate"><span class="pre">generate_xml()</span></code></a>). Without one, every
+class and key is undefined: the whole dataset is exported under
+<code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code> whatever <code class="docutils literal notranslate"><span class="pre">export_undefined</span></code> says, with a warning.</p></li>
 <li><p><strong>namespace_map</strong> (<em>dict</em><em>, </em><em>optional</em>) – Namespace prefix-to-URI mapping (see <a class="reference internal" href="#triplets.export.generate_xml" title="triplets.export.generate_xml"><code class="xref py py-func docutils literal notranslate"><span class="pre">generate_xml()</span></code></a>).</p></li>
 <li><p><strong>class_KEY</strong> (<em>str</em><em>, </em><em>default &quot;Type&quot;</em>) – Key identifying object types in triplet data.</p></li>
 <li><p><strong>export_undefined</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, also export classes, attributes and enum values without a
 schema definition (internal structures like Distribution/NamespaceMap)
 under <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code>. Normal exports carry only schema-defined
-content. Both engines agree.</p></li>
+content. Both engines agree. Treated as True when no <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> is given.</p></li>
 <li><p><strong>undefined_namespace</strong> (str, default “<a class="reference external" href="http:/">http:/</a>/triplets#”) – Namespace for the undefined names <code class="docutils literal notranslate"><span class="pre">export_undefined</span></code> writes; the
 <code class="docutils literal notranslate"><span class="pre">triplets</span></code> xmlns prefix is kept for a custom URI.</p></li>
 <li><p><strong>export_type</strong> (<a class="reference internal" href="#triplets.export.ExportType" title="triplets.export.ExportType"><em>ExportType</em></a><em> or </em><em>str</em><em>, </em><em>default ExportType.XML_PER_INSTANCE_ZIP_PER_XML</em>) – Export format:
 - <code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE</span></code>: One XML file per instance.
 - <code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE_ZIP_PER_ALL</span></code>: All XMLs in a single ZIP.
-- <code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE_ZIP_PER_XML</span></code>: Each XML in its own ZIP.</p></li>
+- <code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE_ZIP_PER_XML</span></code>: Each XML in its own ZIP.
+Any other value raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
 <li><p><strong>global_zip_filename</strong> (<em>str</em><em>, </em><em>default &quot;Export.zip&quot;</em>) – Filename for the global ZIP archive (used with <code class="docutils literal notranslate"><span class="pre">ZIP_PER_ALL</span></code>).</p></li>
-<li><p><strong>debug</strong> (<em>bool</em><em>, </em><em>default False</em>) – Enable detailed timing and debug logging.</p></li>
 <li><p><strong>export_to_memory</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, return file-like objects (<code class="docutils literal notranslate"><span class="pre">BytesIO</span></code>); if False, save to disk.</p></li>
 <li><p><strong>export_base_path</strong> (<em>str</em><em>, </em><em>default &quot;&quot;</em>) – Directory to save files when <code class="docutils literal notranslate"><span class="pre">export_to_memory=False</span></code>. Uses current directory if empty.</p></li>
 <li><p><strong>comment</strong> (<em>str</em><em>, </em><em>optional</em>) – Optional XML comment added to each generated file.</p></li>
-<li><p><strong>max_workers</strong> (<em>int</em><em>, </em><em>optional</em>) – Number of parallel workers for XML generation. If <code class="docutils literal notranslate"><span class="pre">None</span></code>, runs sequentially.</p></li>
+<li><p><strong>max_workers</strong> (<em>int</em><em>, </em><em>optional</em>) – Number of threads for <code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE_ZIP_PER_XML</span></code>, one instance each. If
+<code class="docutils literal notranslate"><span class="pre">None</span></code>, runs sequentially, as the other export types always do: only the
+compression runs in parallel, the XML is generated under the GIL.</p></li>
 <li><p><strong>engine</strong> (<em>str</em><em>, </em><em>default &quot;auto&quot;</em>) – XML generation engine. “auto” picks best available.
 Options: “python_lxml” (lxml, always available), “cython_pugixml” (compiled, fastest).
 Aliases: “performance”/”pugixml” → cython_pugixml, “lxml”/”pandas” → python_lxml.</p></li>
@@ -395,10 +412,10 @@ xsd:string stays plain). Both engines. A schema <code class="docutils literal no
 </div>
 <p class="rubric">Notes</p>
 <ul class="simple">
-<li><p>Uses <code class="docutils literal notranslate"><span class="pre">concurrent.futures.ProcessPoolExecutor</span></code> for parallel XML generation.</p></li>
 <li><p>All XML files are UTF-8 encoded with XML declaration.</p></li>
 <li><p>ZIP files use DEFLATED compression.</p></li>
-<li><p>Filenames are derived from instance <code class="docutils literal notranslate"><span class="pre">label</span></code> or UUID.</p></li>
+<li><p>A file is named by the <code class="docutils literal notranslate"><span class="pre">label</span></code> of the instance’s <code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object (the source
+file name the parsers write); an instance without one gets <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;.xml</span></code>.</p></li>
 </ul>
 </dd></dl>
 
@@ -406,16 +423,21 @@ xsd:string stays plain). Both engines. A schema <code class="docutils literal no
 <dt class="sig sig-object py" id="triplets.export.export_to_nquads">
 <span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">export_to_nquads</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export.html#export_to_nquads"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.export_to_nquads" title="Link to this definition">¶</a></dt>
 <dd><p>Export triplet DataFrame to N-Quads file.</p>
+<p>A table runs <a class="reference internal" href="triplets.iri.html#triplets.iri.absolute_ids" title="triplets.iri.absolute_ids"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_ids()</span></code></a> first: an ID of a class with an ID
+prefix and a reference of a KEY with an absolute <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> are written as the
+IRIs CIM XML writes. A <code class="docutils literal notranslate"><span class="pre">pyarrow.RecordBatchReader</span></code> is written as it is — the
+<code class="docutils literal notranslate"><span class="pre">Type</span></code> row of an ID may sit in another batch.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas</em><em> or </em><em>polars DataFrame</em><em>, </em><em>pyarrow Table</em><em>, </em><em>RecordBatch</em><em> or </em><em>RecordBatchReader</em>) – Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID]. A RecordBatchReader is
+written batch by batch and needs the polars engine.</p></li>
 <li><p><strong>path</strong> (<em>str</em><em> or </em><em>Path</em><em>, </em><em>optional</em>) – Output file path (.nq); defaults to “export.nq” in the current
 directory. Ignored when export_to_memory=True.</p></li>
 <li><p><strong>rdf_map</strong> (<em>dict</em><em> or </em><em>str</em><em>, </em><em>optional</em>) – Export schema for proper enum detection, literal datatype
 annotations and language tags. If None, enums exported as literals.</p></li>
-<li><p><strong>engine</strong> (<em>str</em><em>, </em><em>default &quot;auto&quot;</em>) – “polars” (lazy expression plan, ~4x faster) or “pandas”.
-“auto” picks polars when installed, converting pandas input
-(~17 ms per million rows); falls back to pandas otherwise.</p></li>
+<li><p><strong>engine</strong> (<em>str</em><em>, </em><em>default &quot;auto&quot;</em>) – “polars” (faster) or “pandas”.
+“auto” picks polars when installed, also for pandas input, else pandas.</p></li>
 <li><p><strong>export_to_memory</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, return an in-memory BytesIO (with .name) instead of
 writing to disk — same convention as export_to_csv / export_to_cimxml.</p></li>
 <li><p><strong>export_undefined</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keep rows the schema does not account for: an unknown class, KEY or
@@ -430,7 +452,7 @@ load with CIM100 here so schema-less data answers <code class="docutils literal 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.export_to_networkx">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">export_to_networkx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export.html#export_to_networkx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.export_to_networkx" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">export_to_networkx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/networkx_pandas.html#export_to_networkx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.export_to_networkx" title="Link to this definition">¶</a></dt>
 <dd><p>Convert a triplet dataset to a NetworkX graph.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -448,42 +470,41 @@ load with CIM100 here so schema-less data answers <code class="docutils literal 
 <li><p>TODO: Add all node data and support additional graph export formats.</p></li>
 </ul>
 <p class="rubric">Examples</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">to_networkx</span><span class="p">()</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_networkx</span><span class="p">()</span>
 </pre></div>
 </div>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.generate_xml">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">generate_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key_datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key_languages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_pandas.html#generate_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.generate_xml" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.</span></span><span class="sig-name descname"><span class="pre">generate_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_pandas.html#generate_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.generate_xml" title="Link to this definition">¶</a></dt>
 <dd><p>Generate an RDF XML file from a triplet dataset instance.</p>
 <p>This function processes a single instance (grouped by <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code>) from a triplet
 dataset and exports it as an RDF/XML document using provided or inferred mapping rules.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>instance_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset for a single instance, with columns [‘’ID’, ‘KEY’, ‘VALUE’, INSTANCE_ID’].
+<li><p><strong>instance_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset for a single instance, with columns [‘ID’, ‘KEY’, ‘VALUE’, ‘INSTANCE_ID’].
 Must contain at least one row with <code class="docutils literal notranslate"><span class="pre">KEY</span> <span class="pre">==</span> <span class="pre">class_KEY</span></code> to define object types.</p></li>
 <li><p><strong>rdf_map</strong> (<em>dict</em><em> or </em><em>str</em><em>, </em><em>optional</em>) – Dictionary mapping CIM classes and attributes to RDF namespaces and export rules.
 If a string is provided, it is treated as a file path to a JSON configuration.
-If <code class="docutils literal notranslate"><span class="pre">None</span></code>, attempts to infer from instance data (e.g., profile-based mapping).</p></li>
-<li><p><strong>namespace_map</strong> (<em>dict</em><em>, </em><em>optional</em>) – Mapping of namespace prefixes to URIs (e.g., <code class="docutils literal notranslate"><span class="pre">{&quot;cim&quot;:</span> <span class="pre">&quot;http://iec.ch/TC57/2013/CIM-schema-cim16#&quot;}</span></code>).
-Must include <code class="docutils literal notranslate"><span class="pre">&quot;rdf&quot;</span></code> namespace. If <code class="docutils literal notranslate"><span class="pre">None</span></code>, inferred from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> or instance.</p></li>
+If <code class="docutils literal notranslate"><span class="pre">None</span></code>, every name is undefined and only <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code> writes it
+(<a class="reference internal" href="#triplets.export.export_to_cimxml" title="triplets.export.export_to_cimxml"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.export.export_to_cimxml()</span></code></a> sets that when it has no schema).</p></li>
+<li><p><strong>namespace_map</strong> (<em>dict</em><em>, </em><em>optional</em>) – Mapping of namespace prefixes to URIs (e.g., <code class="docutils literal notranslate"><span class="pre">{&quot;cim&quot;:</span> <span class="pre">&quot;http://iec.ch/TC57/2013/CIM-schema-cim16#&quot;}</span></code>),
+declared on the root; the prefix <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code> is the default namespace. If <code class="docutils literal notranslate"><span class="pre">None</span></code>,
+inferred from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> or instance. A namespace the map leaves unbound (and an attribute
+of the default namespace) is written under a generated prefix (<code class="docutils literal notranslate"><span class="pre">ns0</span></code>, <code class="docutils literal notranslate"><span class="pre">ns1</span></code>, …):
+this engine declares it on the elements that use it, <code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code> on the root.</p></li>
 <li><p><strong>class_KEY</strong> (<em>str</em><em>, </em><em>default &quot;Type&quot;</em>) – Column key used to identify object class/type in the triplet data.</p></li>
-<li><p><strong>export_undefined</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, also export classes and attributes without a schema definition
-(internal structures like Distribution/NamespaceMap) under the
-<a class="reference external" href="http:/">http:/</a>/triplets# namespace. Off by default — normal exports carry
-only schema-defined content.</p></li>
+<li><p><strong>export_undefined</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, also export classes, attributes and enum values without a schema
+definition (internal structures like Distribution/NamespaceMap) under
+<code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code>. Off by default — normal exports carry
+only schema-defined content; the dropped enum values are one warning per file.</p></li>
+<li><p><strong>undefined_namespace</strong> (str, default “<a class="reference external" href="http:/">http:/</a>/triplets#”) – Namespace for the undefined names <code class="docutils literal notranslate"><span class="pre">export_undefined</span></code> writes.</p></li>
 <li><p><strong>comment</strong> (<em>str</em><em>, </em><em>optional</em>) – Optional comment to insert at the top of the XML output (as XML comment).</p></li>
 <li><p><strong>datatypes</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, annotate literal elements with rdf:datatype from the schema’s
 xsd:type (like the N-Quads export); xsd:string stays unannotated.
 A schema <code class="docutils literal notranslate"><span class="pre">language</span></code> writes <code class="docutils literal notranslate"><span class="pre">xml:lang</span></code> either way.</p></li>
-<li><p><strong>key_datatypes</strong> (<em>dict</em><em>, </em><em>optional</em>) – KEY → datatype IRI to annotate, as <code class="docutils literal notranslate"><span class="pre">iri.datatypes(rdf_map)</span></code> builds it
-(<code class="docutils literal notranslate"><span class="pre">{}</span></code> writes none). If <code class="docutils literal notranslate"><span class="pre">None</span></code>, built from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> per <code class="docutils literal notranslate"><span class="pre">datatypes</span></code>.</p></li>
-<li><p><strong>key_languages</strong> (<em>dict</em><em>, </em><em>optional</em>) – KEY → <code class="docutils literal notranslate"><span class="pre">xml:lang</span></code> tag, as <code class="docutils literal notranslate"><span class="pre">iri.languages(rdf_map)</span></code> builds it. If <code class="docutils literal notranslate"><span class="pre">None</span></code>,
-built from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>. <a class="reference internal" href="#triplets.export.export_to_cimxml" title="triplets.export.export_to_cimxml"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.export.export_to_cimxml()</span></code></a> builds both
-once per export and passes them to every instance.</p></li>
-<li><p><strong>debug</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, log detailed timing and debug information during processing.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -506,8 +527,7 @@ once per export and passes them to every instance.</p></li>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">generate_xml</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">instance</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">rdf_map</span><span class="o">=</span><span class="s2">"config/eq_profile.json"</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">comment</span><span class="o">=</span><span class="s2">"Exported on 2025-11-11"</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">debug</span><span class="o">=</span><span class="kc">True</span>
+<span class="gp">... </span>    <span class="n">comment</span><span class="o">=</span><span class="s2">"Exported on 2025-11-11"</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"filename"</span><span class="p">],</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"file"</span><span class="p">])</span>
@@ -518,7 +538,6 @@ once per export and passes them to every instance.</p></li>
 <li><p>Exports against every profile the instance header declares (<code class="docutils literal notranslate"><span class="pre">Model.profile</span></code>,
 <code class="docutils literal notranslate"><span class="pre">Model.messageType</span></code>, <code class="docutils literal notranslate"><span class="pre">keyword</span></code>, <code class="docutils literal notranslate"><span class="pre">conformsTo</span></code>), merged: a CGMES 3.0 EQ file
 declaring EQ, OP and SC writes the keys of all three.</p></li>
-<li><p>Uses <code class="docutils literal notranslate"><span class="pre">lxml.etree</span></code> with <code class="docutils literal notranslate"><span class="pre">ElementMaker</span></code> for XML construction.</p></li>
 <li><p>Undefined classes are exported with <code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code> when <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code>.</p></li>
 </ul>
 </dd></dl>
@@ -554,35 +573,34 @@ declaring EQ, OP and SC writes the keys of all three.</p></li>
 <span id="triplets-export-cimxml-pandas"></span><h2>triplets.export.cimxml_pandas<a class="headerlink" href="#module-triplets.export.cimxml_pandas" title="Link to this heading">¶</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.cimxml_pandas.generate_xml">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.cimxml_pandas.</span></span><span class="sig-name descname"><span class="pre">generate_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key_datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key_languages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_pandas.html#generate_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.cimxml_pandas.generate_xml" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.cimxml_pandas.</span></span><span class="sig-name descname"><span class="pre">generate_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_pandas.html#generate_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.cimxml_pandas.generate_xml" title="Link to this definition">¶</a></dt>
 <dd><p>Generate an RDF XML file from a triplet dataset instance.</p>
 <p>This function processes a single instance (grouped by <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code>) from a triplet
 dataset and exports it as an RDF/XML document using provided or inferred mapping rules.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>instance_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset for a single instance, with columns [‘’ID’, ‘KEY’, ‘VALUE’, INSTANCE_ID’].
+<li><p><strong>instance_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset for a single instance, with columns [‘ID’, ‘KEY’, ‘VALUE’, ‘INSTANCE_ID’].
 Must contain at least one row with <code class="docutils literal notranslate"><span class="pre">KEY</span> <span class="pre">==</span> <span class="pre">class_KEY</span></code> to define object types.</p></li>
 <li><p><strong>rdf_map</strong> (<em>dict</em><em> or </em><em>str</em><em>, </em><em>optional</em>) – Dictionary mapping CIM classes and attributes to RDF namespaces and export rules.
 If a string is provided, it is treated as a file path to a JSON configuration.
-If <code class="docutils literal notranslate"><span class="pre">None</span></code>, attempts to infer from instance data (e.g., profile-based mapping).</p></li>
-<li><p><strong>namespace_map</strong> (<em>dict</em><em>, </em><em>optional</em>) – Mapping of namespace prefixes to URIs (e.g., <code class="docutils literal notranslate"><span class="pre">{&quot;cim&quot;:</span> <span class="pre">&quot;http://iec.ch/TC57/2013/CIM-schema-cim16#&quot;}</span></code>).
-Must include <code class="docutils literal notranslate"><span class="pre">&quot;rdf&quot;</span></code> namespace. If <code class="docutils literal notranslate"><span class="pre">None</span></code>, inferred from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> or instance.</p></li>
+If <code class="docutils literal notranslate"><span class="pre">None</span></code>, every name is undefined and only <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code> writes it
+(<a class="reference internal" href="#triplets.export.export_to_cimxml" title="triplets.export.export_to_cimxml"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.export.export_to_cimxml()</span></code></a> sets that when it has no schema).</p></li>
+<li><p><strong>namespace_map</strong> (<em>dict</em><em>, </em><em>optional</em>) – Mapping of namespace prefixes to URIs (e.g., <code class="docutils literal notranslate"><span class="pre">{&quot;cim&quot;:</span> <span class="pre">&quot;http://iec.ch/TC57/2013/CIM-schema-cim16#&quot;}</span></code>),
+declared on the root; the prefix <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code> is the default namespace. If <code class="docutils literal notranslate"><span class="pre">None</span></code>,
+inferred from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> or instance. A namespace the map leaves unbound (and an attribute
+of the default namespace) is written under a generated prefix (<code class="docutils literal notranslate"><span class="pre">ns0</span></code>, <code class="docutils literal notranslate"><span class="pre">ns1</span></code>, …):
+this engine declares it on the elements that use it, <code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code> on the root.</p></li>
 <li><p><strong>class_KEY</strong> (<em>str</em><em>, </em><em>default &quot;Type&quot;</em>) – Column key used to identify object class/type in the triplet data.</p></li>
-<li><p><strong>export_undefined</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, also export classes and attributes without a schema definition
-(internal structures like Distribution/NamespaceMap) under the
-<a class="reference external" href="http:/">http:/</a>/triplets# namespace. Off by default — normal exports carry
-only schema-defined content.</p></li>
+<li><p><strong>export_undefined</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, also export classes, attributes and enum values without a schema
+definition (internal structures like Distribution/NamespaceMap) under
+<code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code>. Off by default — normal exports carry
+only schema-defined content; the dropped enum values are one warning per file.</p></li>
+<li><p><strong>undefined_namespace</strong> (str, default “<a class="reference external" href="http:/">http:/</a>/triplets#”) – Namespace for the undefined names <code class="docutils literal notranslate"><span class="pre">export_undefined</span></code> writes.</p></li>
 <li><p><strong>comment</strong> (<em>str</em><em>, </em><em>optional</em>) – Optional comment to insert at the top of the XML output (as XML comment).</p></li>
 <li><p><strong>datatypes</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, annotate literal elements with rdf:datatype from the schema’s
 xsd:type (like the N-Quads export); xsd:string stays unannotated.
 A schema <code class="docutils literal notranslate"><span class="pre">language</span></code> writes <code class="docutils literal notranslate"><span class="pre">xml:lang</span></code> either way.</p></li>
-<li><p><strong>key_datatypes</strong> (<em>dict</em><em>, </em><em>optional</em>) – KEY → datatype IRI to annotate, as <code class="docutils literal notranslate"><span class="pre">iri.datatypes(rdf_map)</span></code> builds it
-(<code class="docutils literal notranslate"><span class="pre">{}</span></code> writes none). If <code class="docutils literal notranslate"><span class="pre">None</span></code>, built from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> per <code class="docutils literal notranslate"><span class="pre">datatypes</span></code>.</p></li>
-<li><p><strong>key_languages</strong> (<em>dict</em><em>, </em><em>optional</em>) – KEY → <code class="docutils literal notranslate"><span class="pre">xml:lang</span></code> tag, as <code class="docutils literal notranslate"><span class="pre">iri.languages(rdf_map)</span></code> builds it. If <code class="docutils literal notranslate"><span class="pre">None</span></code>,
-built from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>. <a class="reference internal" href="#triplets.export.export_to_cimxml" title="triplets.export.export_to_cimxml"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.export.export_to_cimxml()</span></code></a> builds both
-once per export and passes them to every instance.</p></li>
-<li><p><strong>debug</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, log detailed timing and debug information during processing.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -605,8 +623,7 @@ once per export and passes them to every instance.</p></li>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">generate_xml</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">instance</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">rdf_map</span><span class="o">=</span><span class="s2">"config/eq_profile.json"</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">comment</span><span class="o">=</span><span class="s2">"Exported on 2025-11-11"</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">debug</span><span class="o">=</span><span class="kc">True</span>
+<span class="gp">... </span>    <span class="n">comment</span><span class="o">=</span><span class="s2">"Exported on 2025-11-11"</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"filename"</span><span class="p">],</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"file"</span><span class="p">])</span>
@@ -617,7 +634,6 @@ once per export and passes them to every instance.</p></li>
 <li><p>Exports against every profile the instance header declares (<code class="docutils literal notranslate"><span class="pre">Model.profile</span></code>,
 <code class="docutils literal notranslate"><span class="pre">Model.messageType</span></code>, <code class="docutils literal notranslate"><span class="pre">keyword</span></code>, <code class="docutils literal notranslate"><span class="pre">conformsTo</span></code>), merged: a CGMES 3.0 EQ file
 declaring EQ, OP and SC writes the keys of all three.</p></li>
-<li><p>Uses <code class="docutils literal notranslate"><span class="pre">lxml.etree</span></code> with <code class="docutils literal notranslate"><span class="pre">ElementMaker</span></code> for XML construction.</p></li>
 <li><p>Undefined classes are exported with <code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code> when <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code>.</p></li>
 </ul>
 </dd></dl>
@@ -627,7 +643,7 @@ declaring EQ, OP and SC writes the keys of all three.</p></li>
 <span id="triplets-export-excel-pandas"></span><h2>triplets.export.excel_pandas<a class="headerlink" href="#module-triplets.export.excel_pandas" title="Link to this heading">¶</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.excel_pandas.export_to_excel">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.excel_pandas.</span></span><span class="sig-name descname"><span class="pre">export_to_excel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_formatting</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/excel_pandas.html#export_to_excel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.excel_pandas.export_to_excel" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.excel_pandas.</span></span><span class="sig-name descname"><span class="pre">export_to_excel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_formatting</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/excel_pandas.html#export_to_excel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.excel_pandas.export_to_excel" title="Link to this definition">¶</a></dt>
 <dd><p>Export triplet data to Excel file(s), with each type on a separate sheet.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -636,13 +652,22 @@ declaring EQ, OP and SC writes the keys of all three.</p></li>
 <li><p><strong>path</strong> (<em>str</em><em>, </em><em>optional</em>) – Directory path to save Excel file(s), or file path when single_file=True.</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists.</p></li>
 <li><p><strong>export_to_memory</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, return BytesIO objects; if False, save to disk.</p></li>
-<li><p><strong>single_file</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, export all data to a single file instead of one file per INSTANCE_ID.</p></li>
-<li><p><strong>filename</strong> (<em>str</em><em>, </em><em>optional</em>) – Filename to use when single_file=True. If None, uses ‘export.xlsx’.</p></li>
+<li><p><strong>single_file</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, export all data to a single file. Else one file per INSTANCE_ID:
+<code class="docutils literal notranslate"><span class="pre">&lt;label&gt;.xlsx</span></code>, the <code class="docutils literal notranslate"><span class="pre">label</span></code> of the instance’s <code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object (the
+source file name, as CIM XML names its files) with its extension replaced — a
+directory in the label is kept, under <em>path</em>; <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;.xlsx</span></code> without one.</p></li>
+<li><p><strong>filename</strong> (<em>str</em><em>, </em><em>optional</em>) – Filename to use when single_file=True. If None, uses ‘export.xlsx’. A <em>path</em>
+that ends in .xlsx names the file itself.</p></li>
 <li><p><strong>apply_formatting</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, apply column width and freeze panes formatting.</p></li>
+<li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>default False</em>) – False writes every VALUE as a text cell with its text (<code class="docutils literal notranslate"><span class="pre">1.0</span></code> stays <code class="docutils literal notranslate"><span class="pre">1.0</span></code>
+and reads back unchanged). True writes the columns that hold only numbers as
+number cells, for sums and charts in Excel: the text form is not kept
+(<code class="docutils literal notranslate"><span class="pre">1.0</span></code> → <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">007</span></code> → <code class="docutils literal notranslate"><span class="pre">7</span></code>).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Depends on single_file and export_to_memory flags.</p>
+<dd class="field-even"><p>Depends on single_file and export_to_memory flags. Data without a <code class="docutils literal notranslate"><span class="pre">Type</span></code> row has no
+sheet to write: a warning is logged and there is no file (None with <code class="docutils literal notranslate"><span class="pre">single_file=True</span></code>).</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>BytesIO, str, or list</p>
@@ -655,7 +680,7 @@ declaring EQ, OP and SC writes the keys of all three.</p></li>
 <span id="triplets-export-csv-pandas"></span><h2>triplets.export.csv_pandas<a class="headerlink" href="#module-triplets.export.csv_pandas" title="Link to this heading">¶</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.csv_pandas.export_to_csv">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.csv_pandas.</span></span><span class="sig-name descname"><span class="pre">export_to_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/csv_pandas.html#export_to_csv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.csv_pandas.export_to_csv" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.csv_pandas.</span></span><span class="sig-name descname"><span class="pre">export_to_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/csv_pandas.html#export_to_csv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.csv_pandas.export_to_csv" title="Link to this definition">¶</a></dt>
 <dd><p>Export triplet data to CSV files, with each type as a separate file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -664,8 +689,15 @@ declaring EQ, OP and SC writes the keys of all three.</p></li>
 <li><p><strong>path</strong> (<em>str</em><em>, </em><em>optional</em>) – Directory path to save CSV file(s).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists.</p></li>
 <li><p><strong>export_to_memory</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, return BytesIO objects; if False, save to disk.</p></li>
-<li><p><strong>single_file</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, export all data using a single base filename.</p></li>
+<li><p><strong>single_file</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, export all data using a single base filename. Else one file per
+INSTANCE_ID and type: <code class="docutils literal notranslate"><span class="pre">&lt;label&gt;_&lt;type&gt;.csv</span></code>, the <code class="docutils literal notranslate"><span class="pre">label</span></code> of the instance’s
+<code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object (the source file name, as CIM XML names its files) without
+its extension — a directory in the label is kept, under <em>path</em>; <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;_&lt;type&gt;.csv</span></code>
+without one.</p></li>
 <li><p><strong>base_filename</strong> (<em>str</em><em>, </em><em>optional</em>) – Base filename when single_file=True. If None, uses ‘export’.</p></li>
+<li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>default False</em>) – False writes every VALUE as its text. True converts the columns that hold
+only numbers to numbers first, so they are written in the number’s form
+(<code class="docutils literal notranslate"><span class="pre">007</span></code> → <code class="docutils literal notranslate"><span class="pre">7</span></code>).</p></li>
 </ul>
 </dd>
 </dl>
@@ -678,7 +710,7 @@ declaring EQ, OP and SC writes the keys of all three.</p></li>
 <p>Exports triplet data to CSV files, one per type. Uses polars for fast I/O.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.csv_polars.export_to_csv">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.csv_polars.</span></span><span class="sig-name descname"><span class="pre">export_to_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/csv_polars.html#export_to_csv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.csv_polars.export_to_csv" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.csv_polars.</span></span><span class="sig-name descname"><span class="pre">export_to_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/csv_polars.html#export_to_csv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.csv_polars.export_to_csv" title="Link to this definition">¶</a></dt>
 <dd><p>Export triplet data to CSV files using polars.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -687,8 +719,15 @@ declaring EQ, OP and SC writes the keys of all three.</p></li>
 <li><p><strong>path</strong> (<em>str</em><em>, </em><em>optional</em>) – Directory path to save CSV files.</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists.</p></li>
 <li><p><strong>export_to_memory</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, return BytesIO objects; if False, save to disk.</p></li>
-<li><p><strong>single_file</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, export all data using a single base filename.</p></li>
+<li><p><strong>single_file</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, export all data using a single base filename. Else one file per
+INSTANCE_ID and type: <code class="docutils literal notranslate"><span class="pre">&lt;label&gt;_&lt;type&gt;.csv</span></code>, the <code class="docutils literal notranslate"><span class="pre">label</span></code> of the instance’s
+<code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object (the source file name, as CIM XML names its files) without
+its extension — a directory in the label is kept, under <em>path</em>; <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;_&lt;type&gt;.csv</span></code>
+without one.</p></li>
 <li><p><strong>base_filename</strong> (<em>str</em><em>, </em><em>optional</em>) – Base filename when single_file=True. If None, uses ‘export’.</p></li>
+<li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>default False</em>) – False writes every VALUE as its text. True converts the columns that hold
+only numbers to numbers first, so they are written in the number’s form
+(<code class="docutils literal notranslate"><span class="pre">007</span></code> → <code class="docutils literal notranslate"><span class="pre">7</span></code>).</p></li>
 </ul>
 </dd>
 </dl>
@@ -749,7 +788,10 @@ value — every row without a schema); False drops them.</p></li>
 <dd><p>Stream a <code class="docutils literal notranslate"><span class="pre">pyarrow.RecordBatchReader</span></code> into an open binary handle.</p>
 <p>One batch is formatted and written at a time, so memory stays bounded by
 a single batch regardless of the total size — the out-of-core export
-counterpart of <code class="docutils literal notranslate"><span class="pre">parse_batches</span></code>. The schema metadata is resolved once.</p>
+counterpart of <code class="docutils literal notranslate"><span class="pre">parse_batches</span></code>. The schema metadata is resolved once.
+The rows are written as given: no <a class="reference internal" href="triplets.iri.html#triplets.iri.absolute_ids" title="triplets.iri.absolute_ids"><code class="xref py py-func docutils literal notranslate"><span class="pre">absolute_ids()</span></code></a> (the <code class="docutils literal notranslate"><span class="pre">Type</span></code>
+row naming an ID’s class may sit in another batch) — the DuckDB connection export
+runs it in its query.</p>
 </dd></dl>
 
 </section>
@@ -775,7 +817,7 @@ counterpart of <code class="docutils literal notranslate"><span class="pre">pars
 <li><p>TODO: Add all node data and support additional graph export formats.</p></li>
 </ul>
 <p class="rubric">Examples</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">to_networkx</span><span class="p">()</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_networkx</span><span class="p">()</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -783,13 +825,12 @@ counterpart of <code class="docutils literal notranslate"><span class="pre">pars
 </section>
 <section id="module-triplets.export.cimxml_pugixml">
 <span id="triplets-export-cimxml-pugixml"></span><h2>triplets.export.cimxml_pugixml<a class="headerlink" href="#module-triplets.export.cimxml_pugixml" title="Link to this heading">¶</a></h2>
-<p>Performance CIM XML export engine.</p>
-<p>Same generate_xml() contract as cimxml_pandas, but the XML is built by the
-compiled extension (Arrow string arrays → pugixml DOM → bytes) instead of lxml.
-~Identical output, much faster on large instances.</p>
+<p>The compiled CIM XML export engine.</p>
+<p>The same generate_xml() as cimxml_pandas; the XML is built by the compiled extension
+(Arrow string arrays → pugixml DOM → bytes), not by lxml. It is faster on large instances.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.cimxml_pugixml.generate_xml">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.cimxml_pugixml.</span></span><span class="sig-name descname"><span class="pre">generate_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key_datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key_languages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_pugixml.html#generate_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.cimxml_pugixml.generate_xml" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.cimxml_pugixml.</span></span><span class="sig-name descname"><span class="pre">generate_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">instance_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_KEY</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://triplets#'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_pugixml.html#generate_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.cimxml_pugixml.generate_xml" title="Link to this definition">¶</a></dt>
 <dd><p>Generate an RDF XML file from a triplet dataset instance.</p>
 <p>Same parameters and return value as <code class="xref py py-func docutils literal notranslate"><span class="pre">cimxml_pandas.generate_xml()</span></code>;
 see there for full documentation.</p>
@@ -813,15 +854,17 @@ see there for full documentation.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><ul class="simple">
-<li><p>file_name : from the instance ‘label’ (source filename) or a new UUID</p></li>
+<li><p>file_name : the <code class="docutils literal notranslate"><span class="pre">label</span></code> of the instance’s <code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object (source filename),
+or a new <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;.xml</span></code></p></li>
 <li><p>namespace_map : given &gt; instance NamespaceMap &gt; schema ProfileNamespaceMap</p></li>
 <li><p>instance_rdf_map : every profile section the instance header declares, merged
 (<code class="xref py py-func docutils literal notranslate"><span class="pre">triplets._header.merge_sections()</span></code>; a class concrete in any of them is
 instantiated, not described) — sections matched by the schema’s own
 identity metadata (section key / keyword / versionIRI / profileVersionIRI /
 conformsTo) against the header (Model.messageType, keyword, Model.profile,
-conformsTo); legacy URL-substring fallback for 2.4.15-era URLs; the schema’s
-root entries when nothing matches (warns on a sectioned schema)</p></li>
+conformsTo), else by a part of its CGMES 2.4.15 profile URL; the schema’s
+root entries when nothing matches (warns when the schema has sections and its
+root entries define no class of the instance)</p></li>
 </ul>
 </p>
 </dd>
@@ -829,6 +872,30 @@ root entries when nothing matches (warns on a sectioned schema)</p></li>
 <dd class="field-even"><p>tuple (file_name, namespace_map, instance_rdf_map)</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.export.cimxml_utils.declared_namespaces">
+<span class="sig-prename descclassname"><span class="pre">triplets.export.cimxml_utils.</span></span><span class="sig-name descname"><span class="pre">declared_namespaces</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_rdf_map</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_utils.html#declared_namespaces"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.cimxml_utils.declared_namespaces" title="Link to this definition">¶</a></dt>
+<dd><p>The prefix → namespace map an instance is written with (both cimxml engines).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">export_undefined</span></code>: <em>undefined_namespace</em> is bound to <code class="docutils literal notranslate"><span class="pre">triplets</span></code> unless the map
+binds it already (e.g. CIM100 keeps its own prefix). An empty one raises: a prefix
+cannot stand for no namespace.</p></li>
+<li><p>A class without a namespace (a <code class="docutils literal notranslate"><span class="pre">Class</span></code> entry with <code class="docutils literal notranslate"><span class="pre">&quot;namespace&quot;:</span> <span class="pre">&quot;&quot;</span></code>) is only in
+no namespace while no default namespace is declared: with an entry that has an empty
+namespace the map’s default namespace (prefix <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code>) is left out, and
+the engines write its names under a generated prefix.</p></li>
+<li><p>The RDF namespace is bound to a prefix that is not empty: <code class="docutils literal notranslate"><span class="pre">rdf</span></code> when the map leaves
+it out or has it only as the default namespace, else the first free <code class="docutils literal notranslate"><span class="pre">ns0</span></code>, <code class="docutils literal notranslate"><span class="pre">ns1</span></code>, ….</p></li>
+</ul>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.export.cimxml_utils.warn_undefined_enums">
+<span class="sig-prename descclassname"><span class="pre">triplets.export.cimxml_utils.</span></span><span class="sig-name descname"><span class="pre">warn_undefined_enums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">file_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_utils.html#warn_undefined_enums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.cimxml_utils.warn_undefined_enums" title="Link to this definition">¶</a></dt>
+<dd><p>One warning per file for the enum values the schema does not define, which the
+export drops (<code class="docutils literal notranslate"><span class="pre">export_undefined=False</span></code>).</p>
 </dd></dl>
 
 </section>
@@ -853,7 +920,7 @@ do the same vectorized through <code class="docutils literal notranslate"><span 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.nquads_utils.make_object">
-<span class="sig-prename descclassname"><span class="pre">triplets.export.nquads_utils.</span></span><span class="sig-name descname"><span class="pre">make_object</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">languages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/nquads_utils.html#make_object"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.nquads_utils.make_object" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.export.nquads_utils.</span></span><span class="sig-name descname"><span class="pre">make_object</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">languages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/nquads_utils.html#make_object"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.nquads_utils.make_object" title="Link to this definition">¶</a></dt>
 <dd><p>VALUE → <code class="docutils literal notranslate"><span class="pre">&lt;iri&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;literal&quot;[^^&lt;datatype&gt;</span> <span class="pre">|</span> <span class="pre">&#64;tag]</span></code> per <a class="reference internal" href="triplets.iri.html#triplets.iri.absolute_value" title="triplets.iri.absolute_value"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.absolute_value()</span></code></a>
 and <a class="reference internal" href="triplets.iri.html#triplets.iri.languages" title="triplets.iri.languages"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.languages()</span></code></a>.</p>
 </dd></dl>
@@ -984,6 +1051,8 @@ flat maps (the machine fields); this pulls the human ones.</p>
 </li>
 <li><a class="reference internal" href="#module-triplets.export.cimxml_utils">triplets.export.cimxml_utils</a><ul>
 <li><a class="reference internal" href="#triplets.export.cimxml_utils.resolve_instance_config"><code class="docutils literal notranslate"><span class="pre">resolve_instance_config()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.export.cimxml_utils.declared_namespaces"><code class="docutils literal notranslate"><span class="pre">declared_namespaces()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.export.cimxml_utils.warn_undefined_enums"><code class="docutils literal notranslate"><span class="pre">warn_undefined_enums()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-triplets.export.nquads_utils">triplets.export.nquads_utils</a><ul>
@@ -1004,7 +1073,7 @@ flat maps (the machine fields); this pulls the human ones.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

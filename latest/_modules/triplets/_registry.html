@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets._registry - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets._registry - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -281,37 +283,28 @@
         </div>
         <article role="main" id="furo-main-content">
           <h1>Source code for triplets._registry</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""Shared engine registry — one dispatch pattern for every subsystem.</span>
+<span></span><span class="sd">"""The engine registry: chooses and imports the engines of every package.</span>
 
-<span class="sd">One pattern in one place: engine name → module imported on first use, alias</span>
-<span class="sd">resolution, "auto" preference order, availability probing, and an actionable</span>
-<span class="sd">error when an engine (or every auto candidate) is unavailable. Each package</span>
-<span class="sd">instantiates EngineRegistry with its engines and keeps thin public</span>
-<span class="sd">register_engine / get_engine wrappers, so the per-package API is unchanged.</span>
+<span class="sd">A registry holds the engine names, their modules and aliases, the "auto" order and</span>
+<span class="sd">the install hints. :func:`engines` lists all registries and what "auto" chooses now.</span>
 
-<span class="sd">Selection is eager, loading is lazy: registries are constructed at import</span>
-<span class="sd">time and probe availability with importlib.util.find_spec (microseconds,</span>
-<span class="sd">imports nothing), so what "auto" resolves to is fixed and inspectable from</span>
-<span class="sd">the moment ``import triplets`` returns — see :func:`engines`. The chosen</span>
-<span class="sd">module is only actually imported on first use.</span>
+<span class="sd">An engine is available when ``importlib.util.find_spec`` finds its module and its</span>
+<span class="sd">``requires`` (the optional libraries that the module imports). This check imports</span>
+<span class="sd">nothing and is done once. The engine module is imported on first use. If that import</span>
+<span class="sd">raises ``ImportError``, "auto" takes the next engine; a named engine raises the error</span>
+<span class="sd">with the install hint. So an engine module must raise ``ImportError`` when its library or</span>
+<span class="sd">extension is missing.</span>
 
-<span class="sd">The registry contract for engine modules: importing the module must fail with</span>
-<span class="sd">ImportError when the engine's backend is unavailable (compiled extension,</span>
-<span class="sd">optional dependency) — that is what makes "auto" fall through and what turns</span>
-<span class="sd">into the install/build hint. ``requires`` lists find_spec probe targets beyond</span>
-<span class="sd">the module itself (optional dependencies the module imports at its top).</span>
+<span class="sd">``policy`` says how "auto" chooses:</span>
 
-<span class="sd">``policy`` separates the two kinds of subsystems: ``"auto"`` registries pick</span>
-<span class="sd">the fastest available engine because their results are flavor-independent</span>
-<span class="sd">(parsed files, exported bytes, query results, violation reports); ``"input"``</span>
-<span class="sd">registries hold engines that are each bound to their input's flavor (tools,</span>
-<span class="sd">csv) — those cannot be overridden globally, only chosen per call or by</span>
-<span class="sd">passing input in the desired flavor.</span>
+<span class="sd">- ``"auto"``: the first available engine of the order. For results that do not depend</span>
+<span class="sd">  on the type of the input: parsed files, exported files, query results, findings.</span>
+<span class="sd">- ``"input"``: the engine of the input (tools, csv): pandas for pandas, polars for</span>
+<span class="sd">  polars, duckdb for a DuckDB connection (tools). :func:`set_engine` cannot change it.</span>
 
-<span class="sd">Precedence for "auto" resolution: per-call ``engine=`` (any explicit name</span>
-<span class="sd">bypasses everything) &gt; :func:`set_engine` override &gt; probe order. ``set_engine``</span>
-<span class="sd">is a process-global startup-time control, not a per-thread one; concurrent</span>
-<span class="sd">code that needs a specific engine should pass ``engine=`` per call.</span>
+<span class="sd">``engine=`` in a call goes before :func:`set_engine`, and that before the order.</span>
+<span class="sd">``set_engine`` changes the whole process: code that runs in several threads uses</span>
+<span class="sd">``engine=``.</span>
 <span class="sd">"""</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -322,6 +315,15 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">require</span><span class="p">(</span><span class="n">module</span><span class="p">,</span> <span class="n">extra</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Import an optional dependency, or say which extra installs it."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">import_module</span><span class="p">(</span><span class="n">module</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ModuleNotFoundError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ModuleNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">module</span><span class="si">}</span><span class="s2"> is not installed. Install with: pip install triplets[</span><span class="si">{</span><span class="n">extra</span><span class="si">}</span><span class="s2">]."</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
 
 <span class="n">REGISTRIES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">EngineRegistry</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>   <span class="c1"># kind → registry, self-registered</span>
 
@@ -513,7 +515,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Development Notes" href="development.html"><link rel="prev" title="Building" href="building.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Testing - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>Testing - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="building.html">Building</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -288,114 +290,84 @@
         <article role="main" id="furo-main-content">
           <section id="testing">
 <h1>Testing<a class="headerlink" href="#testing" title="Link to this heading">¶</a></h1>
-<blockquote>
-<div><p><strong>Single source of truth:</strong> edit this file only. The published docs include it
-from <code class="docutils literal notranslate"><span class="pre">docs/source/guides/testing.md</span></code> via MyST <code class="docutils literal notranslate"><span class="pre">{include}</span></code>.</p>
-</div></blockquote>
+<!-- For contributors: edit this file. docs/source/guides/testing.md includes it in the published docs. -->
 <section id="quick-start">
 <h2>Quick Start<a class="headerlink" href="#quick-start" title="Link to this heading">¶</a></h2>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># run all tests (performance benchmarks are deselected by default via pyproject addopts;</span>
-<span class="c1"># tests needing data that is not present skip themselves)</span>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># all tests, without the benchmarks</span>
 pytest<span class="w"> </span>-n<span class="w"> </span>auto<span class="w"> </span>-q
 
 <span class="c1"># run only parser tests</span>
 pytest<span class="w"> </span>tests/test_parser.py<span class="w"> </span>tests/test_parity_parser.py<span class="w"> </span>-v
 </pre></div>
 </div>
+<p>A test that needs data you do not have is skipped.</p>
 </section>
 <section id="requirements">
 <h2>Requirements<a class="headerlink" href="#requirements" title="Link to this heading">¶</a></h2>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[dev]"</span>
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">dev</span></code> extra pulls in the test tooling and most engine dependencies (pytest,
-pytest-xdist, pytest-benchmark, polars, pyarrow, networkx, openpyxl, rdflib,
-pyshacl, pyoxigraph, oxrdflib, and <code class="docutils literal notranslate"><span class="pre">jsonschema&gt;=4.0</span></code> for the SARIF
-schema-conformance test against <code class="docutils literal notranslate"><span class="pre">tests/data/sarif-schema-2.1.0.json</span></code>).
-<code class="docutils literal notranslate"><span class="pre">duckdb</span></code> comes from its own extra. CI installs <code class="docutils literal notranslate"><span class="pre">dev</span></code> plus the feature extras:</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[dev,validation,oxigraph,duckdb,excel,networkx]"</span>
+<p>The <code class="docutils literal notranslate"><span class="pre">dev</span></code> extra installs the test tools and all engines except DuckDB. Add <code class="docutils literal notranslate"><span class="pre">duckdb</span></code> to test that engine too:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[dev,duckdb]"</span>
 </pre></div>
 </div>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Extra</p></th>
-<th class="head"><p>Enables</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validation</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pyshacl</span></code>, <code class="docutils literal notranslate"><span class="pre">rdflib</span></code> — SHACL validation tests</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">oxigraph</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pyoxigraph</span></code>, <code class="docutils literal notranslate"><span class="pre">oxrdflib</span></code> — oxigraph SPARQL engine + n-quads round-trip</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">duckdb</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">duckdb</span></code> — the duckdb tools engine (parity tests)</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">excel</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">openpyxl</span></code> — Excel import/export</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">networkx</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">networkx</span></code> — graph tools</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>For the compiled cython engine tests, build the extension first — see
-<a class="reference internal" href="building.html"><span class="std std-doc">Building</span></a> (<code class="docutils literal notranslate"><span class="pre">pixi</span> <span class="pre">run</span> <span class="pre">build-cython-pugixml-arrow</span></code>).</p>
+<p>To test the compiled engines, build them first: see <a class="reference internal" href="building.html"><span class="std std-doc">Building</span></a>.</p>
 </section>
 <section id="test-files">
 <h2>Test Files<a class="headerlink" href="#test-files" title="Link to this heading">¶</a></h2>
-<p>Grouped by family; each module docstring describes its tests.</p>
+<p>The docstring at the top of each file says what it tests.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Family</p></th>
+<tr class="row-odd"><th class="head"><p>Area</p></th>
 <th class="head"><p>Files</p></th>
-<th class="head"><p>Needs external data</p></th>
+<th class="head"><p>Data</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Parser</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">test_parser.py</span></code> (incl. <code class="docutils literal notranslate"><span class="pre">pandas.read_RDF</span></code> registration), <code class="docutils literal notranslate"><span class="pre">test_parser_nquads.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_path_handling.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_compiled_modules.py</span></code> (guard, see below)</p></td>
-<td><p>committed <code class="docutils literal notranslate"><span class="pre">tests/data</span></code>; RealGrid when present</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">test_parser.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_parser_nquads.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_parser_text.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_path_handling.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_compiled_modules.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tests/data</span></code>; RealGrid when present</p></td>
 </tr>
-<tr class="row-odd"><td><p>Import / tools / CGMES tools</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">test_import.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_cgmes_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_duckdb_table.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_api_surface.py</span></code></p></td>
+<tr class="row-odd"><td><p>Tools, CGMES tools</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">test_import.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_cgmes_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_duckdb_table.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_lazyframe.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_api_surface.py</span></code></p></td>
 <td><p>relicapgrid</p></td>
 </tr>
-<tr class="row-even"><td><p>Cross-engine parity (<code class="docutils literal notranslate"><span class="pre">test_parity_*.py</span></code>, shared <code class="docutils literal notranslate"><span class="pre">tests/_parity.py</span></code>)</p></td>
+<tr class="row-even"><td><p>Same result on every engine</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">test_parity_parser.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_parity_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_parity_export.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_parity_cgmes_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_parity_validation.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_parity_shacl_matrix.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_parity_shacl_raw.py</span></code></p></td>
-<td><p>relicapgrid; RealGrid LFS + CGMES-AP + APL cgmes-v2-4 for the <code class="docutils literal notranslate"><span class="pre">-m</span> <span class="pre">performance</span></code> parts</p></td>
+<td><p>relicapgrid, CGMES-AP; RealGrid and the CGMES 2.4 shapes for the benchmarks</p></td>
 </tr>
-<tr class="row-odd"><td><p>Engine registry / flavors / caches</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">test_engines_api.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_engine_state.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_engine_detect.py</span></code></p></td>
+<tr class="row-odd"><td><p>Choice of engine, caches, extras</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">test_engines_api.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_engine_state.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_engine_detect.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_missing_extra.py</span></code></p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-even"><td><p>IRI contract</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">test_iri.py</span></code></p></td>
 <td><p>none</p></td>
 </tr>
 <tr class="row-odd"><td><p>Export</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">test_export_comment.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_export_profiles.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_export_undefined.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_roundtrip_nc.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_cim_spreadsheet.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">test_export_comment.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_export_file_names.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_export_profiles.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_export_undefined.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_export_xml_characters.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_roundtrip_nc.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_cim_spreadsheet.py</span></code></p></td>
 <td><p>relicapgrid</p></td>
 </tr>
 <tr class="row-even"><td><p>SPARQL</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">test_sparql.py</span></code> (rdflib), <code class="docutils literal notranslate"><span class="pre">test_sparql_oxigraph.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_sparql_qlever.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_sparql_qlever_ingest.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_rdflib_oxigraph_store.py</span></code></p></td>
-<td><p>relicapgrid; qlever files skip unless the extension is built</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">test_sparql.py</span></code> (rdflib), <code class="docutils literal notranslate"><span class="pre">test_sparql_oxigraph.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_sparql_qlever.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_sparql_qlever_ingest.py</span></code></p></td>
+<td><p>relicapgrid; the qlever tests need the qlever extension</p></td>
 </tr>
 <tr class="row-odd"><td><p>Validation</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">test_validation.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_shacl_ir.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_shacl_engines.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_shacl_report.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_schema_validation.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_schema_references.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_schema_scope.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_cgmes_validation.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_validation_context.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_locations.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_sarif.py</span></code></p></td>
-<td><p>relicapgrid, CGMES-AP; APL cgmes-v2-4 for the CGMES 2.4 shapes in <code class="docutils literal notranslate"><span class="pre">test_shacl_ir.py</span></code></p></td>
+<td><p>relicapgrid, CGMES-AP, CGMES 2.4 shapes</p></td>
 </tr>
-<tr class="row-even"><td><p>RDFS tools</p></td>
+<tr class="row-even"><td><p>Two files with the same header ID</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">test_duplicate_header_ids.py</span></code></p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-odd"><td><p>RDFS tools</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">test_rdfs_tools.py</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdfs/</span></code> snapshots in the repo</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdfs/</span></code> in the repository</p></td>
 </tr>
-<tr class="row-odd"><td><p>Benchmarks (<code class="docutils literal notranslate"><span class="pre">-m</span> <span class="pre">performance</span></code>)</p></td>
+<tr class="row-even"><td><p>Benchmarks</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">test_benchmarks_realgrid.py</span></code></p></td>
-<td><p>RealGrid LFS</p></td>
+<td><p>RealGrid</p></td>
 </tr>
 </tbody>
 </table>
@@ -403,74 +375,80 @@ schema-conformance test against <code class="docutils literal notranslate"><span
 </section>
 <section id="test-data">
 <h2>Test Data<a class="headerlink" href="#test-data" title="Link to this heading">¶</a></h2>
-<p><strong>Committed</strong> (always available):</p>
+<p><strong>In the repository</strong>:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">tests/data/minimal_cim.xml</span></code> — 5 RDF objects, covers Substation, VoltageLevel, BaseVoltage, ConnectivityNode (with <code class="docutils literal notranslate"><span class="pre">rdf:nodeID</span></code>)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">tests/data/sarif-schema-2.1.0.json</span></code> — official SARIF 2.1.0 schema for the exporter conformance test</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/data/minimal_cim.xml</span></code> — a small CIM file with 5 objects</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/data/sarif-schema-2.1.0.json</span></code> — the SARIF 2.1.0 schema, to check the SARIF export</p></li>
 </ul>
 <p><strong>Submodules</strong> (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">submodule</span> <span class="pre">update</span> <span class="pre">--init</span> <span class="pre">test_data/relicapgrid</span> <span class="pre">test_data/CGMES-AP</span> <span class="pre">test_data/application-profiles-library-cgmes-v2-4</span></code>):</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">test_data/relicapgrid/</span></code> — <a class="reference external" href="https://github.com/entsoe/relicapgrid">ReliCapGrid</a> release <code class="docutils literal notranslate"><span class="pre">cgmes-3.0_ncp-2.5_tc-2.0</span></code>: CGMES 3.0 grids and NCP 2.5 instances for import and tools tests</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">test_data/CGMES-AP/</span></code> — <a class="reference external" href="https://github.com/entsoe/CGMES-AP">CGMES-AP</a>: CGMES 3.0 SHACL shapes for the validation tests</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">test_data/application-profiles-library-cgmes-v2-4/</span></code> — <a class="reference external" href="https://github.com/entsoe/application-profiles-library">application-profiles-library</a> branch <code class="docutils literal notranslate"><span class="pre">cgmes-v2-4</span></code>: CGMES 2.4 Enhanced SHACL shapes (RealGrid parity tests)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">test_data/relicapgrid/</span></code> — <a class="reference external" href="https://github.com/entsoe/relicapgrid">ReliCapGrid</a>: CGMES 3.0 grids and NC 2.5 files</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">test_data/CGMES-AP/</span></code> — <a class="reference external" href="https://github.com/entsoe/CGMES-AP">CGMES-AP</a>: CGMES 3.0 SHACL shapes</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">test_data/application-profiles-library-cgmes-v2-4/</span></code> — <a class="reference external" href="https://github.com/entsoe/application-profiles-library">application-profiles-library</a> branch <code class="docutils literal notranslate"><span class="pre">cgmes-v2-4</span></code>: CGMES 2.4 SHACL shapes</p></li>
 </ul>
 <p><strong>Git LFS</strong> (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">lfs</span> <span class="pre">pull</span></code>):</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">test_data/TestConfigurations_packageCASv2.0/RealGrid/CGMES_v2.4.15_RealGridTestConfiguration_v2.zip</span></code>
-— full CGMES dataset (~1.14M rows) for benchmarks. This is an LFS-committed zip
-(<code class="docutils literal notranslate"><span class="pre">.gitattributes</span></code>: <code class="docutils literal notranslate"><span class="pre">*.zip</span> <span class="pre">filter=lfs</span></code>), <strong>not</strong> a submodule.</p></li>
+— a large CGMES model (1.14 million rows) for the benchmarks</p></li>
 </ul>
-<p>Tests that need submodule or LFS data are automatically skipped when the files are not present.</p>
 </section>
 <section id="engine-detection">
 <h2>Engine Detection<a class="headerlink" href="#engine-detection" title="Link to this heading">¶</a></h2>
-<p>Tests auto-detect which engines are available and parametrize accordingly:</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code> — always tested (no extra deps)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code> — tested if pyarrow is installed</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code> — tested if the compiled extension is present</p></li>
-</ul>
-<p>The <code class="docutils literal notranslate"><span class="pre">parser_engine</span></code> fixture in <code class="docutils literal notranslate"><span class="pre">conftest.py</span></code> provides this parametrization.</p>
+<p>The parser tests run on every engine that is installed (fixture <code class="docutils literal notranslate"><span class="pre">parser_engine</span></code> in <code class="docutils literal notranslate"><span class="pre">conftest.py</span></code>):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Engine</p></th>
+<th class="head"><p>Tested when</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code></p></td>
+<td><p>always</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code></p></td>
+<td><p>pyarrow is installed</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code></p></td>
+<td><p>the compiled extension is built</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </section>
 <section id="running-specific-engine-tests">
 <h2>Running Specific Engine Tests<a class="headerlink" href="#running-specific-engine-tests" title="Link to this heading">¶</a></h2>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># only the default engine (no pyarrow needed)</span>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># only the core engine</span>
 pytest<span class="w"> </span>tests/test_parser.py<span class="w"> </span>-v<span class="w"> </span>-k<span class="w"> </span><span class="s2">"python_lxml_pandas"</span>
 
-<span class="c1"># only arrow engines</span>
+<span class="c1"># only the arrow engines</span>
 pytest<span class="w"> </span>tests/test_parser.py<span class="w"> </span>-v<span class="w"> </span>-k<span class="w"> </span><span class="s2">"python_lxml_arrow or cython_pugixml_arrow"</span>
 
-<span class="c1"># cross-engine parity</span>
+<span class="c1"># the engines against each other</span>
 pytest<span class="w"> </span>tests/test_parity_parser.py<span class="w"> </span>-v
 </pre></div>
 </div>
 </section>
 <section id="compiled-module-guard">
 <h2>Compiled-Module Guard<a class="headerlink" href="#compiled-module-guard" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">tests/test_compiled_modules.py</span></code> asserts that the compiled extensions
-(<code class="docutils literal notranslate"><span class="pre">triplets.parser.cython_pugixml_arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">triplets.export.cimxml_cython_pugixml</span></code>)
-import successfully. It is <strong>skipped unless <code class="docutils literal notranslate"><span class="pre">TRIPLETS_REQUIRE_COMPILED=1</span></code></strong> is set.</p>
-<p>Everywhere else the compiled-engine tests skip silently when the extension is not
-built. <code class="docutils literal notranslate"><span class="pre">build-wheels.yml</span></code> sets <code class="docutils literal notranslate"><span class="pre">TRIPLETS_REQUIRE_COMPILED=1</span></code> in the wheel test
-environment so a wheel whose extensions failed to build fails the run instead of
-turning CI green by skipping.</p>
+<p>Tests of the compiled engines are skipped when the extensions are not built. Set <code class="docutils literal notranslate"><span class="pre">TRIPLETS_REQUIRE_COMPILED=1</span></code> to get a
+failure instead: <code class="docutils literal notranslate"><span class="pre">tests/test_compiled_modules.py</span></code> then checks that <code class="docutils literal notranslate"><span class="pre">triplets.parser.cython_pugixml_arrow</span></code> and
+<code class="docutils literal notranslate"><span class="pre">triplets.export.cimxml_cython_pugixml</span></code> can be imported. The CI sets it for the wheels and for the <code class="docutils literal notranslate"><span class="pre">pytest-compiled</span></code> job.</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="nv">TRIPLETS_REQUIRE_COMPILED</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>pytest<span class="w"> </span>tests/test_compiled_modules.py<span class="w"> </span>-v
 </pre></div>
 </div>
 </section>
 <section id="benchmarks">
 <h2>Benchmarks<a class="headerlink" href="#benchmarks" title="Link to this heading">¶</a></h2>
-<p>Tests marked <code class="docutils literal notranslate"><span class="pre">performance</span></code> are <strong>deselected by default</strong> (pyproject
-<code class="docutils literal notranslate"><span class="pre">addopts</span> <span class="pre">=</span> <span class="pre">'-m</span> <span class="pre">&quot;not</span> <span class="pre">performance&quot;'</span></code> — the full benchmark suite takes ~35 min).
-Select them explicitly to override the default:</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>pytest<span class="w"> </span>-m<span class="w"> </span>performance<span class="w">                 </span><span class="c1"># all performance benchmarks</span>
+<p>The benchmarks have the marker <code class="docutils literal notranslate"><span class="pre">performance</span></code>. A normal run leaves them out. All of them take about 35 minutes:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>pytest<span class="w"> </span>-m<span class="w"> </span>performance
 </pre></div>
 </div>
-<p>Benchmarks use <code class="docutils literal notranslate"><span class="pre">pytest-benchmark</span></code> and require the RealGrid LFS zip (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">lfs</span> <span class="pre">pull</span></code>):</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># parse benchmarks (all engines, pandas + polars output)</span>
+<p>They need the RealGrid file (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">lfs</span> <span class="pre">pull</span></code>):</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># only the parser</span>
 pytest<span class="w"> </span>tests/test_benchmarks_realgrid.py<span class="w"> </span>-m<span class="w"> </span>performance<span class="w"> </span>-k<span class="w"> </span><span class="s2">"parse"</span><span class="w"> </span>-v
 
-<span class="c1"># save results to JSON</span>
+<span class="c1"># save the results</span>
 pytest<span class="w"> </span>tests/test_benchmarks_realgrid.py<span class="w"> </span>-m<span class="w"> </span>performance<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--benchmark-json<span class="o">=</span>tests/performance_results/parsers_performance.json<span class="w"> </span>-k<span class="w"> </span><span class="s2">"parse"</span>
 </pre></div>
@@ -478,37 +456,44 @@ pytest<span class="w"> </span>tests/test_benchmarks_realgrid.py<span class="w"> 
 </section>
 <section id="local-flow">
 <h2>Local flow<a class="headerlink" href="#local-flow" title="Link to this heading">¶</a></h2>
-<p>Tests run in the uv venv, never inside pixi; pixi only supplies the C++
-toolchain for the optional compiled extensions:</p>
+<p>Run the tests in the uv environment. Use pixi only to build the compiled extensions:</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>sync<span class="w"> </span>--all-extras
 uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>-n<span class="w"> </span>auto<span class="w"> </span>-q
 
-<span class="c1"># optional compiled extensions (built against the venv's pyarrow)</span>
+<span class="c1"># the compiled extensions</span>
 pixi<span class="w"> </span>run<span class="w"> </span>build-cython-pugixml-arrow
-pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>qlever<span class="w"> </span>build-qlever<span class="w">       </span><span class="c1"># needs the qlever static libs, see docs/building.md</span>
+pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>qlever<span class="w"> </span>build-qlever<span class="w">       </span><span class="c1"># compile qlever first, see Building</span>
 </pre></div>
 </div>
-<p>The same <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">pytest</span></code> then picks the extensions up: the compiled-engine tests
-stop skipping and <code class="docutils literal notranslate"><span class="pre">auto</span></code> engine selection prefers them.</p>
+<p>After that, <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">pytest</span></code> tests the compiled engines too.</p>
 </section>
 <section id="ci-workflows">
 <h2>CI Workflows<a class="headerlink" href="#ci-workflows" title="Link to this heading">¶</a></h2>
-<p>Two GitHub Actions workflows run automatically.</p>
 <section id="tests-yml-unit-tests">
 <span id="testsyml--unit-tests"></span><h3><code class="docutils literal notranslate"><span class="pre">tests.yml</span></code> — unit tests<a class="headerlink" href="#tests-yml-unit-tests" title="Link to this heading">¶</a></h3>
-<p>Runs on push to <code class="docutils literal notranslate"><span class="pre">main</span></code>, on pull requests, and on manual dispatch. The <code class="docutils literal notranslate"><span class="pre">pytest</span></code>
-matrix runs the pure-Python engines; the <code class="docutils literal notranslate"><span class="pre">pytest-compiled</span></code> job (CPython 3.13)
-builds the cython extensions and runs the suite with <code class="docutils literal notranslate"><span class="pre">TRIPLETS_REQUIRE_COMPILED=1</span></code>.
-The qlever extension has no CI.</p>
-<ul class="simple">
-<li><p><strong>Matrix:</strong> CPython 3.11, 3.13, 3.14 on <code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code></p></li>
-<li><p><strong>Checkout:</strong> LFS enabled (RealGrid zips); inits the three test-data submodules
-<code class="docutils literal notranslate"><span class="pre">test_data/relicapgrid</span></code>, <code class="docutils literal notranslate"><span class="pre">test_data/CGMES-AP</span></code>,
-<code class="docutils literal notranslate"><span class="pre">test_data/application-profiles-library-cgmes-v2-4</span></code> (never <code class="docutils literal notranslate"><span class="pre">vendor/qlever</span></code>);
-<code class="docutils literal notranslate"><span class="pre">pytest-compiled</span></code> also inits <code class="docutils literal notranslate"><span class="pre">vendor/pugixml</span></code></p></li>
-<li><p><strong>Install:</strong> <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-e</span> <span class="pre">.[dev,validation,oxigraph,duckdb,excel,networkx]</span></code></p></li>
-<li><p><strong>Run:</strong> <code class="docutils literal notranslate"><span class="pre">pytest</span> <span class="pre">-n</span> <span class="pre">auto</span> <span class="pre">-q</span></code> (<code class="docutils literal notranslate"><span class="pre">pytest-compiled</span></code>: <code class="docutils literal notranslate"><span class="pre">pytest</span> <span class="pre">-n</span> <span class="pre">auto</span> <span class="pre">-q</span> <span class="pre">-rs</span></code>)</p></li>
-</ul>
+<p>Runs for every pull request, for every push to <code class="docutils literal notranslate"><span class="pre">main</span></code>, and when you start it by hand. All jobs run the whole test suite on
+Linux with all the test data:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Job</p></th>
+<th class="head"><p>Python</p></th>
+<th class="head"><p>Engines</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pytest</span></code></p></td>
+<td><p>3.11, 3.13, 3.14</p></td>
+<td><p>without the compiled engines</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pytest-compiled</span></code></p></td>
+<td><p>3.13</p></td>
+<td><p>with the compiled parser and CIM XML export</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The qlever engine is not tested in the CI.</p>
 </section>
 <section id="build-wheels-yml-wheels-publish">
 <span id="build-wheelsyml--wheels--publish"></span><h3><code class="docutils literal notranslate"><span class="pre">build-wheels.yml</span></code> — wheels + publish<a class="headerlink" href="#build-wheels-yml-wheels-publish" title="Link to this heading">¶</a></h3>
@@ -520,142 +505,62 @@ The qlever extension has no CI.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>GitHub Release</strong> (pre-release or final)</p></td>
-<td><p>Build sdist + wheels, publish to PyPI</p></td>
+<tr class="row-even"><td><p><strong>GitHub release</strong> (pre-release or final)</p></td>
+<td><p>builds the sdist and the wheels, uploads them to PyPI</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Pull Request</strong> touching the build</p></td>
-<td><p>Build sdist + wheels only (no publish)</p></td>
+<tr class="row-odd"><td><p><strong>Pull request</strong> that changes the build files, the Cython or C++ code, or a test that the wheel job runs</p></td>
+<td><p>builds only</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Manual</strong> (workflow_dispatch)</p></td>
-<td><p>Build sdist + wheels only (no publish)</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>Publishing uses PyPI <strong>trusted publishing</strong> (OIDC, no API tokens) via the <code class="docutils literal notranslate"><span class="pre">pypi</span></code>
-environment. To enable it: on <a class="reference external" href="https://pypi.org/manage/project/triplets/settings/publishing/">PyPI</a>
-add a publisher for GitHub repo <code class="docutils literal notranslate"><span class="pre">Haigutus/triplets</span></code>, workflow <code class="docutils literal notranslate"><span class="pre">build-wheels.yml</span></code>,
-environment <code class="docutils literal notranslate"><span class="pre">pypi</span></code>.</p>
-<p>On pull requests the workflow runs only when the diff touches a path in its
-<code class="docutils literal notranslate"><span class="pre">paths:</span></code> filter: the workflow itself, <code class="docutils literal notranslate"><span class="pre">setup.py</span></code>, <code class="docutils literal notranslate"><span class="pre">setup.cfg</span></code>, <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>,
-<code class="docutils literal notranslate"><span class="pre">MANIFEST.in</span></code>, versioneer, <code class="docutils literal notranslate"><span class="pre">.gitmodules</span></code>, the <code class="docutils literal notranslate"><span class="pre">vendor/pugixml</span></code> submodule, cython/C++
-sources under <code class="docutils literal notranslate"><span class="pre">triplets/</span></code> (<code class="docutils literal notranslate"><span class="pre">*.pyx</span></code>, <code class="docutils literal notranslate"><span class="pre">*.pxd</span></code>, <code class="docutils literal notranslate"><span class="pre">*.h</span></code>, <code class="docutils literal notranslate"><span class="pre">*.hpp</span></code>, <code class="docutils literal notranslate"><span class="pre">*.cpp</span></code>) and the two test
-files the wheel job runs. Pure-Python PRs skip it; <code class="docutils literal notranslate"><span class="pre">pytest-compiled</span></code> in <code class="docutils literal notranslate"><span class="pre">tests.yml</span></code>
-still builds the extensions on Linux. Manual dispatch builds wheels for any branch.</p>
-<p>Each wheel is tested during the build with <code class="docutils literal notranslate"><span class="pre">TRIPLETS_REQUIRE_COMPILED=1</span></code>, so a
-wheel missing its compiled extensions fails rather than skips.</p>
-<section id="build-matrix">
-<h4>Build matrix<a class="headerlink" href="#build-matrix" title="Link to this heading">¶</a></h4>
-<p>Wheels are built only for the active runner targets:</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Platform</p></th>
-<th class="head"><p>Runner</p></th>
-<th class="head"><p>Architecture</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Linux (manylinux)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code></p></td>
-<td><p>x86_64</p></td>
-</tr>
-<tr class="row-odd"><td><p>Linux (manylinux)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ubuntu-24.04-arm</span></code></p></td>
-<td><p>aarch64</p></td>
-</tr>
-<tr class="row-even"><td><p>macOS (Apple Silicon)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">macos-15</span></code></p></td>
-<td><p>arm64</p></td>
-</tr>
-<tr class="row-odd"><td><p>Windows</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">windows-latest</span></code></p></td>
-<td><p>AMD64</p></td>
+<tr class="row-even"><td><p><strong>By hand</strong> (any branch)</p></td>
+<td><p>builds only</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>CPython 3.11–3.14 (<code class="docutils literal notranslate"><span class="pre">requires-python</span> <span class="pre">&gt;=3.11</span></code>). Each wheel includes the compiled
-<code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code> extension (usable when pyarrow is also installed). macOS
-x86_64 (Intel, macos-13) is commented out in the workflow; Intel-Mac users can
-install from the sdist.</p>
-</section>
+<p>The upload needs no token. PyPI trusts the workflow: its <a class="reference external" href="https://pypi.org/manage/project/triplets/settings/publishing/">publishing settings</a>
+name the repository <code class="docutils literal notranslate"><span class="pre">Haigutus/triplets</span></code>, the workflow <code class="docutils literal notranslate"><span class="pre">build-wheels.yml</span></code> and the environment <code class="docutils literal notranslate"><span class="pre">pypi</span></code>.</p>
+<p>Each wheel is tested during the build. A wheel without its compiled extensions fails.</p>
+<p>The platforms and Python versions are in <a class="reference internal" href="building.html#ci-build-overview"><span class="std std-ref">Building</span></a>.</p>
 </section>
 </section>
 <section id="publishing-a-release">
 <h2>Publishing a Release<a class="headerlink" href="#publishing-a-release" title="Link to this heading">¶</a></h2>
-<p>Tags use bare numbers (matching existing releases like <code class="docutils literal notranslate"><span class="pre">0.0.17</span></code>).</p>
 <ol class="arabic">
-<li><p>Tag the release:</p>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>, give the <code class="docutils literal notranslate"><span class="pre">[Unreleased]</span></code> entries the heading of the new version, and merge that to <code class="docutils literal notranslate"><span class="pre">main</span></code>.</p></li>
+<li><p>Tag the merge commit. The tag is the version number, without a <code class="docutils literal notranslate"><span class="pre">v</span></code>:</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>tag<span class="w"> </span><span class="m">0</span>.3.0rc1<span class="w">      </span><span class="c1"># pre-release</span>
 git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span><span class="m">0</span>.3.0rc1
 </pre></div>
 </div>
 </li>
-<li><p>Create a GitHub Release from the tag (mark pre-releases as such).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">build-wheels.yml</span></code> builds the sdist + wheels and publishes to PyPI.</p></li>
+<li><p>Create a GitHub release from the tag. Mark an <code class="docutils literal notranslate"><span class="pre">a</span></code>, <code class="docutils literal notranslate"><span class="pre">b</span></code> or <code class="docutils literal notranslate"><span class="pre">rc</span></code> version as a pre-release.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">build-wheels.yml</span></code> builds the packages and uploads them to PyPI.</p></li>
 </ol>
 <p>Install:</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>--pre<span class="w"> </span>triplets<span class="w">       </span><span class="c1"># latest pre-release</span>
-pip<span class="w"> </span>install<span class="w"> </span><span class="nv">triplets</span><span class="o">==</span><span class="m">0</span>.3.0rc1<span class="w">   </span><span class="c1"># pin an exact pre-release</span>
-pip<span class="w"> </span>install<span class="w"> </span>triplets<span class="w">             </span><span class="c1"># latest stable</span>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>triplets<span class="w">             </span><span class="c1"># the latest final version</span>
+pip<span class="w"> </span>install<span class="w"> </span>--pre<span class="w"> </span>triplets<span class="w">       </span><span class="c1"># the latest version, also a pre-release</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="nv">triplets</span><span class="o">==</span><span class="m">0</span>.3.0rc1<span class="w">   </span><span class="c1"># this version</span>
 </pre></div>
-</div>
-<p>PyPI treats <code class="docutils literal notranslate"><span class="pre">a</span></code> (alpha), <code class="docutils literal notranslate"><span class="pre">b</span></code> (beta), and <code class="docutils literal notranslate"><span class="pre">rc</span></code> versions all as pre-releases —
-they are installed only when <code class="docutils literal notranslate"><span class="pre">--pre</span></code> is passed or a specific version is pinned.</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Tag</p></th>
-<th class="head"><p>PyPI version</p></th>
-<th class="head"><p>pip install</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0.3.0a1</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">0.3.0a1</span></code> (pre-release)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">triplets</span></code></p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0.3.0rc1</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">0.3.0rc1</span></code> (pre-release)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">triplets</span></code></p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0.3.0</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">0.3.0</span></code> (stable)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets</span></code></p></td>
-</tr>
-</tbody>
-</table>
 </div>
 <section id="verifying-the-cython-engine-in-a-wheel">
 <h3>Verifying the Cython Engine in a Wheel<a class="headerlink" href="#verifying-the-cython-engine-in-a-wheel" title="Link to this heading">¶</a></h3>
-<p>After installing a wheel, verify the compiled extension is included:</p>
+<p>Check that the installed wheel has the compiled parser:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
 
-<span class="c1"># Check which engine auto-detection picks</span>
 <span class="n">engine_name</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">parser</span><span class="o">.</span><span class="n">get_engine</span><span class="p">(</span><span class="s2">"auto"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">engine_name</span><span class="p">)</span>  <span class="c1"># "cython_pugixml_arrow" if the wheel has it</span>
-
-<span class="c1"># Or import directly</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">cython_pugixml_arrow</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"cython engine available"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">engine_name</span><span class="p">)</span>  <span class="c1"># "cython_pugixml_arrow" when it has it and pyarrow is installed</span>
 </pre></div>
 </div>
 </section>
 </section>
 <section id="warnings-policy">
 <h2>Warnings policy<a class="headerlink" href="#warnings-policy" title="Link to this heading">¶</a></h2>
-<p>The suite runs <strong>warning-free</strong> and must stay that way: <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>
-<code class="docutils literal notranslate"><span class="pre">filterwarnings</span></code> enables <code class="docutils literal notranslate"><span class="pre">always::ResourceWarning</span></code> (so unclosed handles fail
-review even though Python hides them by default) and ignores two rdflib 7.6.0
-self-deprecations (rdflib’s own internals call its deprecated
-<code class="docutils literal notranslate"><span class="pre">Dataset.default_context</span></code>/<code class="docutils literal notranslate"><span class="pre">Dataset.identifier</span></code>), each filtered for the <code class="docutils literal notranslate"><span class="pre">rdflib</span></code>
-and the <code class="docutils literal notranslate"><span class="pre">pyshacl</span></code> module; drop the ignores when rdflib migrates. A test that legitimately exercises a deprecated triplets alias
-should assert it with <code class="docutils literal notranslate"><span class="pre">pytest.warns</span></code> or carry a scoped
-<code class="docutils literal notranslate"><span class="pre">pytest.mark.filterwarnings</span></code>, not leak it into the summary.</p>
-<p>Markers: <code class="docutils literal notranslate"><span class="pre">performance</span></code> (deselected by default, <code class="docutils literal notranslate"><span class="pre">pytest</span> <span class="pre">-m</span> <span class="pre">performance</span></code>) and
-<code class="docutils literal notranslate"><span class="pre">requires_perf_backend</span></code> (needs the compiled cython extension). CI runs the
-suite with <code class="docutils literal notranslate"><span class="pre">pytest</span> <span class="pre">-n</span> <span class="pre">auto</span></code> (pytest-xdist) on Python 3.11/3.13/3.14.</p>
+<p>The tests must not print warnings:</p>
+<ul class="simple">
+<li><p>An unclosed file gives a <code class="docutils literal notranslate"><span class="pre">ResourceWarning</span></code>. Close the file.</p></li>
+<li><p>A test of a deprecated function catches its warning with <code class="docutils literal notranslate"><span class="pre">pytest.warns</span></code> or <code class="docutils literal notranslate"><span class="pre">pytest.mark.filterwarnings</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">filterwarnings</span></code> in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> hides two deprecation warnings that rdflib gives for its own code.</p></li>
+</ul>
 </section>
 </section>
 
@@ -726,10 +631,7 @@ suite with <code class="docutils literal notranslate"><span class="pre">pytest</
 <li><a class="reference internal" href="#local-flow">Local flow</a></li>
 <li><a class="reference internal" href="#ci-workflows">CI Workflows</a><ul>
 <li><a class="reference internal" href="#tests-yml-unit-tests"><code class="docutils literal notranslate"><span class="pre">tests.yml</span></code> — unit tests</a></li>
-<li><a class="reference internal" href="#build-wheels-yml-wheels-publish"><code class="docutils literal notranslate"><span class="pre">build-wheels.yml</span></code> — wheels + publish</a><ul>
-<li><a class="reference internal" href="#build-matrix">Build matrix</a></li>
-</ul>
-</li>
+<li><a class="reference internal" href="#build-wheels-yml-wheels-publish"><code class="docutils literal notranslate"><span class="pre">build-wheels.yml</span></code> — wheels + publish</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#publishing-a-release">Publishing a Release</a><ul>
@@ -748,7 +650,7 @@ suite with <code class="docutils literal notranslate"><span class="pre">pytest</
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

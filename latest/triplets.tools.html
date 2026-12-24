@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.export" href="triplets.export.html"><link rel="prev" title="triplets.iri package" href="triplets.iri.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.tools - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.tools - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -298,7 +300,8 @@ DataFrames ([ID, KEY, VALUE, INSTANCE_ID]).</p>
 <p>Every public function here dispatches by the input object’s flavor (pandas /
 polars DataFrame or DuckDB connection), or by an explicit engine= name that
 must match the input. Frame ops always run in the input’s engine — never
-auto-hop flavors. Methods registered on DataFrames and connections (see
+auto-hop flavors. A polars LazyFrame stays lazy in the functions of <code class="docutils literal notranslate"><span class="pre">_LAZY</span></code>
+and is collected first in the others. Methods registered on DataFrames and connections (see
 triplets._accessor) bind the engine functions directly — the object a method
 is called on already determines the engine.</p>
 <dl class="py function">
@@ -322,11 +325,11 @@ content is split across instances.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.diff_between_INSTANCE">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">diff_between_INSTANCE</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_2</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.diff_between_INSTANCE" title="Link to this definition">¶</a></dt>
-<dd><p>Identify differences between two loaded INSTANCES, by thier INSTACE_ID in the same Triplet DataFrame.</p>
+<dd><p>Identify differences between two loaded instances, by their INSTANCE_ID in the same triplet DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing two or more INSTANCE.</p></li>
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing two or more instances.</p></li>
 <li><p><strong>INSTANCE_ID_1</strong> (<em>str</em>) – UUID of the first INSTANCE.</p></li>
 <li><p><strong>INSTANCE_ID_2</strong> (<em>str</em>) – UUID of the second INSTANCE.</p></li>
 </ul>
@@ -397,11 +400,11 @@ indicating ‘left_only’ (in old_data) or ‘right_only’ (in new_data). A mi
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.diff_triplets_by_instance">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">diff_triplets_by_instance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_2</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.diff_triplets_by_instance" title="Link to this definition">¶</a></dt>
-<dd><p>Identify differences between two loaded INSTANCES, by thier INSTACE_ID in the same Triplet DataFrame.</p>
+<dd><p>Identify differences between two loaded instances, by their INSTANCE_ID in the same triplet DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing two or more INSTANCE.</p></li>
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing two or more instances.</p></li>
 <li><p><strong>INSTANCE_ID_1</strong> (<em>str</em>) – UUID of the first INSTANCE.</p></li>
 <li><p><strong>INSTANCE_ID_2</strong> (<em>str</em>) – UUID of the second INSTANCE.</p></li>
 </ul>
@@ -422,16 +425,16 @@ indicating ‘left_only’ (in old_data) or ‘right_only’ (in new_data). A mi
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.filter_by_triplet">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">filter_by_triplet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filter_triplet</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.filter_by_triplet" title="Link to this definition">¶</a></dt>
-<dd><p>Filter riplet DataFrame using IDs from another DataFrame.</p>
+<dd><p>Filter triplet DataFrame using IDs from another DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
-<li><p><strong>filter_triplet</strong> (<em>pandas.DataFrame</em>) – DataFrame containing atleast colum ID to filter by.</p></li>
+<li><p><strong>filter_triplet</strong> (<em>pandas.DataFrame</em>) – DataFrame containing at least the column ID to filter by.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Filtered DataFrame with columns [‘ID, ‘KEY’, ‘VALUE’, ‘INSTANCE_ID’].</p>
+<dd class="field-even"><p>Filtered DataFrame with columns [‘ID’, ‘KEY’, ‘VALUE’, ‘INSTANCE_ID’].</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>
@@ -506,16 +509,16 @@ regex=True the value(s) are regex patterns (re.search).</p></li>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.filter_triplets_by_triplets">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">filter_triplets_by_triplets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filter_triplet</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.filter_triplets_by_triplets" title="Link to this definition">¶</a></dt>
-<dd><p>Filter riplet DataFrame using IDs from another DataFrame.</p>
+<dd><p>Filter triplet DataFrame using IDs from another DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
-<li><p><strong>filter_triplet</strong> (<em>pandas.DataFrame</em>) – DataFrame containing atleast colum ID to filter by.</p></li>
+<li><p><strong>filter_triplet</strong> (<em>pandas.DataFrame</em>) – DataFrame containing at least the column ID to filter by.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Filtered DataFrame with columns [‘ID, ‘KEY’, ‘VALUE’, ‘INSTANCE_ID’].</p>
+<dd class="field-even"><p>Filtered DataFrame with columns [‘ID’, ‘KEY’, ‘VALUE’, ‘INSTANCE_ID’].</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>
@@ -597,8 +600,7 @@ within the dataset. It then collects all key-value pairs under that instance whe
 - <code class="docutils literal notranslate"><span class="pre">Type</span></code>: Automatically excluded.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset with columns [‘INSTANCE_ID’, ‘ID’, ‘KEY’, ‘VALUE’].
-Must contain a <cite>NamespaceMap</cite> instance for successful extraction.</p>
+<dd class="field-odd"><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset with columns [‘INSTANCE_ID’, ‘ID’, ‘KEY’, ‘VALUE’].</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
@@ -624,9 +626,8 @@ Must contain a <cite>NamespaceMap</cite> instance for successful extraction.</p>
 </div>
 <p class="rubric">Notes</p>
 <ul class="simple">
-<li><p>The function is <strong>idempotent</strong> and safe to call on any dataset.</p></li>
-<li><p>Uses inner merge on <code class="docutils literal notranslate"><span class="pre">ID</span></code> to scope entries to the correct <cite>NamespaceMap</cite> instance.</p></li>
-<li><p>Always returns a tuple of length 2: <code class="docutils literal notranslate"><span class="pre">(dict,</span> <span class="pre">str)</span></code>.</p></li>
+<li><p>Without a <cite>NamespaceMap</cite> object the result is <code class="docutils literal notranslate"><span class="pre">({},</span> <span class="pre">&quot;&quot;)</span></code>.</p></li>
+<li><p>With several <cite>NamespaceMap</cite> objects their prefixes go into one map; the last row of a prefix wins.</p></li>
 </ul>
 </dd></dl>
 
@@ -667,7 +668,8 @@ Must contain a <cite>NamespaceMap</cite> instance for successful extraction.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Dictionary with object types as keys and their counts as values.</p>
+<dd class="field-even"><p>Dictionary with object types as keys and their counts as values: most objects
+first, ties by type name.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>dict</p>
@@ -685,7 +687,7 @@ Must contain a <cite>NamespaceMap</cite> instance for successful extraction.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.id_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">id_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.id_tableview" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">id_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.id_tableview" title="Link to this definition">¶</a></dt>
 <dd><p>Create a tabular view of a CGMES triplet dataset filtered by ID-s.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -694,6 +696,7 @@ Must contain a <cite>NamespaceMap</cite> instance for successful extraction.</p>
 <li><p><strong>id</strong> (<em>str</em><em> or </em><em>list</em><em> or </em><em>pandas.DataFrame</em>) – ID(s) to filter by (single ID, list of IDs, or DataFrame with an ID column).</p></li>
 <li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert columns containing numbers to numeric types (default is True).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -713,7 +716,7 @@ Must contain a <cite>NamespaceMap</cite> instance for successful extraction.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.key_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">key_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.key_tableview" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">key_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.key_tableview" title="Link to this definition">¶</a></dt>
 <dd><p>Create a table view of all objects with a specified key.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -722,6 +725,7 @@ Must contain a <cite>NamespaceMap</cite> instance for successful extraction.</p>
 <li><p><strong>key</strong> (<em>str</em>) – The key to filter objects by (e.g., ‘GeneratingUnit.maxOperatingP’).</p></li>
 <li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert columns containing numbers to numeric types (default is True).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -866,11 +870,13 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing RDF data.</p></li>
 <li><p><strong>reference</strong> (<em>str</em>) – ID of the reference object.</p></li>
-<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Number of reference levels to traverse (default is 1).</p></li>
+<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Maximum number of reference levels to traverse (default is 1).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>DataFrame containing triplets of objects referenced by the input, with a ‘level’ column.</p>
+<dd class="field-even"><p>The reference object’s triplets at level 0, then the triplets of each referenced
+object with <code class="docutils literal notranslate"><span class="pre">level</span></code>, <code class="docutils literal notranslate"><span class="pre">ID_FROM</span></code> (the referring object) and <code class="docutils literal notranslate"><span class="pre">ID_TO</span></code> (the
+referenced object), once per reference.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>
@@ -878,6 +884,9 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
+<li><p>Each reference (<code class="docutils literal notranslate"><span class="pre">ID_FROM</span></code> → <code class="docutils literal notranslate"><span class="pre">ID_TO</span></code>) is followed once, at the lowest level it
+is reached, and the walk stops when a level adds nothing new: the result is
+bounded by the data for any <code class="docutils literal notranslate"><span class="pre">levels</span></code>, also on reference cycles.</p></li>
 <li><p>TODO: Add the key on which the connection was made.</p></li>
 </ul>
 <p class="rubric">Examples</p>
@@ -946,11 +955,13 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing RDF data.</p></li>
 <li><p><strong>reference</strong> (<em>str</em>) – ID of the reference object.</p></li>
-<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Number of reference levels to traverse (default is 1).</p></li>
+<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Maximum number of reference levels to traverse (default is 1).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>DataFrame containing triplets of objects pointing to the reference, with a ‘level’ column.</p>
+<dd class="field-even"><p>The reference object’s triplets at level 0, then the triplets of each referring
+object with <code class="docutils literal notranslate"><span class="pre">level</span></code>, <code class="docutils literal notranslate"><span class="pre">ID_FROM</span></code> (the referring object) and <code class="docutils literal notranslate"><span class="pre">ID_TO</span></code> (the
+object it refers to), once per reference.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>
@@ -958,6 +969,10 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
+<li><p>Each reference (<code class="docutils literal notranslate"><span class="pre">ID_FROM</span></code> → <code class="docutils literal notranslate"><span class="pre">ID_TO</span></code>) is followed once, at the lowest level it
+is reached, and the walk stops when a level adds nothing new: the result is
+bounded by the data for any <code class="docutils literal notranslate"><span class="pre">levels</span></code>, also on reference cycles.</p></li>
+<li><p>The referrers of an ID without triplets of its own are still found.</p></li>
 <li><p>TODO: Add the key on which the connection was made.</p></li>
 </ul>
 <p class="rubric">Examples</p>
@@ -1053,6 +1068,12 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 <li><p><strong>value</strong> (<em>str</em>) – The new value to set for the specified key.</p></li>
 </ul>
 </dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>data</em>, changed in place.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
@@ -1078,6 +1099,12 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 <li><p><strong>id</strong> (<em>str</em>) – The ID of the object to update.</p></li>
 </ul>
 </dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>data</em>, changed in place.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
 </dl>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">set_value_at_key_and_id</span><span class="p">(</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"new_label"</span><span class="p">,</span> <span class="s2">"uuid1"</span><span class="p">)</span>
@@ -1096,6 +1123,12 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 <li><p><strong>key</strong> (<em>str</em>) – The key to update.</p></li>
 <li><p><strong>value</strong> (<em>str</em>) – The new value to set for the specified key.</p></li>
 </ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>data</em>, changed in place.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
@@ -1122,6 +1155,12 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 <li><p><strong>id</strong> (<em>str</em>) – The ID of the object to update.</p></li>
 </ul>
 </dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>data</em>, changed in place.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
 </dl>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">set_value_at_key_and_id</span><span class="p">(</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"new_label"</span><span class="p">,</span> <span class="s2">"uuid1"</span><span class="p">)</span>
@@ -1131,7 +1170,7 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.tableview_by_id">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">tableview_by_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.tableview_by_id" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">tableview_by_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.tableview_by_id" title="Link to this definition">¶</a></dt>
 <dd><p>Create a tabular view of a CGMES triplet dataset filtered by ID-s.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1140,6 +1179,7 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 <li><p><strong>id</strong> (<em>str</em><em> or </em><em>list</em><em> or </em><em>pandas.DataFrame</em>) – ID(s) to filter by (single ID, list of IDs, or DataFrame with an ID column).</p></li>
 <li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert columns containing numbers to numeric types (default is True).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1159,7 +1199,7 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.tableview_by_key">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">tableview_by_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.tableview_by_key" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">tableview_by_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.tableview_by_key" title="Link to this definition">¶</a></dt>
 <dd><p>Create a table view of all objects with a specified key.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1168,6 +1208,7 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 <li><p><strong>key</strong> (<em>str</em>) – The key to filter objects by (e.g., ‘GeneratingUnit.maxOperatingP’).</p></li>
 <li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert columns containing numbers to numeric types (default is True).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1185,7 +1226,7 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.tableview_by_type">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">tableview_by_type</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.tableview_by_type" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">tableview_by_type</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.tableview_by_type" title="Link to this definition">¶</a></dt>
 <dd><p>Create a table view of all objects of a specified type.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1196,6 +1237,7 @@ A plain string is treated as a one-item list.</p></li>
 <li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert columns containing numbers to numeric types (default is True).</p></li>
 <li><p><strong>type_key</strong> (<em>str</em><em>, </em><em>optional</em>) – Key used to identify object types in the dataset (default is ‘Type’).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1280,7 +1322,8 @@ does.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Triplet DataFrame with columns [ID, KEY, VALUE, INSTANCE_ID].</p>
+<dd class="field-even"><p>Triplet DataFrame with columns [ID, KEY, VALUE] (and INSTANCE_ID when
+<em>tableviews</em> is empty).</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>
@@ -1300,7 +1343,8 @@ does.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Triplet DataFrame with columns [ID, KEY, VALUE, INSTANCE_ID].</p>
+<dd class="field-even"><p>Triplet DataFrame with columns [ID, KEY, VALUE] (and INSTANCE_ID when
+<em>tableviews</em> is empty).</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>
@@ -1310,13 +1354,16 @@ does.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.triplet_to_tableviews">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">triplet_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">triplet_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.triplet_to_tableviews" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">triplet_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">triplet_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.triplet_to_tableviews" title="Link to this definition">¶</a></dt>
 <dd><p>Convert triplet DataFrame to dict of tableview DataFrames.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>triplet_df</strong> (<em>pandas.DataFrame</em>) – Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID].</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists.</p></li>
+<li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, convert columns containing numbers to numeric types; False keeps
+every VALUE as its text (<code class="docutils literal notranslate"><span class="pre">1.0</span></code> stays <code class="docutils literal notranslate"><span class="pre">1.0</span></code>).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1330,13 +1377,16 @@ does.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.triplets_to_tableviews">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">triplets_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">triplet_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.triplets_to_tableviews" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">triplets_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">triplet_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.triplets_to_tableviews" title="Link to this definition">¶</a></dt>
 <dd><p>Convert triplet DataFrame to dict of tableview DataFrames.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>triplet_df</strong> (<em>pandas.DataFrame</em>) – Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID].</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists.</p></li>
+<li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, convert columns containing numbers to numeric types; False keeps
+every VALUE as its text (<code class="docutils literal notranslate"><span class="pre">1.0</span></code> stays <code class="docutils literal notranslate"><span class="pre">1.0</span></code>).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1350,7 +1400,7 @@ does.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.type_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">type_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.type_tableview" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">type_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.type_tableview" title="Link to this definition">¶</a></dt>
 <dd><p>Create a table view of all objects of a specified type.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1361,6 +1411,7 @@ A plain string is treated as a one-item list.</p></li>
 <li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert columns containing numbers to numeric types (default is True).</p></li>
 <li><p><strong>type_key</strong> (<em>str</em><em>, </em><em>optional</em>) – Key used to identify object types in the dataset (default is ‘Type’).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1390,7 +1441,8 @@ A plain string is treated as a one-item list.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Dictionary with object types as keys and their counts as values.</p>
+<dd class="field-even"><p>Dictionary with object types as keys and their counts as values: most objects
+first, ties by type name.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>dict</p>
@@ -1436,14 +1488,19 @@ A plain string is treated as a one-item list.</p></li>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.update_triplet_from_triplet">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">update_triplet_from_triplet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.update_triplet_from_triplet" title="Link to this definition">¶</a></dt>
-<dd><p>Update or add triplets from another triplet dataset.</p>
+<dd><p>Update values and/or add new rows from another triplet dataset.</p>
+<p>The n-th value of a KEY in <em>update_data</em> replaces the n-th value of that KEY of the
+object in <em>data</em>, so a KEY with several values keeps each of them. Values of <em>data</em>
+that <em>update_data</em> does not reach stay; <code class="docutils literal notranslate"><span class="pre">remove_triplets_from_triplets</span></code> removes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Original triplet dataset to update.</p></li>
-<li><p><strong>update_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing updates or new data.</p></li>
-<li><p><strong>update</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, update existing ID-KEY pairs (default is True).</p></li>
-<li><p><strong>add</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, add new ID-KEY pairs (default is True).</p></li>
+<li><p><strong>update_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing updates or new data. Without an INSTANCE_ID column
+it updates the object in every instance, and a value it repeats counts once: keep
+the column when the rows come from several instances.</p></li>
+<li><p><strong>update</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, replace the values that exist (default is True).</p></li>
+<li><p><strong>add</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, add the rows that have no value to replace (default is True).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1453,11 +1510,6 @@ A plain string is treated as a one-item list.</p></li>
 <dd class="field-odd"><p>pandas.DataFrame</p>
 </dd>
 </dl>
-<p class="rubric">Notes</p>
-<ul class="simple">
-<li><p>TODO: Add a changes DataFrame to track modifications.</p></li>
-<li><p>TODO: Support updating ID and KEY fields.</p></li>
-</ul>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">update_triplets_from_triplets</span><span class="p">(</span><span class="n">update_data</span><span class="p">)</span>
 </pre></div>
@@ -1494,14 +1546,19 @@ A plain string is treated as a one-item list.</p></li>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.update_triplets_from_triplets">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">update_triplets_from_triplets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.update_triplets_from_triplets" title="Link to this definition">¶</a></dt>
-<dd><p>Update or add triplets from another triplet dataset.</p>
+<dd><p>Update values and/or add new rows from another triplet dataset.</p>
+<p>The n-th value of a KEY in <em>update_data</em> replaces the n-th value of that KEY of the
+object in <em>data</em>, so a KEY with several values keeps each of them. Values of <em>data</em>
+that <em>update_data</em> does not reach stay; <code class="docutils literal notranslate"><span class="pre">remove_triplets_from_triplets</span></code> removes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Original triplet dataset to update.</p></li>
-<li><p><strong>update_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing updates or new data.</p></li>
-<li><p><strong>update</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, update existing ID-KEY pairs (default is True).</p></li>
-<li><p><strong>add</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, add new ID-KEY pairs (default is True).</p></li>
+<li><p><strong>update_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing updates or new data. Without an INSTANCE_ID column
+it updates the object in every instance, and a value it repeats counts once: keep
+the column when the rows come from several instances.</p></li>
+<li><p><strong>update</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, replace the values that exist (default is True).</p></li>
+<li><p><strong>add</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, add the rows that have no value to replace (default is True).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1511,11 +1568,6 @@ A plain string is treated as a one-item list.</p></li>
 <dd class="field-odd"><p>pandas.DataFrame</p>
 </dd>
 </dl>
-<p class="rubric">Notes</p>
-<ul class="simple">
-<li><p>TODO: Add a changes DataFrame to track modifications.</p></li>
-<li><p>TODO: Support updating ID and KEY fields.</p></li>
-</ul>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">update_triplets_from_triplets</span><span class="p">(</span><span class="n">update_data</span><span class="p">)</span>
 </pre></div>
@@ -1537,8 +1589,7 @@ within the dataset. It then collects all key-value pairs under that instance whe
 - <code class="docutils literal notranslate"><span class="pre">Type</span></code>: Automatically excluded.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset with columns [‘INSTANCE_ID’, ‘ID’, ‘KEY’, ‘VALUE’].
-Must contain a <cite>NamespaceMap</cite> instance for successful extraction.</p>
+<dd class="field-odd"><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset with columns [‘INSTANCE_ID’, ‘ID’, ‘KEY’, ‘VALUE’].</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
@@ -1564,15 +1615,14 @@ Must contain a <cite>NamespaceMap</cite> instance for successful extraction.</p>
 </div>
 <p class="rubric">Notes</p>
 <ul class="simple">
-<li><p>The function is <strong>idempotent</strong> and safe to call on any dataset.</p></li>
-<li><p>Uses inner merge on <code class="docutils literal notranslate"><span class="pre">ID</span></code> to scope entries to the correct <cite>NamespaceMap</cite> instance.</p></li>
-<li><p>Always returns a tuple of length 2: <code class="docutils literal notranslate"><span class="pre">(dict,</span> <span class="pre">str)</span></code>.</p></li>
+<li><p>Without a <cite>NamespaceMap</cite> object the result is <code class="docutils literal notranslate"><span class="pre">({},</span> <span class="pre">&quot;&quot;)</span></code>.</p></li>
+<li><p>With several <cite>NamespaceMap</cite> objects their prefixes go into one map; the last row of a prefix wins.</p></li>
 </ul>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.pandas_engine.type_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">type_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#type_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.type_tableview" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">type_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#type_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.type_tableview" title="Link to this definition">¶</a></dt>
 <dd><p>Create a table view of all objects of a specified type.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1583,6 +1633,7 @@ A plain string is treated as a one-item list.</p></li>
 <li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert columns containing numbers to numeric types (default is True).</p></li>
 <li><p><strong>type_key</strong> (<em>str</em><em>, </em><em>optional</em>) – Key used to identify object types in the dataset (default is ‘Type’).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1601,7 +1652,7 @@ A plain string is treated as a one-item list.</p></li>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.pandas_engine.key_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">key_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#key_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.key_tableview" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">key_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#key_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.key_tableview" title="Link to this definition">¶</a></dt>
 <dd><p>Create a table view of all objects with a specified key.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1610,6 +1661,7 @@ A plain string is treated as a one-item list.</p></li>
 <li><p><strong>key</strong> (<em>str</em>) – The key to filter objects by (e.g., ‘GeneratingUnit.maxOperatingP’).</p></li>
 <li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert columns containing numbers to numeric types (default is True).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1627,7 +1679,7 @@ A plain string is treated as a one-item list.</p></li>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.pandas_engine.id_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">id_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#id_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.id_tableview" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">id_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#id_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.id_tableview" title="Link to this definition">¶</a></dt>
 <dd><p>Create a tabular view of a CGMES triplet dataset filtered by ID-s.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1636,6 +1688,7 @@ A plain string is treated as a one-item list.</p></li>
 <li><p><strong>id</strong> (<em>str</em><em> or </em><em>list</em><em> or </em><em>pandas.DataFrame</em>) – ID(s) to filter by (single ID, list of IDs, or DataFrame with an ID column).</p></li>
 <li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert columns containing numbers to numeric types (default is True).</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1687,11 +1740,13 @@ A plain string is treated as a one-item list.</p></li>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing RDF data.</p></li>
 <li><p><strong>reference</strong> (<em>str</em>) – ID of the reference object.</p></li>
-<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Number of reference levels to traverse (default is 1).</p></li>
+<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Maximum number of reference levels to traverse (default is 1).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>DataFrame containing triplets of objects pointing to the reference, with a ‘level’ column.</p>
+<dd class="field-even"><p>The reference object’s triplets at level 0, then the triplets of each referring
+object with <code class="docutils literal notranslate"><span class="pre">level</span></code>, <code class="docutils literal notranslate"><span class="pre">ID_FROM</span></code> (the referring object) and <code class="docutils literal notranslate"><span class="pre">ID_TO</span></code> (the
+object it refers to), once per reference.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>
@@ -1699,6 +1754,10 @@ A plain string is treated as a one-item list.</p></li>
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
+<li><p>Each reference (<code class="docutils literal notranslate"><span class="pre">ID_FROM</span></code> → <code class="docutils literal notranslate"><span class="pre">ID_TO</span></code>) is followed once, at the lowest level it
+is reached, and the walk stops when a level adds nothing new: the result is
+bounded by the data for any <code class="docutils literal notranslate"><span class="pre">levels</span></code>, also on reference cycles.</p></li>
+<li><p>The referrers of an ID without triplets of its own are still found.</p></li>
 <li><p>TODO: Add the key on which the connection was made.</p></li>
 </ul>
 <p class="rubric">Examples</p>
@@ -1741,11 +1800,13 @@ A plain string is treated as a one-item list.</p></li>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing RDF data.</p></li>
 <li><p><strong>reference</strong> (<em>str</em>) – ID of the reference object.</p></li>
-<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Number of reference levels to traverse (default is 1).</p></li>
+<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Maximum number of reference levels to traverse (default is 1).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>DataFrame containing triplets of objects referenced by the input, with a ‘level’ column.</p>
+<dd class="field-even"><p>The reference object’s triplets at level 0, then the triplets of each referenced
+object with <code class="docutils literal notranslate"><span class="pre">level</span></code>, <code class="docutils literal notranslate"><span class="pre">ID_FROM</span></code> (the referring object) and <code class="docutils literal notranslate"><span class="pre">ID_TO</span></code> (the
+referenced object), once per reference.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>
@@ -1753,6 +1814,9 @@ A plain string is treated as a one-item list.</p></li>
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
+<li><p>Each reference (<code class="docutils literal notranslate"><span class="pre">ID_FROM</span></code> → <code class="docutils literal notranslate"><span class="pre">ID_TO</span></code>) is followed once, at the lowest level it
+is reached, and the walk stops when a level adds nothing new: the result is
+bounded by the data for any <code class="docutils literal notranslate"><span class="pre">levels</span></code>, also on reference cycles.</p></li>
 <li><p>TODO: Add the key on which the connection was made.</p></li>
 </ul>
 <p class="rubric">Examples</p>
@@ -1850,7 +1914,8 @@ A plain string is treated as a one-item list.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Dictionary with object types as keys and their counts as values.</p>
+<dd class="field-even"><p>Dictionary with object types as keys and their counts as values: most objects
+first, ties by type name.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>dict</p>
@@ -1878,6 +1943,12 @@ A plain string is treated as a one-item list.</p></li>
 <li><p><strong>value</strong> (<em>str</em>) – The new value to set for the specified key.</p></li>
 </ul>
 </dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>data</em>, changed in place.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
@@ -1903,6 +1974,12 @@ A plain string is treated as a one-item list.</p></li>
 <li><p><strong>id</strong> (<em>str</em>) – The ID of the object to update.</p></li>
 </ul>
 </dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>data</em>, changed in place.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
 </dl>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">set_value_at_key_and_id</span><span class="p">(</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"new_label"</span><span class="p">,</span> <span class="s2">"uuid1"</span><span class="p">)</span>
@@ -1912,13 +1989,16 @@ A plain string is treated as a one-item list.</p></li>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.pandas_engine.triplets_to_tableviews">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">triplets_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">triplet_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#triplets_to_tableviews"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.triplets_to_tableviews" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">triplets_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">triplet_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#triplets_to_tableviews"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.triplets_to_tableviews" title="Link to this definition">¶</a></dt>
 <dd><p>Convert triplet DataFrame to dict of tableview DataFrames.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>triplet_df</strong> (<em>pandas.DataFrame</em>) – Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID].</p></li>
 <li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists.</p></li>
+<li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, convert columns containing numbers to numeric types; False keeps
+every VALUE as its text (<code class="docutils literal notranslate"><span class="pre">1.0</span></code> stays <code class="docutils literal notranslate"><span class="pre">1.0</span></code>).</p></li>
+<li><p><strong>sort</strong> (<em>bool</em><em>, </em><em>default True</em>) – Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1985,14 +2065,19 @@ does.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.pandas_engine.update_triplets_from_triplets">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">update_triplets_from_triplets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#update_triplets_from_triplets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.update_triplets_from_triplets" title="Link to this definition">¶</a></dt>
-<dd><p>Update or add triplets from another triplet dataset.</p>
+<dd><p>Update values and/or add new rows from another triplet dataset.</p>
+<p>The n-th value of a KEY in <em>update_data</em> replaces the n-th value of that KEY of the
+object in <em>data</em>, so a KEY with several values keeps each of them. Values of <em>data</em>
+that <em>update_data</em> does not reach stay; <code class="docutils literal notranslate"><span class="pre">remove_triplets_from_triplets</span></code> removes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Original triplet dataset to update.</p></li>
-<li><p><strong>update_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing updates or new data.</p></li>
-<li><p><strong>update</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, update existing ID-KEY pairs (default is True).</p></li>
-<li><p><strong>add</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, add new ID-KEY pairs (default is True).</p></li>
+<li><p><strong>update_data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing updates or new data. Without an INSTANCE_ID column
+it updates the object in every instance, and a value it repeats counts once: keep
+the column when the rows come from several instances.</p></li>
+<li><p><strong>update</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, replace the values that exist (default is True).</p></li>
+<li><p><strong>add</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, add the rows that have no value to replace (default is True).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -2002,11 +2087,6 @@ does.</p>
 <dd class="field-odd"><p>pandas.DataFrame</p>
 </dd>
 </dl>
-<p class="rubric">Notes</p>
-<ul class="simple">
-<li><p>TODO: Add a changes DataFrame to track modifications.</p></li>
-<li><p>TODO: Support updating ID and KEY fields.</p></li>
-</ul>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">update_triplets_from_triplets</span><span class="p">(</span><span class="n">update_data</span><span class="p">)</span>
 </pre></div>
@@ -2068,16 +2148,16 @@ does.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.pandas_engine.filter_triplets_by_triplets">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">filter_triplets_by_triplets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filter_triplet</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#filter_triplets_by_triplets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.filter_triplets_by_triplets" title="Link to this definition">¶</a></dt>
-<dd><p>Filter riplet DataFrame using IDs from another DataFrame.</p>
+<dd><p>Filter triplet DataFrame using IDs from another DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
-<li><p><strong>filter_triplet</strong> (<em>pandas.DataFrame</em>) – DataFrame containing atleast colum ID to filter by.</p></li>
+<li><p><strong>filter_triplet</strong> (<em>pandas.DataFrame</em>) – DataFrame containing at least the column ID to filter by.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Filtered DataFrame with columns [‘ID, ‘KEY’, ‘VALUE’, ‘INSTANCE_ID’].</p>
+<dd class="field-even"><p>Filtered DataFrame with columns [‘ID’, ‘KEY’, ‘VALUE’, ‘INSTANCE_ID’].</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>pandas.DataFrame</p>
@@ -2208,11 +2288,11 @@ indicating ‘left_only’ (in old_data) or ‘right_only’ (in new_data). A mi
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.pandas_engine.diff_triplets_by_instance">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">diff_triplets_by_instance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#diff_triplets_by_instance"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.diff_triplets_by_instance" title="Link to this definition">¶</a></dt>
-<dd><p>Identify differences between two loaded INSTANCES, by thier INSTACE_ID in the same Triplet DataFrame.</p>
+<dd><p>Identify differences between two loaded instances, by their INSTANCE_ID in the same triplet DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing two or more INSTANCE.</p></li>
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing two or more instances.</p></li>
 <li><p><strong>INSTANCE_ID_1</strong> (<em>str</em>) – UUID of the first INSTANCE.</p></li>
 <li><p><strong>INSTANCE_ID_2</strong> (<em>str</em>) – UUID of the second INSTANCE.</p></li>
 </ul>
@@ -2288,24 +2368,28 @@ content is split across instances.</p>
 <span id="triplets-tools-polars-engine"></span><h2>triplets.tools.polars_engine<a class="headerlink" href="#module-triplets.tools.polars_engine" title="Link to this heading">¶</a></h2>
 <p>Polars-native implementation of triplet data manipulation tools.</p>
 <p>Uses polars lazy evaluation, hash joins, and native operations for performance.
-All functions accept and return polars DataFrames.</p>
+Functions built from expressions and joins only take and return a LazyFrame too
+(<code class="docutils literal notranslate"><span class="pre">tools._LAZY</span></code>). Their joins set <code class="docutils literal notranslate"><span class="pre">maintain_order</span></code>: a lazy join returns its rows
+in any order otherwise, and the tableviews take the first VALUE of a KEY.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.type_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">type_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#type_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.type_tableview" title="Link to this definition">¶</a></dt>
-<dd><p>Create a table view of all objects of a specified type using polars pivot.</p>
-<p><em>type_name</em> is a string or a sequence of strings; a plain string is treated as a one-item list.</p>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">type_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Type'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#type_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.type_tableview" title="Link to this definition">¶</a></dt>
+<dd><p>Create a table view of all objects of a specified type.</p>
+<p><em>type_name</em> is a string or a sequence of strings; a plain string is treated as a one-item list.
+<code class="docutils literal notranslate"><span class="pre">sort=False</span></code> skips sorting the rows by ID (faster; the row order is then not fixed).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.key_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">key_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#key_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.key_tableview" title="Link to this definition">¶</a></dt>
-<dd><p>Create a table view of all objects with a specified key.</p>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">key_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#key_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.key_tableview" title="Link to this definition">¶</a></dt>
+<dd><p>Create a table view of all objects with a specified key. <code class="docutils literal notranslate"><span class="pre">sort=False</span></code> skips sorting the rows by ID (faster; the row order is then not fixed).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.id_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">id_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#id_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.id_tableview" title="Link to this definition">¶</a></dt>
-<dd><p>Create a table view of objects by ID (single ID, list of IDs, or DataFrame with ID column).</p>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">id_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#id_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.id_tableview" title="Link to this definition">¶</a></dt>
+<dd><p>Create a table view of objects by ID (single ID, list of IDs, or DataFrame with ID column).
+<code class="docutils literal notranslate"><span class="pre">sort=False</span></code> skips sorting the rows by ID (faster; the row order is then not fixed).</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2319,7 +2403,7 @@ All functions accept and return polars DataFrames.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.get_object_data">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">get_object_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">object_UUID</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#get_object_data"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.get_object_data" title="Link to this definition">¶</a></dt>
-<dd><p>Get all data for a specific object.</p>
+<dd><p>The KEY and VALUE of every row of an object.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2333,14 +2417,18 @@ All functions accept and return polars DataFrames.</p>
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.references_to">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">references_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">levels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#references_to"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.references_to" title="Link to this definition">¶</a></dt>
 <dd><p>Objects that reference <cite>reference</cite>, traversing up to <cite>levels</cite>. Matches the
-pandas engine: level 0 is the object itself; level N rows carry level/ID_TO/ID_FROM.</p>
+pandas engine: level 0 is the object itself; level N rows carry level/ID_TO/ID_FROM,
+once per reference. Each reference is followed once, at the lowest level it is
+reached, and the walk stops when a level adds nothing new.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.references_from">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">references_from</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">levels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#references_from"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.references_from" title="Link to this definition">¶</a></dt>
 <dd><p>Objects referenced BY <cite>reference</cite>, traversing up to <cite>levels</cite>. Matches pandas:
-level 0 is the object itself; level N rows carry level/ID_TO/ID_FROM.</p>
+level 0 is the object itself; level N rows carry level/ID_TO/ID_FROM, once per
+reference. Each reference is followed once, at the lowest level it is reached, and
+the walk stops when a level adds nothing new.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2448,7 +2536,7 @@ by ID with the type row first within each ID group.</p></li>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.set_value_at_key">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">set_value_at_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#set_value_at_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.set_value_at_key" title="Link to this definition">¶</a></dt>
-<dd><p>Set VALUE for all rows with a given KEY (in-place mutation via reassignment).</p>
+<dd><p>Set VALUE for all rows with a given KEY; returns a new frame.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2459,8 +2547,12 @@ by ID with the type row first within each ID group.</p></li>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.triplets_to_tableviews">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">triplets_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">triplet_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#triplets_to_tableviews"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.triplets_to_tableviews" title="Link to this definition">¶</a></dt>
-<dd><p>Convert triplet DataFrame to dict of tableview DataFrames.</p>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">triplets_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">triplet_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#triplets_to_tableviews"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.triplets_to_tableviews" title="Link to this definition">¶</a></dt>
+<dd><p>Convert triplet DataFrame to dict of tableview DataFrames; <code class="docutils literal notranslate"><span class="pre">string_to_number=False</span></code>
+keeps every VALUE as its text. <code class="docutils literal notranslate"><span class="pre">sort=False</span></code> skips sorting the rows by ID (faster; the row order is then not fixed).</p>
+<p>One pass: every row is tagged with its object’s type(s) once, the frame is
+split per type, and each part pivots exactly as <code class="docutils literal notranslate"><span class="pre">type_tableview</span></code> does; the
+types in <code class="docutils literal notranslate"><span class="pre">types_dict</span></code> order.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2475,10 +2567,10 @@ column, the same way <code class="docutils literal notranslate"><span class="pre
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.update_triplets_from_triplets">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">update_triplets_from_triplets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#update_triplets_from_triplets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.update_triplets_from_triplets" title="Link to this definition">¶</a></dt>
-<dd><p>Update existing and/or add new rows from another triplet dataset.</p>
-<p>Merge keys are ID+KEY (plus INSTANCE_ID when update_data carries it), matching
-the pandas engine. Join keys are cast to Utf8 so a Categorical KEY in <cite>data</cite>
-joins cleanly with a string KEY in <cite>update_data</cite>.</p>
+<dd><p>Update values and/or add new rows from another triplet dataset: the n-th value of
+a KEY replaces the object’s n-th value of that KEY, as on the pandas engine.</p>
+<p>Merge keys are ID+KEY (plus INSTANCE_ID when update_data carries it), cast to Utf8
+so a Categorical KEY in <cite>data</cite> joins a string KEY in <cite>update_data</cite>.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2558,13 +2650,14 @@ scope — the config lives in the default catalog.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.duckdb_engine.type_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">type_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">view_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#type_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.type_tableview" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">type_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">view_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#type_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.type_tableview" title="Link to this definition">¶</a></dt>
 <dd><p>Create a named SQL view pivoting all objects of a type; return a relation
 over it. <em>type_name</em> is a string or a sequence of strings (a plain string is
 a one-item list). The view defaults to the type name, or <code class="docutils literal notranslate"><span class="pre">FullModel/Dataset</span></code>
 style join for several types (override with view_name). multivalue=True renders
 multi-valued keys as the literal [‘a’, ‘b’] text (pandas/polars encoding);
-string_to_number is accepted for signature parity but not implemented.</p>
+string_to_number is accepted for signature parity but not implemented.
+<code class="docutils literal notranslate"><span class="pre">sort=False</span></code> leaves the view’s rows in no fixed order (no ORDER BY ID).</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2597,27 +2690,33 @@ row first within each ID.</p>
 <dt class="sig sig-object py" id="triplets.tools.duckdb_engine.references_to">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">references_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">levels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#references_to"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.references_to" title="Link to this definition">¶</a></dt>
 <dd><p>Objects that reference the given ID, multi-level. Returns DuckDBPyRelation.</p>
+<p>Each reference is followed once, at the lowest level it is reached, and the walk
+stops when a level adds nothing new.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.duckdb_engine.references_from">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">references_from</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">levels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#references_from"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.references_from" title="Link to this definition">¶</a></dt>
 <dd><p>Objects referenced BY the given ID, multi-level. Returns DuckDBPyRelation.</p>
+<p>Each reference is followed once, at the lowest level it is reached, and the walk
+stops when a level adds nothing new.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.duckdb_engine.key_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">key_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">view_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#key_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.key_tableview" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">key_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">view_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#key_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.key_tableview" title="Link to this definition">¶</a></dt>
 <dd><p>Create a named SQL view pivoting objects carrying a given KEY; return a
-relation over it. The view defaults to the key name (override with view_name).</p>
+relation over it. The view defaults to the key name (override with view_name).
+<code class="docutils literal notranslate"><span class="pre">sort=False</span></code> leaves the view’s rows in no fixed order (no ORDER BY ID).</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.duckdb_engine.id_tableview">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">id_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">view_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#id_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.id_tableview" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">id_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">view_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#id_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.id_tableview" title="Link to this definition">¶</a></dt>
 <dd><p>Create a named SQL view pivoting the given ID(s) — a single id or an
 iterable — and return a relation over it. The view defaults to the id when a
-single one is given, else ‘id_tableview’ (override with view_name).</p>
+single one is given, else ‘id_tableview’ (override with view_name).
+<code class="docutils literal notranslate"><span class="pre">sort=False</span></code> leaves the view’s rows in no fixed order (no ORDER BY ID).</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2634,8 +2733,10 @@ single one is given, else ‘id_tableview’ (override with view_name).</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.duckdb_engine.triplets_to_tableviews">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">triplets_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#triplets_to_tableviews"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.triplets_to_tableviews" title="Link to this definition">¶</a></dt>
-<dd><p>Return {type_name: tableview relation} for every type in the dataset.</p>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">triplets_to_tableviews</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#triplets_to_tableviews"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.triplets_to_tableviews" title="Link to this definition">¶</a></dt>
+<dd><p>Return {type_name: tableview relation} for every type in the dataset
+(<em>multivalue</em> / <em>string_to_number</em> / <em>sort</em> as in the pandas and polars engines;
+<code class="docutils literal notranslate"><span class="pre">string_to_number=True</span></code> is not implemented here, see <code class="docutils literal notranslate"><span class="pre">type_tableview</span></code>).</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2690,8 +2791,9 @@ level/ID_FROM/ID_TO metadata merged back, matching pandas.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.duckdb_engine.update_triplets_from_triplets">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">update_triplets_from_triplets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#update_triplets_from_triplets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.update_triplets_from_triplets" title="Link to this definition">¶</a></dt>
-<dd><p>Update existing and/or add new rows from another triplet dataset. Merges on
-ID+KEY (plus INSTANCE_ID when update_data has it). Mutates the table; returns self.</p>
+<dd><p>Update values and/or add new rows from another triplet dataset. Merges on
+ID+KEY (plus INSTANCE_ID when update_data has it) and the position of the value
+among the object’s values of that KEY. Mutates the table; returns self.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -2958,7 +3060,7 @@ not comparable across engines (see pandas_engine).</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

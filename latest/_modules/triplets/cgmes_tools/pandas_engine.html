@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.cgmes_tools.pandas_engine - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.cgmes_tools.pandas_engine - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -303,8 +305,9 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">uuid4</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lxml</span><span class="w"> </span><span class="kn">import</span> <span class="n">etree</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">builtins</span><span class="w"> </span><span class="kn">import</span> <span class="nb">str</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">triplets</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">rdf_parser</span>  <span class="c1"># backwards compat alias; tools replaces rdf_parser</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">triplets._header</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_KEYS</span><span class="p">,</span> <span class="n">PROFILE_URL_MAP</span><span class="p">,</span> <span class="n">REFERENCE_KEYS</span><span class="p">,</span> <span class="n">HEADER_TYPES</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">rdf_parser</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.tools.pandas_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">_string_or_none</span><span class="p">,</span> <span class="n">_tableview</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets._header</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_KEYS</span><span class="p">,</span> <span class="n">PROFILE_URL_MAP</span><span class="p">,</span> <span class="n">REFERENCE_KEYS</span><span class="p">,</span> <span class="n">HEADER_TYPES</span><span class="p">,</span> <span class="n">distribution_labels</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">triplets.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse</span> <span class="k">as</span> <span class="n">load_all_to_dataframe</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
@@ -458,7 +461,8 @@
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
-<span class="sd">    - Removes 'Model.' prefix from metadata keys for compatibility with string formatting.</span>
+<span class="sd">    - Removes the 'Model.' prefix from metadata keys for compatibility with string formatting;</span>
+<span class="sd">      a key without a prefix ('keyword') keeps its name.</span>
 <span class="sd">    - Converts 'scenarioTime' to datetime and 'version' to integer before formatting.</span>
 <span class="sd">    - Uses the provided filename_mask to construct the filename.</span>
 
@@ -474,7 +478,7 @@
     <span class="n">entity_and_area_separator</span> <span class="o">=</span> <span class="s2">"-"</span>
 
     <span class="c1"># Remove Model. from dictionary as python string format can't use . in variable name</span>
-    <span class="n">meta_data</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)[</span><span class="mi">1</span><span class="p">]:</span><span class="n">meta_data</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">meta_data</span><span class="p">}</span>
+    <span class="n">meta_data</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"."</span><span class="p">)[</span><span class="mi">2</span><span class="p">]:</span> <span class="n">meta_data</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">meta_data</span><span class="p">}</span>
 
     <span class="c1"># DateTime fields from text to DateTime</span>
     <span class="n">DateTime_fields</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"scenarioTime"</span><span class="p">]</span><span class="c1">#, 'created']</span>
@@ -544,7 +548,9 @@
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    dict</span>
-<span class="sd">        Dictionary of metadata key-value pairs for the FullModel instance.</span>
+<span class="sd">        Dictionary of metadata key-value pairs of the first FullModel, read</span>
+<span class="sd">        within its own instance (another file sharing its header ID is not</span>
+<span class="sd">        read).</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -557,8 +563,12 @@
 <span class="sd">    &gt;&gt;&gt; print(meta)</span>
 <span class="sd">    {'Model.scenarioTime': '20230101T0000Z', 'Model.processType': 'A01', ...}</span>
 <span class="sd">    """</span>
-    <span class="n">UUID</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'Type' and VALUE == 'FullModel'"</span><span class="p">)</span><span class="o">.</span><span class="n">ID</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">metadata</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_object_data</span><span class="p">(</span><span class="n">UUID</span><span class="p">)</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
+    <span class="n">header</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"FullModel"</span><span class="p">)]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">instance</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span>
+    <span class="n">own</span> <span class="o">=</span> <span class="n">instance</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span> <span class="k">if</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">header</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">])</span> <span class="k">else</span> <span class="n">instance</span> <span class="o">==</span> <span class="n">header</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span>   <span class="c1"># null-safe</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span> <span class="o">==</span> <span class="n">header</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">])</span> <span class="o">&amp;</span> <span class="n">own</span><span class="p">]</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"KEY"</span><span class="p">)</span>      <span class="c1"># the first value, as in a tableview</span>
+    <span class="n">metadata</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">],</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]))</span>
     <span class="n">metadata</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"Type"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># Remove Type form metadata</span>
 
     <span class="k">return</span> <span class="n">metadata</span>
@@ -592,7 +602,7 @@
 
     <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'Type' and VALUE == 'FullModel'"</span><span class="p">)</span><span class="o">.</span><span class="n">itertuples</span><span class="p">():</span>
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
-            <span class="n">additional_meta_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="n">metadata</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">})</span>
+            <span class="n">additional_meta_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="n">_string_or_none</span><span class="p">(</span><span class="n">metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]),</span> <span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">})</span>
 
     <span class="n">update_data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">additional_meta_list</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">])</span>
 
@@ -624,15 +634,15 @@
 <span class="sd">    """</span>
     <span class="n">additional_meta_list</span> <span class="o">=</span> <span class="p">[]</span>
 
-    <span class="c1"># For each instance that has label, as label contains the filename</span>
-    <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'label'"</span><span class="p">)</span><span class="o">.</span><span class="n">itertuples</span><span class="p">():</span>
+    <span class="c1"># For each instance with a Distribution label: it holds the filename</span>
+    <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">distribution_labels</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">itertuples</span><span class="p">():</span>
         <span class="c1"># Parse metadata from filename to dictionary</span>
         <span class="n">metadata</span> <span class="o">=</span> <span class="n">parser</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">VALUE</span><span class="p">)</span>
 
         <span class="c1"># Create triplets form parsed metadata</span>
         <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'Type' and VALUE == 'FullModel' and INSTANCE_ID == '</span><span class="si">{}</span><span class="s2">'"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">))</span><span class="o">.</span><span class="n">itertuples</span><span class="p">():</span>
             <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
-                <span class="n">additional_meta_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="n">metadata</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">})</span>
+                <span class="n">additional_meta_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="n">_string_or_none</span><span class="p">(</span><span class="n">metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]),</span> <span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">})</span>
 
     <span class="n">update_data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">additional_meta_list</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">])</span>
 
@@ -662,7 +672,7 @@
 <span class="sd">    """</span>
     <span class="n">list_of_updates</span> <span class="o">=</span> <span class="p">[]</span>
 
-    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == '</span><span class="si">{}</span><span class="s2">'"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">filename_key</span><span class="p">))</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">distribution_labels</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">filename_key</span><span class="p">)</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
         <span class="c1"># Get metadata</span>
         <span class="n">metadata</span> <span class="o">=</span> <span class="n">get_metadata_from_FullModel</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"INSTANCE_ID == '</span><span class="si">{}</span><span class="s2">'"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">)))</span>
         <span class="c1"># Get new filename</span>
@@ -676,46 +686,69 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_value_matches</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">root</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Mask: VALUE identifies *root* — contains it, or a legacy section's</span>
-<span class="sd">    URL fragment (root="SV" → "StateVariables")."""</span>
+<span class="w">    </span><span class="sd">"""Mask: VALUE identifies *root* — contains it, or the part of a</span>
+<span class="sd">    profile URL that stands for it (root="SV" → "StateVariables")."""</span>
     <span class="n">fragments</span> <span class="o">=</span> <span class="p">[</span><span class="n">root</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">part</span> <span class="k">for</span> <span class="n">part</span><span class="p">,</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">PROFILE_URL_MAP</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">section</span> <span class="o">==</span> <span class="n">root</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">values</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">fragment</span><span class="p">)</span> <span class="k">for</span> <span class="n">fragment</span> <span class="ow">in</span> <span class="n">fragments</span><span class="p">))</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_instances</span><span class="p">(</span><span class="n">column</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""INSTANCE_IDs as set and dict keys: the null instance is None (NaN never equals itself)."""</span>
+    <span class="n">column</span> <span class="o">=</span> <span class="n">column</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">column</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">column</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_walk_models</span><span class="p">(</span><span class="n">relations</span><span class="p">,</span> <span class="n">profiles</span><span class="p">,</span> <span class="n">root</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""{root header ID: DataFrame(ID, PROFILE, INSTANCE_ID)} — the profile</span>
+<span class="w">    </span><span class="sd">"""{root INSTANCE_ID: DataFrame(ID, PROFILE, INSTANCE_ID)} — the profile</span>
 <span class="sd">    rows of each root's dependency closure over the resolved edges.</span>
 
-<span class="sd">    Roots are the loaded headers nothing loaded depends on (never a resolved</span>
-<span class="sd">    ID_TO); *root* optionally restricts them by profile identity. BFS with a</span>
-<span class="sd">    visited set — dependency cycles terminate.</span>
+<span class="sd">    The walk runs over instances, so two files that share a header ID stay two</span>
+<span class="sd">    parts; a reference to a shared ID resolves to each of them, except from a</span>
+<span class="sd">    header of that ID (a twin naming the shared ID depends on no twin). An edge</span>
+<span class="sd">    is resolved when its ID_TO is a loaded header (one declaring a profile or a</span>
+<span class="sd">    dependency), whatever its INSTANCE_ID_TO — the null instance is loaded too.</span>
+<span class="sd">    Roots are the loaded instances nothing loaded depends on, in load order;</span>
+<span class="sd">    *root* optionally restricts them by profile identity. BFS with a visited</span>
+<span class="sd">    set — dependency cycles terminate.</span>
 <span class="sd">    """</span>
-    <span class="n">resolved</span> <span class="o">=</span> <span class="n">relations</span><span class="o">.</span><span class="n">dropna</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"INSTANCE_ID_TO"</span><span class="p">])</span>
-    <span class="n">roots</span> <span class="o">=</span> <span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">profiles</span><span class="p">[</span><span class="s2">"HEADER_ID"</span><span class="p">])</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">relations</span><span class="p">[</span><span class="s2">"ID_FROM"</span><span class="p">]))</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">resolved</span><span class="p">[</span><span class="s2">"ID_TO"</span><span class="p">])</span>
+    <span class="n">source</span><span class="p">,</span> <span class="n">target</span> <span class="o">=</span> <span class="n">_instances</span><span class="p">(</span><span class="n">relations</span><span class="p">[</span><span class="s2">"INSTANCE_ID_FROM"</span><span class="p">]),</span> <span class="n">_instances</span><span class="p">(</span><span class="n">relations</span><span class="p">[</span><span class="s2">"INSTANCE_ID_TO"</span><span class="p">])</span>
+    <span class="n">header_to</span> <span class="o">=</span> <span class="n">relations</span><span class="p">[</span><span class="s2">"ID_TO"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+    <span class="n">loaded</span> <span class="o">=</span> <span class="n">header_to</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">relations</span><span class="p">[</span><span class="s2">"ID_FROM"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">))</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">profiles</span><span class="p">[</span><span class="s2">"HEADER_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)))</span>
+    <span class="c1"># a header naming its own ID (to itself and to its twins) and a part of its own instance are no edges</span>
+    <span class="n">edge</span> <span class="o">=</span> <span class="n">loaded</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">relations</span><span class="p">[</span><span class="s2">"ID_FROM"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">!=</span> <span class="n">header_to</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">!=</span> <span class="n">target</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">))</span>
+    <span class="n">adjacency</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">instance_from</span><span class="p">,</span> <span class="n">instance_to</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">source</span><span class="p">[</span><span class="n">edge</span><span class="p">],</span> <span class="n">target</span><span class="p">[</span><span class="n">edge</span><span class="p">]):</span>
+        <span class="n">adjacency</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">instance_from</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">instance_to</span><span class="p">)</span>
+
+    <span class="n">instance</span> <span class="o">=</span> <span class="n">_instances</span><span class="p">(</span><span class="n">profiles</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">])</span>
+    <span class="n">depended_on</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">target</span><span class="p">[</span><span class="n">edge</span><span class="p">])</span>
+    <span class="n">roots</span> <span class="o">=</span> <span class="p">[</span><span class="n">node</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">([</span><span class="o">*</span><span class="n">instance</span><span class="p">,</span> <span class="o">*</span><span class="n">source</span><span class="p">])</span> <span class="k">if</span> <span class="n">node</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">depended_on</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">roots</span> <span class="o">&amp;=</span> <span class="nb">set</span><span class="p">(</span><span class="n">profiles</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">_value_matches</span><span class="p">(</span><span class="n">profiles</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">],</span> <span class="n">root</span><span class="p">),</span> <span class="s2">"HEADER_ID"</span><span class="p">])</span>
-    <span class="n">adjacency</span> <span class="o">=</span> <span class="n">resolved</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"ID_FROM"</span><span class="p">)[</span><span class="s2">"ID_TO"</span><span class="p">]</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+        <span class="n">matching</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">instance</span><span class="p">[</span><span class="n">_value_matches</span><span class="p">(</span><span class="n">profiles</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">],</span> <span class="n">root</span><span class="p">)])</span>
+        <span class="n">roots</span> <span class="o">=</span> <span class="p">[</span><span class="n">node</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">roots</span> <span class="k">if</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">matching</span><span class="p">]</span>
     <span class="n">parts</span> <span class="o">=</span> <span class="n">profiles</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"HEADER_ID"</span><span class="p">:</span> <span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"PROFILE"</span><span class="p">})[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"PROFILE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]]</span>
 
     <span class="n">models</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">roots</span><span class="p">):</span>
-        <span class="n">seen</span><span class="p">,</span> <span class="n">queue</span> <span class="o">=</span> <span class="p">{</span><span class="n">header</span><span class="p">},</span> <span class="p">[</span><span class="n">header</span><span class="p">]</span>
-        <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">queue</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">adjacency</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="p">()):</span>
-                <span class="k">if</span> <span class="n">target</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-                    <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
-                    <span class="n">queue</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
-        <span class="n">models</span><span class="p">[</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="n">parts</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">seen</span><span class="p">)]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">roots</span><span class="p">:</span>
+        <span class="n">seen</span><span class="p">,</span> <span class="n">queue</span> <span class="o">=</span> <span class="p">{</span><span class="n">node</span><span class="p">},</span> <span class="p">[</span><span class="n">node</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">current</span> <span class="ow">in</span> <span class="n">queue</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">dependency</span> <span class="ow">in</span> <span class="n">adjacency</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="p">()):</span>
+                <span class="k">if</span> <span class="n">dependency</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                    <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">dependency</span><span class="p">)</span>
+                    <span class="n">queue</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">dependency</span><span class="p">)</span>
+        <span class="n">models</span><span class="p">[</span><span class="n">node</span><span class="p">]</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="n">instance</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">seen</span><span class="p">)]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">models</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">get_loaded_models</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">reference_keys</span><span class="o">=</span><span class="n">REFERENCE_KEYS</span><span class="p">,</span> <span class="n">profile_keys</span><span class="o">=</span><span class="n">PROFILE_KEYS</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Loaded models: each root header with its dependency closure.</span>
+<span class="w">    </span><span class="sd">"""Loaded models: each root instance with its dependency closure.</span>
 
-<span class="sd">    A model starts from a root — a loaded header nothing loaded depends on</span>
+<span class="sd">    A model starts from a root — a loaded instance nothing loaded depends on</span>
 <span class="sd">    (in-degree 0 over :func:`get_model_relations` edges): the SV part of a</span>
 <span class="sd">    power-flow set, the process instance of a network-code set. Works across</span>
-<span class="sd">    header generations; a mixed frame yields one entry per root.</span>
+<span class="sd">    header generations; a mixed frame yields one entry per root. Two files that</span>
+<span class="sd">    share a header ID are two parts; a part that depends on that ID depends on</span>
+<span class="sd">    both, a twin that names the shared ID depends on neither.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -723,7 +756,7 @@
 <span class="sd">        Triplet dataset containing CGMES data.</span>
 <span class="sd">    root : str, optional</span>
 <span class="sd">        Restrict roots by profile identity — matched against the root</span>
-<span class="sd">        header's profile hint VALUEs exactly, as substring, or as a legacy</span>
+<span class="sd">        header's profile hint VALUEs exactly, as substring, or as a</span>
 <span class="sd">        section name ("SV" also matches the 2.4/3.0 StateVariables URIs).</span>
 <span class="sd">        Default None keeps every root.</span>
 <span class="sd">    reference_keys, profile_keys : sequence of str, optional</span>
@@ -732,8 +765,9 @@
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    dict</span>
-<span class="sd">        {root header ID: DataFrame(ID, PROFILE, INSTANCE_ID)} — the profile</span>
-<span class="sd">        declarations of every model part in the root's dependency closure.</span>
+<span class="sd">        {root INSTANCE_ID: DataFrame(ID, PROFILE, INSTANCE_ID)} — the profile</span>
+<span class="sd">        declarations of every model part in the root's dependency closure, roots</span>
+<span class="sd">        in load order. A root with a null INSTANCE_ID is keyed None.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -799,7 +833,8 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">get_loaded_model_parts</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">header_types</span><span class="o">=</span><span class="n">HEADER_TYPES</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Wide table of the loaded header objects (model parts), one row each.</span>
+<span class="w">    </span><span class="sd">"""Wide table of the loaded header objects (model parts), one row per header</span>
+<span class="sd">    of each instance — two files that share a header ID are two rows.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -819,14 +854,17 @@
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    pandas.DataFrame or None</span>
-<span class="sd">        Pivoted DataFrame with header IDs as index and keys as columns,</span>
-<span class="sd">        or None when no header object is present.</span>
+<span class="sd">        Pivoted DataFrame with header IDs as index, the ``INSTANCE_ID`` column</span>
+<span class="sd">        and the keys as columns, or None when no header object is present.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
 <span class="sd">    &gt;&gt;&gt; model_parts = get_loaded_model_parts(data)</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="n">header_types</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">)</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="p">[</span><span class="n">header_types</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">header_types</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">header_types</span><span class="p">)</span>
+    <span class="n">headers</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">types</span><span class="p">)]</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">_tableview</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="p">,</span> <span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">types</span><span class="p">),</span> <span class="n">index</span><span class="o">=</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">parts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">parts</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="s2">"INSTANCE_ID"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">get_loaded_profiles</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">profile_keys</span><span class="o">=</span><span class="n">PROFILE_KEYS</span><span class="p">):</span>
@@ -857,9 +895,10 @@
 <span class="sd">    &gt;&gt;&gt; profiles[profiles.KEY == "keyword"]</span>
 <span class="sd">    """</span>
     <span class="n">hints</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">profile_keys</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">""</span><span class="p">),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"ID"</span><span class="p">:</span> <span class="s2">"HEADER_ID"</span><span class="p">})</span>
-    <span class="n">types</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">hints</span><span class="p">[</span><span class="s2">"HEADER_ID"</span><span class="p">]),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">)</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"ID"</span><span class="p">:</span> <span class="s2">"HEADER_ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"HEADER"</span><span class="p">})</span>
-    <span class="n">labels</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"label"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"INSTANCE_ID"</span><span class="p">)</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"label"</span><span class="p">})</span>
-    <span class="k">return</span> <span class="n">hints</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">types</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"HEADER_ID"</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)[[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">,</span> <span class="s2">"HEADER"</span><span class="p">,</span> <span class="s2">"HEADER_ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">hints</span><span class="p">[</span><span class="s2">"HEADER_ID"</span><span class="p">]),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span>
+             <span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">])</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"ID"</span><span class="p">:</span> <span class="s2">"HEADER_ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"HEADER"</span><span class="p">}))</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">distribution_labels</span><span class="p">(</span><span class="n">data</span><span class="p">)[[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"INSTANCE_ID"</span><span class="p">)</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"label"</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">hints</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">types</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="p">[</span><span class="s2">"HEADER_ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">],</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)[[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">,</span> <span class="s2">"HEADER"</span><span class="p">,</span> <span class="s2">"HEADER_ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">get_model_relations</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference_keys</span><span class="o">=</span><span class="n">REFERENCE_KEYS</span><span class="p">,</span> <span class="n">profile_keys</span><span class="o">=</span><span class="n">PROFILE_KEYS</span><span class="p">):</span>
@@ -881,7 +920,8 @@
 <span class="sd">    pandas.DataFrame</span>
 <span class="sd">        One row per reference, columns</span>
 <span class="sd">        ``ID_FROM | KEY | ID_TO | INSTANCE_ID_FROM | INSTANCE_ID_TO``.</span>
-<span class="sd">        INSTANCE_ID_TO is NA when the referenced part is not loaded.</span>
+<span class="sd">        INSTANCE_ID_TO is NA when the referenced part is not loaded (and for a</span>
+<span class="sd">        part loaded under a null INSTANCE_ID).</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -914,7 +954,9 @@
 <span class="sd">    0  Hydro   10     20  50.0</span>
 <span class="sd">    ...</span>
 <span class="sd">    """</span>
-    <span class="n">value_counts</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">get_GeneratingUnits</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">Type</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
+    <span class="n">units</span> <span class="o">=</span> <span class="n">get_GeneratingUnits</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"Type"</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span> <span class="k">if</span> <span class="n">units</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">units</span><span class="p">[</span><span class="s2">"Type"</span><span class="p">]</span>
+    <span class="n">value_counts</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">types</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
     <span class="n">value_counts</span><span class="p">[</span><span class="s2">"TOTAL"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_counts</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
     <span class="n">value_counts</span><span class="p">[</span><span class="s2">"%"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_counts</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]</span><span class="o">/</span><span class="n">value_counts</span><span class="p">[</span><span class="s2">"TOTAL"</span><span class="p">]</span><span class="o">*</span><span class="mi">100</span>
 
@@ -965,17 +1007,18 @@
 <span class="sd">    --------</span>
 <span class="sd">    &gt;&gt;&gt; limits = get_limits(data)</span>
 <span class="sd">    """</span>
-    <span class="c1"># Get Limit Sets</span>
-    <span class="n">limits</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s1">'OperationalLimitSet'</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
+    <span class="n">limit_sets</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"OperationalLimitSet"</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">limits</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">key_tableview</span><span class="p">(</span><span class="s2">"OperationalLimit.OperationalLimitSet"</span><span class="p">)</span>
+    <span class="n">limit_types</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"OperationalLimitType"</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">terminals</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"Terminal"</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">view</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">view</span> <span class="ow">in</span> <span class="p">(</span><span class="n">limit_sets</span><span class="p">,</span> <span class="n">limits</span><span class="p">,</span> <span class="n">limit_types</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID_OperationalLimitSet"</span><span class="p">,</span> <span class="s2">"ID_OperationalLimit"</span><span class="p">,</span> <span class="s2">"ID_Equipment"</span><span class="p">,</span> <span class="s2">"Equipment_Type"</span><span class="p">])</span>
 
-    <span class="c1"># Add OperationalLimits</span>
-    <span class="n">limits</span> <span class="o">=</span> <span class="n">limits</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">key_tableview</span><span class="p">(</span><span class="s1">'OperationalLimit.OperationalLimitSet'</span><span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(),</span> <span class="n">left_on</span><span class="o">=</span><span class="s1">'ID'</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s1">'OperationalLimit.OperationalLimitSet'</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">"_OperationalLimitSet"</span><span class="p">,</span> <span class="s2">"_OperationalLimit"</span><span class="p">))</span>
-
-    <span class="c1"># Add LimitTypes</span>
-    <span class="n">limits</span> <span class="o">=</span> <span class="n">limits</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"OperationalLimitType"</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(),</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"OperationalLimit.OperationalLimitType"</span><span class="p">)</span>
-
-    <span class="c1"># Add link to equipment via Terminals</span>
-    <span class="n">limits</span> <span class="o">=</span> <span class="n">limits</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s1">'Terminal'</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(),</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"OperationalLimitSet.Terminal"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"_Terminal"</span><span class="p">))</span>
+    <span class="c1"># Limits of each set, their types, and the link to equipment via Terminals (a set may name its Equipment instead)</span>
+    <span class="n">limits</span> <span class="o">=</span> <span class="n">limit_sets</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">limits</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(),</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"OperationalLimit.OperationalLimitSet"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">"_OperationalLimitSet"</span><span class="p">,</span> <span class="s2">"_OperationalLimit"</span><span class="p">))</span>
+    <span class="n">limits</span> <span class="o">=</span> <span class="n">limits</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">limit_types</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(),</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"OperationalLimit.OperationalLimitType"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">terminals</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"OperationalLimitSet.Terminal"</span> <span class="ow">in</span> <span class="n">limits</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="n">limits</span> <span class="o">=</span> <span class="n">limits</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">terminals</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(),</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"OperationalLimitSet.Terminal"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"_Terminal"</span><span class="p">))</span>
 
     <span class="n">limits</span><span class="p">[</span><span class="s2">"ID_Equipment"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 
@@ -1054,8 +1097,7 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_instance_filenames</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Map INSTANCE_ID -&gt; source filename (no path). Distribution objects store it under KEY 'label'."""</span>
-    <span class="n">distributions</span> <span class="o">=</span> <span class="n">data</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Distribution"</span><span class="p">)][</span><span class="s2">"ID"</span><span class="p">]</span>
-    <span class="n">labels</span> <span class="o">=</span> <span class="n">data</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"label"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">distributions</span><span class="p">)]</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">distribution_labels</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span><span class="n">instance_id</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span> <span class="k">for</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">labels</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">],</span> <span class="n">labels</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">])}</span>
 
 
@@ -1162,6 +1204,9 @@
 <span class="sd">        UUID of the object to visualize incoming references for.</span>
 <span class="sd">    notebook : bool, optional</span>
 <span class="sd">        If True, render the graph for Jupyter notebook (default is False).</span>
+<span class="sd">    open_browser : bool, optional</span>
+<span class="sd">        If True, open the generated HTML file in the default browser</span>
+<span class="sd">        (default is True; only applies when notebook=False).</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1189,6 +1234,9 @@
 <span class="sd">        UUID of the object to visualize outgoing references for.</span>
 <span class="sd">    notebook : bool, optional</span>
 <span class="sd">        If True, render the graph for Jupyter notebook (default is False).</span>
+<span class="sd">    open_browser : bool, optional</span>
+<span class="sd">        If True, open the generated HTML file in the default browser</span>
+<span class="sd">        (default is True; only applies when notebook=False).</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1218,6 +1266,9 @@
 <span class="sd">        If True, render the graph for Jupyter notebook (default is False).</span>
 <span class="sd">    levels : int, optional</span>
 <span class="sd">        Number of levels to traverse (default is 2).</span>
+<span class="sd">    open_browser : bool, optional</span>
+<span class="sd">        If True, open the generated HTML file in the default browser</span>
+<span class="sd">        (default is True; only applies when notebook=False).</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1254,7 +1305,8 @@
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
-<span class="sd">    - Scales only ConformLoad instances, preserving NonConformLoad values.</span>
+<span class="sd">    - Scales only ConformLoad instances, preserving NonConformLoad values. Data without</span>
+<span class="sd">      ConformLoad comes back unchanged.</span>
 <span class="sd">    - Maintains or computes the power factor using cos_f.</span>
 
 <span class="sd">    Examples</span>
@@ -1262,7 +1314,10 @@
 <span class="sd">    &gt;&gt;&gt; updated_data = scale_load(data, load_setpoint=1000.0, cos_f=0.9)</span>
 <span class="sd">    """</span>
     <span class="c1"># Retrieve load data and calculate total P and Q</span>
-    <span class="n">load_data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s1">'ConformLoad'</span><span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
+    <span class="n">load_data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s1">'ConformLoad'</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">load_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">data</span>
+    <span class="n">load_data</span> <span class="o">=</span> <span class="n">load_data</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
     <span class="n">scalable_load_p</span> <span class="o">=</span> <span class="n">load_data</span><span class="p">[</span><span class="s2">"EnergyConsumer.p"</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
     <span class="n">scalable_load_q</span> <span class="o">=</span> <span class="n">load_data</span><span class="p">[</span><span class="s2">"EnergyConsumer.q"</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
 
@@ -1434,7 +1489,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.parser.utils - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.parser.utils - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -281,20 +283,22 @@
         </div>
         <article role="main" id="furo-main-content">
           <h1>Source code for triplets.parser.utils</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""Shared utilities for CIM/RDF XML parsers (python_lxml and cython_pugixml).</span>
-
-<span class="sd">Extracted/adapted from rdf_parser.py and rdf_parser_lxml_arrow.py cues.</span>
-<span class="sd">"""</span>
+<span></span><span class="sd">"""Shared utilities for CIM/RDF XML parsers (python_lxml and cython_pugixml)."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">io</span><span class="w"> </span><span class="kn">import</span> <span class="n">BytesIO</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">zipfile</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Union</span><span class="p">,</span> <span class="n">IO</span><span class="p">,</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xml.etree</span><span class="w"> </span><span class="kn">import</span> <span class="n">ElementTree</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">lxml</span><span class="w"> </span><span class="kn">import</span> <span class="n">etree</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._timing</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_duration</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">RDF_NS</span><span class="p">,</span> <span class="n">TRIPLETS_NS</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">is_absolute</span><span class="p">,</span> <span class="n">local_id</span><span class="p">,</span> <span class="n">local_value</span><span class="p">,</span> <span class="n">resolve_iri</span>
 
 <span class="n">RDF_ID</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">{{</span><span class="si">{</span><span class="n">RDF_NS</span><span class="si">}</span><span class="se">}}</span><span class="s2">ID"</span>
@@ -302,6 +306,32 @@
 <span class="n">RDF_NODEID</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">{{</span><span class="si">{</span><span class="n">RDF_NS</span><span class="si">}</span><span class="se">}}</span><span class="s2">nodeID"</span>
 <span class="n">RDF_RESOURCE</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">{{</span><span class="si">{</span><span class="n">RDF_NS</span><span class="si">}</span><span class="se">}}</span><span class="s2">resource"</span>
 <span class="n">XML_BASE</span> <span class="o">=</span> <span class="s2">"{http://www.w3.org/XML/1998/namespace}base"</span>
+<span class="c1"># file name suffixes of an RDF/XML file; ``.owl`` is read as RDF/XML only (no Turtle, no OWL/XML)</span>
+<span class="n">RDF_XML_SUFFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">".xml"</span><span class="p">,</span> <span class="s2">".rdf"</span><span class="p">,</span> <span class="s2">".owl"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="opens_as_rdf_xml">
+<a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.utils.opens_as_rdf_xml">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">opens_as_rdf_xml</span><span class="p">(</span><span class="n">content</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *content* is an XML document whose root element is in a namespace, as</span>
+<span class="sd">    every RDF/XML node element is — read by the XML parser up to the root's start tag,</span>
+<span class="sd">    in any encoding XML declares (a BOM, UTF-16). An ontology in Turtle is not: it is no</span>
+<span class="sd">    XML, or its first ``&lt;a&gt;`` is an element without a namespace."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">root</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">ElementTree</span><span class="o">.</span><span class="n">iterparse</span><span class="p">(</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">content</span><span class="p">),</span> <span class="n">events</span><span class="o">=</span><span class="p">(</span><span class="s2">"start"</span><span class="p">,)))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">ElementTree</span><span class="o">.</span><span class="n">ParseError</span><span class="p">,</span> <span class="ne">StopIteration</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">root</span><span class="o">.</span><span class="n">tag</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"{"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="is_rdf_xml">
+<a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.utils.is_rdf_xml">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_rdf_xml</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a path or zip member name ends in an RDF/XML suffix (:data:`RDF_XML_SUFFIXES`,</span>
+<span class="sd">    any case) — its file name, never a directory of the path."""</span>
+    <span class="k">return</span> <span class="n">base_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">RDF_XML_SUFFIXES</span><span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="document_base">
@@ -340,8 +370,9 @@
 <span class="w">    </span><span class="sd">"""RDF/XML object elements (lxml) → ``(ID, KEY, VALUE)`` rows, the one python copy of the</span>
 <span class="sd">    XML → triplet rules (the cython engine mirrors the local form in C++).</span>
 
-<span class="sd">    KEY and Type VALUE: the element local name. VALUE: element text, else the</span>
-<span class="sd">    ``rdf:resource`` / ``rdf:nodeID`` reference; ``""`` when there is neither. The ID</span>
+<span class="sd">    KEY and Type VALUE: the element local name. VALUE: the ``rdf:resource`` /</span>
+<span class="sd">    ``rdf:nodeID`` reference, else the element text (whitespace-only text included);</span>
+<span class="sd">    ``""`` when there is neither. The ID</span>
 <span class="sd">    (``rdf:ID`` &gt; ``rdf:about`` &gt; ``rdf:nodeID``, ``""`` when none) and references are:</span>
 
 <span class="sd">    - ``local_resources=True`` — local: :func:`~triplets.iri.local_id` for the ID,</span>
@@ -354,45 +385,131 @@
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">local_resources</span><span class="p">:</span>                  <span class="c1"># the hot path: first attribute that exists wins</span>
         <span class="k">for</span> <span class="n">rdf_object</span> <span class="ow">in</span> <span class="n">rdf_objects</span><span class="p">:</span>
+
+            <span class="c1"># Class: its ID and Type</span>
             <span class="n">attribs</span> <span class="o">=</span> <span class="n">rdf_object</span><span class="o">.</span><span class="n">attrib</span>
-            <span class="n">obj_id</span> <span class="o">=</span> <span class="n">local_id</span><span class="p">(</span><span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_ID</span><span class="p">)</span> <span class="ow">or</span> <span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_ABOUT</span><span class="p">)</span> <span class="ow">or</span> <span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_NODEID</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-            <span class="k">yield</span> <span class="n">obj_id</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">_split_prefixed_name</span><span class="p">(</span><span class="n">rdf_object</span><span class="o">.</span><span class="n">tag</span><span class="p">)</span>
+            <span class="n">ID</span> <span class="o">=</span> <span class="n">local_id</span><span class="p">(</span><span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_ID</span><span class="p">)</span> <span class="ow">or</span> <span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_ABOUT</span><span class="p">)</span> <span class="ow">or</span> <span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_NODEID</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">_split_prefixed_name</span><span class="p">(</span><span class="n">rdf_object</span><span class="o">.</span><span class="n">tag</span><span class="p">)</span>
+
+            <span class="c1"># Attributes of the class</span>
             <span class="k">for</span> <span class="n">element</span> <span class="ow">in</span> <span class="n">rdf_object</span><span class="o">.</span><span class="n">iterchildren</span><span class="p">():</span>
-                <span class="n">value</span> <span class="o">=</span> <span class="n">element</span><span class="o">.</span><span class="n">text</span>
-                <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">value</span> <span class="o">=</span> <span class="n">local_value</span><span class="p">(</span><span class="n">element</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_RESOURCE</span><span class="p">)</span> <span class="ow">or</span> <span class="n">element</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_NODEID</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> \
-                        <span class="k">if</span> <span class="n">element</span><span class="o">.</span><span class="n">attrib</span> <span class="k">else</span> <span class="s2">""</span>
-                <span class="k">yield</span> <span class="n">obj_id</span><span class="p">,</span> <span class="n">_split_prefixed_name</span><span class="p">(</span><span class="n">element</span><span class="o">.</span><span class="n">tag</span><span class="p">),</span> <span class="n">value</span>
+                <span class="n">KEY</span> <span class="o">=</span> <span class="n">_split_prefixed_name</span><span class="p">(</span><span class="n">element</span><span class="o">.</span><span class="n">tag</span><span class="p">)</span>
+                <span class="n">reference</span> <span class="o">=</span> <span class="p">(</span><span class="n">element</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_RESOURCE</span><span class="p">)</span> <span class="ow">or</span> <span class="n">element</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_NODEID</span><span class="p">))</span> <span class="k">if</span> <span class="n">element</span><span class="o">.</span><span class="n">attrib</span> <span class="k">else</span> <span class="kc">None</span>
+                <span class="k">if</span> <span class="n">reference</span><span class="p">:</span>            <span class="c1"># association or enumeration</span>
+                    <span class="n">VALUE</span> <span class="o">=</span> <span class="n">local_value</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>                    <span class="c1"># literal</span>
+                    <span class="n">VALUE</span> <span class="o">=</span> <span class="n">element</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span>
+                <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="n">KEY</span><span class="p">,</span> <span class="n">VALUE</span>
         <span class="k">return</span>
+
     <span class="k">for</span> <span class="n">rdf_object</span> <span class="ow">in</span> <span class="n">rdf_objects</span><span class="p">:</span>
+
+        <span class="c1"># Class: its ID and Type</span>
         <span class="n">attribs</span> <span class="o">=</span> <span class="n">rdf_object</span><span class="o">.</span><span class="n">attrib</span>
         <span class="n">rdf_id</span><span class="p">,</span> <span class="n">about</span> <span class="o">=</span> <span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_ID</span><span class="p">),</span> <span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_ABOUT</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">rdf_id</span> <span class="ow">or</span> <span class="n">about</span><span class="p">:</span>
-            <span class="n">obj_id</span> <span class="o">=</span> <span class="n">resolve_iri</span><span class="p">(</span><span class="s2">"#"</span> <span class="o">+</span> <span class="n">rdf_id</span><span class="p">,</span> <span class="n">base</span><span class="p">)</span> <span class="k">if</span> <span class="n">rdf_id</span> <span class="k">else</span> <span class="n">resolve_iri</span><span class="p">(</span><span class="n">about</span><span class="p">,</span> <span class="n">base</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">rdf_id</span><span class="p">:</span>
+            <span class="n">ID</span> <span class="o">=</span> <span class="n">resolve_iri</span><span class="p">(</span><span class="s2">"#"</span> <span class="o">+</span> <span class="n">rdf_id</span><span class="p">,</span> <span class="n">base</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">about</span><span class="p">:</span>
+            <span class="n">ID</span> <span class="o">=</span> <span class="n">resolve_iri</span><span class="p">(</span><span class="n">about</span><span class="p">,</span> <span class="n">base</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">obj_id</span> <span class="o">=</span> <span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_NODEID</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-        <span class="k">yield</span> <span class="n">obj_id</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">_split_prefixed_name</span><span class="p">(</span><span class="n">rdf_object</span><span class="o">.</span><span class="n">tag</span><span class="p">)</span>
+            <span class="n">ID</span> <span class="o">=</span> <span class="n">attribs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_NODEID</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+        <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">_split_prefixed_name</span><span class="p">(</span><span class="n">rdf_object</span><span class="o">.</span><span class="n">tag</span><span class="p">)</span>
+
+        <span class="c1"># Attributes of the class</span>
         <span class="k">for</span> <span class="n">element</span> <span class="ow">in</span> <span class="n">rdf_object</span><span class="o">.</span><span class="n">iterchildren</span><span class="p">():</span>
-            <span class="n">value</span> <span class="o">=</span> <span class="n">element</span><span class="o">.</span><span class="n">text</span>
-            <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">reference</span> <span class="o">=</span> <span class="n">element</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_RESOURCE</span><span class="p">)</span>
-                <span class="n">value</span> <span class="o">=</span> <span class="n">resolve_iri</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">base</span><span class="p">)</span> <span class="k">if</span> <span class="n">reference</span> <span class="k">else</span> <span class="n">element</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_NODEID</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-            <span class="k">yield</span> <span class="n">obj_id</span><span class="p">,</span> <span class="n">_split_prefixed_name</span><span class="p">(</span><span class="n">element</span><span class="o">.</span><span class="n">tag</span><span class="p">),</span> <span class="n">value</span></div>
+            <span class="n">KEY</span> <span class="o">=</span> <span class="n">_split_prefixed_name</span><span class="p">(</span><span class="n">element</span><span class="o">.</span><span class="n">tag</span><span class="p">)</span>
+            <span class="n">reference</span> <span class="o">=</span> <span class="n">element</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_RESOURCE</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">reference</span><span class="p">:</span>                <span class="c1"># association or enumeration</span>
+                <span class="n">VALUE</span> <span class="o">=</span> <span class="n">resolve_iri</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">base</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>                        <span class="c1"># rdf:nodeID reference, else literal</span>
+                <span class="n">VALUE</span> <span class="o">=</span> <span class="n">element</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RDF_NODEID</span><span class="p">)</span> <span class="ow">or</span> <span class="n">element</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span>
+            <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="n">KEY</span><span class="p">,</span> <span class="n">VALUE</span></div>
+
+
+
+<div class="viewcode-block" id="base_name">
+<a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.utils.base_name">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">base_name</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The file name in a source label (``nfo:fileName``): the part after the last ``/``</span>
+<span class="sd">    or ``\\``, on any platform; ``""`` for an empty label."""</span>
+    <span class="k">return</span> <span class="n">label</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">)</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="read_cimrdf_xml">
+<a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.utils.read_cimrdf_xml">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_cimrdf_xml</span><span class="p">(</span><span class="n">path_or_fileobject</span><span class="p">,</span> <span class="n">local_resources</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default_base</span><span class="o">=</span><span class="n">TRIPLETS_NS</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""One CIM RDF/XML file, read with lxml → its ``(ID, KEY, VALUE)`` rows, one at a time: the</span>
+<span class="sd">    ``Distribution`` object (the names of the file), the ``NamespaceMap`` object (the prefixes and the</span>
+<span class="sd">    ``xml:base`` the root declares), then the RDF objects (:func:`iter_rdf_rows`)."""</span>
+    <span class="c1"># Name of the file</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path_or_fileobject</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">)):</span>
+        <span class="n">path_or_fileobject</span> <span class="o">=</span> <span class="n">file_name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">path_or_fileobject</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">file_name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">path_or_fileobject</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">path_or_fileobject</span><span class="p">,</span> <span class="s2">"seekable"</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">path_or_fileobject</span><span class="p">,</span> <span class="s2">"seek"</span><span class="p">))():</span>   <span class="c1"># a stream is read as it is</span>
+            <span class="n">path_or_fileobject</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="c1"># Load XML</span>
+    <span class="n">start_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+    <span class="n">parser</span> <span class="o">=</span> <span class="n">etree</span><span class="o">.</span><span class="n">XMLParser</span><span class="p">(</span><span class="n">remove_comments</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">collect_ids</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">remove_blank_text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">remove_pis</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">etree</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">path_or_fileobject</span><span class="p">,</span> <span class="n">parser</span><span class="o">=</span><span class="n">parser</span><span class="p">)</span><span class="o">.</span><span class="n">getroot</span><span class="p">()</span>
+    <span class="n">start_time</span> <span class="o">=</span> <span class="n">log_duration</span><span class="p">(</span><span class="n">logger</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">file_name</span><span class="si">}</span><span class="s2">] XML parse"</span><span class="p">,</span> <span class="n">start_time</span><span class="p">)</span>
+
+    <span class="c1"># Distribution: where the data comes from</span>
+    <span class="n">ID</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">())</span>
+    <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="s2">"Distribution"</span>
+    <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">,</span> <span class="n">file_name</span>
+    <span class="k">if</span> <span class="n">base_name</span><span class="p">(</span><span class="n">file_name</span><span class="p">):</span>
+        <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="s2">"fileName"</span><span class="p">,</span> <span class="n">base_name</span><span class="p">(</span><span class="n">file_name</span><span class="p">)</span>           <span class="c1"># nfo:fileName: label without directories</span>
+    <span class="n">container</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">path_or_fileobject</span><span class="p">,</span> <span class="s2">"container"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">container</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="s2">"belongsToContainer"</span><span class="p">,</span> <span class="n">container</span>            <span class="c1"># the zip this file came from (iter_all_xml)</span>
+
+    <span class="c1"># NamespaceMap: prefixes and xml:base</span>
+    <span class="n">ID</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">())</span>
+    <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="s2">"NamespaceMap"</span>
+    <span class="k">for</span> <span class="n">prefix</span><span class="p">,</span> <span class="n">uri</span> <span class="ow">in</span> <span class="n">root</span><span class="o">.</span><span class="n">nsmap</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="n">prefix</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">uri</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="n">declared_base</span> <span class="o">=</span> <span class="n">document_base</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>                <span class="c1"># a declared absolute one only, never the file location</span>
+    <span class="k">if</span> <span class="n">declared_base</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="n">ID</span><span class="p">,</span> <span class="s2">"xml_base"</span><span class="p">,</span> <span class="n">declared_base</span>
+
+    <span class="c1"># RDF objects: classes and their attributes</span>
+    <span class="k">yield from</span> <span class="n">iter_rdf_rows</span><span class="p">(</span><span class="n">root</span><span class="o">.</span><span class="n">iterchildren</span><span class="p">(),</span> <span class="n">local_resources</span><span class="p">,</span> <span class="n">document_base</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">default_base</span><span class="p">))</span>
+    <span class="n">log_duration</span><span class="p">(</span><span class="n">logger</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">file_name</span><span class="si">}</span><span class="s2">] Extraction"</span><span class="p">,</span> <span class="n">start_time</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="iter_all_xml">
 <a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.utils.iter_all_xml">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">iter_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">debug</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">iter_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Any</span><span class="p">]):</span>
 <span class="w">    </span><span class="sd">"""Yield XML file objects and/or str paths, one at a time (lazy).</span>
 
-<span class="sd">    Supports str paths, file-like, .xml/.rdf, .zip (recursive). Same items and</span>
-<span class="sd">    order as :func:`find_all_xml`: direct .xml/.rdf items first in input order,</span>
+<span class="sd">    Supports str paths, file-like, .xml/.rdf/.owl, .zip (recursive). Same items and</span>
+<span class="sd">    order as :func:`find_all_xml`: direct .xml/.rdf/.owl items first in input order,</span>
 <span class="sd">    then zip members in zip order. Zip members are read into memory only when</span>
 <span class="sd">    yielded, so a consumer that processes-and-drops each file keeps at most one</span>
 <span class="sd">    member in RAM (out-of-core ingest). Zip handles this function opens are</span>
 <span class="sd">    closed after their archive is exhausted.</span>
+
+<span class="sd">    A zip member is a ``BytesIO`` with ``.name`` = its member name and ``.container`` =</span>
+<span class="sd">    the file name of the zip it came from, without directories (:func:`base_name` of the</span>
+<span class="sd">    zip path, of the zip file object's ``.name``, or of a nested zip's member name).</span>
+
+<span class="sd">    A missing file is skipped with a warning; an input that names no RDF/XML file</span>
+<span class="sd">    yields nothing and logs a warning.</span>
 <span class="sd">    """</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">xml_file</span> <span class="ow">in</span> <span class="n">_iter_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">):</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">yield</span> <span class="n">xml_file</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"No RDF/XML file found in </span><span class="si">%r</span><span class="s2">"</span><span class="p">,</span> <span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_iter_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">):</span>
     <span class="n">items</span> <span class="o">=</span> <span class="n">list_of_paths_to_zip_globalzip_xml</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">):</span>
         <span class="n">items</span> <span class="o">=</span> <span class="p">[</span><span class="n">items</span><span class="p">]</span>
@@ -409,19 +526,21 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">item_lower</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
 
-        <span class="k">if</span> <span class="s2">".xml"</span> <span class="ow">in</span> <span class="n">item_lower</span> <span class="ow">or</span> <span class="s2">".rdf"</span> <span class="ow">in</span> <span class="n">item_lower</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">is_rdf_xml</span><span class="p">(</span><span class="n">item_lower</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">item</span><span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"File not found, skipped: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">is_rdf_xml</span><span class="p">(</span><span class="n">item_lower</span><span class="p">):</span>
             <span class="c1"># str paths stay str (no open fd; enables the cython mmap fast path)</span>
             <span class="k">yield</span> <span class="n">item</span>
-            <span class="k">if</span> <span class="n">debug</span><span class="p">:</span>
-                <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Added: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="n">item</span><span class="p">))</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Added: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="n">item</span><span class="p">))</span>
         <span class="k">elif</span> <span class="s2">".zip"</span> <span class="ow">in</span> <span class="n">item_lower</span><span class="p">:</span>
             <span class="n">pending_zips</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">debug</span><span class="p">:</span>
-                <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Added for zip processing: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="n">item</span><span class="p">))</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Added for zip processing: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="n">item</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Not supported file: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="n">item</span><span class="p">))</span>
 
     <span class="k">for</span> <span class="n">zip_source</span> <span class="ow">in</span> <span class="n">pending_zips</span><span class="p">:</span>   <span class="c1"># appends during iteration handle nested zips</span>
+        <span class="c1"># nfo:belongsToContainer, same rule as fileName; None (no row) for a zip without a name</span>
+        <span class="n">zip_name</span> <span class="o">=</span> <span class="n">base_name</span><span class="p">(</span><span class="n">zip_source</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">zip_source</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">zip_source</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span> <span class="ow">or</span> <span class="kc">None</span>
         <span class="n">opened</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">zip_source</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="k">try</span><span class="p">:</span>
@@ -438,56 +557,44 @@
             <span class="k">with</span> <span class="n">zip_container</span><span class="p">:</span>
                 <span class="k">for</span> <span class="n">zipped_file</span> <span class="ow">in</span> <span class="n">zip_container</span><span class="o">.</span><span class="n">namelist</span><span class="p">():</span>
                     <span class="n">zipped_file_lower</span> <span class="o">=</span> <span class="n">zipped_file</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-                    <span class="k">if</span> <span class="s2">".xml"</span> <span class="ow">in</span> <span class="n">zipped_file_lower</span> <span class="ow">or</span> <span class="s2">".rdf"</span> <span class="ow">in</span> <span class="n">zipped_file_lower</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">is_rdf_xml</span><span class="p">(</span><span class="n">zipped_file_lower</span><span class="p">):</span>
                         <span class="k">try</span><span class="p">:</span>
-                            <span class="n">file_object</span> <span class="o">=</span> <span class="n">BytesIO</span><span class="p">(</span><span class="n">zip_container</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">zipped_file</span><span class="p">))</span>
+                            <span class="n">content</span> <span class="o">=</span> <span class="n">zip_container</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">zipped_file</span><span class="p">)</span>
+                            <span class="n">file_object</span> <span class="o">=</span> <span class="n">BytesIO</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
                             <span class="n">file_object</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">zipped_file</span>
+                            <span class="n">file_object</span><span class="o">.</span><span class="n">container</span> <span class="o">=</span> <span class="n">zip_name</span>
                         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
                             <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Zip member read fail </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">zipped_file</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
                             <span class="k">continue</span>
-                        <span class="k">if</span> <span class="n">debug</span><span class="p">:</span>
-                            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Added from zip: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">zipped_file</span><span class="p">)</span>
+                        <span class="c1"># an ontology in Turtle or another syntax: not RDF/XML, skipped like any other member</span>
+                        <span class="k">if</span> <span class="n">zipped_file_lower</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".owl"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">opens_as_rdf_xml</span><span class="p">(</span><span class="n">content</span><span class="p">):</span>
+                            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Skipped in zip, not RDF/XML: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">zipped_file</span><span class="p">)</span>
+                            <span class="k">continue</span>
+                        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Added from zip: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">zipped_file</span><span class="p">)</span>
                         <span class="k">yield</span> <span class="n">file_object</span>
                     <span class="k">elif</span> <span class="s2">".zip"</span> <span class="ow">in</span> <span class="n">zipped_file_lower</span><span class="p">:</span>
                         <span class="k">try</span><span class="p">:</span>
-                            <span class="n">pending_zips</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">zip_container</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">zipped_file</span><span class="p">)))</span>
+                            <span class="n">inner_zip</span> <span class="o">=</span> <span class="n">BytesIO</span><span class="p">(</span><span class="n">zip_container</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">zipped_file</span><span class="p">))</span>
+                            <span class="n">inner_zip</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">zipped_file</span>
+                            <span class="n">pending_zips</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">inner_zip</span><span class="p">)</span>
                         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
                             <span class="k">pass</span>
-                    <span class="k">elif</span> <span class="n">debug</span><span class="p">:</span>
+                    <span class="k">else</span><span class="p">:</span>
                         <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Skipped in zip: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">zipped_file</span><span class="p">)</span>
         <span class="k">finally</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">opened</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">opened</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
-
+                <span class="n">opened</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 
 
 <div class="viewcode-block" id="find_all_xml">
 <a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.utils.find_all_xml">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">find_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">debug</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">find_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Returns list of XML file objects and/or paths in ZIP file.</span>
 
-<span class="sd">    Supports str paths, file-like, .xml/.rdf, .zip (recursive). Eager form of</span>
+<span class="sd">    Supports str paths, file-like, .xml/.rdf/.owl, .zip (recursive). Eager form of</span>
 <span class="sd">    :func:`iter_all_xml` — every zip member is read into memory up front.</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">iter_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">,</span> <span class="n">debug</span><span class="o">=</span><span class="n">debug</span><span class="p">))</span></div>
-
-
-
-<div class="viewcode-block" id="get_namespace_map_from_root">
-<a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.utils.get_namespace_map_from_root">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_namespace_map_from_root</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Best effort ns map + xml_base from element (lxml or pygixml style)."""</span>
-    <span class="n">nsmap</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="c1"># lxml style</span>
-        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">"nsmap"</span><span class="p">):</span>
-            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">root</span><span class="o">.</span><span class="n">nsmap</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-                <span class="n">nsmap</span><span class="p">[</span><span class="n">k</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
-        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">"base"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">root</span><span class="o">.</span><span class="n">base</span><span class="p">:</span>
-            <span class="n">nsmap</span><span class="p">[</span><span class="s2">"xml_base"</span><span class="p">]</span> <span class="o">=</span> <span class="n">root</span><span class="o">.</span><span class="n">base</span>
-    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-        <span class="k">pass</span>
-    <span class="k">return</span> <span class="n">nsmap</span></div>
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">iter_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">))</span></div>
 
 </pre></div>
         </article>
@@ -521,7 +628,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

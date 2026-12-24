@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.parser - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.parser - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -284,11 +286,12 @@
 <span></span><span class="sd">"""CIM/RDF XML parser package.</span>
 
 <span class="sd">Provides pluggable engines for parsing CIM RDF/XML to DataFrames or Arrow tables:</span>
-<span class="sd">- python_lxml_pandas  (pure Python + lxml → pd.DataFrame, always available, default)</span>
+<span class="sd">- python_lxml_pandas  (pure Python + lxml → pandas.DataFrame, always available)</span>
 <span class="sd">- python_lxml_arrow   (pure Python + lxml → Arrow RecordBatch, needs pyarrow)</span>
 <span class="sd">- cython_pugixml_arrow (Cython + pugixml C++ → Arrow RecordBatch, needs build + pyarrow)</span>
 
-<span class="sd">Fallback: cython_pugixml_arrow → python_lxml_arrow → python_lxml_pandas</span>
+<span class="sd">"auto" (the default) takes the first available of cython_pugixml_arrow, python_lxml_arrow,</span>
+<span class="sd">python_lxml_pandas.</span>
 
 <span class="sd">Usage:</span>
 <span class="sd">    from triplets.parser import parse, read_rdf</span>
@@ -337,7 +340,7 @@
 <div class="viewcode-block" id="register_engine">
 <a class="viewcode-back" href="../../triplets.parser.html#triplets.parser.register_engine">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">register_engine</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">module_or_factory</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Register a custom engine for future extensibility."""</span>
+<span class="w">    </span><span class="sd">"""Register a custom parser engine."""</span>
     <span class="n">_REGISTRY</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">module_or_factory</span><span class="p">)</span></div>
 
 
@@ -361,7 +364,6 @@
 <a class="viewcode-back" href="../../triplets.parser.html#triplets.parser.parse">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parse</span><span class="p">(</span>
     <span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
-    <span class="n">debug</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">max_workers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">engine</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"auto"</span><span class="p">,</span>
     <span class="n">return_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pandas"</span><span class="p">,</span>
@@ -374,10 +376,12 @@
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    debug : bool, default False</span>
-<span class="sd">        Enable verbose debug output (file discovery, row counts, timing in some engines, etc.).</span>
-<span class="sd">        When False but the logger is at DEBUG level (logging.basicConfig(level=logging.DEBUG) or</span>
-<span class="sd">        getLogger("triplets.parser").setLevel(logging.DEBUG)), debug output is auto-enabled.</span>
+<span class="sd">    list_of_paths_to_zip_globalzip_xml : str, path, file object, or a list of them</span>
+<span class="sd">        ``.xml`` / ``.rdf`` / ``.owl`` files and ``.zip`` files, whose members are read too (also</span>
+<span class="sd">        a zip in a zip). A file object needs a ``.name`` with the extension. A missing or other</span>
+<span class="sd">        file is skipped with a warning.</span>
+<span class="sd">    max_workers : int, optional</span>
+<span class="sd">        Number of threads that parse the files. None = one file after the other.</span>
 <span class="sd">    engine : str, default "auto"</span>
 <span class="sd">        Parser engine. "auto" picks best available.</span>
 <span class="sd">        Options: "python_lxml_pandas", "python_lxml_arrow", "cython_pugixml_arrow".</span>
@@ -393,9 +397,9 @@
 <span class="sd">        False is the absolute form: IDs and resource references are resolved against the</span>
 <span class="sd">        document's declared absolute ``xml:base`` at parse time, ``triplets.iri.resolve_iri``</span>
 <span class="sd">        (``rdf:ID="X"`` → ``base#X``; e.g. RDFS schema parsing); only the python engines</span>
-<span class="sd">        support this.</span>
+<span class="sd">        support this: name one, because "auto" takes cython_pugixml_arrow when it is built.</span>
 <span class="sd">    string_type : str, default "auto"</span>
-<span class="sd">        Arrow layout of the ID and VALUE string columns (arrow/polars output,</span>
+<span class="sd">        Arrow layout of the string columns that are not in *categorical_columns* (arrow/polars output,</span>
 <span class="sd">        and pandas via ArrowDtype): "utf8" (32-bit offsets), "large_utf8"</span>
 <span class="sd">        (64-bit), or "string_view" (polars' native layout, adopted zero-copy;</span>
 <span class="sd">        needs pyarrow &gt;= 16). "auto" picks the layout the return_type adopts</span>
@@ -405,8 +409,18 @@
 <span class="sd">    default_base : str, default "http://triplets#"</span>
 <span class="sd">        Base for ``local_resources=False`` when the document declares no absolute ``xml:base``</span>
 <span class="sd">        (the file location is never used as a base).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame, pyarrow.Table or polars.DataFrame</span>
+<span class="sd">        Triplets of all files with columns ID, KEY, VALUE, INSTANCE_ID (one INSTANCE_ID per</span>
+<span class="sd">        file); empty when no file is found.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        ``local_resources=False`` with the cython_pugixml_arrow engine.</span>
 <span class="sd">    """</span>
-    <span class="n">debug</span> <span class="o">=</span> <span class="n">debug</span> <span class="ow">or</span> <span class="n">logger</span><span class="o">.</span><span class="n">isEnabledFor</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
     <span class="n">engine_name</span><span class="p">,</span> <span class="n">engine_mod</span> <span class="o">=</span> <span class="n">get_engine</span><span class="p">(</span><span class="n">engine</span><span class="p">)</span>
     <span class="n">is_arrow_engine</span> <span class="o">=</span> <span class="n">engine_name</span> <span class="ow">in</span> <span class="n">_ARROW_ENGINES</span>
     <span class="n">string_type</span> <span class="o">=</span> <span class="n">_resolve_string_type</span><span class="p">(</span><span class="n">string_type</span><span class="p">,</span> <span class="n">return_type</span><span class="p">)</span>
@@ -429,7 +443,7 @@
     <span class="k">else</span><span class="p">:</span>
         <span class="n">items</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">)</span> <span class="k">if</span> <span class="n">list_of_paths_to_zip_globalzip_xml</span> <span class="k">else</span> <span class="p">[]</span>
 
-    <span class="n">xml_files</span> <span class="o">=</span> <span class="n">find_all_xml</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">debug</span><span class="o">=</span><span class="n">debug</span><span class="p">)</span>
+    <span class="n">xml_files</span> <span class="o">=</span> <span class="n">find_all_xml</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="ow">not</span> <span class="n">xml_files</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_empty</span><span class="p">(</span><span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">string_type</span><span class="p">)</span>
@@ -438,7 +452,7 @@
         <span class="n">one_kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"string_type"</span><span class="p">:</span> <span class="n">string_type</span><span class="p">}</span> <span class="k">if</span> <span class="n">native_string_type</span> <span class="k">else</span> <span class="p">{}</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">local_resources</span><span class="p">:</span>
             <span class="n">one_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">local_resources</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default_base</span><span class="o">=</span><span class="n">default_base</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">parse_one</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">debug</span><span class="o">=</span><span class="n">debug</span><span class="p">,</span> <span class="o">**</span><span class="n">one_kwargs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">parse_one</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="o">**</span><span class="n">one_kwargs</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">max_workers</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">xml_files</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">max_workers</span><span class="p">)</span> <span class="k">as</span> <span class="n">ex</span><span class="p">:</span>
@@ -451,9 +465,9 @@
         <span class="k">return</span> <span class="n">_empty</span><span class="p">(</span><span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">string_type</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">is_arrow_engine</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">_finalize_arrow</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">debug</span><span class="p">,</span> <span class="n">string_type</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_finalize_arrow</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">string_type</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">_finalize_pandas</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">debug</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">_finalize_pandas</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">)</span></div>
 
 
 
@@ -461,7 +475,6 @@
 <a class="viewcode-back" href="../../triplets.parser.html#triplets.parser.parse_batches">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parse_batches</span><span class="p">(</span>
     <span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
-    <span class="n">debug</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">engine</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"auto"</span><span class="p">,</span>
     <span class="n">local_resources</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">max_workers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -486,7 +499,6 @@
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>
 
-    <span class="n">debug</span> <span class="o">=</span> <span class="n">debug</span> <span class="ow">or</span> <span class="n">logger</span><span class="o">.</span><span class="n">isEnabledFor</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
     <span class="n">engine_name</span><span class="p">,</span> <span class="n">engine_mod</span> <span class="o">=</span> <span class="n">get_engine</span><span class="p">(</span><span class="n">engine</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">engine_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ARROW_ENGINES</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"parse_batches requires an arrow parser engine, got </span><span class="si">{</span><span class="n">engine_name</span><span class="si">!r}</span><span class="s2">. "</span>
@@ -500,11 +512,11 @@
     <span class="n">one_kwargs</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">local_resources</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"local_resources"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"default_base"</span><span class="p">:</span> <span class="n">default_base</span><span class="p">}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">one</span><span class="p">(</span><span class="n">xml_file</span><span class="p">):</span>
-        <span class="n">batch</span> <span class="o">=</span> <span class="n">parse_one</span><span class="p">(</span><span class="n">xml_file</span><span class="p">,</span> <span class="n">debug</span><span class="o">=</span><span class="n">debug</span><span class="p">,</span> <span class="o">**</span><span class="n">one_kwargs</span><span class="p">)</span>
+        <span class="n">batch</span> <span class="o">=</span> <span class="n">parse_one</span><span class="p">(</span><span class="n">xml_file</span><span class="p">,</span> <span class="o">**</span><span class="n">one_kwargs</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">batch</span> <span class="k">if</span> <span class="n">batch</span><span class="o">.</span><span class="n">schema</span> <span class="o">==</span> <span class="n">schema</span> <span class="k">else</span> <span class="n">batch</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">schema</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">batches</span><span class="p">():</span>
-        <span class="n">xml_files</span> <span class="o">=</span> <span class="n">iter_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">,</span> <span class="n">debug</span><span class="o">=</span><span class="n">debug</span><span class="p">)</span>
+        <span class="n">xml_files</span> <span class="o">=</span> <span class="n">iter_all_xml</span><span class="p">(</span><span class="n">list_of_paths_to_zip_globalzip_xml</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">max_workers</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">xml_file</span> <span class="ow">in</span> <span class="n">xml_files</span><span class="p">:</span>
                 <span class="k">yield</span> <span class="n">one</span><span class="p">(</span><span class="n">xml_file</span><span class="p">)</span>
@@ -571,7 +583,7 @@
     <span class="k">return</span> <span class="n">table</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_finalize_arrow</span><span class="p">(</span><span class="n">batches</span><span class="p">,</span> <span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">debug</span><span class="p">,</span> <span class="n">string_type</span><span class="o">=</span><span class="s2">"utf8"</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_finalize_arrow</span><span class="p">(</span><span class="n">batches</span><span class="p">,</span> <span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">string_type</span><span class="o">=</span><span class="s2">"utf8"</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Combine Arrow RecordBatches, dictionary-encode, and convert to return_type."""</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>
 
@@ -585,15 +597,18 @@
                     <span class="n">dict_arr</span> <span class="o">=</span> <span class="n">pa</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">dictionary_encode</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="n">col_name</span><span class="p">])</span>
                     <span class="n">table</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">get_field_index</span><span class="p">(</span><span class="n">col_name</span><span class="p">),</span> <span class="n">col_name</span><span class="p">,</span> <span class="n">dict_arr</span><span class="p">)</span>
                 <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">debug</span><span class="p">:</span>
-                        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Could not dictionary-encode </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">col_name</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Could not dictionary-encode </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">col_name</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
 
-    <span class="c1"># Cast plain string columns to the requested layout (no-op when the engine</span>
-    <span class="c1"># already built it natively; one pass for engines that emit utf8 only)</span>
+    <span class="c1"># Cast string columns to the requested layout (no-op when the engine</span>
+    <span class="c1"># already built it natively; one pass for engines that emit utf8 only),</span>
+    <span class="c1"># and a dictionary the engine built itself when the caller did not ask for it</span>
     <span class="n">target</span> <span class="o">=</span> <span class="n">_string_target</span><span class="p">(</span><span class="n">string_type</span><span class="p">)</span>
     <span class="n">string_family</span> <span class="o">=</span> <span class="p">{</span><span class="n">pa</span><span class="o">.</span><span class="n">string</span><span class="p">(),</span> <span class="n">pa</span><span class="o">.</span><span class="n">large_string</span><span class="p">()}</span> <span class="o">|</span> <span class="p">({</span><span class="n">pa</span><span class="o">.</span><span class="n">string_view</span><span class="p">()}</span> <span class="k">if</span> <span class="n">_string_view_available</span><span class="p">()</span> <span class="k">else</span> <span class="nb">set</span><span class="p">())</span>
     <span class="k">for</span> <span class="n">col_name</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">column_names</span><span class="p">:</span>
         <span class="n">field_type</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">col_name</span><span class="p">)</span><span class="o">.</span><span class="n">type</span>
+        <span class="k">if</span> <span class="n">pa</span><span class="o">.</span><span class="n">types</span><span class="o">.</span><span class="n">is_dictionary</span><span class="p">(</span><span class="n">field_type</span><span class="p">)</span> <span class="ow">and</span> <span class="n">col_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">categorical_columns</span> <span class="ow">or</span> <span class="p">()):</span>
+            <span class="n">field_type</span> <span class="o">=</span> <span class="n">field_type</span><span class="o">.</span><span class="n">value_type</span>
+            <span class="n">table</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">get_field_index</span><span class="p">(</span><span class="n">col_name</span><span class="p">),</span> <span class="n">col_name</span><span class="p">,</span> <span class="n">table</span><span class="p">[</span><span class="n">col_name</span><span class="p">]</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">field_type</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">field_type</span> <span class="ow">in</span> <span class="n">string_family</span> <span class="ow">and</span> <span class="n">field_type</span> <span class="o">!=</span> <span class="n">target</span><span class="p">:</span>
             <span class="n">index</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">get_field_index</span><span class="p">(</span><span class="n">col_name</span><span class="p">)</span>
             <span class="n">table</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">col_name</span><span class="p">,</span> <span class="n">table</span><span class="p">[</span><span class="n">col_name</span><span class="p">]</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">target</span><span class="p">))</span>
@@ -612,7 +627,7 @@
     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown return_type: </span><span class="si">{</span><span class="n">return_type</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_finalize_pandas</span><span class="p">(</span><span class="n">dataframes</span><span class="p">,</span> <span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">debug</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_finalize_pandas</span><span class="p">(</span><span class="n">dataframes</span><span class="p">,</span> <span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Combine pandas DataFrames, optionally apply Categorical, and convert to return_type."""</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
@@ -628,8 +643,7 @@
                 <span class="k">try</span><span class="p">:</span>
                     <span class="n">df</span><span class="p">[</span><span class="n">col_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">col_name</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s2">"category"</span><span class="p">)</span>
                 <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">debug</span><span class="p">:</span>
-                        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Could not categorize </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">col_name</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Could not categorize </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">col_name</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">return_type</span> <span class="o">==</span> <span class="s2">"pandas"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">df</span>
@@ -680,7 +694,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

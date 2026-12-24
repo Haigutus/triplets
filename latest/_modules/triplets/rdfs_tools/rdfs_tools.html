@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.rdfs_tools.rdfs_tools - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.rdfs_tools.rdfs_tools - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -367,7 +369,7 @@
 <div class="viewcode-block" id="get_class_parameters">
 <a class="viewcode-back" href="../../../triplets.rdfs_tools.html#triplets.rdfs_tools.rdfs_tools.get_class_parameters">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_class_parameters</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">class_name</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Returns parameters of the class and all the class names it extends"""</span>
+<span class="w">    </span><span class="sd">"""Returns the parameters of the class itself and the names of its direct parent classes"""</span>
 
     <span class="n">class_data</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">class_name</span><span class="p">}</span>
 
@@ -439,9 +441,9 @@
 <div class="viewcode-block" id="parameters_tableview">
 <a class="viewcode-back" href="../../../triplets.rdfs_tools.html#triplets.rdfs_tools.rdfs_tools.parameters_tableview">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parameters_tableview</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">class_name</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Provide class name to get table of class parameters and names of classes it extends"""</span>
+<span class="w">    </span><span class="sd">"""Provide class name to get table of the class's own parameters and names of its direct parent classes"""</span>
 
-    <span class="c1"># Get All parameter names of class (natural and inherited)</span>
+    <span class="c1"># Get the class's own parameter names (not the inherited ones)</span>
     <span class="n">class_data</span> <span class="o">=</span> <span class="n">get_class_parameters</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">class_name</span><span class="p">)</span>
 
     <span class="c1">#print(class_data)</span>
@@ -511,7 +513,8 @@
 <div class="viewcode-block" id="parse_multiplicity">
 <a class="viewcode-back" href="../../../triplets.rdfs_tools.html#triplets.rdfs_tools.rdfs_tools.parse_multiplicity">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parse_multiplicity</span><span class="p">(</span><span class="n">uri</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Converts multiplicity defined in extended RDFS to XSD minOccurs and maxOccurs"""</span>
+<span class="w">    </span><span class="sd">"""Converts multiplicity defined in extended RDFS (``M:0..n``) to XSD minOccurs and maxOccurs.</span>
+<span class="sd">    An unbounded maximum stays ``n``."""</span>
 
     <span class="n">multiplicity</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">uri</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"M:"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
 
@@ -618,16 +621,6 @@
 
     <span class="nb">print</span><span class="p">(</span><span class="n">validation_view</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s2">"#ACLineSegment"</span><span class="p">))</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">validation_view</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s2">"#PowerTransformerEnd"</span><span class="p">))</span>
-
-
-
-
-
-
-
-
-<span class="c1">#print(validation_view("#ACLineSegment"))</span>
-<span class="c1">#print(validation_view("#PowerTransformerEnd"))</span>
 </pre></div>
         </article>
       </div>
@@ -660,7 +653,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.cli.cim_spreadsheet - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.cli.cim_spreadsheet - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -297,21 +299,9 @@
 
 <span class="sd">Installation</span>
 <span class="sd">------------</span>
-<span class="sd">Install the triplets package with optional dependencies::</span>
+<span class="sd">Excel files need the ``excel`` extra (``openpyxl``); CSV needs no extra::</span>
 
-<span class="sd">    pip install triplets[optional]</span>
-
-<span class="sd">Or install from source::</span>
-
-<span class="sd">    git clone https://github.com/Haigutus/triplets.git</span>
-<span class="sd">    cd triplets</span>
-<span class="sd">    pip install -e .[optional]</span>
-
-<span class="sd">Using uv (recommended)::</span>
-
-<span class="sd">    uv pip install -e .[optional]</span>
-
-<span class="sd">The ``optional`` extra includes ``openpyxl`` for Excel support.</span>
+<span class="sd">    pip install triplets[excel]</span>
 
 <span class="sd">Usage</span>
 <span class="sd">-----</span>
@@ -385,20 +375,25 @@
 
 <span class="sd">Notes</span>
 <span class="sd">-----</span>
-<span class="sd">- Values are read back as text, so they return as written, except numbers: the</span>
-<span class="sd">  spreadsheet export writes them as numbers, so a number can come back in another</span>
-<span class="sd">  written form (``500`` -&gt; ``500.0``, ``8e-5`` -&gt; ``8e-05``). Excel keeps 15</span>
-<span class="sd">  significant digits, so longer numbers are rounded (``1.0712249999999999`` -&gt;</span>
-<span class="sd">  ``1.071225``); CSV keeps them.</span>
+<span class="sd">- Every value is written as text and read back as text, so it returns as written:</span>
+<span class="sd">  numbers (``1.0``, ``8e-5``, ``1.0712249999999999``), the texts ``NaN``, ``NA``,</span>
+<span class="sd">  ``null``, ``None`` and ``N/A``, a text that starts with ``=`` and the Excel error</span>
+<span class="sd">  words (``#N/A``, ``#REF!``, ``#DIV/0!``) — text cells in Excel, no formula and</span>
+<span class="sd">  no error. A number is a text cell in Excel. A cell that is edited into a number</span>
+<span class="sd">  cell is read as Excel stores the number (``1.0`` -&gt; ``1``, 15 significant digits).</span>
+<span class="sd">- An empty value is an empty cell, and an empty cell is no value: it is not</span>
+<span class="sd">  written back.</span>
 <span class="sd">- Excel limits sheet names to 31 characters. Longer class names (e.g.</span>
 <span class="sd">  ``SynchronousMachineTimeConstantReactance``) are written as is: openpyxl warns</span>
 <span class="sd">  and Excel may refuse or rename the sheet. Use CSV for such models.</span>
 <span class="sd">- The spreadsheet leaves out ``NamespaceMap`` and ``Distribution`` by default, so</span>
-<span class="sd">  to-cim names each CIM XML ``&lt;uuid&gt;.xml`` in ``-o`` and declares the schema</span>
-<span class="sd">  profile's namespaces. With ``--keep-metadata`` to-cim writes each instance to</span>
-<span class="sd">  its ``Distribution`` ``label``, the path the model was parsed from: an absolute</span>
-<span class="sd">  path overwrites the source XML, a relative one is created under ``-o``. Edit</span>
-<span class="sd">  the label in the spreadsheet, or leave the metadata out, to write elsewhere.</span>
+<span class="sd">  to-cim names each CIM XML ``&lt;uuid&gt;.xml`` and declares the schema profile's</span>
+<span class="sd">  namespaces. With ``--keep-metadata`` in both directions the name is the</span>
+<span class="sd">  ``Distribution`` ``label``, the path the model was parsed from.</span>
+<span class="sd">- to-cim writes one ``Export.zip`` in ``-o``, ``--no-zip`` the XML files. With</span>
+<span class="sd">  ``--keep-metadata`` and ``--no-zip`` an absolute label overwrites the source XML,</span>
+<span class="sd">  a relative one is created under ``-o``. Edit the label in the spreadsheet, or</span>
+<span class="sd">  leave the metadata out, to write elsewhere.</span>
 <span class="sd">- Without ``--rdf-map`` to-cim warns and writes every class in the triplets</span>
 <span class="sd">  namespace instead of a CIM profile.</span>
 
@@ -416,13 +411,22 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">zipfile</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">io</span><span class="w"> </span><span class="kn">import</span> <span class="n">BytesIO</span><span class="p">,</span> <span class="n">StringIO</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">io</span><span class="w"> </span><span class="kn">import</span> <span class="n">BytesIO</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">uuid4</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..export</span><span class="w"> </span><span class="kn">import</span> <span class="n">export_to_cimxml</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..parser.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">RDF_XML_SUFFIXES</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">filter_triplets_by_type</span><span class="p">,</span> <span class="n">tableviews_to_triplets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_common_arguments</span><span class="p">,</span> <span class="n">excluded_types</span>
+
+<span class="c1"># read options of every csv / excel cell: only an empty cell is no value — the texts</span>
+<span class="c1"># pandas reads as missing by default (NA, NaN, null, None, N/A, nan, …) are values</span>
+<span class="n">TEXT_CELLS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"keep_default_na"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"na_values"</span><span class="p">:</span> <span class="p">[</span><span class="s2">""</span><span class="p">]}</span>
+
+<span class="c1"># spreadsheet format -&gt; file suffixes; None: any</span>
+<span class="n">SUFFIXES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"excel"</span><span class="p">:</span> <span class="p">(</span><span class="s2">".xlsx"</span><span class="p">,</span> <span class="s2">".xlsm"</span><span class="p">,</span> <span class="s2">".xls"</span><span class="p">),</span> <span class="s2">"csv"</span><span class="p">:</span> <span class="p">(</span><span class="s2">".csv"</span><span class="p">,),</span> <span class="kc">None</span><span class="p">:</span> <span class="p">(</span><span class="s2">".xlsx"</span><span class="p">,</span> <span class="s2">".xlsm"</span><span class="p">,</span> <span class="s2">".xls"</span><span class="p">,</span> <span class="s2">".csv"</span><span class="p">)}</span>
 
 
 <div class="viewcode-block" id="cim_to_spreadsheet">
@@ -438,7 +442,7 @@
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    cim_path : str</span>
-<span class="sd">        Path to input CIM XML file or ZIP containing XML files</span>
+<span class="sd">        Path to a CIM XML file, or to a directory or ZIP archive of them</span>
 <span class="sd">    output_path : str</span>
 <span class="sd">        Path to output file (for Excel/zipped CSV) or directory (for CSV)</span>
 <span class="sd">    format : {'excel', 'csv'}, optional</span>
@@ -479,12 +483,15 @@
 
     <span class="c1"># Default zip behavior</span>
     <span class="k">if</span> <span class="n">zip_output</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">zip_output</span> <span class="o">=</span> <span class="p">(</span><span class="nb">format</span> <span class="o">==</span> <span class="s2">"csv"</span><span class="p">)</span>
+        <span class="n">zip_output</span> <span class="o">=</span> <span class="nb">format</span> <span class="o">==</span> <span class="s2">"csv"</span> <span class="ow">or</span> <span class="n">output_path</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".zip"</span><span class="p">)</span>
 
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">cim_path</span><span class="p">):</span>
+        <span class="n">cim_path</span> <span class="o">=</span> <span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">cim_path</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_files</span><span class="p">(</span><span class="n">cim_path</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="o">*</span><span class="n">RDF_XML_SUFFIXES</span><span class="p">,</span> <span class="s2">".zip"</span><span class="p">))]</span>
     <span class="n">data</span> <span class="o">=</span> <span class="n">parse</span><span class="p">(</span><span class="n">cim_path</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">include_objects</span><span class="p">:</span>
-        <span class="n">data</span> <span class="o">=</span> <span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">include_objects</span><span class="p">)</span>
-    <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="o">~</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">exclude_objects</span><span class="p">)[</span><span class="s2">"ID"</span><span class="p">])]</span>
+    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no RDF/XML data in </span><span class="si">{</span><span class="n">cim_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">_selected_types</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">include_objects</span><span class="p">,</span> <span class="n">exclude_objects</span><span class="p">,</span> <span class="n">cim_path</span><span class="p">)</span>
 
     <span class="n">base_name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">output_path</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'.zip'</span><span class="p">,</span> <span class="s1">''</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'.xlsx'</span><span class="p">,</span> <span class="s1">''</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'.csv'</span><span class="p">,</span> <span class="s1">''</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">base_name</span><span class="p">:</span>
@@ -548,12 +555,13 @@
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    input_path : str</span>
-<span class="sd">        Path to input Excel file, CSV directory, or ZIP archive</span>
+<span class="sd">        Path to an Excel or CSV file, or to a directory or ZIP archive of them. The files are</span>
+<span class="sd">        read as one model: a value that is in several of them counts once. A table without</span>
+<span class="sd">        an ID column is left out.</span>
 <span class="sd">    output_path : str</span>
 <span class="sd">        Path to output directory where CIM XML files will be written</span>
 <span class="sd">    format : {'excel', 'csv'}, optional</span>
-<span class="sd">        Input format. If None, auto-detected from input_path extension.</span>
-<span class="sd">        Defaults to 'excel' if ambiguous.</span>
+<span class="sd">        Read only the files of this format, in a directory or ZIP archive that holds both.</span>
 <span class="sd">    rdf_map : str, optional</span>
 <span class="sd">        Path to RDF map JSON file (export schema). Without it every class is</span>
 <span class="sd">        written in the triplets namespace, with a warning.</span>
@@ -587,11 +595,9 @@
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
-<span class="sd">        If openpyxl is not installed and Excel format is specified</span>
+<span class="sd">        If openpyxl is not installed and the input is an Excel file</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If CSV format is used with a file (requires directory or ZIP)</span>
-<span class="sd">        If no Excel file found in ZIP archive</span>
-<span class="sd">        If triplets sheet is missing required columns</span>
+<span class="sd">        If the input has no tables with data, or the triplets sheet no ID, KEY or VALUE column</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -600,91 +606,25 @@
 <span class="sd">    &gt;&gt;&gt; spreadsheet_to_cim('data.xlsx', 'output/', triplets_sheet='RawData')</span>
 <span class="sd">    """</span>
 
-    <span class="c1"># Format detection</span>
-    <span class="k">if</span> <span class="nb">format</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">input_path</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s2">".xlsx"</span><span class="p">,</span> <span class="s2">".xls"</span><span class="p">)):</span>
-            <span class="nb">format</span> <span class="o">=</span> <span class="s2">"excel"</span>
-        <span class="k">elif</span> <span class="n">input_path</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s2">".csv"</span><span class="p">,</span> <span class="s2">".zip"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">input_path</span><span class="p">):</span>
-            <span class="nb">format</span> <span class="o">=</span> <span class="s2">"csv"</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="nb">format</span> <span class="o">=</span> <span class="s2">"excel"</span>
-
-    <span class="n">tableviews</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">raw_triplets</span> <span class="o">=</span> <span class="p">[]</span>
-
-    <span class="k">if</span> <span class="nb">format</span> <span class="o">==</span> <span class="s2">"excel"</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="c1"># Check if it's a zipped Excel file (not just an xlsx which is also a zip)</span>
-            <span class="k">if</span> <span class="n">input_path</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'.zip'</span><span class="p">)</span> <span class="ow">and</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">is_zipfile</span><span class="p">(</span><span class="n">input_path</span><span class="p">):</span>
-                <span class="c1"># Read from ZIP in memory</span>
-                <span class="k">with</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">input_path</span><span class="p">,</span> <span class="s1">'r'</span><span class="p">)</span> <span class="k">as</span> <span class="n">zf</span><span class="p">:</span>
-                    <span class="c1"># Find the Excel file</span>
-                    <span class="n">excel_filename</span> <span class="o">=</span> <span class="kc">None</span>
-                    <span class="k">for</span> <span class="n">filename</span> <span class="ow">in</span> <span class="n">zf</span><span class="o">.</span><span class="n">namelist</span><span class="p">():</span>
-                        <span class="k">if</span> <span class="n">filename</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s1">'.xlsx'</span><span class="p">,</span> <span class="s1">'.xls'</span><span class="p">)):</span>
-                            <span class="n">excel_filename</span> <span class="o">=</span> <span class="n">filename</span>
-                            <span class="k">break</span>
-
-                    <span class="k">if</span> <span class="ow">not</span> <span class="n">excel_filename</span><span class="p">:</span>
-                        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"No Excel file found in ZIP archive"</span><span class="p">)</span>
-
-                    <span class="c1"># Read Excel file to BytesIO</span>
-                    <span class="n">excel_bytes</span> <span class="o">=</span> <span class="n">BytesIO</span><span class="p">(</span><span class="n">zf</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">excel_filename</span><span class="p">))</span>
-
-                    <span class="c1"># Read sheets as tableviews</span>
-                    <span class="k">with</span> <span class="n">pandas</span><span class="o">.</span><span class="n">ExcelFile</span><span class="p">(</span><span class="n">excel_bytes</span><span class="p">)</span> <span class="k">as</span> <span class="n">excel_obj</span><span class="p">:</span>
-                        <span class="n">_read_excel_sheets</span><span class="p">(</span><span class="n">excel_obj</span><span class="p">,</span> <span class="n">tableviews</span><span class="p">,</span> <span class="n">raw_triplets</span><span class="p">,</span> <span class="n">sheets</span><span class="p">,</span> <span class="n">triplets_sheet</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="c1"># Read directly from file (including .xlsx files)</span>
-                <span class="k">with</span> <span class="n">pandas</span><span class="o">.</span><span class="n">ExcelFile</span><span class="p">(</span><span class="n">input_path</span><span class="p">)</span> <span class="k">as</span> <span class="n">excel_obj</span><span class="p">:</span>
-                    <span class="n">_read_excel_sheets</span><span class="p">(</span><span class="n">excel_obj</span><span class="p">,</span> <span class="n">tableviews</span><span class="p">,</span> <span class="n">raw_triplets</span><span class="p">,</span> <span class="n">sheets</span><span class="p">,</span> <span class="n">triplets_sheet</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">"openpyxl is required for Excel import. "</span>
-                <span class="s2">"Install it with: pip install openpyxl"</span>
-            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-
-    <span class="k">elif</span> <span class="nb">format</span> <span class="o">==</span> <span class="s2">"csv"</span><span class="p">:</span>
-        <span class="n">csv_dataframes</span> <span class="o">=</span> <span class="p">{}</span>
-
-        <span class="k">if</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">is_zipfile</span><span class="p">(</span><span class="n">input_path</span><span class="p">):</span>
-            <span class="c1"># Read from ZIP</span>
-            <span class="k">with</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">input_path</span><span class="p">,</span> <span class="s1">'r'</span><span class="p">)</span> <span class="k">as</span> <span class="n">zf</span><span class="p">:</span>
-                <span class="k">for</span> <span class="n">filename</span> <span class="ow">in</span> <span class="n">zf</span><span class="o">.</span><span class="n">namelist</span><span class="p">():</span>
-                    <span class="k">if</span> <span class="n">filename</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'.csv'</span><span class="p">):</span>
-                        <span class="n">sheet_name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">filename</span><span class="p">)[:</span><span class="o">-</span><span class="mi">4</span><span class="p">]</span>
-                        <span class="n">csv_content</span> <span class="o">=</span> <span class="n">zf</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">)</span>
-                        <span class="n">csv_dataframes</span><span class="p">[</span><span class="n">sheet_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">StringIO</span><span class="p">(</span><span class="n">csv_content</span><span class="p">),</span> <span class="n">index_col</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">input_path</span><span class="p">):</span>
-            <span class="c1"># Read from directory</span>
-            <span class="k">for</span> <span class="n">filename</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">input_path</span><span class="p">):</span>
-                <span class="k">if</span> <span class="n">filename</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'.csv'</span><span class="p">):</span>
-                    <span class="n">sheet_name</span> <span class="o">=</span> <span class="n">filename</span><span class="p">[:</span><span class="o">-</span><span class="mi">4</span><span class="p">]</span>
-                    <span class="n">csv_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">input_path</span><span class="p">,</span> <span class="n">filename</span><span class="p">)</span>
-                    <span class="n">csv_dataframes</span><span class="p">[</span><span class="n">sheet_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">csv_path</span><span class="p">,</span> <span class="n">index_col</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CSV format requires a directory or ZIP file, got: </span><span class="si">{</span><span class="n">input_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">triplets_sheet</span> <span class="ow">and</span> <span class="n">triplets_sheet</span> <span class="ow">in</span> <span class="n">csv_dataframes</span><span class="p">:</span>
-            <span class="n">triplet_df</span> <span class="o">=</span> <span class="n">csv_dataframes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">triplets_sheet</span><span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
-            <span class="n">_extract_raw_triplets</span><span class="p">(</span><span class="n">triplet_df</span><span class="p">,</span> <span class="n">triplets_sheet</span><span class="p">,</span> <span class="n">raw_triplets</span><span class="p">)</span>
-
-        <span class="c1"># Filter by sheet names if specified</span>
-        <span class="k">if</span> <span class="n">sheets</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">csv_dataframes</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">csv_dataframes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">sheets</span><span class="p">}</span>
-            <span class="k">for</span> <span class="n">sheet_name</span> <span class="ow">in</span> <span class="n">sheets</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">sheet_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">csv_dataframes</span><span class="p">:</span>
-                    <span class="n">logging</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CSV '</span><span class="si">{</span><span class="n">sheet_name</span><span class="si">}</span><span class="s2">' not found, skipping"</span><span class="p">)</span>
-
-        <span class="n">tableviews</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">csv_dataframes</span><span class="p">)</span>
-
+    <span class="n">tables</span> <span class="o">=</span> <span class="n">_read_tables</span><span class="p">(</span><span class="n">input_path</span><span class="p">,</span> <span class="n">SUFFIXES</span><span class="p">[</span><span class="nb">format</span><span class="p">])</span>
+    <span class="n">raw_triplets</span> <span class="o">=</span> <span class="n">tables</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">triplets_sheet</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">tables</span><span class="p">)</span> <span class="k">if</span> <span class="n">sheets</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sheets</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">names</span><span class="p">,</span> <span class="o">*</span><span class="p">([</span><span class="n">triplets_sheet</span><span class="p">]</span> <span class="k">if</span> <span class="n">triplets_sheet</span> <span class="ow">and</span> <span class="n">raw_triplets</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[])]:</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tables</span><span class="p">:</span>
+            <span class="n">logging</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Sheet '</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">' not found in </span><span class="si">{</span><span class="n">input_path</span><span class="si">}</span><span class="s2">, skipping"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="s2">"ID"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tables</span><span class="p">[</span><span class="n">name</span><span class="p">]:</span>
+            <span class="n">logging</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Sheet '</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">' has no ID column, skipping"</span><span class="p">)</span>
+    <span class="n">tableviews</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">tables</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">tables</span> <span class="ow">and</span> <span class="s2">"ID"</span> <span class="ow">in</span> <span class="n">tables</span><span class="p">[</span><span class="n">name</span><span class="p">]}</span>
     <span class="n">data</span> <span class="o">=</span> <span class="n">tableviews_to_triplets</span><span class="p">(</span><span class="n">tableviews</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">raw_triplets</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">missing</span> <span class="o">:=</span> <span class="p">[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">)</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">raw_triplets</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Sheet '</span><span class="si">{</span><span class="n">triplets_sheet</span><span class="si">}</span><span class="s2">' of raw triplets has no column </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">data</span><span class="p">,</span> <span class="n">raw_triplets</span><span class="p">[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]],</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">])</span>   <span class="c1"># an object that is in several files</span>
+    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no Excel or CSV tables with data in </span><span class="si">{</span><span class="n">input_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">raw_triplets</span><span class="p">:</span>
-        <span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">data</span><span class="p">]</span> <span class="o">+</span> <span class="n">raw_triplets</span><span class="p">,</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">include_objects</span><span class="p">:</span>
-        <span class="n">data</span> <span class="o">=</span> <span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">include_objects</span><span class="p">)</span>
-    <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="o">~</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">exclude_objects</span><span class="p">)[</span><span class="s2">"ID"</span><span class="p">])]</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">_selected_types</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">include_objects</span><span class="p">,</span> <span class="n">exclude_objects</span><span class="p">,</span> <span class="n">input_path</span><span class="p">)</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">triplets._version</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_versions</span>
     <span class="n">version</span> <span class="o">=</span> <span class="n">get_versions</span><span class="p">()[</span><span class="s1">'version'</span><span class="p">]</span>
@@ -705,95 +645,64 @@
 
     <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">rdf_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">logging</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"No --rdf-map given: classes are written in the triplets namespace, not a CIM profile"</span><span class="p">)</span>
-
     <span class="c1"># Export to CIM XML</span>
     <span class="k">return</span> <span class="n">export_to_cimxml</span><span class="p">(</span>
         <span class="n">data</span><span class="p">,</span>
         <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span>
-        <span class="n">export_undefined</span><span class="o">=</span><span class="n">rdf_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">export_type</span><span class="o">=</span><span class="n">export_type</span><span class="p">,</span>
         <span class="n">export_base_path</span><span class="o">=</span><span class="n">output_path</span><span class="p">,</span>
-        <span class="n">debug</span><span class="o">=</span><span class="kc">False</span>
     <span class="p">)</span></div>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_extract_raw_triplets</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">source_name</span><span class="p">,</span> <span class="n">raw_triplets</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Validate and extract raw triplets from a DataFrame, appending to raw_triplets list."""</span>
-    <span class="n">required</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]</span>
-    <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">col</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">required</span><span class="p">):</span>
-        <span class="n">raw_triplets</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="n">required</span><span class="p">])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_selected_types</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">include_objects</span><span class="p">,</span> <span class="n">exclude_objects</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The objects of the included types without those of the excluded types; ValueError when none is left."""</span>
+    <span class="k">if</span> <span class="n">include_objects</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">include_objects</span><span class="p">)</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="o">~</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">exclude_objects</span><span class="p">)[</span><span class="s2">"ID"</span><span class="p">])]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no object with a Type to write from </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">data</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_files</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""[(name, open file factory)] of a file, or of every file in a directory or ZIP archive,</span>
+<span class="sd">    without the hidden companions Excel (``~$book.xlsx``) and macOS (``._book.xlsx``) leave there."""</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="n">partial</span><span class="p">(</span><span class="nb">open</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">name</span><span class="p">),</span> <span class="s2">"rb"</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">path</span><span class="p">))]</span>
+    <span class="k">elif</span> <span class="n">path</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".zip"</span><span class="p">):</span>
+        <span class="n">archive</span> <span class="o">=</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="n">partial</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">open</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">namelist</span><span class="p">()]</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">logging</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Triplets source '</span><span class="si">{</span><span class="n">source_name</span><span class="si">}</span><span class="s2">' missing required columns (ID, KEY, VALUE), skipping"</span><span class="p">)</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[(</span><span class="n">path</span><span class="p">,</span> <span class="n">partial</span><span class="p">(</span><span class="nb">open</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">))]</span>
+    <span class="k">return</span> <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="n">opened</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">opened</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"~$"</span><span class="p">,</span> <span class="s2">"._"</span><span class="p">))]</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_read_excel_sheets</span><span class="p">(</span><span class="n">excel_obj</span><span class="p">,</span> <span class="n">tableviews</span><span class="p">,</span> <span class="n">raw_triplets</span><span class="p">,</span> <span class="n">sheets</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">triplets_sheet</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Read Excel sheets into tableviews dictionary and raw triplets list.</span>
-
-<span class="sd">    Internal helper function that populates tableviews and raw_triplets</span>
-<span class="sd">    dictionaries/lists by reading from an Excel file object.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    excel_obj : pandas.ExcelFile</span>
-<span class="sd">        Excel file object to read from</span>
-<span class="sd">    tableviews : dict</span>
-<span class="sd">        Dictionary to populate with {sheet_name: DataFrame} tableview data.</span>
-<span class="sd">        Modified in-place.</span>
-<span class="sd">    raw_triplets : list</span>
-<span class="sd">        List to populate with raw triplet DataFrames (ID, KEY, VALUE columns).</span>
-<span class="sd">        Modified in-place.</span>
-<span class="sd">    sheets : list of str, optional</span>
-<span class="sd">        Specific sheet names to read. If None, reads all sheets except</span>
-<span class="sd">        triplets_sheet.</span>
-<span class="sd">    triplets_sheet : str, optional</span>
-<span class="sd">        Name of sheet containing raw triplets (ID, KEY, VALUE columns).</span>
-<span class="sd">        This sheet is read separately and not included in tableviews.</span>
-
-<span class="sd">    Warnings</span>
-<span class="sd">    --------</span>
-<span class="sd">    - Logs warning if specified sheet not found in Excel file</span>
-<span class="sd">    - Logs warning if triplets sheet missing required columns (ID, KEY, VALUE)</span>
-<span class="sd">    """</span>
-
-    <span class="c1"># Determine which sheets to read</span>
-    <span class="k">if</span> <span class="n">sheets</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="c1"># Read all sheets except the triplets sheet</span>
-        <span class="n">sheets_to_read</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">excel_obj</span><span class="o">.</span><span class="n">sheet_names</span> <span class="k">if</span> <span class="n">s</span> <span class="o">!=</span> <span class="n">triplets_sheet</span><span class="p">]</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">sheets_to_read</span> <span class="o">=</span> <span class="n">sheets</span>
-
-    <span class="n">valid_sheets</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sheets_to_read</span> <span class="k">if</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">excel_obj</span><span class="o">.</span><span class="n">sheet_names</span><span class="p">]</span>
-    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sheets_to_read</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">s</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">excel_obj</span><span class="o">.</span><span class="n">sheet_names</span><span class="p">:</span>
-            <span class="n">logging</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Sheet '</span><span class="si">{</span><span class="n">s</span><span class="si">}</span><span class="s2">' not found in Excel file, skipping"</span><span class="p">)</span>
-
-    <span class="k">if</span> <span class="n">valid_sheets</span><span class="p">:</span>
-        <span class="n">tableviews</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">pandas</span><span class="o">.</span><span class="n">read_excel</span><span class="p">(</span><span class="n">excel_obj</span><span class="p">,</span> <span class="n">sheet_name</span><span class="o">=</span><span class="n">valid_sheets</span><span class="p">,</span> <span class="n">index_col</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">))</span>
-
-    <span class="k">if</span> <span class="n">triplets_sheet</span> <span class="ow">and</span> <span class="n">triplets_sheet</span> <span class="ow">in</span> <span class="n">excel_obj</span><span class="o">.</span><span class="n">sheet_names</span><span class="p">:</span>
-        <span class="n">triplet_df</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_excel</span><span class="p">(</span><span class="n">excel_obj</span><span class="p">,</span> <span class="n">sheet_name</span><span class="o">=</span><span class="n">triplets_sheet</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
-        <span class="n">_extract_raw_triplets</span><span class="p">(</span><span class="n">triplet_df</span><span class="p">,</span> <span class="n">triplets_sheet</span><span class="p">,</span> <span class="n">raw_triplets</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_read_tables</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">suffixes</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""{sheet name or CSV base name: table} of a file, a directory or a ZIP of files with one of *suffixes*."""</span>
+    <span class="n">tables</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">opened</span> <span class="ow">in</span> <span class="n">_files</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">suffixes</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">with</span> <span class="n">opened</span><span class="p">()</span> <span class="k">as</span> <span class="n">source</span><span class="p">:</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="p">({</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">name</span><span class="p">)[:</span><span class="o">-</span><span class="mi">4</span><span class="p">]:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">TEXT_CELLS</span><span class="p">)}</span>
+                     <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".csv"</span><span class="p">)</span>
+                     <span class="k">else</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_excel</span><span class="p">(</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">read</span><span class="p">()),</span> <span class="n">sheet_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">TEXT_CELLS</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">table</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">tables</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">table_name</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">parts</span> <span class="ow">in</span> <span class="n">tables</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
 
 
 <div class="viewcode-block" id="detect_conversion_direction">
 <a class="viewcode-back" href="../../../triplets.cli.html#triplets.cli.cim_spreadsheet.detect_conversion_direction">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">detect_conversion_direction</span><span class="p">(</span><span class="n">input_path</span><span class="p">,</span> <span class="n">output_path</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">detect_conversion_direction</span><span class="p">(</span><span class="n">input_path</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Auto-detect conversion direction from file extensions.</span>
-
-<span class="sd">    Examines input and output file paths to determine whether the conversion</span>
-<span class="sd">    should be CIM-to-spreadsheet or spreadsheet-to-CIM.</span>
+<span class="sd">    Auto-detect the conversion direction from the file extensions of the input.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    input_path : str</span>
-<span class="sd">        Input file or directory path</span>
-<span class="sd">    output_path : str</span>
-<span class="sd">        Output file or directory path</span>
+<span class="sd">        Path to a file, a directory or a ZIP archive</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -807,52 +716,24 @@
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
-<span class="sd">    Detection logic:</span>
-
-<span class="sd">    - If input is .xml/.rdf (or ZIP containing such files), direction is 'to-spreadsheet'</span>
-<span class="sd">    - If input is .xlsx/.xls/.csv (or directory with CSVs), direction is 'to-cim'</span>
-<span class="sd">    - If ambiguous from input, checks output path for spreadsheet extensions or</span>
-<span class="sd">      directory-like patterns</span>
-<span class="sd">    - Raises ValueError if direction cannot be determined</span>
+<span class="sd">    A .xml/.rdf/.owl file is 'to-spreadsheet', an Excel or CSV file 'to-cim'; so is a</span>
+<span class="sd">    directory or ZIP archive that holds one. RDF/XML comes first when it holds both.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
-<span class="sd">    &gt;&gt;&gt; detect_conversion_direction('model.xml', 'output.xlsx')</span>
+<span class="sd">    &gt;&gt;&gt; detect_conversion_direction('model.xml')</span>
 <span class="sd">    'to-spreadsheet'</span>
-<span class="sd">    &gt;&gt;&gt; detect_conversion_direction('data.xlsx', 'output/')</span>
+<span class="sd">    &gt;&gt;&gt; detect_conversion_direction('data.xlsx')</span>
 <span class="sd">    'to-cim'</span>
 <span class="sd">    """</span>
 
-    <span class="c1"># Check if input is CIM XML</span>
-    <span class="n">input_is_cim</span> <span class="o">=</span> <span class="n">input_path</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s1">'.xml'</span><span class="p">,</span> <span class="s1">'.rdf'</span><span class="p">))</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">input_is_cim</span> <span class="ow">and</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">is_zipfile</span><span class="p">(</span><span class="n">input_path</span><span class="p">):</span>
-        <span class="k">with</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">input_path</span><span class="p">,</span> <span class="s1">'r'</span><span class="p">)</span> <span class="k">as</span> <span class="n">zf</span><span class="p">:</span>
-            <span class="n">input_is_cim</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s1">'.xml'</span><span class="p">,</span> <span class="s1">'.rdf'</span><span class="p">))</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">zf</span><span class="o">.</span><span class="n">namelist</span><span class="p">())</span>
-
-    <span class="c1"># Check if input is spreadsheet</span>
-    <span class="n">input_is_spreadsheet</span> <span class="o">=</span> <span class="n">input_path</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s1">'.xlsx'</span><span class="p">,</span> <span class="s1">'.xls'</span><span class="p">,</span> <span class="s1">'.csv'</span><span class="p">))</span> <span class="ow">or</span> <span class="p">(</span>
-        <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">input_path</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'.csv'</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">input_path</span><span class="p">))</span>
-    <span class="p">)</span>
-
-    <span class="c1"># Determine direction</span>
-    <span class="k">if</span> <span class="n">input_is_cim</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">input_is_spreadsheet</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s1">'to-spreadsheet'</span>
-    <span class="k">elif</span> <span class="n">input_is_spreadsheet</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">input_is_cim</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s1">'to-cim'</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="c1"># Ambiguous, check output</span>
-        <span class="n">output_is_spreadsheet</span> <span class="o">=</span> <span class="n">output_path</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s1">'.xlsx'</span><span class="p">,</span> <span class="s1">'.xls'</span><span class="p">,</span> <span class="s1">'.csv'</span><span class="p">))</span>
-        <span class="n">output_is_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">output_path</span><span class="p">)</span> <span class="ow">or</span> <span class="s1">'/'</span> <span class="ow">in</span> <span class="n">output_path</span> <span class="ow">or</span> <span class="s1">'</span><span class="se">\\</span><span class="s1">'</span> <span class="ow">in</span> <span class="n">output_path</span>
-
-        <span class="k">if</span> <span class="n">output_is_spreadsheet</span><span class="p">:</span>
-            <span class="k">return</span> <span class="s1">'to-spreadsheet'</span>
-        <span class="k">elif</span> <span class="n">output_is_dir</span><span class="p">:</span>
-            <span class="k">return</span> <span class="s1">'to-cim'</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"Cannot auto-detect conversion direction. "</span>
-                <span class="s2">"Please specify --direction (to-spreadsheet or to-cim)"</span>
-            <span class="p">)</span></div>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_files</span><span class="p">(</span><span class="n">input_path</span><span class="p">)]</span>
+    <span class="k">for</span> <span class="n">direction</span><span class="p">,</span> <span class="n">suffixes</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"to-spreadsheet"</span><span class="p">,</span> <span class="n">RDF_XML_SUFFIXES</span><span class="p">),</span> <span class="p">(</span><span class="s2">"to-cim"</span><span class="p">,</span> <span class="n">SUFFIXES</span><span class="p">[</span><span class="kc">None</span><span class="p">]),</span>
+                                <span class="p">(</span><span class="s2">"to-spreadsheet"</span><span class="p">,</span> <span class="p">(</span><span class="s2">".zip"</span><span class="p">,))):</span>   <span class="c1"># a ZIP archive of ZIP archives</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">suffixes</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">direction</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Cannot auto-detect conversion direction. "</span>
+                     <span class="s2">"Please specify --direction (to-spreadsheet or to-cim)"</span><span class="p">)</span></div>
 
 
 
@@ -929,17 +810,8 @@
 
     <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">)</span>
 
-    <span class="c1"># Detect conversion direction if not specified</span>
-    <span class="n">direction</span> <span class="o">=</span> <span class="n">args</span><span class="o">.</span><span class="n">direction</span>
-    <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">direction</span> <span class="o">=</span> <span class="n">detect_conversion_direction</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">input</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="p">)</span>
-            <span class="n">logging</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Auto-detected conversion direction: </span><span class="si">{</span><span class="n">direction</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
-            <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-
     <span class="k">try</span><span class="p">:</span>
+        <span class="n">direction</span> <span class="o">=</span> <span class="n">args</span><span class="o">.</span><span class="n">direction</span> <span class="ow">or</span> <span class="n">detect_conversion_direction</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">input</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">direction</span> <span class="o">==</span> <span class="s2">"to-spreadsheet"</span><span class="p">:</span>
             <span class="n">cim_to_spreadsheet</span><span class="p">(</span>
                 <span class="n">args</span><span class="o">.</span><span class="n">input</span><span class="p">,</span>
@@ -969,7 +841,9 @@
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Converted </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">input</span><span class="si">}</span><span class="s2"> → </span><span class="si">{</span><span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="n">logging</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span><span class="s2">"Error during conversion"</span><span class="p">)</span>
+        <span class="c1"># an input that cannot be read needs the message only</span>
+        <span class="n">logging</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">BadZipFile</span><span class="p">))</span> <span class="k">else</span> <span class="n">logging</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+                    <span class="s2">"Error during conversion"</span><span class="p">,</span> <span class="n">exc_info</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></div>
 
@@ -1008,7 +882,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

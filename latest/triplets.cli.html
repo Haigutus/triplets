@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.cgmes_tools module" href="triplets.cgmes_tools.html"><link rel="prev" title="triplets.validation package" href="triplets.validation.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.cli - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.cli - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -315,21 +317,10 @@ spreadsheet formats (Excel/CSV).</p>
 making it simple to use without explicit direction specification.</p>
 <section id="installation">
 <h4>Installation<a class="headerlink" href="#installation" title="Link to this heading">¶</a></h4>
-<p>Install the triplets package with optional dependencies:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pip</span> <span class="n">install</span> <span class="n">triplets</span><span class="p">[</span><span class="n">optional</span><span class="p">]</span>
+<p>Excel files need the <code class="docutils literal notranslate"><span class="pre">excel</span></code> extra (<code class="docutils literal notranslate"><span class="pre">openpyxl</span></code>); CSV needs no extra:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pip</span> <span class="n">install</span> <span class="n">triplets</span><span class="p">[</span><span class="n">excel</span><span class="p">]</span>
 </pre></div>
 </div>
-<p>Or install from source:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">git</span> <span class="n">clone</span> <span class="n">https</span><span class="p">:</span><span class="o">//</span><span class="n">github</span><span class="o">.</span><span class="n">com</span><span class="o">/</span><span class="n">Haigutus</span><span class="o">/</span><span class="n">triplets</span><span class="o">.</span><span class="n">git</span>
-<span class="n">cd</span> <span class="n">triplets</span>
-<span class="n">pip</span> <span class="n">install</span> <span class="o">-</span><span class="n">e</span> <span class="o">.</span><span class="p">[</span><span class="n">optional</span><span class="p">]</span>
-</pre></div>
-</div>
-<p>Using uv (recommended):</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">uv</span> <span class="n">pip</span> <span class="n">install</span> <span class="o">-</span><span class="n">e</span> <span class="o">.</span><span class="p">[</span><span class="n">optional</span><span class="p">]</span>
-</pre></div>
-</div>
-<p>The <code class="docutils literal notranslate"><span class="pre">optional</span></code> extra includes <code class="docutils literal notranslate"><span class="pre">openpyxl</span></code> for Excel support.</p>
 </section>
 <section id="usage">
 <h4>Usage<a class="headerlink" href="#usage" title="Link to this heading">¶</a></h4>
@@ -408,20 +399,25 @@ making it simple to use without explicit direction specification.</p>
 </ul>
 <p class="rubric">Notes</p>
 <ul class="simple">
-<li><p>Values are read back as text, so they return as written, except numbers: the
-spreadsheet export writes them as numbers, so a number can come back in another
-written form (<code class="docutils literal notranslate"><span class="pre">500</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">500.0</span></code>, <code class="docutils literal notranslate"><span class="pre">8e-5</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">8e-05</span></code>). Excel keeps 15
-significant digits, so longer numbers are rounded (<code class="docutils literal notranslate"><span class="pre">1.0712249999999999</span></code> -&gt;
-<code class="docutils literal notranslate"><span class="pre">1.071225</span></code>); CSV keeps them.</p></li>
+<li><p>Every value is written as text and read back as text, so it returns as written:
+numbers (<code class="docutils literal notranslate"><span class="pre">1.0</span></code>, <code class="docutils literal notranslate"><span class="pre">8e-5</span></code>, <code class="docutils literal notranslate"><span class="pre">1.0712249999999999</span></code>), the texts <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">NA</span></code>,
+<code class="docutils literal notranslate"><span class="pre">null</span></code>, <code class="docutils literal notranslate"><span class="pre">None</span></code> and <code class="docutils literal notranslate"><span class="pre">N/A</span></code>, a text that starts with <code class="docutils literal notranslate"><span class="pre">=</span></code> and the Excel error
+words (<code class="docutils literal notranslate"><span class="pre">#N/A</span></code>, <code class="docutils literal notranslate"><span class="pre">#REF!</span></code>, <code class="docutils literal notranslate"><span class="pre">#DIV/0!</span></code>) — text cells in Excel, no formula and
+no error. A number is a text cell in Excel. A cell that is edited into a number
+cell is read as Excel stores the number (<code class="docutils literal notranslate"><span class="pre">1.0</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">1</span></code>, 15 significant digits).</p></li>
+<li><p>An empty value is an empty cell, and an empty cell is no value: it is not
+written back.</p></li>
 <li><p>Excel limits sheet names to 31 characters. Longer class names (e.g.
 <code class="docutils literal notranslate"><span class="pre">SynchronousMachineTimeConstantReactance</span></code>) are written as is: openpyxl warns
 and Excel may refuse or rename the sheet. Use CSV for such models.</p></li>
 <li><p>The spreadsheet leaves out <code class="docutils literal notranslate"><span class="pre">NamespaceMap</span></code> and <code class="docutils literal notranslate"><span class="pre">Distribution</span></code> by default, so
-to-cim names each CIM XML <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;.xml</span></code> in <code class="docutils literal notranslate"><span class="pre">-o</span></code> and declares the schema
-profile’s namespaces. With <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code> to-cim writes each instance to
-its <code class="docutils literal notranslate"><span class="pre">Distribution</span></code> <code class="docutils literal notranslate"><span class="pre">label</span></code>, the path the model was parsed from: an absolute
-path overwrites the source XML, a relative one is created under <code class="docutils literal notranslate"><span class="pre">-o</span></code>. Edit
-the label in the spreadsheet, or leave the metadata out, to write elsewhere.</p></li>
+to-cim names each CIM XML <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;.xml</span></code> and declares the schema profile’s
+namespaces. With <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code> in both directions the name is the
+<code class="docutils literal notranslate"><span class="pre">Distribution</span></code> <code class="docutils literal notranslate"><span class="pre">label</span></code>, the path the model was parsed from.</p></li>
+<li><p>to-cim writes one <code class="docutils literal notranslate"><span class="pre">Export.zip</span></code> in <code class="docutils literal notranslate"><span class="pre">-o</span></code>, <code class="docutils literal notranslate"><span class="pre">--no-zip</span></code> the XML files. With
+<code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code> and <code class="docutils literal notranslate"><span class="pre">--no-zip</span></code> an absolute label overwrites the source XML,
+a relative one is created under <code class="docutils literal notranslate"><span class="pre">-o</span></code>. Edit the label in the spreadsheet, or
+leave the metadata out, to write elsewhere.</p></li>
 <li><p>Without <code class="docutils literal notranslate"><span class="pre">--rdf-map</span></code> to-cim warns and writes every class in the triplets
 namespace instead of a CIM profile.</p></li>
 </ul>
@@ -449,7 +445,7 @@ and conversion through <code class="docutils literal notranslate"><span class="p
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>cim_path</strong> (<em>str</em>) – Path to input CIM XML file or ZIP containing XML files</p></li>
+<li><p><strong>cim_path</strong> (<em>str</em>) – Path to a CIM XML file, or to a directory or ZIP archive of them</p></li>
 <li><p><strong>output_path</strong> (<em>str</em>) – Path to output file (for Excel/zipped CSV) or directory (for CSV)</p></li>
 <li><p><strong>format</strong> (<em>{'excel'</em><em>, </em><em>'csv'}</em><em>, </em><em>optional</em>) – Output format. If None, auto-detected from output_path extension.
 Defaults to ‘excel’ if ambiguous.</p></li>
@@ -484,10 +480,11 @@ sheet selection, raw triplets import, and conversion through
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>input_path</strong> (<em>str</em>) – Path to input Excel file, CSV directory, or ZIP archive</p></li>
+<li><p><strong>input_path</strong> (<em>str</em>) – Path to an Excel or CSV file, or to a directory or ZIP archive of them. The files are
+read as one model: a value that is in several of them counts once. A table without
+an ID column is left out.</p></li>
 <li><p><strong>output_path</strong> (<em>str</em>) – Path to output directory where CIM XML files will be written</p></li>
-<li><p><strong>format</strong> (<em>{'excel'</em><em>, </em><em>'csv'}</em><em>, </em><em>optional</em>) – Input format. If None, auto-detected from input_path extension.
-Defaults to ‘excel’ if ambiguous.</p></li>
+<li><p><strong>format</strong> (<em>{'excel'</em><em>, </em><em>'csv'}</em><em>, </em><em>optional</em>) – Read only the files of this format, in a directory or ZIP archive that holds both.</p></li>
 <li><p><strong>rdf_map</strong> (<em>str</em><em>, </em><em>optional</em>) – Path to RDF map JSON file (export schema). Without it every class is
 written in the triplets namespace, with a warning.</p></li>
 <li><p><strong>export_type</strong> (<em>{'xml_per_instance'</em><em>, </em><em>'xml_per_instance_zip_per_all'</em><em>, </em><em>'xml_per_instance_zip_per_xml'}</em><em>, </em><em>optional</em>) – How to package the CIM XML output. If None, defaults to
@@ -514,10 +511,8 @@ This sheet is not processed as tableview data.</p></li>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
-<li><p><strong>ImportError</strong> – If openpyxl is not installed and Excel format is specified</p></li>
-<li><p><strong>ValueError</strong> – If CSV format is used with a file (requires directory or ZIP)
-    If no Excel file found in ZIP archive
-    If triplets sheet is missing required columns</p></li>
+<li><p><strong>ImportError</strong> – If openpyxl is not installed and the input is an Excel file</p></li>
+<li><p><strong>ValueError</strong> – If the input has no tables with data, or the triplets sheet no ID, KEY or VALUE column</p></li>
 </ul>
 </dd>
 </dl>
@@ -531,16 +526,11 @@ This sheet is not processed as tableview data.</p></li>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.cli.cim_spreadsheet.detect_conversion_direction">
-<span class="sig-prename descclassname"><span class="pre">triplets.cli.cim_spreadsheet.</span></span><span class="sig-name descname"><span class="pre">detect_conversion_direction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">input_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cli/cim_spreadsheet.html#detect_conversion_direction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cli.cim_spreadsheet.detect_conversion_direction" title="Link to this definition">¶</a></dt>
-<dd><p>Auto-detect conversion direction from file extensions.</p>
-<p>Examines input and output file paths to determine whether the conversion
-should be CIM-to-spreadsheet or spreadsheet-to-CIM.</p>
+<span class="sig-prename descclassname"><span class="pre">triplets.cli.cim_spreadsheet.</span></span><span class="sig-name descname"><span class="pre">detect_conversion_direction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">input_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cli/cim_spreadsheet.html#detect_conversion_direction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cli.cim_spreadsheet.detect_conversion_direction" title="Link to this definition">¶</a></dt>
+<dd><p>Auto-detect the conversion direction from the file extensions of the input.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>input_path</strong> (<em>str</em>) – Input file or directory path</p></li>
-<li><p><strong>output_path</strong> (<em>str</em>) – Output file or directory path</p></li>
-</ul>
+<dd class="field-odd"><p><strong>input_path</strong> (<em>str</em>) – Path to a file, a directory or a ZIP archive</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Either ‘to-spreadsheet’ or ‘to-cim’</p>
@@ -553,18 +543,12 @@ should be CIM-to-spreadsheet or spreadsheet-to-CIM.</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>Detection logic:</p>
-<ul class="simple">
-<li><p>If input is .xml/.rdf (or ZIP containing such files), direction is ‘to-spreadsheet’</p></li>
-<li><p>If input is .xlsx/.xls/.csv (or directory with CSVs), direction is ‘to-cim’</p></li>
-<li><p>If ambiguous from input, checks output path for spreadsheet extensions or
-directory-like patterns</p></li>
-<li><p>Raises ValueError if direction cannot be determined</p></li>
-</ul>
+<p>A .xml/.rdf/.owl file is ‘to-spreadsheet’, an Excel or CSV file ‘to-cim’; so is a
+directory or ZIP archive that holds one. RDF/XML comes first when it holds both.</p>
 <p class="rubric">Examples</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">detect_conversion_direction</span><span class="p">(</span><span class="s1">'model.xml'</span><span class="p">,</span> <span class="s1">'output.xlsx'</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">detect_conversion_direction</span><span class="p">(</span><span class="s1">'model.xml'</span><span class="p">)</span>
 <span class="go">'to-spreadsheet'</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">detect_conversion_direction</span><span class="p">(</span><span class="s1">'data.xlsx'</span><span class="p">,</span> <span class="s1">'output/'</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">detect_conversion_direction</span><span class="p">(</span><span class="s1">'data.xlsx'</span><span class="p">)</span>
 <span class="go">'to-cim'</span>
 </pre></div>
 </div>
@@ -968,7 +952,7 @@ not on raw XML text. This means:</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

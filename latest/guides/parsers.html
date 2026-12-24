@@ -3,10 +3,10 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Export Architecture" href="exports.html"><link rel="prev" title="Quickstart" href="../quickstart.html">
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Exports" href="exports.html"><link rel="prev" title="Terminology" href="terminology.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Parser Architecture - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>Parsers - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul class="current">
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -286,80 +288,270 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section id="parser-architecture">
-<h1>Parser Architecture<a class="headerlink" href="#parser-architecture" title="Link to this heading">¶</a></h1>
-<blockquote>
-<div><p><strong>Single source of truth:</strong> edit this file only. The published docs include it
-from <code class="docutils literal notranslate"><span class="pre">docs/source/guides/parsers.md</span></code> via MyST <code class="docutils literal notranslate"><span class="pre">{include}</span></code>.</p>
-</div></blockquote>
+          <section id="parsers">
+<h1>Parsers<a class="headerlink" href="#parsers" title="Link to this heading">¶</a></h1>
+<!-- For contributors: edit this file. docs/source/guides/parsers.md includes it in the published docs. -->
 <section id="engines">
 <h2>Engines<a class="headerlink" href="#engines" title="Link to this heading">¶</a></h2>
-<p>Three parser engines with automatic fallback (fastest available):</p>
+<p>Three engines read CIM RDF/XML. <code class="docutils literal notranslate"><span class="pre">engine=&quot;auto&quot;</span></code> uses the first one in this table that is available:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Engine</p></th>
-<th class="head"><p>File</p></th>
 <th class="head"><p>Requires</p></th>
 <th class="head"><p>Speed</p></th>
-<th class="head"><p>Peak Memory (RealGrid)</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">parser/python_lxml_pandas.py</span></code></p></td>
-<td><p>lxml + pandas (core)</p></td>
-<td><p>1x baseline, <strong>always works</strong></p></td>
-<td><p>314 MB</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code></p></td>
+<td><p>the compiled extension and pyarrow: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[arrow]</span></code></p></td>
+<td><p>about 10 times faster</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">parser/python_lxml_arrow.py</span></code></p></td>
-<td><p>+ pyarrow (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[arrow]</span></code>)</p></td>
-<td><p>~1x parse, better interop</p></td>
-<td><p>145 MB</p></td>
+<td><p>pyarrow: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[arrow]</span></code></p></td>
+<td><p>same as below</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">parser/cython_pugixml_arrow.pyx</span></code></p></td>
-<td><p>+ C++ build + pyarrow</p></td>
-<td><p>~11x</p></td>
-<td><p>145 MB</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code></p></td>
+<td><p>lxml and pandas, always installed</p></td>
+<td><p>the core engine</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Fallback order: <code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code></p>
-<p>Every engine exposes <code class="docutils literal notranslate"><span class="pre">load_rdf_to_dataframe(path_or_fileobject,</span> <span class="pre">debug=False,</span> <span class="pre">…)</span></code>: the python
-engines add <code class="docutils literal notranslate"><span class="pre">local_resources</span></code> / <code class="docutils literal notranslate"><span class="pre">default_base</span></code>, the cython engine adds <code class="docutils literal notranslate"><span class="pre">string_type</span></code> (see below)
-and supports the local form only.</p>
-<p>Engine aliases: <code class="docutils literal notranslate"><span class="pre">performance</span></code> / <code class="docutils literal notranslate"><span class="pre">pugixml</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">native</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code></p>
+<p>Short names: <code class="docutils literal notranslate"><span class="pre">performance</span></code> and <code class="docutils literal notranslate"><span class="pre">pugixml</span></code> mean <code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">native</span></code> means <code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code>.</p>
+<p>All engines give the same rows. The compiled engine has these limits:</p>
+<ul class="simple">
+<li><p>It does not support <code class="docutils literal notranslate"><span class="pre">local_resources=False</span></code>, see <a class="reference internal" href="#options">Options</a>.</p></li>
+<li><p>Inside a value, it drops white space that stands alone between two comments, CDATA sections or processing
+instructions. The python engines keep it.</p></li>
+<li><p>It needs a file object with a <code class="docutils literal notranslate"><span class="pre">seek</span></code> method.</p></li>
+<li><p>It passes a file that declares entities in its DTD to <code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code>.</p></li>
+</ul>
+<p>Each engine module has a function <code class="docutils literal notranslate"><span class="pre">load_rdf_to_dataframe(path_or_fileobject,</span> <span class="pre">…)</span></code> that reads one file.</p>
+<p>How to build the compiled extension from source: <a class="reference internal" href="building.html#local-development-build"><span class="std std-ref">building.md</span></a>.</p>
 </section>
 <section id="streaming-parse-batches">
 <span id="streaming--parse_batches"></span><h2>Streaming — <code class="docutils literal notranslate"><span class="pre">parse_batches()</span></code><a class="headerlink" href="#streaming-parse-batches" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">parse_batches(paths,</span> <span class="pre">engine=&quot;auto&quot;,</span> <span class="pre">...)</span></code> returns a <code class="docutils literal notranslate"><span class="pre">pyarrow.RecordBatchReader</span></code>
-producing one batch per XML file as the reader is consumed — the dataset is
-never materialized in Python. Fixed all-utf8 schema (no dictionary encoding, no
-<code class="docutils literal notranslate"><span class="pre">string_type</span></code> — per-file dictionaries would differ and database consumers
-re-encode internally); requires an arrow engine (no pandas fallback).
-<code class="docutils literal notranslate"><span class="pre">max_workers</span></code> parses up to that many files ahead — a bounded, in-order
-prefetch, so memory stays bounded by max_workers+1 batches. This is the ingest path
-behind the DuckDB <code class="docutils literal notranslate"><span class="pre">con.read_rdf(...)</span></code> / <code class="docutils literal notranslate"><span class="pre">append=True</span></code>. File discovery goes
-through the lazy <code class="docutils literal notranslate"><span class="pre">iter_all_xml()</span></code> generator (zip members are read one at a
-time and handles are closed); <code class="docutils literal notranslate"><span class="pre">find_all_xml()</span></code> is its eager list form.</p>
+<p><code class="docutils literal notranslate"><span class="pre">parse_batches(paths,</span> <span class="pre">engine=&quot;auto&quot;,</span> <span class="pre">...)</span></code> returns a <code class="docutils literal notranslate"><span class="pre">pyarrow.RecordBatchReader</span></code> with one batch per XML file. A file is
+parsed when you read its batch, so the whole dataset is never in memory. DuckDB’s <code class="docutils literal notranslate"><span class="pre">con.read_rdf(...)</span></code> uses it.</p>
+<ul class="simple">
+<li><p>All four columns are plain strings. There is no <code class="docutils literal notranslate"><span class="pre">categorical_columns</span></code> and no <code class="docutils literal notranslate"><span class="pre">string_type</span></code>.</p></li>
+<li><p>It needs one of the two arrow engines. With <code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code> it raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_workers=n</span></code> parses up to <code class="docutils literal notranslate"><span class="pre">n</span></code> files ahead, in file order. At most <code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">+</span> <span class="pre">1</span></code> batches are in memory.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">iter_all_xml()</span></code> gives the XML files one at a time, and reads a zip member only when it is needed. <code class="docutils literal notranslate"><span class="pre">find_all_xml()</span></code> gives
+all of them as a list. A zip member is a <code class="docutils literal notranslate"><span class="pre">BytesIO</span></code> with <code class="docutils literal notranslate"><span class="pre">.name</span></code> (its name in the zip) and <code class="docutils literal notranslate"><span class="pre">.container</span></code> (the file name of
+the zip).</p>
+</section>
+<section id="metadata-rows">
+<h2>Metadata rows<a class="headerlink" href="#metadata-rows" title="Link to this heading">¶</a></h2>
+<p>The parser adds two objects to every file, under the <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> of the file:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Type</p></th>
+<th class="head"><p>KEY</p></th>
+<th class="head"><p>VALUE</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Distribution</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">label</span></code></p></td>
+<td><p>the path as you gave it, the <code class="docutils literal notranslate"><span class="pre">.name</span></code> of a file object, or the name of a zip member inside the zip</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Distribution</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fileName</span></code></p></td>
+<td><p>the file name: <code class="docutils literal notranslate"><span class="pre">label</span></code> after its last <code class="docutils literal notranslate"><span class="pre">/</span></code> or <code class="docutils literal notranslate"><span class="pre">\</span></code>. <code class="docutils literal notranslate"><span class="pre">/data/models/x.xml</span></code> gives <code class="docutils literal notranslate"><span class="pre">x.xml</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Distribution</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">belongsToContainer</span></code></p></td>
+<td><p>only for a file from a zip: the file name of the zip, by the same rule. For a zip inside a zip, the inner one</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NamespaceMap</span></code></p></td>
+<td><p>a prefix of the root element, <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for the default namespace</p></td>
+<td><p>its namespace</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NamespaceMap</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xml_base</span></code></p></td>
+<td><p>the <code class="docutils literal notranslate"><span class="pre">xml:base</span></code> of the root element, only if it is an absolute IRI</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">fileName</span></code> and <code class="docutils literal notranslate"><span class="pre">belongsToContainer</span></code> stay the same when <code class="docutils literal notranslate"><span class="pre">update_filename_from_FullModel</span></code> changes the <code class="docutils literal notranslate"><span class="pre">label</span></code>.</p>
+<p>The two objects get new IDs in every parse. They are not part of the model:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Where</p></th>
+<th class="head"><p>What happens to them</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>CIM XML export</p></td>
+<td><p>written only with <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code> or without an <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>. The <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> row is never written: it is the <code class="docutils literal notranslate"><span class="pre">xmlns</span></code> of the root element</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cim-diff</span></code>, <code class="docutils literal notranslate"><span class="pre">cim-spreadsheet</span></code></p></td>
+<td><p>left out. <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code> keeps them</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">content_hash</span></code></p></td>
+<td><p>left out, and the <code class="docutils literal notranslate"><span class="pre">FullModel</span></code> header too, unless you change <code class="docutils literal notranslate"><span class="pre">ignore_types</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>N-Quads export, SPARQL</p></td>
+<td><p>kept, with names in the <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code>, such as <code class="docutils literal notranslate"><span class="pre">http://triplets#belongsToContainer</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="persistent-instance-ids">
+<h2>Persistent instance IDs<a class="headerlink" href="#persistent-instance-ids" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> names one parsed file. It is on every row of the file, on the validation findings, and it is the graph name
+in N-Quads and SPARQL.</p>
+<section id="why-a-parse-gives-random-ids">
+<h3>Why a parse gives random IDs<a class="headerlink" href="#why-a-parse-gives-random-ids" title="Link to this heading">¶</a></h3>
+<p>Every parse gives each file a new random UUID, so the same file read twice gets two IDs. Other IDs can be the same for two
+files, and then their rows become one instance:</p>
+<ul class="simple">
+<li><p><strong>Header ID</strong> (<code class="docutils literal notranslate"><span class="pre">rdf:about</span></code> of <code class="docutils literal notranslate"><span class="pre">md:FullModel</span></code> or <code class="docutils literal notranslate"><span class="pre">dcat:Dataset</span></code>): different files can have the same one, for example a
+network code file and a grid situation file.</p></li>
+<li><p><strong>File name</strong>: two folders or zips can hold the same name.</p></li>
+<li><p><strong>Hash of the content</strong>: two copies of a file have the same one. It also has to read every row.</p></li>
+</ul>
+<p>The file name is in the <code class="docutils literal notranslate"><span class="pre">label</span></code> row. <code class="docutils literal notranslate"><span class="pre">enrich</span></code> and the SARIF export take it from there.</p>
+</section>
+<section id="keep-an-id-you-already-have">
+<h3>Keep an ID you already have<a class="headerlink" href="#keep-an-id-you-already-have" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">export_to_nquads</span></code> writes <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> as the graph name, and <code class="docutils literal notranslate"><span class="pre">read_nquads</span></code> reads it back.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tableview_to_triplets</span></code> and <code class="docutils literal notranslate"><span class="pre">update_triplets_from_tableview</span></code> take <code class="docutils literal notranslate"><span class="pre">instance_id=</span></code>.</p></li>
+</ul>
+</section>
+<section id="persistent-ids-for-a-use-case">
+<h3>Persistent IDs for a use case<a class="headerlink" href="#persistent-ids-for-a-use-case" title="Link to this heading">¶</a></h3>
+<p>Replace the <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> column after parsing. Nothing in triplets needs the ID from the parse. The short form uses the
+header ID of each file:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+
+<span class="n">paths</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"EQ.xml"</span><span class="p">,</span> <span class="s2">"SSH.xml"</span><span class="p">]</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span>
+
+<span class="n">headers</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'Type' and VALUE in ['FullModel', 'Dataset']"</span><span class="p">)</span>
+<span class="n">new_id</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">headers</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">],</span> <span class="n">headers</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]))</span>   <span class="c1"># random ID -&gt; header ID</span>
+<span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">new_id</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">new_id</span><span class="p">),</span> <span class="s2">"header IDs are reused"</span>
+<span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">new_id</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>A file without a header gets no ID here. Add <code class="docutils literal notranslate"><span class="pre">.fillna(data[&quot;INSTANCE_ID&quot;])</span></code> to keep its random one. Other rules work the
+same way, with a dict from the random ID to the new one:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Use case</p></th>
+<th class="head"><p>Rule</p></th>
+<th class="head"><p>Same ID when</p></th>
+<th class="head"><p>Watch out</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Graph per model in a store: loading it again replaces the graph</p></td>
+<td><p>header ID</p></td>
+<td><p>the header ID is the same</p></td>
+<td><p>files with the same header ID become one instance</p></td>
+</tr>
+<tr class="row-odd"><td><p>Graph per model version, also when header IDs are reused</p></td>
+<td><p>hash of the header object</p></td>
+<td><p>the header rows are the same (profile, version, scenario time, created)</p></td>
+<td><p>any change in the header gives a new ID</p></td>
+</tr>
+<tr class="row-even"><td><p>Compare the validation results of two runs</p></td>
+<td><p>hash of the content (no header, no parser metadata)</p></td>
+<td><p>the content is the same</p></td>
+<td><p>any change gives a new ID; two copies of a file become one instance</p></td>
+</tr>
+<tr class="row-odd"><td><p>Follow one file while it is edited</p></td>
+<td><p>file label</p></td>
+<td><p>the path as given is the same</p></td>
+<td><p>a moved file gets a new ID</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>With every rule, check that no two instances get the same ID:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+
+<span class="n">paths</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"EQ.xml"</span><span class="p">,</span> <span class="s2">"SSH.xml"</span><span class="p">]</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span>
+<span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+<span class="n">types</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span>
+<span class="n">headers</span> <span class="o">=</span> <span class="n">types</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">types</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="s2">"FullModel"</span><span class="p">,</span> <span class="s2">"Dataset"</span><span class="p">]),</span> <span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">]]</span>
+<span class="n">metadata</span> <span class="o">=</span> <span class="n">types</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">types</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="s2">"FullModel"</span><span class="p">,</span> <span class="s2">"Dataset"</span><span class="p">,</span> <span class="s2">"Distribution"</span><span class="p">,</span> <span class="s2">"NamespaceMap"</span><span class="p">]),</span>
+                     <span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">]]</span>
+<span class="n">distributions</span> <span class="o">=</span> <span class="n">types</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">types</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Distribution"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">]]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">rows_of</span><span class="p">(</span><span class="n">objects</span><span class="p">,</span> <span class="n">inside</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Rows of each instance's own *objects*, or (inside=False) all its other rows."""</span>
+    <span class="n">hit</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">objects</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">hit</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">on</span><span class="o">=</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">],</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)[</span><span class="s2">"hit"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">data</span><span class="p">[</span><span class="n">hit</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="o">==</span> <span class="n">inside</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">digest</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Name-based UUID of the rows, independent of row order and library version."""</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span> <span class="o">+</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span> <span class="o">+</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid5</span><span class="p">(</span><span class="n">uuid</span><span class="o">.</span><span class="n">NAMESPACE_URL</span><span class="p">,</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()))</span>
+
+
+<span class="n">labels</span> <span class="o">=</span> <span class="n">rows_of</span><span class="p">(</span><span class="n">distributions</span><span class="p">)</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'label'"</span><span class="p">)</span>
+<span class="n">by_header_id</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">headers</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">],</span> <span class="n">headers</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]))</span>
+<span class="n">by_header</span> <span class="o">=</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="n">digest</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">rows_of</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"INSTANCE_ID"</span><span class="p">)}</span>
+<span class="n">by_content</span> <span class="o">=</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="n">digest</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">rows_of</span><span class="p">(</span><span class="n">metadata</span><span class="p">,</span> <span class="n">inside</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"INSTANCE_ID"</span><span class="p">)}</span>
+<span class="n">by_label</span> <span class="o">=</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid5</span><span class="p">(</span><span class="n">uuid</span><span class="o">.</span><span class="n">NAMESPACE_URL</span><span class="p">,</span> <span class="n">label</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">labels</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">],</span> <span class="n">labels</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">])}</span>
+
+<span class="n">persistent</span> <span class="o">=</span> <span class="n">by_content</span>
+<span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">persistent</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">persistent</span><span class="p">):</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"two instances would get one INSTANCE_ID"</span><span class="p">)</span>
+<span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">persistent</span><span class="p">)</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>An instance without an ID from the rule (no header, no label) keeps its ID from the parse. Do not use <code class="docutils literal notranslate"><span class="pre">content_hash()</span></code> in
+place of <code class="docutils literal notranslate"><span class="pre">digest</span></code>: its value changes with the engine and the library version.</p>
+</section>
 </section>
 <section id="string-layout-parse-string-type">
 <span id="string-layout--parse-string_type"></span><h2>String layout — <code class="docutils literal notranslate"><span class="pre">parse(...,</span> <span class="pre">string_type=...)</span></code><a class="headerlink" href="#string-layout-parse-string-type" title="Link to this heading">¶</a></h2>
-<p>The Arrow layout of the ID and VALUE columns is selectable: <code class="docutils literal notranslate"><span class="pre">&quot;utf8&quot;</span></code> (32-bit
-offsets, the stable default), <code class="docutils literal notranslate"><span class="pre">&quot;large_utf8&quot;</span></code> (64-bit) or <code class="docutils literal notranslate"><span class="pre">&quot;string_view&quot;</span></code>
-(polars’/duckdb’s native 16-byte view layout, adopted zero-copy by polars;
-needs pyarrow &gt;= 16). <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> picks the layout the return_type adopts
-zero-copy: <code class="docutils literal notranslate"><span class="pre">string_view</span></code> for polars, <code class="docutils literal notranslate"><span class="pre">utf8</span></code> otherwise. KEY and INSTANCE_ID
-stay dictionary-encoded regardless — consumers use the indices.</p>
-<p>The cython engine builds the requested layout natively (a layout-selecting
-<code class="docutils literal notranslate"><span class="pre">StringColBuilder</span></code> — zero measured cost on the hot loop); <code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code>
-gets a single cast on the combined table at finalize. Measured on RealGrid
-(1.14M rows): parse to arrow is identical across layouts; parse to polars is
-~2-4% faster with string_view (the polars import is dominated by the
-dictionary→Categorical conversion of KEY/INSTANCE_ID, ~11 ms/column).</p>
+<p><code class="docutils literal notranslate"><span class="pre">string_type</span></code> chooses the Arrow type of the string columns:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">string_type</span></code></p></th>
+<th class="head"><p>Arrow type</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> (default)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">string_view</span></code> for <code class="docutils literal notranslate"><span class="pre">return_type=&quot;polars&quot;</span></code>: polars takes it without a copy. Else <code class="docutils literal notranslate"><span class="pre">utf8</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;utf8&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">string</span></code>, with 32-bit offsets</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;large_utf8&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">large_string</span></code>, with 64-bit offsets</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;string_view&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">string_view</span></code>. Without pyarrow 16 or newer it raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>It applies to every column that is not in <code class="docutils literal notranslate"><span class="pre">categorical_columns</span></code>: by default ID and VALUE. The columns in
+<code class="docutils literal notranslate"><span class="pre">categorical_columns</span></code> are dictionary columns. <code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code> ignores <code class="docutils literal notranslate"><span class="pre">string_type</span></code>.</p>
 </section>
 <section id="call-sequence">
 <h2>Call Sequence<a class="headerlink" href="#call-sequence" title="Link to this heading">¶</a></h2>
@@ -368,56 +560,64 @@ dictionary→Categorical conversion of KEY/INSTANCE_ID, ~11 ms/column).</p>
 <span class="s1">'-&gt; parser.parse(paths, engine="auto")</span>
     <span class="o">|</span>
     <span class="o">|-&gt;</span> <span class="n">get_engine</span><span class="p">(</span><span class="s2">"auto"</span><span class="p">)</span>
-    <span class="o">|</span>   <span class="k">try</span> <span class="n">cython_pugixml_arrow</span>    <span class="o">-&gt;</span> <span class="ne">ImportError</span> <span class="p">(</span><span class="ow">not</span> <span class="n">compiled</span><span class="p">)</span>
-    <span class="o">|</span>   <span class="k">try</span> <span class="n">python_lxml_arrow</span>       <span class="o">-&gt;</span> <span class="ne">ImportError</span> <span class="p">(</span><span class="n">no</span> <span class="n">pyarrow</span><span class="p">)</span>
-    <span class="o">|</span>   <span class="n">fall</span> <span class="n">back</span> <span class="n">python_lxml_pandas</span> <span class="o">-&gt;</span> <span class="n">always</span> <span class="n">works</span>
+    <span class="o">|</span>   <span class="n">cython_pugixml_arrow</span><span class="p">,</span> <span class="k">else</span> <span class="n">python_lxml_arrow</span><span class="p">,</span> <span class="k">else</span> <span class="n">python_lxml_pandas</span>
     <span class="o">|</span>
-    <span class="o">|-&gt;</span> <span class="n">find_all_xml</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span>
-    <span class="o">|</span>   <span class="o">|-&gt;</span> <span class="nb">open</span> <span class="o">.</span><span class="n">xml</span><span class="o">/.</span><span class="n">rdf</span> <span class="n">files</span>
-    <span class="o">|</span>   <span class="o">|-&gt;</span> <span class="n">extract</span> <span class="kn">from</span><span class="w"> </span><span class="nn">.zip</span> <span class="p">(</span><span class="n">nested</span> <span class="n">zips</span> <span class="n">supported</span><span class="p">)</span>
-    <span class="o">|</span>   <span class="s1">'-&gt; returns [file_obj, file_obj, ...]</span>
+    <span class="o">|-&gt;</span> <span class="n">find_all_xml</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span>            <span class="c1"># the XML files, also those inside zips</span>
     <span class="o">|</span>
-    <span class="o">|-&gt;</span> <span class="k">for</span> <span class="n">each</span> <span class="n">xml</span><span class="p">:</span>
-    <span class="o">|</span>   <span class="s1">'-&gt; engine.load_rdf_to_dataframe(xml)</span>
+    <span class="o">|-&gt;</span> <span class="k">for</span> <span class="n">each</span> <span class="n">file</span><span class="p">:</span> <span class="n">engine</span><span class="o">.</span><span class="n">load_rdf_to_dataframe</span><span class="p">(</span><span class="n">file</span><span class="p">)</span>
     <span class="o">|</span>       <span class="o">|</span>
     <span class="o">|</span>       <span class="o">|</span>  <span class="n">python_lxml_pandas</span>          <span class="n">python_lxml_arrow</span>          <span class="n">cython_pugixml_arrow</span>
     <span class="o">|</span>       <span class="o">|</span>  <span class="o">-----------------</span>           <span class="o">-----------------</span>          <span class="o">--------------------</span>
-    <span class="o">|</span>       <span class="o">|</span>  <span class="n">etree</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">xml</span><span class="p">)</span>            <span class="n">etree</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">xml</span><span class="p">)</span>           <span class="n">mmap</span><span class="p">(</span><span class="n">xml</span><span class="p">)</span> <span class="ow">or</span> <span class="n">read</span> <span class="nb">bytes</span>
-    <span class="o">|</span>       <span class="o">|</span>  <span class="n">iterate</span> <span class="n">lxml</span> <span class="n">tree</span>           <span class="n">iterate</span> <span class="n">lxml</span> <span class="n">tree</span>          <span class="n">pugixml</span> <span class="n">C</span><span class="o">++</span> <span class="n">parse</span>
-    <span class="o">|</span>       <span class="o">|</span>  <span class="n">build</span> <span class="n">Python</span> <span class="nb">list</span>           <span class="n">Arrow</span> <span class="n">StringBuilders</span>       <span class="n">Arrow</span> <span class="n">C</span><span class="o">++</span> <span class="n">builders</span>
-    <span class="o">|</span>       <span class="o">|</span>  <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">tuples</span><span class="p">)</span>        <span class="n">pa</span><span class="o">.</span><span class="n">RecordBatch</span>             <span class="n">pa</span><span class="o">.</span><span class="n">RecordBatch</span>
-    <span class="o">|</span>       <span class="o">|</span>        <span class="o">|</span>                           <span class="o">|</span>                          <span class="o">|</span>
-    <span class="o">|</span>       <span class="o">|</span>        <span class="n">v</span>                           <span class="n">v</span>                          <span class="n">v</span>
-    <span class="o">|</span>       <span class="o">|</span>   <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>              <span class="n">pa</span><span class="o">.</span><span class="n">RecordBatch</span>              <span class="n">pa</span><span class="o">.</span><span class="n">RecordBatch</span>
-    <span class="o">|</span>       <span class="o">|</span>
-    <span class="o">|</span>       <span class="s1">'-&gt; returns result</span>
+    <span class="o">|</span>       <span class="o">|</span>  <span class="n">lxml</span> <span class="n">parse</span>                  <span class="n">lxml</span> <span class="n">parse</span>                 <span class="n">pugixml</span> <span class="n">parse</span> <span class="p">(</span><span class="n">C</span><span class="o">++</span><span class="p">)</span>
+    <span class="o">|</span>       <span class="o">|</span>  <span class="n">read_cimrdf_xml</span><span class="p">()</span> <span class="n">rows</span>      <span class="n">read_cimrdf_xml</span><span class="p">()</span> <span class="n">rows</span>     <span class="n">rows</span> <span class="ow">in</span> <span class="n">C</span><span class="o">++</span>
+    <span class="o">|</span>       <span class="o">|</span>  <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span>            <span class="n">pyarrow</span><span class="o">.</span><span class="n">RecordBatch</span>        <span class="n">pyarrow</span><span class="o">.</span><span class="n">RecordBatch</span>
     <span class="o">|</span>
-    <span class="o">|-&gt;</span> <span class="n">combine</span><span class="p">:</span>
-    <span class="o">|</span>   <span class="o">|-&gt;</span> <span class="n">pandas</span> <span class="n">engine</span><span class="p">:</span>  <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">dataframes</span><span class="p">)</span>
-    <span class="o">|</span>   <span class="s1">'-&gt; arrow engines:  pa.Table.from_batches(batches)</span>
+    <span class="o">|-&gt;</span> <span class="n">join</span> <span class="n">the</span> <span class="n">files</span> <span class="n">into</span> <span class="n">one</span> <span class="n">table</span>
+    <span class="o">|-&gt;</span> <span class="n">encode</span> <span class="n">categorical_columns</span>     <span class="c1"># pandas: category, arrow: dictionary</span>
     <span class="o">|</span>
-    <span class="o">|-&gt;</span> <span class="n">categorical</span> <span class="n">encoding</span><span class="p">:</span>
-    <span class="o">|</span>   <span class="o">|-&gt;</span> <span class="n">pandas</span> <span class="n">engine</span><span class="p">:</span>  <span class="n">df</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s2">"category"</span><span class="p">)</span>
-    <span class="o">|</span>   <span class="s1">'-&gt; arrow engines:  pa.compute.dictionary_encode(col)</span>
-    <span class="o">|</span>
-    <span class="s1">'-&gt; convert to return_type:</span>
-        <span class="o">|-&gt;</span> <span class="s2">"pandas"</span>  <span class="o">-&gt;</span> <span class="n">df</span> <span class="ow">or</span> <span class="n">table</span><span class="o">.</span><span class="n">to_pandas</span><span class="p">()</span>
-        <span class="o">|-&gt;</span> <span class="s2">"arrow"</span>   <span class="o">-&gt;</span> <span class="n">pa</span><span class="o">.</span><span class="n">Table</span>
-        <span class="s1">'-&gt; "polars"  -&gt; pl.from_arrow(table)</span>
+    <span class="s1">'-&gt; convert to return_type        # pandas.DataFrame, polars.DataFrame or pyarrow.Table</span>
 </pre></div>
+</div>
+<p>What <code class="docutils literal notranslate"><span class="pre">find_all_xml</span></code> does with each source:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Source</p></th>
+<th class="head"><p>Result</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a path or file object with a name that ends in <code class="docutils literal notranslate"><span class="pre">.xml</span></code>, <code class="docutils literal notranslate"><span class="pre">.rdf</span></code> or <code class="docutils literal notranslate"><span class="pre">.owl</span></code> (upper or lower case)</p></td>
+<td><p>parsed. A file that is not well-formed XML raises an error</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">.zip</span></code></p></td>
+<td><p>every member with one of these endings is parsed, also in a zip inside the zip. Other members are skipped</p></td>
+</tr>
+<tr class="row-even"><td><p>an <code class="docutils literal notranslate"><span class="pre">.owl</span></code> member of a zip that is not RDF/XML, such as Turtle</p></td>
+<td><p>skipped with a warning</p></td>
+</tr>
+<tr class="row-odd"><td><p>a missing file, a file that is not a zip, another ending, a file object without a <code class="docutils literal notranslate"><span class="pre">.name</span></code></p></td>
+<td><p>skipped with a warning</p></td>
+</tr>
+<tr class="row-even"><td><p>no file left</p></td>
+<td><p>an empty result and a warning</p></td>
+</tr>
+</tbody>
+</table>
 </div>
 </section>
 <section id="file-layout">
 <h2>File Layout<a class="headerlink" href="#file-layout" title="Link to this heading">¶</a></h2>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">triplets</span><span class="o">/</span><span class="n">parser</span><span class="o">/</span>
-<span class="o">|--</span> <span class="fm">__init__</span><span class="o">.</span><span class="n">py</span>              <span class="c1"># parse() / parse_batches() dispatchers, get_engine(), read_rdf</span>
-<span class="o">|--</span> <span class="n">utils</span><span class="o">.</span><span class="n">py</span>                 <span class="c1"># iter_all_xml / find_all_xml, iter_rdf_rows (shared python row loop), RDF constants (ID/VALUE shortening: triplets.iri)</span>
-<span class="o">|--</span> <span class="n">nquads</span><span class="o">.</span><span class="n">py</span>                <span class="c1"># read_nquads (N-Quads / N-Triples -&gt; triplets)</span>
-<span class="o">|--</span> <span class="n">python_lxml_pandas</span><span class="o">.</span><span class="n">py</span>    <span class="c1"># lxml -&gt; list of tuples -&gt; pd.DataFrame (default)</span>
-<span class="o">|--</span> <span class="n">python_lxml_arrow</span><span class="o">.</span><span class="n">py</span>     <span class="c1"># lxml -&gt; Arrow StringBuilders -&gt; pa.RecordBatch</span>
-<span class="s1">'-- cython_pugixml_arrow.pyx # pugixml C++ -&gt; Arrow C++ builders -&gt; pa.RecordBatch</span>
+<span class="o">|--</span> <span class="fm">__init__</span><span class="o">.</span><span class="n">py</span>              <span class="c1"># parse(), parse_batches(), get_engine(), read_rdf</span>
+<span class="o">|--</span> <span class="n">utils</span><span class="o">.</span><span class="n">py</span>                 <span class="c1"># iter_all_xml, find_all_xml; read_cimrdf_xml and iter_rdf_rows: XML -&gt; rows, for both lxml engines</span>
+<span class="o">|--</span> <span class="n">nquads</span><span class="o">.</span><span class="n">py</span>                <span class="c1"># read_nquads: N-Quads / N-Triples -&gt; triplets</span>
+<span class="o">|--</span> <span class="n">python_lxml_pandas</span><span class="o">.</span><span class="n">py</span>    <span class="c1"># lxml -&gt; pandas.DataFrame</span>
+<span class="o">|--</span> <span class="n">python_lxml_arrow</span><span class="o">.</span><span class="n">py</span>     <span class="c1"># lxml -&gt; pyarrow.RecordBatch</span>
+<span class="s1">'-- cython_pugixml_arrow.pyx # pugixml (C++) -&gt; pyarrow.RecordBatch</span>
 </pre></div>
 </div>
+<p>How engine files are named: <a class="reference internal" href="development.html#engine-file-names"><span class="std std-ref">Development Notes</span></a>.</p>
 </section>
 <section id="usage">
 <h2>Usage<a class="headerlink" href="#usage" title="Link to this heading">¶</a></h2>
@@ -425,18 +625,19 @@ dictionary→Categorical conversion of KEY/INSTANCE_ID, ~11 ms/column).</p>
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
 
-<span class="c1"># auto (best available engine)</span>
+<span class="c1"># the fastest engine that is available</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">([</span><span class="s2">"grid_EQ.xml"</span><span class="p">,</span> <span class="s2">"data.zip"</span><span class="p">])</span>
 
-<span class="c1"># explicit engine selection</span>
+<span class="c1"># choose the engine</span>
+<span class="n">path</span> <span class="o">=</span> <span class="s2">"grid_EQ.xml"</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="s2">"python_lxml_pandas"</span><span class="p">)</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="s2">"python_lxml_arrow"</span><span class="p">)</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="s2">"cython_pugixml_arrow"</span><span class="p">)</span>
 
-<span class="c1"># polars (return_type defaults to "polars")</span>
+<span class="c1"># polars DataFrame</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">polars</span><span class="o">.</span><span class="n">read_rdf</span><span class="p">([</span><span class="s2">"grid_EQ.xml"</span><span class="p">])</span>
 
-<span class="c1"># return Arrow or Polars directly</span>
+<span class="c1"># choose what you get</span>
 <span class="n">table</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"arrow"</span><span class="p">)</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"polars"</span><span class="p">)</span>
 </pre></div>
@@ -444,66 +645,53 @@ dictionary→Categorical conversion of KEY/INSTANCE_ID, ~11 ms/column).</p>
 </section>
 <section id="the-id-key-value-contract">
 <span id="the-id--key--value-contract"></span><h2>The ID / KEY / VALUE contract<a class="headerlink" href="#the-id-key-value-contract" title="Link to this heading">¶</a></h2>
-<p>Every engine produces the same <em>short</em> form; <code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code> is the one
-definition of the rules (scalar functions, <code class="docutils literal notranslate"><span class="pre">iri_pandas</span></code> / <code class="docutils literal notranslate"><span class="pre">iri_polars</span></code>
-flavors, the cython engine mirrors them in C++ — all held to the case table
-in <code class="docutils literal notranslate"><span class="pre">tests/test_iri.py</span></code>).</p>
+<p>All engines write the same short names. <code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code> has one function for each rule:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>column</p></th>
-<th class="head"><p>shape</p></th>
-<th class="head"><p>rule (<code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code>)</p></th>
+<tr class="row-odd"><th class="head"><p>Column</p></th>
+<th class="head"><p>Holds</p></th>
+<th class="head"><p>Rule</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ID</span></code></p></td>
-<td><p>bare UUID / bare name</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">local_id</span></code>: strip exactly <strong>one</strong> of <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code> (longest first)</p></td>
+<td><p>bare UUID or name</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">local_id</span></code>: removes one of <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">#</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code> from the start. So <code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#x&quot;</span></code> refers to <code class="docutils literal notranslate"><span class="pre">rdf:ID=&quot;x&quot;</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">KEY</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Class.attr</span></code> or <code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
-<td><p>element tag local name (N-Quads / SPARQL: <code class="docutils literal notranslate"><span class="pre">local_key</span></code>, the <code class="docutils literal notranslate"><span class="pre">split_iri</span></code> local name — <code class="docutils literal notranslate"><span class="pre">dcterms:issued</span></code> → <code class="docutils literal notranslate"><span class="pre">issued</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Class.attribute</span></code> or <code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p>the element name without its namespace. In N-Quads and SPARQL <code class="docutils literal notranslate"><span class="pre">local_key</span></code>: <code class="docutils literal notranslate"><span class="pre">dcterms:issued</span></code> gives <code class="docutils literal notranslate"><span class="pre">issued</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code> (Type)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Breaker</span></code></p></td>
-<td><p>tag local name (N-Quads / SPARQL: <code class="docutils literal notranslate"><span class="pre">local_value(…,</span> <span class="pre">&quot;class&quot;)</span></code>)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code> of <code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p>class, such as <code class="docutils literal notranslate"><span class="pre">Breaker</span></code></p></td>
+<td><p>the element name without its namespace</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code> (reference)</p></td>
-<td><p>bare UUID or <code class="docutils literal notranslate"><span class="pre">EnumKind.value</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">local_value</span></code>: ID rule, then an <code class="docutils literal notranslate"><span class="pre">http(s)</span></code> IRI with <code class="docutils literal notranslate"><span class="pre">#</span></code> → its <code class="docutils literal notranslate"><span class="pre">split_iri</span></code> local name (<code class="docutils literal notranslate"><span class="pre">…#c/d</span></code> → <code class="docutils literal notranslate"><span class="pre">d</span></code>); without <code class="docutils literal notranslate"><span class="pre">#</span></code>, or a namespace IRI ending in <code class="docutils literal notranslate"><span class="pre">#</span></code> / <code class="docutils literal notranslate"><span class="pre">/</span></code>, it stays whole</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code>, reference</p></td>
+<td><p>ID, or an enumeration value such as <code class="docutils literal notranslate"><span class="pre">PhaseCode.ABC</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">local_value</span></code>: the ID rule. Then an <code class="docutils literal notranslate"><span class="pre">http(s)</span></code> IRI with <code class="docutils literal notranslate"><span class="pre">#</span></code> keeps only the part after its last <code class="docutils literal notranslate"><span class="pre">#</span></code> or <code class="docutils literal notranslate"><span class="pre">/</span></code>. Other IRIs stay whole, also one that ends in <code class="docutils literal notranslate"><span class="pre">#</span></code> or <code class="docutils literal notranslate"><span class="pre">/</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code> (literal)</p></td>
-<td><p>text verbatim</p></td>
-<td><p>—</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code>, literal</p></td>
+<td><p>the text</p></td>
+<td><p>unchanged. An empty element gives <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code></p></td>
 <td><p>bare UUID</p></td>
-<td><p>fresh <code class="docutils literal notranslate"><span class="pre">uuid4()</span></code> per parsed file</p></td>
+<td><p>new for each file and each parse, see <a class="reference internal" href="#persistent-instance-ids">Persistent instance IDs</a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The absolute form (N-Quads, SPARQL stores, SHACL reports) is the inverse,
-driven by the export schema: <code class="docutils literal notranslate"><span class="pre">absolute_id</span></code>, <code class="docutils literal notranslate"><span class="pre">absolute_key</span></code>, <code class="docutils literal notranslate"><span class="pre">absolute_value</span></code> with the
-flat maps (<code class="docutils literal notranslate"><span class="pre">namespaces</span></code>, <code class="docutils literal notranslate"><span class="pre">value_types</span></code>, <code class="docutils literal notranslate"><span class="pre">datatypes</span></code>) built from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>; a name the
-schema does not declare takes the exporter’s <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code> (<code class="docutils literal notranslate"><span class="pre">http://triplets#</span></code>;
-CIM100 on the SPARQL / validation side). <code class="docutils literal notranslate"><span class="pre">local_resources=False</span></code> is the absolute
-form of IDs and resource values: resolved against <code class="docutils literal notranslate"><span class="pre">xml:base</span></code> at parse time.</p>
-<p>The schema entry type decides the RDF form: an Attribute (<code class="docutils literal notranslate"><span class="pre">xsd:anyURI</span></code> included)
-is a literal written verbatim, checked by <code class="docutils literal notranslate"><span class="pre">sh:datatype</span></code>; an Association or
-Enumeration is a real IRI, with IRI-unsafe text percent-encoded
-(<code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">b</span></code> → <code class="docutils literal notranslate"><span class="pre">urn:uuid:a%20b</span></code>, <code class="docutils literal notranslate"><span class="pre">iri.encode_iri</span></code>). The N-Quads / SPARQL readers
-reverse those escapes (<code class="docutils literal notranslate"><span class="pre">iri.decode_iri</span></code>) and shorten a VALUE IRI that is also a
-subject of the same data like its <code class="docutils literal notranslate"><span class="pre">ID</span></code>, so the reference still joins.</p>
+<p>N-Quads, SPARQL and SHACL reports use full IRIs, made with the export schema: see
+<a class="reference internal" href="terminology.html#local-and-absolute"><span class="std std-ref">terminology.md</span></a>. They write a character that an IRI cannot hold as <code class="docutils literal notranslate"><span class="pre">%XX</span></code> (<code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">b</span></code> becomes
+<code class="docutils literal notranslate"><span class="pre">urn:uuid:a%20b</span></code>), and the readers change it back.</p>
 <section id="types-type-vs-rdf-type">
 <span id="types-type-vs-rdftype"></span><h3>Types: <code class="docutils literal notranslate"><span class="pre">Type</span></code> vs <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code><a class="headerlink" href="#types-type-vs-rdf-type" title="Link to this heading">¶</a></h3>
-<p>RDF/XML can state a type two ways. Only one of them can be written back as the
-element name, so the triplet form keeps them apart:</p>
-<div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span class="nt">&lt;cim:Breaker</span><span class="w"> </span><span class="na">rdf:about=</span><span class="s">"urn:uuid:b1"</span><span class="nt">&gt;</span><span class="w">                         </span><span class="cm">&lt;!-- typed-node shorthand --&gt;</span>
-<span class="w">  </span><span class="nt">&lt;rdf:type</span><span class="w"> </span><span class="na">rdf:resource=</span><span class="s">"http://iec.ch/TC57/CIM100#Switch"</span><span class="nt">/&gt;</span><span class="w">  </span><span class="cm">&lt;!-- explicit statement --&gt;</span>
+<p>RDF/XML can give the type of an object in two ways. They get two different KEYs:</p>
+<div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span class="nt">&lt;cim:Breaker</span><span class="w"> </span><span class="na">rdf:about=</span><span class="s">"urn:uuid:b1"</span><span class="nt">&gt;</span><span class="w">                         </span><span class="cm">&lt;!-- the element name --&gt;</span>
+<span class="w">  </span><span class="nt">&lt;rdf:type</span><span class="w"> </span><span class="na">rdf:resource=</span><span class="s">"http://iec.ch/TC57/CIM100#Switch"</span><span class="nt">/&gt;</span><span class="w">  </span><span class="cm">&lt;!-- a child element --&gt;</span>
 <span class="nt">&lt;/cim:Breaker&gt;</span>
-<span class="nt">&lt;rdf:Description</span><span class="w"> </span><span class="na">rdf:about=</span><span class="s">"urn:uuid:d1"</span><span class="nt">&gt;</span><span class="w">                     </span><span class="cm">&lt;!-- no shorthand type --&gt;</span>
+<span class="nt">&lt;rdf:Description</span><span class="w"> </span><span class="na">rdf:about=</span><span class="s">"urn:uuid:d1"</span><span class="nt">&gt;</span><span class="w">                     </span><span class="cm">&lt;!-- no type in the element name --&gt;</span>
 <span class="w">  </span><span class="nt">&lt;rdf:type</span><span class="w"> </span><span class="na">rdf:resource=</span><span class="s">"http://www.w3.org/2002/07/owl#Ontology"</span><span class="nt">/&gt;</span>
 <span class="nt">&lt;/rdf:Description&gt;</span>
 </pre></div>
@@ -512,150 +700,134 @@ element name, so the triplet form keeps them apart:</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>KEY</p></th>
-<th class="head"><p>meaning</p></th>
+<th class="head"><p>Meaning</p></th>
 <th class="head"><p>CIM XML export</p></th>
-<th class="head"><p>N-Quads / SPARQL</p></th>
+<th class="head"><p>N-Quads, SPARQL</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code> (<code class="docutils literal notranslate"><span class="pre">iri.TYPE_KEY</span></code>)</p></td>
-<td><p>the element name: the one type written as the typed-node shorthand. CIM data has exactly one per object and every CIM tool assumes it (<code class="docutils literal notranslate"><span class="pre">type_key=&quot;Type&quot;</span></code>)</p></td>
-<td><p>the object element (<code class="docutils literal notranslate"><span class="pre">&lt;cim:Breaker</span> <span class="pre">…&gt;</span></code>)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdf:type</span> <span class="pre">&lt;class</span> <span class="pre">IRI&gt;</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p>the element name. CIM data has one per object</p></td>
+<td><p>the element name (<code class="docutils literal notranslate"><span class="pre">&lt;cim:Breaker</span> <span class="pre">…&gt;</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> with the IRI of the class</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code> = <code class="docutils literal notranslate"><span class="pre">Description</span></code> (<code class="docutils literal notranslate"><span class="pre">iri.DESCRIPTION_TYPE</span></code>)</p></td>
-<td><p>an <code class="docutils literal notranslate"><span class="pre">rdf:Description</span></code> element: no shorthand, not a class</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&lt;rdf:Description</span> <span class="pre">…&gt;</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code> with the VALUE <code class="docutils literal notranslate"><span class="pre">Description</span></code></p></td>
+<td><p>an <code class="docutils literal notranslate"><span class="pre">rdf:Description</span></code> element: not a class</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;rdf:Description</span> <span class="pre">…&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code>, else left out</p></td>
 <td><p>no <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">type</span></code></p></td>
-<td><p>an explicit <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> child — the local name, like any other property</p></td>
-<td><p>see <em>Known limitations</em></p></td>
-<td><p>see <em>Known limitations</em></p></td>
+<td><p>an <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> child element</p></td>
+<td><p>see <a class="reference internal" href="#known-limitations">Known limitations</a></p></td>
+<td><p>see <a class="reference internal" href="#known-limitations">Known limitations</a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <ul class="simple">
-<li><p><strong>Reading RDF back</strong> (<code class="docutils literal notranslate"><span class="pre">read_nquads(type_key=…)</span></code>, CONSTRUCT). N-Quads has no
-shorthand: every type is an <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> triple, so the reader cannot tell the
-element type from an extra one. <code class="docutils literal notranslate"><span class="pre">type_key</span></code> picks the KEY: <code class="docutils literal notranslate"><span class="pre">&quot;Type&quot;</span></code> (default,
-CIM data, one type per object) or e.g. <code class="docutils literal notranslate"><span class="pre">&quot;type&quot;</span></code> (every type as an ordinary
-statement). The tools that select by type take the same <code class="docutils literal notranslate"><span class="pre">type_key</span></code>
-(<code class="docutils literal notranslate"><span class="pre">type_tableview</span></code>, <code class="docutils literal notranslate"><span class="pre">filter_triplets_by_type</span></code>, <code class="docutils literal notranslate"><span class="pre">filter_triplets_by_value</span></code>;
-<code class="docutils literal notranslate"><span class="pre">export_to_cimxml</span></code> calls it <code class="docutils literal notranslate"><span class="pre">class_KEY</span></code>).</p></li>
-<li><p><strong>The local form is for people working on imported data.</strong> A local name drops
-its namespace, so two predicates with one local name become one KEY. Exact,
-collision-free handling is the absolute form (<code class="docutils literal notranslate"><span class="pre">local_resources=False</span></code> on the
-XML side).</p></li>
+<li><p>N-Quads has only <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code>. <code class="docutils literal notranslate"><span class="pre">read_nquads(type_key=…)</span></code> chooses the KEY for it: <code class="docutils literal notranslate"><span class="pre">&quot;Type&quot;</span></code> (default) or
+another name such as <code class="docutils literal notranslate"><span class="pre">&quot;type&quot;</span></code>, for objects with several types.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">filter_triplets_by_type</span></code>, <code class="docutils literal notranslate"><span class="pre">filter_triplets_by_value</span></code> and <code class="docutils literal notranslate"><span class="pre">type_tableview</span></code> (pandas and polars) also take <code class="docutils literal notranslate"><span class="pre">type_key</span></code>.
+<code class="docutils literal notranslate"><span class="pre">export_to_cimxml</span></code> calls it <code class="docutils literal notranslate"><span class="pre">class_KEY</span></code>.</p></li>
 </ul>
 </section>
 <section id="known-limitations">
 <h3>Known limitations<a class="headerlink" href="#known-limitations" title="Link to this heading">¶</a></h3>
-<p>Deviations between the importers and exporters that are known and not planned:</p>
 <ul class="simple">
-<li><p><strong>Local names can collide: <code class="docutils literal notranslate"><span class="pre">type</span></code> is both <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> and <code class="docutils literal notranslate"><span class="pre">dcterms:type</span></code>.</strong> An
-explicit <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> child parses to the KEY <code class="docutils literal notranslate"><span class="pre">type</span></code> (its local name), and every
-shipped schema declares <code class="docutils literal notranslate"><span class="pre">type</span></code> as <code class="docutils literal notranslate"><span class="pre">dcterms:type</span></code> (header). On export such a row is
-written as <code class="docutils literal notranslate"><span class="pre">dcterms:type</span></code> with a schema, or as <code class="docutils literal notranslate"><span class="pre">&lt;http://triplets#type&gt;</span></code> without one
-— not as <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> — and the CIM XML exporters write no <code class="docutils literal notranslate"><span class="pre">&lt;rdf:type&gt;</span></code> children.
-Only the export is affected; the absolute form is the exact one.</p></li>
-<li><p><strong>CIM XML does not percent-encode.</strong> Both CIM XML engines write <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code> /
-<code class="docutils literal notranslate"><span class="pre">rdf:resource</span></code> text as is (<code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;urn:uuid:a</span> <span class="pre">b&quot;</span></code>), while N-Quads and the
-SPARQL stores write <code class="docutils literal notranslate"><span class="pre">&lt;urn:uuid:a%20b&gt;</span></code>. CIM IDs and references are not expected
-to hold spaces or <code class="docutils literal notranslate"><span class="pre">&lt;&gt;&quot;{}|^`\</span></code>.</p></li>
-<li><p><strong>The CIM XML parsers do not decode <code class="docutils literal notranslate"><span class="pre">%XX</span></code></strong> (every XML engine):
-<code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#_a%20b&quot;</span></code> reads as <code class="docutils literal notranslate"><span class="pre">a%20b</span></code>; <code class="docutils literal notranslate"><span class="pre">read_nquads</span></code> returns <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">b</span></code>.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">http(s)</span></code> IRIs as CIM XML IDs do not join.</strong> <code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;http://x#L1&quot;</span></code> keeps the
-whole IRI as <code class="docutils literal notranslate"><span class="pre">ID</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;http://x#L1&quot;</span></code> shortens to <code class="docutils literal notranslate"><span class="pre">L1</span></code> (the parser sees
-one file at a time, not every subject). <code class="docutils literal notranslate"><span class="pre">read_nquads</span></code> and CONSTRUCT keep such
-references whole. CIM IDs are <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code> / <code class="docutils literal notranslate"><span class="pre">#_</span></code> / <code class="docutils literal notranslate"><span class="pre">_</span></code> forms.</p></li>
-<li><p><strong>Blank nodes are not supported.</strong> <code class="docutils literal notranslate"><span class="pre">_:b0</span></code> reads as the ID <code class="docutils literal notranslate"><span class="pre">b0</span></code> and exports again
-as <code class="docutils literal notranslate"><span class="pre">&lt;urn:uuid:b0&gt;</span></code>, a named node. With <code class="docutils literal notranslate"><span class="pre">local_resources=False</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:nodeID</span></code>
-labels stay as written.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">%XX</span></code> in reference text reads back decoded.</strong> A reference whose own text holds
-<code class="docutils literal notranslate"><span class="pre">%20</span></code> exports unchanged and reads back with a space. The exported file
-round-trips byte for byte; only the frame value changes.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">read_nquads</span></code> drops datatypes and language tags</strong> — values keep their lexical
-form (everything in a triplet frame is a string). The exports write them from the
-schema (<code class="docutils literal notranslate"><span class="pre">xsd:type</span></code>, <code class="docutils literal notranslate"><span class="pre">language</span></code>), so a round trip keeps the value and the schema
-restores the tag.</p></li>
-<li><p><strong>The undefined namespace depends on the direction.</strong> <code class="docutils literal notranslate"><span class="pre">export_to_nquads</span></code> writes
-undeclared names under <code class="docutils literal notranslate"><span class="pre">http://triplets#</span></code>; <code class="docutils literal notranslate"><span class="pre">sparql.query</span></code> / <code class="docutils literal notranslate"><span class="pre">validate_shacl</span></code> load the
-same frame under CIM100. Pass <code class="docutils literal notranslate"><span class="pre">undefined_namespace=</span></code> to align them. See
-<a class="reference internal" href="sparql.html"><span class="std std-doc">sparql.md</span></a> for what SELECT returns.</p></li>
+<li><p><strong>A KEY has no namespace</strong>, also with <code class="docutils literal notranslate"><span class="pre">local_resources=False</span></code>. <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> and <code class="docutils literal notranslate"><span class="pre">dcterms:type</span></code> are both the KEY
+<code class="docutils literal notranslate"><span class="pre">type</span></code>. The exports write a <code class="docutils literal notranslate"><span class="pre">type</span></code> row as <code class="docutils literal notranslate"><span class="pre">dcterms:type</span></code> with a bundled schema, and as <code class="docutils literal notranslate"><span class="pre">http://triplets#type</span></code> without a
+schema. They never write an <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> child element.</p></li>
+<li><p><strong>CIM XML has no <code class="docutils literal notranslate"><span class="pre">%XX</span></code> escapes.</strong> The export writes <code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;urn:uuid:a</span> <span class="pre">b&quot;</span></code>, and the parsers read <code class="docutils literal notranslate"><span class="pre">#_a%20b</span></code> as
+<code class="docutils literal notranslate"><span class="pre">a%20b</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">read_nquads</span></code> reads <code class="docutils literal notranslate"><span class="pre">%20</span></code> as a space</strong>, also when the ID or reference had the text <code class="docutils literal notranslate"><span class="pre">%20</span></code> before the export.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">http(s)</span></code> IRIs as IDs do not join in CIM XML.</strong> <code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;http://x#L1&quot;</span></code> gives the ID <code class="docutils literal notranslate"><span class="pre">http://x#L1</span></code>, but
+<code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;http://x#L1&quot;</span></code> gives the VALUE <code class="docutils literal notranslate"><span class="pre">L1</span></code>. <code class="docutils literal notranslate"><span class="pre">read_nquads</span></code> and SPARQL <code class="docutils literal notranslate"><span class="pre">CONSTRUCT</span></code> keep the reference whole when an
+object with this ID is in the same data.</p></li>
+<li><p><strong>The parsers do not use a schema.</strong> They read <code class="docutils literal notranslate"><span class="pre">http://iec.ch/TC57/CIM100#RotatingMachine.p</span></code> as <code class="docutils literal notranslate"><span class="pre">RotatingMachine.p</span></code>. The
+exports put a namespace back only under a KEY that the schema has as an enumeration, or as an Association with
+<code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p></li>
+<li><p><strong>Blank nodes are not supported.</strong> <code class="docutils literal notranslate"><span class="pre">_:b0</span></code> is read as the ID <code class="docutils literal notranslate"><span class="pre">b0</span></code> and exported as <code class="docutils literal notranslate"><span class="pre">&lt;urn:uuid:b0&gt;</span></code>. With
+<code class="docutils literal notranslate"><span class="pre">local_resources=False</span></code> an <code class="docutils literal notranslate"><span class="pre">rdf:nodeID</span></code> stays as written.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">read_nquads</span></code> drops datatypes and language tags.</strong> The table holds only text. The exports write them again from the schema.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code> has two defaults</strong>, one for the exports and one for SPARQL and SHACL: see
+<a class="reference internal" href="terminology.html#prefixes"><span class="std std-ref">terminology.md</span></a>.</p></li>
 </ul>
 </section>
 </section>
 <section id="options">
 <h2>Options<a class="headerlink" href="#options" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">parse()</span></code> / <code class="docutils literal notranslate"><span class="pre">read_RDF</span></code> accept (full signature: <code class="docutils literal notranslate"><span class="pre">parse()</span></code> in <code class="docutils literal notranslate"><span class="pre">triplets/parser/__init__.py</span></code>;
-<code class="docutils literal notranslate"><span class="pre">string_type</span></code> is covered above):</p>
-<ul>
-<li><p><code class="docutils literal notranslate"><span class="pre">local_resources</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) — resource values in local form
-(<code class="docutils literal notranslate"><span class="pre">iri.local_value</span></code>: ID prefix stripped, http(s) IRIs with <code class="docutils literal notranslate"><span class="pre">#</span></code> cut to their local name,
-the CIM instance-data convention). Enumerations are stored as
-<code class="docutils literal notranslate"><span class="pre">ControlAreaTypeKind.Interchange</span></code>; a filter on the full CIM URI will not match.
-<code class="docutils literal notranslate"><span class="pre">False</span></code> is the absolute form: IDs and references are resolved at parse time with
-<code class="docutils literal notranslate"><span class="pre">iri.resolve_iri</span></code> against the document’s declared absolute <code class="docutils literal notranslate"><span class="pre">xml:base</span></code>, so
-<code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;#ACLineSegment&quot;</span></code> becomes <code class="docutils literal notranslate"><span class="pre">http://iec.ch/TC57/CIM100#ACLineSegment</span></code> and
-nothing downstream needs the base again (e.g. RDFS schema parsing). Without one,
-against <code class="docutils literal notranslate"><span class="pre">default_base</span></code> (<code class="docutils literal notranslate"><span class="pre">http://triplets#</span></code> unless passed) — never the file location,
-which is no identity and differs per machine. The NamespaceMap <code class="docutils literal notranslate"><span class="pre">xml_base</span></code> row holds
-a declared absolute base only (it is absent otherwise, on every engine); <strong>not supported
-by the <code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code> engine — it raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code></strong>, use a python engine.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">categorical_columns</span></code> (default <code class="docutils literal notranslate"><span class="pre">(&quot;INSTANCE_ID&quot;,</span> <span class="pre">&quot;KEY&quot;)</span></code>) — columns to
-dictionary-encode (Arrow) / categorize (pandas) for memory savings; <code class="docutils literal notranslate"><span class="pre">None</span></code>
-disables.</p>
-<p><strong>groupby footgun</strong>: on an ArrowDtype dictionary column, pandas
-<code class="docutils literal notranslate"><span class="pre">groupby(&quot;INSTANCE_ID&quot;)</span></code> yields a group for EVERY dictionary value — on a
-<em>filtered</em> frame that includes empty phantom groups for the filtered-out
-instances, and <code class="docutils literal notranslate"><span class="pre">observed=True</span></code> does not help (it only applies to pandas
-Categorical, not ArrowDtype dictionary). If your pipeline iterates groups,
-either skip empty ones (<code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">len(frame)</span></code>), cast first
-(<code class="docutils literal notranslate"><span class="pre">df[&quot;INSTANCE_ID&quot;].astype(str)</span></code>), or parse with
-<code class="docutils literal notranslate"><span class="pre">categorical_columns=(&quot;KEY&quot;,)</span></code>. triplets’ own exports skip empty groups.</p>
-</li>
-<li><p><code class="docutils literal notranslate"><span class="pre">max_workers</span></code> (default <code class="docutils literal notranslate"><span class="pre">None</span></code>) — when set and more than one XML file is
-found, files are parsed concurrently on a <code class="docutils literal notranslate"><span class="pre">ThreadPoolExecutor</span></code>.</p></li>
+<p><code class="docutils literal notranslate"><span class="pre">parse()</span></code>, <code class="docutils literal notranslate"><span class="pre">pandas.read_RDF</span></code> and <code class="docutils literal notranslate"><span class="pre">polars.read_rdf</span></code> take:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">engine</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code></p></td>
+<td><p>see <a class="reference internal" href="#engines">Engines</a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">return_type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;pandas&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;pandas&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;polars&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;arrow&quot;</span></code>. For <code class="docutils literal notranslate"><span class="pre">polars.read_rdf</span></code> the default is <code class="docutils literal notranslate"><span class="pre">&quot;polars&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">local_resources</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code>: short IDs and VALUEs. Filter an enumeration with <code class="docutils literal notranslate"><span class="pre">ControlAreaTypeKind.Interchange</span></code>, not with the full IRI. <code class="docutils literal notranslate"><span class="pre">False</span></code>: full IRIs, see below</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">default_base</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;http://triplets#&quot;</span></code></p></td>
+<td><p>the base for <code class="docutils literal notranslate"><span class="pre">local_resources=False</span></code> when the file has no absolute <code class="docutils literal notranslate"><span class="pre">xml:base</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">categorical_columns</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(&quot;INSTANCE_ID&quot;,</span> <span class="pre">&quot;KEY&quot;)</span></code></p></td>
+<td><p>columns to encode, which saves memory. <code class="docutils literal notranslate"><span class="pre">None</span></code>: no column. The other columns are plain strings, on every engine</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">string_type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code></p></td>
+<td><p>see <a class="reference internal" href="#string-layout-parse-string-type">String layout</a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_workers</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>number of threads. Each thread parses one file</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong><code class="docutils literal notranslate"><span class="pre">local_resources=False</span></code></strong> gives full IRIs for IDs and references, for example to read an RDFS schema. The base is the
+absolute <code class="docutils literal notranslate"><span class="pre">xml:base</span></code> of the file, else <code class="docutils literal notranslate"><span class="pre">default_base</span></code>, never the path of the file. With <code class="docutils literal notranslate"><span class="pre">http://iec.ch/TC57/CIM100</span></code>,
+<code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;#ACLineSegment&quot;</span></code> becomes <code class="docutils literal notranslate"><span class="pre">http://iec.ch/TC57/CIM100#ACLineSegment</span></code>. The compiled engine raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, also
+when <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> chooses it: use <code class="docutils literal notranslate"><span class="pre">engine=&quot;python_lxml_pandas&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;python_lxml_arrow&quot;</span></code>.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">groupby(&quot;INSTANCE_ID&quot;)</span></code></strong> on a filtered pandas DataFrame also gives an empty group for each instance that you filtered out,
+when an arrow engine parsed it. <code class="docutils literal notranslate"><span class="pre">observed=True</span></code> does not help. Do one of these:</p>
+<ul class="simple">
+<li><p>skip the empty groups: <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">len(frame)</span></code></p></li>
+<li><p>group by text: <code class="docutils literal notranslate"><span class="pre">data[&quot;INSTANCE_ID&quot;].astype(str)</span></code></p></li>
+<li><p>parse with <code class="docutils literal notranslate"><span class="pre">categorical_columns=(&quot;KEY&quot;,)</span></code></p></li>
 </ul>
 </section>
 <section id="debug-output">
 <h2>Debug Output<a class="headerlink" href="#debug-output" title="Link to this heading">¶</a></h2>
-<p>Debug output (file discovery, per-file parse timings, engine selection) follows the
-Python logging level — no <code class="docutils literal notranslate"><span class="pre">debug=True</span></code> needed:</p>
+<p>The parser follows the Python logging level. At <code class="docutils literal notranslate"><span class="pre">DEBUG</span></code> it logs the files it finds and the time of each step:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+
 <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
 
-<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">([</span><span class="s2">"grid_EQ.xml"</span><span class="p">])</span>  <span class="c1"># debug output because logger is at DEBUG</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">([</span><span class="s2">"grid_EQ.xml"</span><span class="p">])</span>
 </pre></div>
 </div>
-<p>An explicit <code class="docutils literal notranslate"><span class="pre">engine=</span></code> is logged as <code class="docutils literal notranslate"><span class="pre">DEBUG</span> <span class="pre">triplets._registry:</span> <span class="pre">parser_cimxml</span> <span class="pre">engine:</span> <span class="pre">python_lxml_pandas</span></code>;
-per-file timings come from the engine module:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">DEBUG</span> <span class="n">triplets</span><span class="o">.</span><span class="n">parser</span><span class="o">.</span><span class="n">cython_pugixml_arrow</span><span class="p">:</span> <span class="p">[</span><span class="n">grid_EQ</span><span class="o">.</span><span class="n">xml</span><span class="p">]</span> <span class="n">XML</span> <span class="n">parse</span><span class="p">:</span> <span class="mi">0</span><span class="p">:</span><span class="mi">00</span><span class="p">:</span><span class="mf">00.052368</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">DEBUG</span><span class="p">:</span><span class="n">triplets</span><span class="o">.</span><span class="n">parser</span><span class="o">.</span><span class="n">utils</span><span class="p">:</span><span class="n">Added</span><span class="p">:</span> <span class="n">grid_EQ</span><span class="o">.</span><span class="n">xml</span>
+<span class="n">DEBUG</span><span class="p">:</span><span class="n">triplets</span><span class="o">.</span><span class="n">parser</span><span class="o">.</span><span class="n">cython_pugixml_arrow</span><span class="p">:[</span><span class="n">grid_EQ</span><span class="o">.</span><span class="n">xml</span><span class="p">]</span> <span class="n">XML</span> <span class="n">parse</span><span class="p">:</span> <span class="mf">0.052</span> <span class="n">s</span>
 </pre></div>
 </div>
-</section>
-<section id="building-the-cython-engine">
-<h2>Building the Cython Engine<a class="headerlink" href="#building-the-cython-engine" title="Link to this heading">¶</a></h2>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>submodule<span class="w"> </span>update<span class="w"> </span>--init<span class="w"> </span>vendor/pugixml<span class="w">   </span><span class="c1"># setup_cython_parser.py needs the vendored sources</span>
-uv<span class="w"> </span>sync<span class="w"> </span>--all-extras
-pixi<span class="w"> </span>run<span class="w"> </span>build-cython-pugixml-arrow
-</pre></div>
-</div>
-<p>Or manually:</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>setup_cython_parser.py<span class="w"> </span>build_ext<span class="w"> </span>--inplace
-</pre></div>
-</div>
-</section>
-<section id="naming-convention">
-<h2>Naming Convention<a class="headerlink" href="#naming-convention" title="Link to this heading">¶</a></h2>
-<p>Engine files follow <code class="docutils literal notranslate"><span class="pre">{runtime}_{lib}_{output}</span></code>:</p>
-<ul class="simple">
-<li><p><strong>runtime</strong>: <code class="docutils literal notranslate"><span class="pre">python</span></code> (pure Python) or <code class="docutils literal notranslate"><span class="pre">cython</span></code> (compiled)</p></li>
-<li><p><strong>lib</strong>: XML library used (<code class="docutils literal notranslate"><span class="pre">lxml</span></code>, <code class="docutils literal notranslate"><span class="pre">pugixml</span></code>)</p></li>
-<li><p><strong>output</strong>: what it produces (<code class="docutils literal notranslate"><span class="pre">pandas</span></code> DataFrame or <code class="docutils literal notranslate"><span class="pre">arrow</span></code> RecordBatch)</p></li>
-</ul>
+<p>The python engines log the times as <code class="docutils literal notranslate"><span class="pre">triplets.parser.utils</span></code>. The engine is logged only when you give <code class="docutils literal notranslate"><span class="pre">engine=</span></code>.
+<code class="docutils literal notranslate"><span class="pre">triplets.engines()</span></code> shows what <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> chooses.</p>
 </section>
 </section>
 
@@ -669,18 +841,18 @@ pixi<span class="w"> </span>run<span class="w"> </span>build-cython-pugixml-arro
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Export Architecture</div>
+                <div class="title">Exports</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="../quickstart.html">
+          <a class="prev-page" href="terminology.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Quickstart</div>
+                <div class="title">Terminology</div>
                 
               </div>
             </a>
@@ -714,9 +886,16 @@ pixi<span class="w"> </span>run<span class="w"> </span>build-cython-pugixml-arro
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">Parser Architecture</a><ul>
+<li><a class="reference internal" href="#">Parsers</a><ul>
 <li><a class="reference internal" href="#engines">Engines</a></li>
 <li><a class="reference internal" href="#streaming-parse-batches">Streaming — <code class="docutils literal notranslate"><span class="pre">parse_batches()</span></code></a></li>
+<li><a class="reference internal" href="#metadata-rows">Metadata rows</a></li>
+<li><a class="reference internal" href="#persistent-instance-ids">Persistent instance IDs</a><ul>
+<li><a class="reference internal" href="#why-a-parse-gives-random-ids">Why a parse gives random IDs</a></li>
+<li><a class="reference internal" href="#keep-an-id-you-already-have">Keep an ID you already have</a></li>
+<li><a class="reference internal" href="#persistent-ids-for-a-use-case">Persistent IDs for a use case</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#string-layout-parse-string-type">String layout — <code class="docutils literal notranslate"><span class="pre">parse(...,</span> <span class="pre">string_type=...)</span></code></a></li>
 <li><a class="reference internal" href="#call-sequence">Call Sequence</a></li>
 <li><a class="reference internal" href="#file-layout">File Layout</a></li>
@@ -728,8 +907,6 @@ pixi<span class="w"> </span>run<span class="w"> </span>build-cython-pugixml-arro
 </li>
 <li><a class="reference internal" href="#options">Options</a></li>
 <li><a class="reference internal" href="#debug-output">Debug Output</a></li>
-<li><a class="reference internal" href="#building-the-cython-engine">Building the Cython Engine</a></li>
-<li><a class="reference internal" href="#naming-convention">Naming Convention</a></li>
 </ul>
 </li>
 </ul>
@@ -741,7 +918,7 @@ pixi<span class="w"> </span>run<span class="w"> </span>build-cython-pugixml-arro
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

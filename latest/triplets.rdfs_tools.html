@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.rdf_parser (deprecated)" href="triplets.rdf_parser.html"><link rel="prev" title="triplets.cgmes_tools module" href="triplets.cgmes_tools.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.rdfs_tools package - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.rdfs_tools package - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -291,6 +293,35 @@
 <section id="submodules">
 <h2>Submodules<a class="headerlink" href="#submodules" title="Link to this heading">¶</a></h2>
 </section>
+<section id="module-triplets.rdfs_tools.RDFS_to_AzureDTDL_V2">
+<span id="triplets-rdfs-tools-rdfs-to-azuredtdl-v2-module"></span><h2>triplets.rdfs_tools.RDFS_to_AzureDTDL_V2 module<a class="headerlink" href="#module-triplets.rdfs_tools.RDFS_to_AzureDTDL_V2" title="Link to this heading">¶</a></h2>
+<p>CIM RDFS (CGMES 2.4.15) to Azure Digital Twins models, DTDL v2: one interface JSON per class.</p>
+<p><a class="reference external" href="https://github.com/Azure/opendigitaltwins-dtdl/blob/master/DTDL/v2/dtdlv2.md">https://github.com/Azure/opendigitaltwins-dtdl/blob/master/DTDL/v2/dtdlv2.md</a></p>
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.get_description">
+<span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.</span></span><span class="sig-name descname"><span class="pre">get_description</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">meta_dict</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/RDFS_to_AzureDTDL_V2.html#get_description"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.get_description" title="Link to this definition">¶</a></dt>
+<dd><p>Parse description</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.URI_to_DTMI">
+<span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.</span></span><span class="sig-name descname"><span class="pre">URI_to_DTMI</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">uri</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_namespace</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/RDFS_to_AzureDTDL_V2.html#URI_to_DTMI"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.URI_to_DTMI" title="Link to this definition">¶</a></dt>
+<dd><p>Convert URI to DTMI
+URI  -&gt; <a class="reference external" href="https://www.w3.org/Addressing/URL/uri-spec.html">https://www.w3.org/Addressing/URL/uri-spec.html</a>
+DTMI -&gt; <a class="reference external" href="https://github.com/Azure/digital-twin-model-identifier">https://github.com/Azure/digital-twin-model-identifier</a></p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.export_to_dtdl">
+<span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.</span></span><span class="sig-name descname"><span class="pre">export_to_dtdl</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/RDFS_to_AzureDTDL_V2.html#export_to_dtdl"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.export_to_dtdl" title="Link to this definition">¶</a></dt>
+<dd><p>Write the classes of an RDFS profile, and the classes they extend, as DTDL v2 interfaces.</p>
+<p>For the complete interfaces of several profiles pass one ZIP file of their RDFS files: a class has the
+attributes of all of them. The files go to <code class="docutils literal notranslate"><span class="pre">&lt;output_path&gt;/&lt;entsoeUML&gt;_&lt;date&gt;_DTDL_V2/&lt;class&gt;.json</span></code>,
+returned; the profiles of a CGMES version share that folder, so a second export replaces the classes
+both have.</p>
+</dd></dl>
+
+</section>
 <section id="module-triplets.rdfs_tools.cim_rdfs_to_html">
 <span id="triplets-rdfs-tools-cim-rdfs-to-html-module"></span><h2>triplets.rdfs_tools.cim_rdfs_to_html module<a class="headerlink" href="#module-triplets.rdfs_tools.cim_rdfs_to_html" title="Link to this heading">¶</a></h2>
 <dl class="py function">
@@ -308,6 +339,30 @@
 <p><code class="docutils literal notranslate"><span class="pre">.value</span></code> is typed by an XSD <code class="docutils literal notranslate"><span class="pre">rdfs:range</span></code> (typed RDFS) or by <code class="docutils literal notranslate"><span class="pre">cims:dataType</span></code>
 pointing at a Primitive (<code class="docutils literal notranslate"><span class="pre">Area.value</span></code> → <code class="docutils literal notranslate"><span class="pre">Float</span></code>) or another CIMDatatype;
 the chain is followed until it reaches an XSD type or a <code class="docutils literal notranslate"><span class="pre">cgmes_data_types_map</span></code> key.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="triplets.rdfs_tools.cim_rdfs_to_json.DATATYPE_STEREOTYPES">
+<span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.cim_rdfs_to_json.</span></span><span class="sig-name descname"><span class="pre">DATATYPE_STEREOTYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('Primitive',</span> <span class="pre">'CIMDatatype',</span> <span class="pre">'Compound',</span> <span class="pre">'ConstrainedPrimitive',</span> <span class="pre">'Enumeration')</span></span><a class="headerlink" href="#triplets.rdfs_tools.cim_rdfs_to_json.DATATYPE_STEREOTYPES" title="Link to this definition">¶</a></dt>
+<dd><p>the first of these among its stereotypes; the others (<code class="docutils literal notranslate"><span class="pre">eumd</span></code>, <code class="docutils literal notranslate"><span class="pre">profcim</span></code>, …) stay in <code class="docutils literal notranslate"><span class="pre">stereotype</span></code> only.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A datatype entry’s <code class="docutils literal notranslate"><span class="pre">type</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.rdfs_tools.cim_rdfs_to_json.prefixed_name">
+<span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.cim_rdfs_to_json.</span></span><span class="sig-name descname"><span class="pre">prefixed_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">iri</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefix_of</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/cim_rdfs_to_json.html#prefixed_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.cim_rdfs_to_json.prefixed_name" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">http://www.w3.org/2000/01/rdf-schema#Class</span></code> → <code class="docutils literal notranslate"><span class="pre">rdfs:Class</span></code> by <em>prefix_of</em> (namespace → prefix);
+a namespace without a prefix keeps the IRI whole.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.rdfs_tools.cim_rdfs_to_json.source_values">
+<span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.cim_rdfs_to_json.</span></span><span class="sig-name descname"><span class="pre">source_values</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">profile_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">form</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/cim_rdfs_to_json.html#source_values"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.cim_rdfs_to_json.source_values" title="Link to this definition">¶</a></dt>
+<dd><p>object ID → the <em>form</em> of its <em>key</em> VALUEs, in row order, deduplicated.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -358,6 +413,21 @@ No PROF directory gives {}.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.rdfs_tools.cim_rdfs_to_json.external_values">
+<span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.cim_rdfs_to_json.</span></span><span class="sig-name descname"><span class="pre">external_values</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/cim_rdfs_to_json.html#external_values"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.cim_rdfs_to_json.external_values" title="Link to this definition">¶</a></dt>
+<dd><p>name → namespaces, in file order: the schema term IRIs a reference-data collection lists
+(<code class="docutils literal notranslate"><span class="pre">prov:hadMember</span></code>); one property is listed once per CIM namespace.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.rdfs_tools.cim_rdfs_to_json.add_external_values">
+<span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.cim_rdfs_to_json.</span></span><span class="sig-name descname"><span class="pre">add_external_values</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">profiles</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/cim_rdfs_to_json.html#add_external_values"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.cim_rdfs_to_json.add_external_values" title="Link to this definition">¶</a></dt>
+<dd><p>An <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code> entry, in every section with a vocabulary-range association, for each
+value name the bundle defines nowhere — a name defined in any section is resolved from that
+entry, and a stub would shadow it. Namespace: the first listed one the bundle binds.</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.rdfs_tools.cim_rdfs_to_json.build_bundle">
 <span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.cim_rdfs_to_json.</span></span><span class="sig-name descname"><span class="pre">build_bundle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">serialization_versions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('552_ED1',</span> <span class="pre">'552_ED2')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/cim_rdfs_to_json.html#build_bundle"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.cim_rdfs_to_json.build_bundle" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -373,12 +443,10 @@ No PROF directory gives {}.</p>
 <p>Fetch profile RDFS snapshots from upstream refs into rdfs/&lt;bundle&gt;/.</p>
 <p>The PROF descriptors (<code class="docutils literal notranslate"><span class="pre">prof_path</span></code>) go to rdfs/&lt;bundle&gt;/PROF/: they hold the profile
 IRI instances declare in <code class="docutils literal notranslate"><span class="pre">dcterms:conformsTo</span></code>, which the RDFS does not carry. A spec
-with only <code class="docutils literal notranslate"><span class="pre">prof_path</span></code> refreshes PROF/ alone (CGMES: the RDFS is a legacy snapshot) and
-keeps its SOURCE.json there. <code class="docutils literal notranslate"><span class="pre">ref</span></code> is a release branch, or a commit where no release
-branch carries the files (CGMES PROF lived only on the library’s main branch).</p>
-<p>Each snapshot is committed to this repo together with a SOURCE.json recording the
-upstream repo, ref, commit and fetch date, so schema generation stays reproducible
-offline while the provenance of every bundle remains visible.</p>
+with only <code class="docutils literal notranslate"><span class="pre">prof_path</span></code> refreshes PROF/ alone (CGMES) and keeps its SOURCE.json there. <code class="docutils literal notranslate"><span class="pre">ref</span></code> is
+a release branch, or a commit when no release branch has the files.</p>
+<p>Each snapshot is committed to this repository with a SOURCE.json: the source repository, ref,
+commit and fetch date. The schemas are generated from the snapshots, without network access.</p>
 <p>Usage: python -m triplets.rdfs_tools.fetch_profiles [bundle …]   (default: all)</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.rdfs_tools.fetch_profiles.fetch">
@@ -422,7 +490,7 @@ shortening is disabled (only the python engines support that).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.rdfs_tools.rdfs_tools.get_class_parameters">
 <span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.rdfs_tools.</span></span><span class="sig-name descname"><span class="pre">get_class_parameters</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/rdfs_tools.html#get_class_parameters"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.rdfs_tools.get_class_parameters" title="Link to this definition">¶</a></dt>
-<dd><p>Returns parameters of the class and all the class names it extends</p>
+<dd><p>Returns the parameters of the class itself and the names of its direct parent classes</p>
 </dd></dl>
 
 <dl class="py function">
@@ -440,7 +508,7 @@ shortening is disabled (only the python engines support that).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.rdfs_tools.rdfs_tools.parameters_tableview">
 <span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.rdfs_tools.</span></span><span class="sig-name descname"><span class="pre">parameters_tableview</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">class_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/rdfs_tools.html#parameters_tableview"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.rdfs_tools.parameters_tableview" title="Link to this definition">¶</a></dt>
-<dd><p>Provide class name to get table of class parameters and names of classes it extends</p>
+<dd><p>Provide class name to get table of the class’s own parameters and names of its direct parent classes</p>
 </dd></dl>
 
 <dl class="py function">
@@ -467,7 +535,8 @@ a bare / <code class="docutils literal notranslate"><span class="pre">#</span></
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.rdfs_tools.rdfs_tools.parse_multiplicity">
 <span class="sig-prename descclassname"><span class="pre">triplets.rdfs_tools.rdfs_tools.</span></span><span class="sig-name descname"><span class="pre">parse_multiplicity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">uri</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/rdfs_tools/rdfs_tools.html#parse_multiplicity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.rdfs_tools.rdfs_tools.parse_multiplicity" title="Link to this definition">¶</a></dt>
-<dd><p>Converts multiplicity defined in extended RDFS to XSD minOccurs and maxOccurs</p>
+<dd><p>Converts multiplicity defined in extended RDFS (<code class="docutils literal notranslate"><span class="pre">M:0..n</span></code>) to XSD minOccurs and maxOccurs.
+An unbounded maximum stays <code class="docutils literal notranslate"><span class="pre">n</span></code>.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -555,12 +624,21 @@ a bare / <code class="docutils literal notranslate"><span class="pre">#</span></
             <ul>
 <li><a class="reference internal" href="#">triplets.rdfs_tools package</a><ul>
 <li><a class="reference internal" href="#submodules">Submodules</a></li>
+<li><a class="reference internal" href="#module-triplets.rdfs_tools.RDFS_to_AzureDTDL_V2">triplets.rdfs_tools.RDFS_to_AzureDTDL_V2 module</a><ul>
+<li><a class="reference internal" href="#triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.get_description"><code class="docutils literal notranslate"><span class="pre">get_description()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.URI_to_DTMI"><code class="docutils literal notranslate"><span class="pre">URI_to_DTMI()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.rdfs_tools.RDFS_to_AzureDTDL_V2.export_to_dtdl"><code class="docutils literal notranslate"><span class="pre">export_to_dtdl()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#module-triplets.rdfs_tools.cim_rdfs_to_html">triplets.rdfs_tools.cim_rdfs_to_html module</a><ul>
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_html.export_to_html"><code class="docutils literal notranslate"><span class="pre">export_to_html()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-triplets.rdfs_tools.cim_rdfs_to_json">triplets.rdfs_tools.cim_rdfs_to_json module</a><ul>
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.xsd_types_from_rdfs"><code class="docutils literal notranslate"><span class="pre">xsd_types_from_rdfs()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.DATATYPE_STEREOTYPES"><code class="docutils literal notranslate"><span class="pre">DATATYPE_STEREOTYPES</span></code></a></li>
+<li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.prefixed_name"><code class="docutils literal notranslate"><span class="pre">prefixed_name()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.source_values"><code class="docutils literal notranslate"><span class="pre">source_values()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.convert_profile"><code class="docutils literal notranslate"><span class="pre">convert_profile()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.convert"><code class="docutils literal notranslate"><span class="pre">convert()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.insert_profile_into_profile"><code class="docutils literal notranslate"><span class="pre">insert_profile_into_profile()</span></code></a></li>
@@ -569,6 +647,8 @@ a bare / <code class="docutils literal notranslate"><span class="pre">#</span></
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.profile_version_iris"><code class="docutils literal notranslate"><span class="pre">profile_version_iris()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.index_by_keyword"><code class="docutils literal notranslate"><span class="pre">index_by_keyword()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.index_largest_per_keyword"><code class="docutils literal notranslate"><span class="pre">index_largest_per_keyword()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.external_values"><code class="docutils literal notranslate"><span class="pre">external_values()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.add_external_values"><code class="docutils literal notranslate"><span class="pre">add_external_values()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.build_bundle"><code class="docutils literal notranslate"><span class="pre">build_bundle()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.rdfs_tools.cim_rdfs_to_json.main"><code class="docutils literal notranslate"><span class="pre">main()</span></code></a></li>
 </ul>
@@ -609,7 +689,7 @@ a bare / <code class="docutils literal notranslate"><span class="pre">#</span></
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

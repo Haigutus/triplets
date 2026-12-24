@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.cgmes_tools - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.cgmes_tools - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -283,18 +285,17 @@
           <h1>Source code for triplets.cgmes_tools</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""CGMES tools — metadata, visualization, and data quality utilities.</span>
 
-<span class="sd">Functions accept triplet data in any supported flavor: pandas, polars, pyarrow</span>
-<span class="sd">Table/RecordBatch, or a DuckDB connection holding a triplets table (the connection's configured one). A dispatcher</span>
-<span class="sd">routes each call by input type:</span>
+<span class="sd">The functions take triplets as pandas, polars, a pyarrow Table or RecordBatch, or a</span>
+<span class="sd">DuckDB connection (its configured table). The type of the input chooses the engine:</span>
 
-<span class="sd">- polars input → native polars engine (polars_engine.py), no pandas round-trip;</span>
-<span class="sd">- pandas input → pandas engine (pandas_engine.py);</span>
-<span class="sd">- pyarrow / DuckDB input → converted to pandas at the boundary (Arrow-backed,</span>
-<span class="sd">  ~10 ms per million rows), run on the pandas engine, result converted back.</span>
+<span class="sd">- polars: polars_engine.py, the result is polars;</span>
+<span class="sd">- pandas: pandas_engine.py;</span>
+<span class="sd">- pyarrow, DuckDB: converted to pandas and run on pandas_engine.py. A table result is</span>
+<span class="sd">  a pyarrow Table for pyarrow, pandas for DuckDB. Tables inside a dict</span>
+<span class="sd">  (``get_loaded_models``) stay pandas.</span>
 
-<span class="sd">Functions without a polars implementation always take the pandas-boundary path;</span>
-<span class="sd">the draw_references_* visualizers have native polars engines that query references</span>
-<span class="sd">in polars and render via the shared pandas graph helper.</span>
+<span class="sd">The draw_references_* functions find the references in the engine of the input and</span>
+<span class="sd">draw them with the same pandas function.</span>
 <span class="sd">"""</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
@@ -303,7 +304,8 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">pandas_engine</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">flavor</span><span class="p">,</span> <span class="n">match_flavor</span><span class="p">,</span> <span class="n">to_pandas</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">collected</span><span class="p">,</span> <span class="n">flavor</span><span class="p">,</span> <span class="n">instance_text</span><span class="p">,</span> <span class="n">instances</span><span class="p">,</span> <span class="n">match_flavor</span><span class="p">,</span> <span class="n">to_pandas</span><span class="p">,</span> <span class="n">with_instance_id</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._keywords</span><span class="w"> </span><span class="kn">import</span> <span class="n">forwards</span><span class="p">,</span> <span class="n">pick</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._header</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_KEYS</span><span class="p">,</span> <span class="n">REFERENCE_KEYS</span><span class="p">,</span> <span class="n">HEADER_TYPES</span>  <span class="c1"># noqa: F401 — header vocabulary, re-exported</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">_engine_functions</span><span class="p">,</span> <span class="n">_deprecated_alias</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.pandas_engine</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: F401 — no triplet-data argument, re-exported as-is</span>
@@ -347,18 +349,6 @@
     <span class="k">return</span> <span class="n">to_pandas</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_match_input_flavor</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Convert a pandas DataFrame result back to the flavor of the input data."""</span>
-    <span class="k">return</span> <span class="n">match_flavor</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_resolve_engine</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
-    <span class="k">if</span> <span class="n">engine</span> <span class="o">!=</span> <span class="s2">"auto"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">engine</span>
-    <span class="n">kind</span> <span class="o">=</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">kind</span> <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"polars"</span><span class="p">,</span> <span class="s2">"pandas"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"other"</span>   <span class="c1"># pyarrow / duckdb → pandas boundary</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">_data_dispatch</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Route a cgmes data function by input flavor.</span>
 
@@ -366,7 +356,8 @@
 <span class="sd">    polars implementation exists), native pandas for pandas input, pandas boundary</span>
 <span class="sd">    for anything else (pyarrow / DuckDB). An explicit ``engine="polars"`` requires</span>
 <span class="sd">    polars input and a polars implementation; an explicit ``engine="pandas"`` forces</span>
-<span class="sd">    the pandas implementation, through the boundary for non-pandas input.</span>
+<span class="sd">    the pandas implementation, through the boundary for non-pandas input. Every</span>
+<span class="sd">    polars LazyFrame argument is collected first.</span>
 <span class="sd">    """</span>
     <span class="n">pandas_fn</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">pandas_engine</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 
@@ -375,18 +366,16 @@
         <span class="k">if</span> <span class="n">engine</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"pandas"</span><span class="p">,</span> <span class="s2">"polars"</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cgmes_tools supports engine='pandas'/'polars' (got </span><span class="si">{</span><span class="n">engine</span><span class="si">!r}</span><span class="s2">); "</span>
                              <span class="sa">f</span><span class="s2">"duckdb/arrow input runs via the pandas boundary"</span><span class="p">)</span>
-        <span class="n">eng</span> <span class="o">=</span> <span class="n">_resolve_engine</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
-        <span class="n">native_polars</span> <span class="o">=</span> <span class="n">polars_engine</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">polars_engine</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">eng</span> <span class="o">==</span> <span class="s2">"polars"</span> <span class="ow">and</span> <span class="n">engine</span> <span class="o">!=</span> <span class="s2">"auto"</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"polars"</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"engine='polars' but the input is not a polars DataFrame"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">native_polars</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cgmes_tools.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has no polars engine"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">eng</span> <span class="o">==</span> <span class="s2">"polars"</span> <span class="ow">and</span> <span class="n">native_polars</span><span class="p">:</span>
-            <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">polars_engine</span><span class="p">,</span> <span class="n">name</span><span class="p">)(</span><span class="n">data</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">eng</span> <span class="o">==</span> <span class="s2">"pandas"</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">pandas_fn</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">_match_input_flavor</span><span class="p">(</span><span class="n">pandas_fn</span><span class="p">(</span><span class="n">_to_pandas</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">),</span> <span class="n">data</span><span class="p">)</span>
+        <span class="n">data</span><span class="p">,</span> <span class="n">args</span> <span class="o">=</span> <span class="n">collected</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="p">[</span><span class="n">collected</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">]</span>
+        <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">collected</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="n">polars_fn</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">polars_engine</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">engine</span> <span class="o">==</span> <span class="s2">"polars"</span> <span class="ow">and</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"polars"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"engine='polars' but the input is not a polars DataFrame"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">engine</span> <span class="o">==</span> <span class="s2">"polars"</span> <span class="ow">and</span> <span class="n">polars_fn</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cgmes_tools.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has no polars engine"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">polars_fn</span> <span class="ow">and</span> <span class="n">engine</span> <span class="o">!=</span> <span class="s2">"pandas"</span> <span class="ow">and</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"polars"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">polars_fn</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">match_flavor</span><span class="p">(</span><span class="n">pandas_fn</span><span class="p">(</span><span class="n">_to_pandas</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">),</span> <span class="n">data</span><span class="p">)</span>
 
     <span class="n">wrapper</span><span class="o">.</span><span class="vm">__module__</span> <span class="o">=</span> <span class="vm">__name__</span>  <span class="c1"># else pydoc/Sphinx hide it as an imported name</span>
     <span class="n">signature</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">pandas_fn</span><span class="p">)</span>
@@ -400,15 +389,15 @@
 
 <div class="viewcode-block" id="declared_profiles">
 <a class="viewcode-back" href="../../triplets.cgmes_tools.html#triplets.cgmes_tools.declared_profiles">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">declared_profiles</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">declared_profiles</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""``{INSTANCE_ID: [schema section, ...]}`` — the profiles each instance header declares.</span>
 
 <span class="sd">    The header's profile-identity fields (``Model.messageType``, ``keyword``,</span>
 <span class="sd">    ``Model.profile``, ``conformsTo``) are matched against the schema profiles'</span>
 <span class="sd">    own declared identity (section key / keyword / versionIRI / profileVersionIRI /</span>
-<span class="sd">    conformsTo; an identifier several profiles share identifies none), legacy</span>
-<span class="sd">    CGMES 2.4.15 profile URLs by substring. An instance without a match maps to</span>
-<span class="sd">    an empty list. DuckDB: ``table`` / ``schema`` / ``table_name`` kwargs.</span>
+<span class="sd">    conformsTo; an identifier several profiles share identifies none),</span>
+<span class="sd">    CGMES 2.4.15 profile URLs by a part of the URL. An instance without a match maps to</span>
+<span class="sd">    an empty list. DuckDB: ``table`` / ``schema`` / ``table_name`` name the triplets relation.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -419,41 +408,62 @@
     <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_rdf_map</span>
 
     <span class="n">rdf_map</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
-    <span class="n">hints</span> <span class="o">=</span> <span class="n">_instance_hints</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">_table</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
-    <span class="n">instances</span> <span class="o">=</span> <span class="n">hints</span> <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="n">hints</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">instance</span><span class="p">),</span> <span class="p">[])</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">data_scope</span><span class="p">}</span>
-    <span class="k">return</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="n">profile_sections</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">)</span> <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">instances</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span></div>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">with_instance_id</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="p">)</span>
+    <span class="n">hints</span> <span class="o">=</span> <span class="n">_instance_hints</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">_table</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="p">))</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">hints</span> <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="n">hints</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">instance</span><span class="p">,</span> <span class="p">[])</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">instances</span><span class="p">(</span><span class="n">data_scope</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="n">profile_sections</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">)</span> <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">own</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_header_receivers</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""The functions ``validate_by_header`` passes its **kwargs to."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">validation</span>
+    <span class="k">return</span> <span class="n">declared_profiles</span><span class="p">,</span> <span class="n">validation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">validate</span>
 
 
 <div class="viewcode-block" id="validate_by_header">
 <a class="viewcode-back" href="../../triplets.cgmes_tools.html#triplets.cgmes_tools.validate_by_header">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">validate_by_header</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">report_undefined_keys</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                       <span class="n">references</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">report_missing_targets</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="nd">@forwards</span><span class="p">(</span><span class="n">_header_receivers</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">validate_by_header</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">structure</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">associations</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                       <span class="n">engine</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="n">severity</span><span class="o">=</span><span class="s2">"Violation"</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Schema-validate every instance against the profiles its header declares.</span>
 
 <span class="sd">    Instances declaring the same profiles run together through</span>
-<span class="sd">    ``triplets.validation.validate_schema`` (each instance still counted on its</span>
-<span class="sd">    own, its declared profiles merged). With *references*,</span>
-<span class="sd">    ``validate_schema_references`` checks each instance's references against</span>
-<span class="sd">    every loaded instance and its declared profiles. An instance whose header</span>
-<span class="sd">    matches no profile is skipped and named in ``skipped_shapes``.</span>
+<span class="sd">    ``triplets.validation.schema.validate`` (each instance still counted on its</span>
+<span class="sd">    own, its declared profiles merged); associations are checked against every</span>
+<span class="sd">    loaded instance and its declared profiles. An instance whose header matches</span>
+<span class="sd">    no profile is skipped and named in ``skipped_shapes``. Every finding carries</span>
+<span class="sd">    the INSTANCE_ID it was found in.</span>
 
-<span class="sd">    data_scope : iterable of INSTANCE_ID, optional</span>
-<span class="sd">        The instances to validate; None = every instance. References are still</span>
+<span class="sd">    data_scope : INSTANCE_ID or iterable of them, optional</span>
+<span class="sd">        The instances to validate; None = every instance, the rows without an</span>
+<span class="sd">        INSTANCE_ID as one. References are still</span>
 <span class="sd">        looked up in every loaded instance.</span>
 <span class="sd">    rdf_map_scope : profile identifier(s), optional</span>
 <span class="sd">        Override the declared profiles for every instance (header-less data).</span>
+<span class="sd">    structure, associations : bool, default True</span>
+<span class="sd">        Run ``validation.schema.validate_structure`` / ``validate_associations``.</span>
+<span class="sd">        Associations need the referenced instances loaded too: pass</span>
+<span class="sd">        ``associations=False`` for data that holds one profile only.</span>
+<span class="sd">    severity : {"Violation", "Warning", "Info"}, default "Violation"</span>
+<span class="sd">        The SEVERITY of every finding of both validations (``triplets:lexicalForm``</span>
+<span class="sd">        stays Warning).</span>
+<span class="sd">    ``**kwargs``</span>
+<span class="sd">        Passed on to ``declared_profiles`` and ``validation.schema.validate``, each</span>
+<span class="sd">        the keywords it takes; a keyword none of them takes raises TypeError before</span>
+<span class="sd">        any run.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">validation</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_rdf_map</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">..validation.schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schema_name</span>
 
-    <span class="n">rdf_map</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
-    <span class="n">loaded</span> <span class="o">=</span> <span class="n">declared_profiles</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">schema_file</span><span class="p">,</span> <span class="n">rdf_map</span> <span class="o">=</span> <span class="n">schema_name</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">with_instance_id</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">pick</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">declared_profiles</span><span class="p">))</span>   <span class="c1"># once for every run</span>
+    <span class="n">loaded</span> <span class="o">=</span> <span class="n">declared_profiles</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="o">**</span><span class="n">pick</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">declared_profiles</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">rdf_map_scope</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">override</span> <span class="o">=</span> <span class="p">[</span><span class="n">rdf_map_scope</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rdf_map_scope</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">rdf_map_scope</span><span class="p">)</span>
         <span class="n">loaded</span> <span class="o">=</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="n">override</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">loaded</span><span class="p">}</span>
-    <span class="n">declared</span> <span class="o">=</span> <span class="n">loaded</span> <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">instance</span><span class="p">):</span> <span class="n">loaded</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">instance</span><span class="p">),</span> <span class="p">[])</span>
-                                                   <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">data_scope</span><span class="p">}</span>
+    <span class="n">declared</span> <span class="o">=</span> <span class="n">loaded</span> <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="n">loaded</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">instance</span><span class="p">,</span> <span class="p">[])</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">instances</span><span class="p">(</span><span class="n">data_scope</span><span class="p">)}</span>
     <span class="n">groups</span><span class="p">,</span> <span class="n">unresolved</span> <span class="o">=</span> <span class="p">{},</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">sections</span> <span class="ow">in</span> <span class="n">declared</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="k">if</span> <span class="n">sections</span><span class="p">:</span>
@@ -461,24 +471,25 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">unresolved</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"instance </span><span class="si">{</span><span class="n">instance</span><span class="si">}</span><span class="s2">: no schema profile matched its header"</span><span class="p">)</span>
     <span class="n">target_profiles</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">section</span> <span class="k">for</span> <span class="n">sections</span> <span class="ow">in</span> <span class="n">loaded</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">for</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">sections</span><span class="p">))</span>
-    <span class="n">frames</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">sections</span><span class="p">,</span> <span class="n">instances</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">frames</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">validation</span><span class="o">.</span><span class="n">validate_schema</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="n">instances</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">sections</span><span class="p">),</span>
-                                                 <span class="n">report_undefined_keys</span><span class="o">=</span><span class="n">report_undefined_keys</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="n">engine</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">references</span><span class="p">:</span>
-            <span class="n">frames</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">validation</span><span class="o">.</span><span class="n">validate_schema_references</span><span class="p">(</span>
-                <span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">instances</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">sections</span><span class="p">),</span> <span class="nb">list</span><span class="p">(</span><span class="n">loaded</span><span class="p">),</span> <span class="n">target_profiles</span><span class="p">,</span>
-                <span class="n">report_missing_targets</span><span class="o">=</span><span class="n">report_missing_targets</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="n">engine</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
-    <span class="n">violations</span> <span class="o">=</span> <span class="n">validation</span><span class="o">.</span><span class="n">concat_violations</span><span class="p">(</span><span class="n">frames</span><span class="p">)</span>
-    <span class="k">if</span> <span class="s2">"PROFILE"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>            <span class="c1"># no instance resolved: no run stamped it</span>
-        <span class="n">violations</span><span class="p">[</span><span class="s2">"PROFILE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+    <span class="n">schema_kwargs</span> <span class="o">=</span> <span class="n">pick</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">validation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">validate</span><span class="p">,</span> <span class="n">engine</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">associations</span><span class="p">:</span>
+        <span class="n">schema_kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"target_data_scope"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">loaded</span><span class="p">),</span> <span class="s2">"target_rdf_map_scope"</span><span class="p">:</span> <span class="n">target_profiles</span><span class="p">,</span> <span class="o">**</span><span class="n">schema_kwargs</span><span class="p">}</span>
+    <span class="n">frames</span> <span class="o">=</span> <span class="p">[</span><span class="n">validation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">members</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">sections</span><span class="p">),</span> <span class="n">structure</span><span class="o">=</span><span class="n">structure</span><span class="p">,</span>
+                                         <span class="n">associations</span><span class="o">=</span><span class="n">associations</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="n">engine</span><span class="p">,</span> <span class="n">severity</span><span class="o">=</span><span class="n">severity</span><span class="p">,</span>
+                                         <span class="o">**</span><span class="n">schema_kwargs</span><span class="p">)</span>
+              <span class="k">for</span> <span class="n">sections</span><span class="p">,</span> <span class="n">members</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span>
+    <span class="n">violations</span> <span class="o">=</span> <span class="n">validation</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">concat_violations</span><span class="p">(</span><span class="n">frames</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"PROFILE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">):</span>           <span class="c1"># no instance resolved: no run stamped them</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">violations</span><span class="p">[</span><span class="n">column</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
     <span class="n">meta</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"validation"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"language"</span><span class="p">:</span> <span class="s2">"rdfs"</span><span class="p">,</span> <span class="s2">"skipped_shapes"</span><span class="p">:</span> <span class="p">[]})</span>
     <span class="n">meta</span><span class="p">[</span><span class="s2">"skipped_shapes"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"skipped_shapes"</span><span class="p">,</span> <span class="p">[]),</span> <span class="o">*</span><span class="n">unresolved</span><span class="p">]</span>
+    <span class="n">meta</span><span class="p">[</span><span class="s2">"references"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">schema_file</span><span class="p">]</span>   <span class="c1"># the runs were handed the loaded dict</span>
     <span class="k">return</span> <span class="n">violations</span></div>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_table</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_table</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""The triplets relation of a DuckDB connection; unused for other flavors."""</span>
     <span class="k">if</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"duckdb"</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">..tools.duckdb_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_table</span>
@@ -495,7 +506,7 @@
         <span class="n">header</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"SELECT INSTANCE_ID, KEY, VALUE FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> WHERE KEY IN (</span><span class="si">{</span><span class="n">placeholders</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
             <span class="nb">list</span><span class="p">(</span><span class="n">PROFILE_KEYS</span><span class="p">))</span><span class="o">.</span><span class="n">fetchall</span><span class="p">(),</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">])</span>
-        <span class="n">instances</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"SELECT DISTINCT INSTANCE_ID FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()]</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"pyarrow"</span><span class="p">:</span>
@@ -503,15 +514,15 @@
             <span class="n">kind</span> <span class="o">=</span> <span class="s2">"pandas"</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"polars"</span><span class="p">:</span>
             <span class="n">header</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">is_in</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">PROFILE_KEYS</span><span class="p">)))</span><span class="o">.</span><span class="n">to_pandas</span><span class="p">()</span>
-            <span class="n">instances</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">header</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">PROFILE_KEYS</span><span class="p">)]</span>
-            <span class="n">instances</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
 
-    <span class="n">hints</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">instance</span><span class="p">):</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">instances</span><span class="p">}</span>
+    <span class="n">hints</span> <span class="o">=</span> <span class="p">{</span><span class="n">instance</span><span class="p">:</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">instances</span><span class="p">(</span><span class="n">found</span><span class="p">)}</span>
     <span class="n">priority</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">rank</span> <span class="k">for</span> <span class="n">rank</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">PROFILE_KEYS</span><span class="p">)}</span>
     <span class="n">header</span> <span class="o">=</span> <span class="n">header</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"KEY"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">keys</span><span class="p">:</span> <span class="n">keys</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">priority</span><span class="p">),</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">header</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">),</span> <span class="n">header</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]):</span>
+    <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">instance_text</span><span class="p">,</span> <span class="n">header</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]),</span> <span class="n">header</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]):</span>
         <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
             <span class="n">hints</span><span class="p">[</span><span class="n">instance</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">hints</span>
@@ -562,7 +573,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

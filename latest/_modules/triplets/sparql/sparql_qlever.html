@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.sparql.sparql_qlever - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.sparql.sparql_qlever - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -281,43 +283,20 @@
         </div>
         <article role="main" id="furo-main-content">
           <h1>Source code for triplets.sparql.sparql_qlever</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""SPARQL performance engine — embedded qlever (C++), no server.</span>
+<span></span><span class="sd">"""SPARQL engine — qlever (C++, in the process, no server).</span>
 
-<span class="sd">Uses qlever's official embedding facade (src/libqlever) through the</span>
-<span class="sd">triplets.sparql._qlever Cython extension (build: setup_qlever.py).</span>
+<span class="sd">It needs the extension ``triplets.sparql._qlever`` (build: setup_qlever.py).</span>
 
-<span class="sd">Flavor-blind by construction: the input (pandas / polars DataFrame or a DuckDB</span>
-<span class="sd">connection) carries everything as registered methods — ``content_hash`` keys</span>
-<span class="sd">the engine state, ``export_to_arrow`` feeds the index build — so this module</span>
-<span class="sd">never inspects input types. Scope is not a data operation: the scoped</span>
-<span class="sd">instances' named graphs are passed to qlever as SPARQL-protocol dataset</span>
-<span class="sd">clauses (``default-graph-uri``), so one index serves every scope and the</span>
-<span class="sd">query text is never modified.</span>
+<span class="sd">- Input: pandas, polars or a DuckDB connection. The columns go to the index builder as Arrow batches,</span>
+<span class="sd">  with the terms that the N-Quads export writes.</span>
+<span class="sd">- Output: the result comes back as Arrow columns; ``return_type`` sets the flavor. Every value is a</span>
+<span class="sd">  string, an unbound variable is null, ASK is a bool.</span>
+<span class="sd">- ``data_scope`` names the default graphs of the query (``default-graph-uri``): one index serves every</span>
+<span class="sd">  scope, and the query text is not changed.</span>
 
-<span class="sd">Both boundaries are zero-copy Arrow, following the read_rdf pattern — all</span>
-<span class="sd">heavy lifting happens on the C++ side:</span>
-
-<span class="sd">- in: the triplet columns go to the index builder as Arrow batches, feeding</span>
-<span class="sd">  an injected parser (no N-Quads serialization or text re-parsing anywhere;</span>
-<span class="sd">  the term mapping applies the same rules as the N-Quads export, from the</span>
-<span class="sd">  same ``triplets.iri`` schema interpretation).</span>
-<span class="sd">- out: the wrapper decodes the query result straight into Arrow string</span>
-<span class="sd">  buffers (unbound → null), the Cython layer wraps them zero-copy, and this</span>
-<span class="sd">  module only maps conventions and finalizes the output flavor</span>
-<span class="sd">  (``return_type``: "auto" matches the input — polars in, polars out;</span>
-<span class="sd">  explicit "pandas" / "polars" / "arrow" also accepted). All values are</span>
-<span class="sd">  strings (triplets are all-string; consumers cast); ASK stays a bool via</span>
-<span class="sd">  the tiny JSON path.</span>
-
-<span class="sd">Engine state = one on-disk qlever index per content key (data + rdf_map),</span>
-<span class="sd">loaded engines cached in-process. The index directory is</span>
-<span class="sd">``$TRIPLETS_QLEVER_DIR`` (point it at /dev/shm for RAM-backed indexes) or the</span>
-<span class="sd">temp dir; loaded index files are memory-mapped, so hot pages live in the OS</span>
-<span class="sd">page cache either way. The GIL is released during index building, queries and</span>
-<span class="sd">decoding: Python threads parallelize, no fork needed.</span>
-
-<span class="sd">Benchmarked 3.5–216x faster than the alternatives on CGMES data; index load</span>
-<span class="sd">from disk ~4 ms.</span>
+<span class="sd">There is one index on disk per content (data and rdf_map), in ``$TRIPLETS_QLEVER_DIR`` or the temporary</span>
+<span class="sd">directory. A loaded index is kept in the process and used again. Building, queries and decoding release</span>
+<span class="sd">the GIL, so Python threads run in parallel.</span>
 <span class="sd">"""</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
@@ -330,13 +309,16 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow.compute</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_qlever</span>  <span class="c1"># ImportError here → the registry falls back to rdflib</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_qlever</span>  <span class="c1"># ImportError here → the registry falls back to oxigraph</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._caches</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_cache</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._content_key</span><span class="w"> </span><span class="kn">import</span> <span class="n">content_key</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">flavor</span><span class="p">,</span> <span class="n">to_pandas</span><span class="p">,</span> <span class="n">to_return_type</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">CIM_NS</span><span class="p">,</span> <span class="n">absolute_id</span><span class="p">,</span> <span class="n">datatypes</span><span class="p">,</span> <span class="n">load_rdf_map</span><span class="p">,</span> <span class="n">namespaces</span><span class="p">,</span> <span class="n">value_types</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">absolute_id</span><span class="p">,</span> <span class="n">absolute_ids</span><span class="p">,</span> <span class="n">datatypes</span><span class="p">,</span> <span class="n">languages</span><span class="p">,</span> <span class="n">load_rdf_map</span><span class="p">,</span> <span class="n">namespaces</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span>
+                   <span class="n">value_types</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..parser.nquads</span><span class="w"> </span><span class="kn">import</span> <span class="n">terms_to_triplets</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">json_terms</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -357,20 +339,22 @@
 <div class="viewcode-block" id="query">
 <a class="viewcode-back" href="../../../triplets.sparql.html#triplets.sparql.sparql_qlever.query">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">query</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">query_string</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="n">data_unchanged</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-          <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">):</span>
+          <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Execute query_string over data; shape the result by query type.</span>
 
 <span class="sd">    Queries are executed exactly as given — the text is never modified.</span>
 <span class="sd">    qlever's parser is strict; a rejected query raises ValueError carrying</span>
-<span class="sd">    qlever's message plus the query text, so the failure is directly</span>
-<span class="sd">    actionable (broken constraint queries belong upstream, see TODO.md).</span>
+<span class="sd">    qlever's message and the query text.</span>
 <span class="sd">    ``data_scope`` travels beside the query as SPARQL-protocol dataset clauses</span>
 <span class="sd">    (``default-graph-uri``): the query runs against exactly the union of the</span>
 <span class="sd">    scoped instances' named graphs on the one shared index, and per the</span>
-<span class="sd">    protocol these take precedence over any FROM inside the query.</span>
+<span class="sd">    protocol these take precedence over any FROM inside the query. *terms*:</span>
+<span class="sd">    SELECT values as N-Triples terms, from the JSON results.</span>
 <span class="sd">    """</span>
     <span class="n">index</span> <span class="o">=</span> <span class="n">_index_for</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_unchanged</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">)</span>
-    <span class="n">graphs</span> <span class="o">=</span> <span class="p">[</span><span class="n">absolute_id</span><span class="p">(</span><span class="n">instance</span><span class="p">)</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">data_scope</span><span class="p">]</span> <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">graphs</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>   <span class="c1"># qlever reads an empty list as no scope: an IRI that names no graph selects nothing</span>
+        <span class="n">graphs</span> <span class="o">=</span> <span class="p">[</span><span class="n">absolute_id</span><span class="p">(</span><span class="n">instance</span><span class="p">)</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">data_scope</span><span class="p">]</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">"urn:triplets:no-graph"</span><span class="p">]</span>
     <span class="n">form</span> <span class="o">=</span> <span class="n">_query_form</span><span class="p">(</span><span class="n">query_string</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">return_type</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
         <span class="n">return_type</span> <span class="o">=</span> <span class="s2">"polars"</span> <span class="k">if</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"polars"</span> <span class="k">else</span> <span class="s2">"pandas"</span>
@@ -380,6 +364,8 @@
     <span class="k">if</span> <span class="n">form</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"construct"</span><span class="p">,</span> <span class="s2">"describe"</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">_finalize</span><span class="p">(</span><span class="n">_terms_to_triplets</span><span class="p">(</span><span class="n">_run</span><span class="p">(</span><span class="n">index</span><span class="o">.</span><span class="n">construct_arrow</span><span class="p">,</span> <span class="n">query_string</span><span class="p">,</span> <span class="n">graphs</span><span class="p">)),</span>
                          <span class="n">return_type</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">terms</span><span class="p">:</span>   <span class="c1"># the Arrow decode keeps lexical forms only; the JSON results keep the term kinds</span>
+        <span class="k">return</span> <span class="n">json_terms</span><span class="p">(</span><span class="n">_run</span><span class="p">(</span><span class="n">index</span><span class="o">.</span><span class="n">query</span><span class="p">,</span> <span class="n">query_string</span><span class="p">,</span> <span class="s2">"sparqljson"</span><span class="p">,</span> <span class="n">graphs</span><span class="p">),</span> <span class="n">return_type</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_finalize</span><span class="p">(</span><span class="n">_run</span><span class="p">(</span><span class="n">index</span><span class="o">.</span><span class="n">select_arrow</span><span class="p">,</span> <span class="n">query_string</span><span class="p">,</span> <span class="n">graphs</span><span class="p">),</span> <span class="n">return_type</span><span class="p">)</span></div>
 
 
@@ -416,7 +402,7 @@
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s2">"content_hash"</span><span class="p">):</span>  <span class="c1"># pyarrow — no registered methods</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">to_pandas</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-    <span class="n">key</span> <span class="o">=</span> <span class="n">content_key</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"triplets-qlever-3"</span> <span class="o">+</span> <span class="n">undefined_namespace</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">data_unchanged</span><span class="p">)</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">content_key</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"triplets-qlever-10"</span> <span class="o">+</span> <span class="n">undefined_namespace</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">data_unchanged</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_INDEXES</span><span class="p">:</span>
         <span class="n">cached</span> <span class="o">=</span> <span class="n">_INDEXES</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
@@ -462,8 +448,13 @@
 <span class="sd">    interpretation; the C++ mirrors absolute_name / absolute_value / is_iri / UUID_RE)."""</span>
     <span class="n">rdf_map</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"building qlever index from </span><span class="si">%d</span><span class="s2"> arrow rows"</span><span class="p">,</span> <span class="n">table</span><span class="o">.</span><span class="n">num_rows</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">table</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">null_count</span> <span class="ow">or</span> <span class="n">table</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">null_count</span><span class="p">:</span>   <span class="c1"># no subject or predicate: no statement, as in N-Quads</span>
+        <span class="n">table</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pyarrow</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">and_</span><span class="p">(</span><span class="n">pyarrow</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">is_valid</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]),</span>
+                                                  <span class="n">pyarrow</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">is_valid</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">])))</span>
+    <span class="n">table</span> <span class="o">=</span> <span class="n">absolute_ids</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">)</span>   <span class="c1"># the ingest knows no ID prefix: an absolute ID it writes as it is</span>
     <span class="n">_qlever</span><span class="o">.</span><span class="n">build_index_from_arrow</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">to_batches</span><span class="p">(),</span> <span class="n">basename</span><span class="p">,</span> <span class="n">value_types</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span>
-                                   <span class="n">namespaces</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">datatypes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">undefined_namespace</span><span class="p">)</span>
+                                   <span class="n">namespaces</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">datatypes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">languages</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span>
+                                   <span class="n">value_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">undefined_namespace</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_query_form</span><span class="p">(</span><span class="n">query_string</span><span class="p">):</span>
@@ -510,7 +501,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

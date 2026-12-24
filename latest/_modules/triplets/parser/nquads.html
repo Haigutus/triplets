@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.parser.nquads - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>triplets.parser.nquads - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -196,14 +196,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -303,7 +305,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_return_type</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">iri_pandas</span><span class="p">,</span> <span class="n">load_rdf_map</span><span class="p">,</span> <span class="n">value_types</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">CLASS</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">iri_pandas</span>
 
 
 <span class="c1"># N-Triples string escapes: \uXXXX / \UXXXXXXXX and single-char (\n \t \" \\ ...)</span>
@@ -313,7 +315,7 @@
 
 <div class="viewcode-block" id="read_nquads">
 <a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.nquads.read_nquads">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">read_nquads</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"pandas"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">type_key</span><span class="o">=</span><span class="n">TYPE_KEY</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_nquads</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"pandas"</span><span class="p">,</span> <span class="n">type_key</span><span class="o">=</span><span class="n">TYPE_KEY</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Parse N-Quads (or N-Triples) into a triplet DataFrame.</span>
 
 <span class="sd">    Parameters</span>
@@ -323,9 +325,6 @@
 <span class="sd">        open file object (text or binary).</span>
 <span class="sd">    return_type : str, default "pandas"</span>
 <span class="sd">        "pandas", "polars", or "arrow".</span>
-<span class="sd">    rdf_map : dict or str, optional</span>
-<span class="sd">        Export schema. With it every VALUE IRI is shortened by its KEY's schema entry</span>
-<span class="sd">        (Association → node rule, Enumeration → name rule) instead of the schema-free guess.</span>
 <span class="sd">    type_key : str, default "Type"</span>
 <span class="sd">        KEY for ``rdf:type`` triples. N-Quads has no typed-node shorthand, so every type is</span>
 <span class="sd">        an ``rdf:type`` triple: ``"Type"`` for CIM data (one type per object), another key</span>
@@ -340,10 +339,9 @@
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow.compute</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pc</span>
-    <span class="n">lines</span> <span class="o">=</span> <span class="n">pc</span><span class="o">.</span><span class="n">utf8_trim_whitespace</span><span class="p">(</span><span class="n">pyarrow</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">_read_text</span><span class="p">(</span><span class="n">source</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">(),</span> <span class="nb">type</span><span class="o">=</span><span class="n">pyarrow</span><span class="o">.</span><span class="n">string</span><span class="p">()))</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">pc</span><span class="o">.</span><span class="n">utf8_trim_whitespace</span><span class="p">(</span><span class="n">pyarrow</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">_read_text</span><span class="p">(</span><span class="n">source</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">),</span> <span class="nb">type</span><span class="o">=</span><span class="n">pyarrow</span><span class="o">.</span><span class="n">string</span><span class="p">()))</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="n">lines</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pc</span><span class="o">.</span><span class="n">and_</span><span class="p">(</span><span class="n">pc</span><span class="o">.</span><span class="n">not_equal</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="n">pc</span><span class="o">.</span><span class="n">invert</span><span class="p">(</span><span class="n">pc</span><span class="o">.</span><span class="n">starts_with</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="s2">"#"</span><span class="p">))))</span>
-    <span class="n">kinds</span> <span class="o">=</span> <span class="n">value_types</span><span class="p">(</span><span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">))</span> <span class="k">if</span> <span class="n">rdf_map</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="k">return</span> <span class="n">to_return_type</span><span class="p">(</span><span class="n">terms_to_triplets</span><span class="p">(</span><span class="n">_split_terms</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span> <span class="n">kinds</span><span class="p">,</span> <span class="n">type_key</span><span class="p">),</span> <span class="n">return_type</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">to_return_type</span><span class="p">(</span><span class="n">terms_to_triplets</span><span class="p">(</span><span class="n">_split_terms</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span> <span class="n">type_key</span><span class="p">),</span> <span class="n">return_type</span><span class="p">)</span></div>
 
 
 
@@ -398,7 +396,7 @@
 
 <div class="viewcode-block" id="terms_to_triplets">
 <a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.nquads.terms_to_triplets">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">terms_to_triplets</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">kinds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">type_key</span><span class="o">=</span><span class="n">TYPE_KEY</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">terms_to_triplets</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">type_key</span><span class="o">=</span><span class="n">TYPE_KEY</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""N-Triples-form term columns → triplet values, converted in place.</span>
 
 <span class="sd">    frame carries columns [ID, KEY, VALUE] and optionally INSTANCE_ID (the</span>
@@ -409,9 +407,9 @@
 <span class="sd">    numbers/booleans. IRI escapes the exporter wrote (``%20``) are decoded once,</span>
 <span class="sd">    then the triplets.iri column rules apply: ``local_id`` for ID / INSTANCE_ID,</span>
 <span class="sd">    ``local_key`` for KEY (``rdf:type`` → *type_key*), ``local_value`` for VALUE —</span>
-<span class="sd">    kind ``class`` on type rows, else by *kinds* (``iri.value_types`` of a schema).</span>
-<span class="sd">    A guessed VALUE (no schema, or a KEY the schema does not declare) that is a</span>
-<span class="sd">    subject of the same frame shortens like its ID, so the reference still joins it.</span>
+<span class="sd">    kind ``class`` on type rows, else guessed. No schema: the export applies it. A</span>
+<span class="sd">    guessed http#… VALUE that is a subject of the same frame shortens like its ID, so</span>
+<span class="sd">    the reference still joins it.</span>
 <span class="sd">    """</span>
     <span class="n">subjects</span> <span class="o">=</span> <span class="n">iri_pandas</span><span class="o">.</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">_term</span><span class="p">(</span><span class="n">frame</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]))</span>
     <span class="n">frame</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">iri_pandas</span><span class="o">.</span><span class="n">local_id</span><span class="p">(</span><span class="n">subjects</span><span class="p">)</span>
@@ -419,12 +417,9 @@
         <span class="n">iri_pandas</span><span class="o">.</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">_term</span><span class="p">(</span><span class="n">keys</span><span class="p">)),</span> <span class="n">type_key</span><span class="p">))</span>
     <span class="n">value</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span>
     <span class="n">quoted</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'"'</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
-    <span class="c1"># drop a ^^&lt;datatype&gt; / @lang suffix, then slice the quotes off — cheaper</span>
-    <span class="c1"># than one back-reference regex over the whole literal</span>
-    <span class="n">unquoted</span> <span class="o">=</span> <span class="n">_unescape</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">r</span><span class="s1">'"(\^\^&lt;[^&gt;]*&gt;|@[\w-]+)?$'</span><span class="p">,</span> <span class="s1">'"'</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">slice</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+    <span class="n">unquoted</span> <span class="o">=</span> <span class="n">_lexical</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="n">objects</span> <span class="o">=</span> <span class="n">iri_pandas</span><span class="o">.</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">_term</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="o">~</span><span class="n">quoted</span><span class="p">))</span>
-    <span class="n">kind</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">({</span><span class="n">key</span><span class="p">:</span> <span class="n">kind</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">kinds</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">!=</span> <span class="s2">"literal"</span><span class="p">})</span>
-    <span class="n">kind</span> <span class="o">=</span> <span class="n">kind</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">frame</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">type_key</span><span class="p">,</span> <span class="s2">"class"</span><span class="p">)</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">frame</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">frame</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">type_key</span><span class="p">,</span> <span class="n">CLASS</span><span class="p">)</span>
     <span class="n">local</span> <span class="o">=</span> <span class="n">iri_pandas</span><span class="o">.</span><span class="n">local_value</span><span class="p">(</span><span class="n">objects</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
     <span class="c1"># the guess cannot tell an enum from a reference to an http#… object</span>
     <span class="n">local</span> <span class="o">=</span> <span class="n">local</span><span class="o">.</span><span class="n">mask</span><span class="p">(</span><span class="n">_subject_references</span><span class="p">(</span><span class="n">objects</span><span class="p">,</span> <span class="n">subjects</span><span class="p">,</span> <span class="n">kind</span><span class="p">),</span> <span class="n">iri_pandas</span><span class="o">.</span><span class="n">local_id</span><span class="p">(</span><span class="n">objects</span><span class="p">))</span>
@@ -435,6 +430,33 @@
     <span class="c1"># the same shape every SPARQL engine returns for a constructed graph</span>
     <span class="n">frame</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">graphs</span> <span class="k">if</span> <span class="n">graphs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">graphs</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="n">frame</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_lexical</span><span class="p">(</span><span class="n">literals</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Quoted literals → their lexical forms, string escapes decoded. The ^^&lt;datatype&gt; /</span>
+<span class="sd">    @lang suffix is dropped, then the quotes sliced off — cheaper than one</span>
+<span class="sd">    back-reference regex over the whole literal."""</span>
+    <span class="k">return</span> <span class="n">_unescape</span><span class="p">(</span><span class="n">literals</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">r</span><span class="s1">'"(\^\^&lt;[^&gt;]*&gt;|@[\w-]+)?$'</span><span class="p">,</span> <span class="s1">'"'</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">slice</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+
+
+<div class="viewcode-block" id="term_text">
+<a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.nquads.term_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">term_text</span><span class="p">(</span><span class="n">terms</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""N-Triples terms → their text, as SPARQL CSV results give it: an IRI without its</span>
+<span class="sd">    brackets (as written), a literal's lexical form (``^^&lt;datatype&gt;`` / ``@lang`` dropped,</span>
+<span class="sd">    string escapes decoded), a blank node or turtle-shorthand number as written, null as null."""</span>
+    <span class="n">quoted</span> <span class="o">=</span> <span class="n">terms</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'"'</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="n">wrapped</span> <span class="o">=</span> <span class="p">(</span><span class="n">terms</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">terms</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"&gt;"</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">terms</span><span class="o">.</span><span class="n">mask</span><span class="p">(</span><span class="n">quoted</span><span class="p">,</span> <span class="n">_lexical</span><span class="p">(</span><span class="n">terms</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">quoted</span><span class="p">)))</span><span class="o">.</span><span class="n">mask</span><span class="p">(</span><span class="n">wrapped</span><span class="p">,</span> <span class="n">terms</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">slice</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="is_node">
+<a class="viewcode-back" href="../../../triplets.parser.html#triplets.parser.nquads.is_node">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_node</span><span class="p">(</span><span class="n">terms</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Boolean mask of the N-Triples terms that are IRIs (``&lt;…&gt;``)."""</span>
+    <span class="k">return</span> <span class="n">terms</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span></div>
 
 
 
@@ -521,7 +543,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../../../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

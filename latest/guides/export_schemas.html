@@ -3,10 +3,10 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="SPARQL Architecture" href="sparql.html"><link rel="prev" title="Export Architecture" href="exports.html">
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="SPARQL" href="sparql.html"><link rel="prev" title="Exports" href="exports.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Export Schemas - triplets 0.2.0+182.g81b0b26 documentation</title>
+        <title>Export Schemas - triplets 0.3.0rc1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.2.0+182.g81b0b26 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.2.0+182.g81b0b26 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -197,14 +197,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guides</span></p>
 <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parser Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="exports.html">Export Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Export Schemas</a></li>
-<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL Architecture</a></li>
-<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="building.html">Building</a></li>
 <li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
 <li class="toctree-l1"><a class="reference internal" href="migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -288,58 +290,42 @@
         <article role="main" id="furo-main-content">
           <section id="export-schemas">
 <h1>Export Schemas<a class="headerlink" href="#export-schemas" title="Link to this heading">¶</a></h1>
-<blockquote>
-<div><p><strong>Single source of truth:</strong> edit this file only. The published docs include it
-from <code class="docutils literal notranslate"><span class="pre">docs/source/guides/export_schemas.md</span></code> via MyST <code class="docutils literal notranslate"><span class="pre">{include}</span></code>.</p>
-</div></blockquote>
-<p>Export schemas are the JSON bundles in <code class="docutils literal notranslate"><span class="pre">triplets/export_schema/</span></code> that tell the
-CIM XML / N-Quads exporters (and the validation context enrichment) what a
-profile looks like: which classes exist, how objects are identified
-(<code class="docutils literal notranslate"><span class="pre">rdf:ID</span></code> vs <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code>), which attributes/associations/enumerations each
-class carries, their namespaces, datatypes and multiplicities. They are
-generated from the ENTSO-E RDFS profile definitions — never edited by hand.</p>
+<!-- For contributors: edit this file. docs/source/guides/export_schemas.md includes it in the published docs. -->
+<p>An export schema describes the classes and KEYs of the profiles: namespace, datatype, number of values. The CIM XML and
+N-Quads exports, SPARQL and the validation read it. Give it as <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>: a bundled schema, the path of your own JSON file, or
+a dict.</p>
 <section id="shipped-bundles">
 <h2>Shipped Bundles<a class="headerlink" href="#shipped-bundles" title="Link to this heading">¶</a></h2>
-<p>One JSON per (profile release, IEC 61970-552 serialization edition):</p>
+<p>Each bundle is a JSON file with all profiles of one release. <code class="docutils literal notranslate"><span class="pre">ED1</span></code> and <code class="docutils literal notranslate"><span class="pre">ED2</span></code> are the two editions of the CIM XML format:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Bundle</p></th>
-<th class="head"><p>Source</p></th>
-<th class="head"><p>Runtime attribute</p></th>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">schemas.</span></code></p></th>
+<th class="head"><p>Profile sections</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_2.4.15_552_ED1/ED2.json</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdfs/ENTSOE_CGMES_2.4.15/</span></code> (legacy hand-collected)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_CGMES_2_4_15_552_ED1/ED2</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_2_4_15_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DL</span></code>, <code class="docutils literal notranslate"><span class="pre">DY</span></code>, <code class="docutils literal notranslate"><span class="pre">EQBD</span></code>, <code class="docutils literal notranslate"><span class="pre">EQ</span></code>, <code class="docutils literal notranslate"><span class="pre">FH</span></code>, <code class="docutils literal notranslate"><span class="pre">GL</span></code>, <code class="docutils literal notranslate"><span class="pre">SV</span></code>, <code class="docutils literal notranslate"><span class="pre">SSH</span></code>, <code class="docutils literal notranslate"><span class="pre">TPBD</span></code>, <code class="docutils literal notranslate"><span class="pre">TP</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_3.0.0_552_ED1/ED2.json</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdfs/ENTSOE_CGMES_3.0.0/</span></code> (legacy hand-collected RDFS; <code class="docutils literal notranslate"><span class="pre">PROF/</span></code> fetched, commit-pinned in <code class="docutils literal notranslate"><span class="pre">PROF/SOURCE.json</span></code>)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_CGMES_3_0_0_552_ED1/ED2</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_3_0_0_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DL</span></code>, <code class="docutils literal notranslate"><span class="pre">DY</span></code>, <code class="docutils literal notranslate"><span class="pre">EQ</span></code>, <code class="docutils literal notranslate"><span class="pre">EQBD</span></code>, <code class="docutils literal notranslate"><span class="pre">GL</span></code>, <code class="docutils literal notranslate"><span class="pre">OP</span></code>, <code class="docutils literal notranslate"><span class="pre">SC</span></code>, <code class="docutils literal notranslate"><span class="pre">SV</span></code>, <code class="docutils literal notranslate"><span class="pre">SSH</span></code>, <code class="docutils literal notranslate"><span class="pre">TP</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2.4.1_552_ED1/ED2.json</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdfs/ENTSOE_NC_2.4.1/</span></code> — snapshot of <a class="reference external" href="https://github.com/entsoe/application-profiles-library">entsoe/application-profiles-library</a> branch <code class="docutils literal notranslate"><span class="pre">ncp-v2-4-1</span></code>, commit-pinned in <code class="docutils literal notranslate"><span class="pre">SOURCE.json</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_NC_2_4_1_552_ED1/ED2</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2_4_1_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AE</span></code>, <code class="docutils literal notranslate"><span class="pre">AS</span></code>, <code class="docutils literal notranslate"><span class="pre">CO</span></code>, <code class="docutils literal notranslate"><span class="pre">ER</span></code>, <code class="docutils literal notranslate"><span class="pre">GD</span></code>, <code class="docutils literal notranslate"><span class="pre">IAM</span></code>, <code class="docutils literal notranslate"><span class="pre">MA</span></code>, <code class="docutils literal notranslate"><span class="pre">OR</span></code>, <code class="docutils literal notranslate"><span class="pre">PS</span></code>, <code class="docutils literal notranslate"><span class="pre">PSP</span></code>, <code class="docutils literal notranslate"><span class="pre">RA</span></code>, <code class="docutils literal notranslate"><span class="pre">RAS</span></code>, <code class="docutils literal notranslate"><span class="pre">SAR</span></code>, <code class="docutils literal notranslate"><span class="pre">SM</span></code>, <code class="docutils literal notranslate"><span class="pre">SIS</span></code>, <code class="docutils literal notranslate"><span class="pre">SHS</span></code>, <code class="docutils literal notranslate"><span class="pre">SSI</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2.5.0_552_ED1/ED2.json</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdfs/ENTSOE_NC_2.5.0/</span></code> — NCP 2.5.0, release branch <code class="docutils literal notranslate"><span class="pre">ncp-v2-5-0</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_NC_2_5_0_552_ED1/ED2</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2_5_0_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code></p></td>
+<td><p>the same as NC 2.4.1</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">triplets/export_schema/__init__.py</span></code> walks the directory at import time and
-exposes every JSON as an attribute on the <code class="docutils literal notranslate"><span class="pre">schemas</span></code> object (filename sanitized:
-<code class="docutils literal notranslate"><span class="pre">.</span></code>/<code class="docutils literal notranslate"><span class="pre">-</span></code> become <code class="docutils literal notranslate"><span class="pre">_</span></code>), so a new bundle file is available without code changes.
-Source provenance, release onboarding and known upstream defects are documented
-in <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/rdfs/README.md"><code class="docutils literal notranslate"><span class="pre">rdfs/README.md</span></code></a>.</p>
+<p>Each <code class="docutils literal notranslate"><span class="pre">schemas.</span></code> name is the path of a JSON file in <code class="docutils literal notranslate"><span class="pre">triplets/export_schema/</span></code>. The bundles are generated from RDFS files
+(<a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/rdfs/README.md"><code class="docutils literal notranslate"><span class="pre">rdfs/README.md</span></code></a>). Do not edit them by hand.</p>
 </section>
 <section id="ed1-vs-552-ed2">
 <span id="552_ed1-vs-552_ed2"></span><h2>552_ED1 vs 552_ED2<a class="headerlink" href="#ed1-vs-552-ed2" title="Link to this heading">¶</a></h2>
-<p>The two serialization editions of IEC 61970-552 differ in how identifiers are
-written; each bundle is generated once per edition (<code class="docutils literal notranslate"><span class="pre">cim_serializations</span></code> in
-<code class="docutils literal notranslate"><span class="pre">rdfs_tools/cim_rdfs_to_json.py</span></code>):</p>
+<p>The two editions write IDs and references in different forms:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -349,184 +335,311 @@ written; each bundle is generated once per edition (<code class="docutils litera
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>object identity</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdf:ID=&quot;_uuid&quot;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;urn:uuid:uuid&quot;</span></code></p></td>
+<tr class="row-even"><td><p>object</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:ID=&quot;_&lt;ID&gt;&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>references</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#_uuid&quot;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;urn:uuid:uuid&quot;</span></code></p></td>
+<tr class="row-odd"><td><p>object whose class another profile defines</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;#_&lt;ID&gt;&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">conformsTo</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">urn:iso:std:iec:61970-552:2013</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">urn:iso:std:iec:61970-552:2016</span></code></p></td>
+<tr class="row-even"><td><p>reference</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#_&lt;ID&gt;&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The header profile inside every bundle is always converted with <code class="docutils literal notranslate"><span class="pre">552_ED2</span></code>
-rules — <code class="docutils literal notranslate"><span class="pre">md:FullModel</span></code> / <code class="docutils literal notranslate"><span class="pre">dcat:Dataset</span></code> headers use <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code> with
-<code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code> in real documents regardless of the body edition.</p>
-<p><strong>The edition only affects CIM XML export.</strong> N-Quads export is
-serialization-edition-independent: <code class="docutils literal notranslate"><span class="pre">export_to_nquads</span></code> reconstructs every
-subject, reference and graph as an absolute <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code> IRI from the bare
-UUID (see <code class="docutils literal notranslate"><span class="pre">export/nquads_utils.py</span></code>), so a bundle’s ED1 and ED2 produce
-byte-identical <code class="docutils literal notranslate"><span class="pre">.nq</span></code> output — both valid input for any SPARQL engine. The
-<code class="docutils literal notranslate"><span class="pre">#uuid</span></code> fragment-reference pitfall that makes ED1 unsafe to load into a
-triplestore is specific to RDF/XML (<code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#uuid&quot;</span></code> resolves against
-the document <code class="docutils literal notranslate"><span class="pre">xml:base</span></code>, often the filename); it does not arise here because
-N-Quads never uses relative fragments. Pass either edition for N-Quads; the
-examples use ED2 only for consistency with the CIM XML calls beside them.</p>
+<p>The file header (<code class="docutils literal notranslate"><span class="pre">md:FullModel</span></code> or <code class="docutils literal notranslate"><span class="pre">dcat:Dataset</span></code>) has the <code class="docutils literal notranslate"><span class="pre">ED2</span></code> form in both.</p>
+<p>Only the CIM XML export depends on the edition. N-Quads, SPARQL and the validation give the same result with both.</p>
 </section>
 <section id="anatomy-of-a-bundle">
 <h2>Anatomy of a Bundle<a class="headerlink" href="#anatomy-of-a-bundle" title="Link to this heading">¶</a></h2>
-<p>A bundle is a dict of profile sections keyed by profile keyword
-(<code class="docutils literal notranslate"><span class="pre">EQ</span></code>, <code class="docutils literal notranslate"><span class="pre">SSH</span></code>, … / <code class="docutils literal notranslate"><span class="pre">AE</span></code>, <code class="docutils literal notranslate"><span class="pre">CO</span></code>, <code class="docutils literal notranslate"><span class="pre">RAS</span></code>, …). Each section:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">"AE"</span><span class="p">:</span> <span class="p">{</span>
-    <span class="s2">"ProfileMetadata"</span><span class="p">:</span>     <span class="n">keyword</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">versionInfo</span><span class="p">,</span> <span class="n">versionIRI</span><span class="p">,</span> <span class="n">profileVersionIRI</span><span class="p">,</span>
-                           <span class="n">conformsTo</span><span class="p">,</span> <span class="n">serialization</span><span class="p">,</span> <span class="o">...</span> <span class="o">+</span> <span class="s2">"header"</span><span class="p">:</span> <span class="n">identity</span> <span class="n">of</span> <span class="n">the</span> <span class="n">injected</span>
-                           <span class="n">header</span> <span class="n">profile</span> <span class="p">(</span><span class="n">keyword</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">identifier</span><span class="p">,</span> <span class="n">versionInfo</span><span class="p">,</span>
-                           <span class="n">versionIRI</span><span class="p">)</span>
-    <span class="s2">"ProfileNamespaceMap"</span><span class="p">:</span> <span class="n">prefix</span> <span class="o">-&gt;</span> <span class="n">namespace</span> <span class="p">(</span><span class="n">profile</span> <span class="o">+</span> <span class="n">header</span><span class="p">,</span> <span class="n">merged</span><span class="p">)</span>
-    <span class="s2">"ProfileXMLBase"</span><span class="p">:</span>      <span class="n">xml</span><span class="p">:</span><span class="n">base</span> <span class="n">of</span> <span class="n">the</span> <span class="n">profile</span>
-    <span class="s2">"&lt;Class&gt;"</span><span class="p">:</span>             <span class="p">{</span><span class="s2">"attrib"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"attribute"</span><span class="p">:</span> <span class="n">rdf</span><span class="p">:</span><span class="n">ID</span><span class="o">|</span><span class="n">rdf</span><span class="p">:</span><span class="n">about</span><span class="p">,</span> <span class="s2">"value_prefix"</span><span class="p">:</span> <span class="o">...</span><span class="p">},</span>
-                            <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"Class"</span><span class="p">,</span> <span class="s2">"inheritance"</span><span class="p">:</span> <span class="p">[</span><span class="o">...</span><span class="p">],</span> <span class="s2">"stereotyped"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-                            <span class="s2">"namespace"</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span> <span class="s2">"parameters"</span><span class="p">:</span> <span class="p">[</span><span class="o">...</span><span class="p">]}</span>
-    <span class="s2">"&lt;Class.attribute&gt;"</span><span class="p">:</span>   <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"Attribute"</span><span class="p">,</span> <span class="s2">"dataType"</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span> <span class="s2">"xsd:type"</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span>
-                            <span class="s2">"multiplicity"</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span> <span class="s2">"namespace"</span><span class="p">:</span> <span class="o">...</span><span class="p">}</span>
-                            <span class="c1"># xsd:type: any prefixed name (prefixes from ProfileNamespaceMap;</span>
-                            <span class="c1"># xsd, rdf, rdfs built in) or absolute IRI, written as is as</span>
-                            <span class="c1"># rdf:datatype / ^^&lt;…&gt;; xsd:string, rdf:langString and "" (no XSD,</span>
-                            <span class="c1"># e.g. LangString) write a plain literal; an unbound prefix raises</span>
-                            <span class="c1"># optional "language": a fixed tag ("en"), see below</span>
-    <span class="s2">"&lt;Class.Association&gt;"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"Association"</span><span class="p">,</span> <span class="s2">"range"</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span> <span class="s2">"attrib"</span><span class="p">:</span> <span class="p">{</span><span class="o">...</span><span class="p">}}</span>
-    <span class="s2">"&lt;Class.enumAttr&gt;"</span><span class="p">:</span>    <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"Enumeration"</span><span class="p">,</span> <span class="s2">"range"</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span> <span class="s2">"values"</span><span class="p">:</span> <span class="p">[</span><span class="o">...</span><span class="p">]}</span>
-    <span class="s2">"&lt;Datatype|EnumValue&gt;"</span><span class="p">:</span> <span class="n">supporting</span> <span class="n">definitions</span> <span class="n">referenced</span> <span class="n">by</span> <span class="n">the</span> <span class="n">entries</span> <span class="n">above</span>
+<p>A bundle has one section for each profile. A section has one entry for each class, KEY, enumeration value and datatype.
+This is a shortened part of <code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_3.0.0_552_ED1.json</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"EQ"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"ProfileMetadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"keyword"</span><span class="p">:</span><span class="w"> </span><span class="s2">"EQ"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"versionInfo"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3.0.0"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"versionIRI"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/ns/CIM/CoreEquipment-EU/3.0"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"profileVersionIRI"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/ns/CIM/CoreEquipment-EU/3.0"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"ProfileNamespaceMap"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"cim"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#"</span><span class="p">,</span><span class="w"> </span><span class="nt">"xsd"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://www.w3.org/2001/XMLSchema#"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Breaker"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Class"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"attrib"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"attribute"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{http://www.w3.org/1999/02/22-rdf-syntax-ns#}ID"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value_prefix"</span><span class="p">:</span><span class="w"> </span><span class="s2">"_"</span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"inheritance"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"http://iec.ch/TC57/CIM100#Breaker"</span><span class="p">,</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#ProtectedSwitch"</span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"parameters"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Switch.retained"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Equipment.EquipmentContainer"</span><span class="p">]</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Switch.retained"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Attribute"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"dataType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Boolean"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"xsd:boolean"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"multiplicity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1..1"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:minOccours"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:maxOccours"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Equipment.EquipmentContainer"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Association"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"attrib"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"attribute"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value_prefix"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#_"</span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"range"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#EquipmentContainer"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"multiplicity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0..1"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:minOccours"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:maxOccours"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">inheritance</span></code> (the class itself first, then its ancestors) and every <code class="docutils literal notranslate"><span class="pre">range</span></code> are
-absolute IRIs: the generator resolves a relative <code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#Name&quot;</span></code> against the
-profile’s <code class="docutils literal notranslate"><span class="pre">xml:base</span></code>, so a cross-namespace parent (an NC class extending
-<code class="docutils literal notranslate"><span class="pre">https://cim.ucaiug.io/ns#IdentifiedObject</span></code>) is stated, never guessed from the
-child’s namespace. Consumers that only need the local name use <code class="docutils literal notranslate"><span class="pre">iri.split_iri(…)[1]</span></code>.</p>
-<p>Two class flavors matter for export:</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">type</span></code> of an entry:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">type</span></code></p></th>
+<th class="head"><p>The entry is</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Class</span></code></p></td>
+<td><p>a class</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Attribute</span></code></p></td>
+<td><p>a KEY with a text: <code class="docutils literal notranslate"><span class="pre">Switch.retained</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Association</span></code></p></td>
+<td><p>a KEY with a reference: <code class="docutils literal notranslate"><span class="pre">Equipment.EquipmentContainer</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Enumeration</span></code></p></td>
+<td><p>a KEY with an enumeration value: <code class="docutils literal notranslate"><span class="pre">SynchronousMachine.type</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">EnumerationValue</span></code></p></td>
+<td><p>an enumeration value: <code class="docutils literal notranslate"><span class="pre">SynchronousMachineKind.generator</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code></p></td>
+<td><p>a name that no profile defines, see <a class="reference internal" href="#references-to-schema-terms-externalvalue">below</a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Primitive</span></code>, <code class="docutils literal notranslate"><span class="pre">CIMDatatype</span></code>, <code class="docutils literal notranslate"><span class="pre">Compound</span></code>, <code class="docutils literal notranslate"><span class="pre">ConstrainedPrimitive</span></code></p></td>
+<td><p>a datatype: <code class="docutils literal notranslate"><span class="pre">ActivePower</span></code>. The <code class="docutils literal notranslate"><span class="pre">type</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when the RDFS gives none of these</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The fields of an entry:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Entries</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">namespace</span></code></p></td>
+<td><p>all</p></td>
+<td><p>the IRI in front of the name</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">attrib</span></code></p></td>
+<td><p>Class, Association, Enumeration</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">attribute</span></code>: the XML attribute for the ID or the reference. <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code>: the text in front of it. <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> means that the VALUE is a name with its own entry. It can also be an <a class="reference internal" href="terminology.html#prefixes"><span class="std std-ref">IRI</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parameters</span></code></p></td>
+<td><p>Class</p></td>
+<td><p>the KEYs of the class, inherited KEYs included</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">inheritance</span></code></p></td>
+<td><p>Class</p></td>
+<td><p>IRIs of the class and its parents</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">stereotyped</span></code></p></td>
+<td><p>Class</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code>: another profile defines the class, this profile adds KEYs to it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">xsd:minOccours</span></code>, <code class="docutils literal notranslate"><span class="pre">xsd:maxOccours</span></code></p></td>
+<td><p>KEYs</p></td>
+<td><p>lowest and highest number of values. <code class="docutils literal notranslate"><span class="pre">&quot;n&quot;</span></code> is no limit. <code class="docutils literal notranslate"><span class="pre">multiplicity</span></code> has both as one text</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">range</span></code></p></td>
+<td><p>Association, Enumeration</p></td>
+<td><p>IRI of the class or enumeration that the VALUE belongs to</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">values</span></code></p></td>
+<td><p>Enumeration</p></td>
+<td><p>names of the allowed values</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">xsd:type</span></code></p></td>
+<td><p>Attribute, datatypes</p></td>
+<td><p>datatype of the text, see <a class="reference internal" href="#datatypes-xsd-type">Datatypes</a>. The bundles also have it on Association and Enumeration, where it has no effect</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dataType</span></code></p></td>
+<td><p>Attribute</p></td>
+<td><p>name of the datatype entry</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">language</span></code></p></td>
+<td><p>Attribute</p></td>
+<td><p><a class="reference internal" href="#fixed-language-tag-language">fixed language tag</a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">description</span></code></p></td>
+<td><p>all but <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code></p></td>
+<td><p>text from the RDFS. <code class="docutils literal notranslate"><span class="pre">enrich</span></code> adds it to the findings</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">stereotype</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code></p></td>
+<td><p>all but <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code></p></td>
+<td><p>types from the RDFS, as lists. Left out when the RDFS has none. <code class="docutils literal notranslate"><span class="pre">triplets.iri.key_types(rdf_map)</span></code> reads them</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A datatype entry of the NC bundles:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"DateTimeStamp"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Primitive"</span><span class="p">,</span><span class="w"> </span><span class="nt">"stereotype"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Primitive"</span><span class="p">,</span><span class="w"> </span><span class="s2">"eumd"</span><span class="p">],</span>
+<span class="w">                  </span><span class="nt">"rdf:type"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"rdfs:Class"</span><span class="p">],</span><span class="w"> </span><span class="nt">"xsd:type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"xsd:dateTimeStamp"</span><span class="p">,</span><span class="w"> </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>The other parts of a section:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Part</p></th>
+<th class="head"><p>Holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ProfileMetadata</span></code></p></td>
+<td><p>what the RDFS says about the profile. <code class="docutils literal notranslate"><span class="pre">header</span></code> has the same for the header profile</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code></p></td>
+<td><p>prefixes and their namespaces</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ProfileXMLBase</span></code></p></td>
+<td><p>the <code class="docutils literal notranslate"><span class="pre">xml:base</span></code> of the RDFS file</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In <code class="docutils literal notranslate"><span class="pre">ProfileMetadata</span></code>, <code class="docutils literal notranslate"><span class="pre">versionIRI</span></code> is the IRI of the RDFS file and <code class="docutils literal notranslate"><span class="pre">profileVersionIRI</span></code> is the IRI that data files give in their
+header. They differ only in the NC profiles.</p>
+<section id="your-own-schema">
+<h3>Your own schema<a class="headerlink" href="#your-own-schema" title="Link to this heading">¶</a></h3>
+<p>Change a bundled schema, as in the example <a class="reference internal" href="#fixed-language-tag-language">below</a>, or write your own dict or JSON file.</p>
 <ul class="simple">
-<li><p><strong>concrete</strong> classes (stereotype <code class="docutils literal notranslate"><span class="pre">concrete</span></code>) are instantiated with the
-edition’s ID attribute (<code class="docutils literal notranslate"><span class="pre">rdf:ID</span></code> in ED1);</p></li>
-<li><p><strong>Description</strong> classes (stereotype <code class="docutils literal notranslate"><span class="pre">Description</span></code>) are defined in another
-profile and referenced with <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code> — e.g. NC profiles attaching
-associations to EQ equipment, or CGMES SSH updating <code class="docutils literal notranslate"><span class="pre">RegulatingCondEq</span></code>.
-<code class="docutils literal notranslate"><span class="pre">&quot;stereotyped&quot;:</span> <span class="pre">true</span></code> marks them.</p></li>
+<li><p>Every entry needs <code class="docutils literal notranslate"><span class="pre">type</span></code> and <code class="docutils literal notranslate"><span class="pre">namespace</span></code>, and a <code class="docutils literal notranslate"><span class="pre">Class</span></code> also needs <code class="docutils literal notranslate"><span class="pre">attrib</span></code>. For a class without <code class="docutils literal notranslate"><span class="pre">namespace</span></code> or <code class="docutils literal notranslate"><span class="pre">attrib</span></code>
+the CIM XML export raises <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>. A reference KEY without <code class="docutils literal notranslate"><span class="pre">attrib</span></code> is written as text in CIM XML. An Attribute without
+<code class="docutils literal notranslate"><span class="pre">type</span></code> or <code class="docutils literal notranslate"><span class="pre">namespace</span></code> is left out of CIM XML without a message, and gets the namespace <code class="docutils literal notranslate"><span class="pre">http://triplets#</span></code> in N-Quads.</p></li>
+<li><p>The validation needs the other fields. <code class="docutils literal notranslate"><span class="pre">validate_structure</span></code> checks only the KEYs in <code class="docutils literal notranslate"><span class="pre">parameters</span></code>.</p></li>
+<li><p>Sections are optional. Without them, put the entries at the top level: the exports use them for every file, and the
+validation takes them without <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code>. A dict with a <code class="docutils literal notranslate"><span class="pre">type</span></code> text is an entry, a dict without one is a section.</p></li>
 </ul>
+</section>
+<section id="datatypes-xsd-type">
+<span id="datatypes-xsdtype"></span><h3>Datatypes (<code class="docutils literal notranslate"><span class="pre">xsd:type</span></code>)<a class="headerlink" href="#datatypes-xsd-type" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> is a full IRI or a name with a prefix from <code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code>: <code class="docutils literal notranslate"><span class="pre">xsd:float</span></code>, <code class="docutils literal notranslate"><span class="pre">cim:ActivePower</span></code>. The prefixes
+<code class="docutils literal notranslate"><span class="pre">xsd</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf</span></code> and <code class="docutils literal notranslate"><span class="pre">rdfs</span></code> always work. <code class="docutils literal notranslate"><span class="pre">xsd:string</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:langString</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> give a text without a datatype.</p>
+<p>N-Quads and SPARQL always use the datatype. The CIM XML export writes <code class="docutils literal notranslate"><span class="pre">rdf:datatype</span></code> only with <code class="docutils literal notranslate"><span class="pre">datatypes=True</span></code>. These
+functions and <code class="docutils literal notranslate"><span class="pre">validate_structure</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for an unknown prefix or a name without one, also when the data does
+not have the KEY.</p>
+</section>
 <section id="fixed-language-tag-language">
 <h3>Fixed language tag (<code class="docutils literal notranslate"><span class="pre">language</span></code>)<a class="headerlink" href="#fixed-language-tag-language" title="Link to this heading">¶</a></h3>
-<p>An Attribute entry with <code class="docutils literal notranslate"><span class="pre">&quot;language&quot;:</span> <span class="pre">&quot;&lt;tag&gt;&quot;</span></code> writes every value of that KEY
-language-tagged: <code class="docutils literal notranslate"><span class="pre">&quot;text&quot;&#64;en</span></code> in N-Quads (pandas, polars, streaming; hence the rdflib /
-pyshacl loader; the qlever SPARQL ingest writes a plain literal) and <code class="docutils literal notranslate"><span class="pre">xml:lang=&quot;en&quot;</span></code> on
-the literal element in both CIM XML engines, with or without <code class="docutils literal notranslate"><span class="pre">datatypes=</span></code>. Like
-<code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> the tag is read from the whole schema: the first entry of the KEY that
-carries a <code class="docutils literal notranslate"><span class="pre">language</span></code> tags it in every profile. A tagged literal has no datatype
-annotation, so the KEY’s <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> (its first entry with one) must be <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>,
-<code class="docutils literal notranslate"><span class="pre">xsd:string</span></code> or <code class="docutils literal notranslate"><span class="pre">rdf:langString</span></code>; any other type, or a tag that is not a well-formed
-BCP 47 tag (<code class="docutils literal notranslate"><span class="pre">en</span></code>, <code class="docutils literal notranslate"><span class="pre">en-GB</span></code>), raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> naming the KEY — in the exports and in
-<code class="docutils literal notranslate"><span class="pre">validate_schema</span></code>, which checks no datatype on a tagged KEY. The parsers drop the tag
-(<a class="reference internal" href="parsers.html"><span class="std std-doc">parsers.md</span></a>).</p>
-<p>The shipped bundles carry no <code class="docutils literal notranslate"><span class="pre">language</span></code> (the RDFS fixes none; <code class="docutils literal notranslate"><span class="pre">ProfileMetadata.language</span></code>
-is the vocabulary’s own). Set it in a downstream schema JSON, or on the loaded bundle:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">triplets.export_schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span>
+<p>An Attribute with <code class="docutils literal notranslate"><span class="pre">&quot;language&quot;:</span> <span class="pre">&quot;en&quot;</span></code> gives every VALUE of the KEY this language: <code class="docutils literal notranslate"><span class="pre">&quot;text&quot;&#64;en</span></code> in N-Quads and SPARQL,
+<code class="docutils literal notranslate"><span class="pre">xml:lang=&quot;en&quot;</span></code> in CIM XML. The readers leave the tag out (<a class="reference internal" href="parsers.html#known-limitations"><span class="std std-ref">parsers.md</span></a>).</p>
+<ul class="simple">
+<li><p>The first section with a <code class="docutils literal notranslate"><span class="pre">language</span></code> for the KEY sets it for all profiles.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> must be <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">xsd:string</span></code> or <code class="docutils literal notranslate"><span class="pre">rdf:langString</span></code>, and the tag must look like <code class="docutils literal notranslate"><span class="pre">en</span></code> or <code class="docutils literal notranslate"><span class="pre">en-GB</span></code>. Anything else
+raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> with the name of the KEY, in the exports, in SPARQL and in <code class="docutils literal notranslate"><span class="pre">validate_structure</span></code>.</p></li>
+</ul>
+<p>In the NC bundles, <code class="docutils literal notranslate"><span class="pre">description</span></code> and <code class="docutils literal notranslate"><span class="pre">versionNotes</span></code> of the header have the tag <code class="docutils literal notranslate"><span class="pre">en</span></code>: the generator gives it to every Attribute
+with the datatype <code class="docutils literal notranslate"><span class="pre">rdf:LangString</span></code>. The CGMES bundles have no tag. The <code class="docutils literal notranslate"><span class="pre">language</span></code> in <code class="docutils literal notranslate"><span class="pre">ProfileMetadata</span></code> has no effect. Change
+or remove a tag on the loaded schema:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.export_schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">triplets.iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_rdf_map</span>
 
-<span class="n">rdf_map</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_NC_2_5_0_552_ED2</span><span class="p">)</span>      <span class="c1"># a fresh dict per call</span>
-<span class="n">rdf_map</span><span class="p">[</span><span class="s2">"CO"</span><span class="p">][</span><span class="s2">"description"</span><span class="p">][</span><span class="s2">"language"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"en"</span>
-<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>   <span class="c1"># &lt;dcterms:description xml:lang="en"&gt;…</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">([</span><span class="s2">"nc_instances.zip"</span><span class="p">])</span>
+<span class="n">rdf_map</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_NC_2_5_0_552_ED2</span><span class="p">)</span>      <span class="c1"># a new dict on every call</span>
+<span class="k">for</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">rdf_map</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>                             <span class="c1"># every profile has the tag</span>
+    <span class="k">if</span> <span class="s2">"description"</span> <span class="ow">in</span> <span class="n">section</span><span class="p">:</span>
+        <span class="n">section</span><span class="p">[</span><span class="s2">"description"</span><span class="p">][</span><span class="s2">"language"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"fr"</span>
+<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>   <span class="c1"># &lt;dcterms:description xml:lang="fr"&gt;…</span>
+</pre></div>
+</div>
+</section>
+<section id="references-to-schema-terms-externalvalue">
+<h3>References to schema terms (<code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code>)<a class="headerlink" href="#references-to-schema-terms-externalvalue" title="Link to this heading">¶</a></h3>
+<p>The VALUE of the NC <code class="docutils literal notranslate"><span class="pre">*.PropertyReference</span></code> KEYs (in ER and RA) is the name of a CIM property, not an ID. Their <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> is
+<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: the exports take the namespace from the entry of that name, first in the profiles of the file, then in all others. A
+property that no profile defines has an <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code> entry:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"GridStateAlteration.PropertyReference"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Association"</span><span class="p">,</span><span class="w"> </span><span class="nt">"attrib"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"value_prefix"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span><span class="p">}},</span>
+<span class="w">  </span><span class="nt">"ACDCConverter.p"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://cim.ucaiug.io/ns#"</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ExternalValue"</span><span class="p">}</span>
+<span class="p">}</span>
 </pre></div>
 </div>
 </section>
 </section>
 <section id="how-exporters-pick-a-section">
 <h2>How Exporters Pick a Section<a class="headerlink" href="#how-exporters-pick-a-section" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">export/cimxml_utils.resolve_instance_config</span></code> resolves the header through
-<code class="docutils literal notranslate"><span class="pre">triplets/_header.py</span></code> — one rule shared with <code class="docutils literal notranslate"><span class="pre">cgmes_tools.declared_profiles</span></code> —
-against the schema’s own identity metadata; there is no hardcoded per-release knowledge:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">resolve_instance_config</span><span class="p">(</span><span class="n">instance_data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">)</span>
-<span class="o">|</span>
-<span class="o">|-&gt;</span> <span class="n">_instance_profile_hints</span><span class="p">(</span><span class="n">instance_data</span><span class="p">)</span>
-<span class="o">|</span>   <span class="n">header</span> <span class="n">fields</span> <span class="ow">in</span> <span class="n">priority</span> <span class="n">order</span><span class="p">:</span>
-<span class="o">|</span>   <span class="n">Model</span><span class="o">.</span><span class="n">messageType</span> <span class="o">&gt;</span> <span class="n">keyword</span> <span class="o">&gt;</span> <span class="n">Model</span><span class="o">.</span><span class="n">profile</span> <span class="o">&gt;</span> <span class="n">conformsTo</span>
-<span class="o">|</span>
-<span class="o">|-&gt;</span> <span class="n">_header</span><span class="o">.</span><span class="n">profile_sections</span><span class="p">(</span><span class="n">hints</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">)</span>
-<span class="o">|</span>   <span class="o">|-&gt;</span> <span class="n">_profile_identity_index</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
-<span class="o">|</span>   <span class="o">|</span>   <span class="n">every</span> <span class="n">section</span> <span class="n">registers</span><span class="p">:</span> <span class="n">section</span> <span class="n">key</span><span class="p">,</span> <span class="n">ProfileMetadata</span><span class="o">.</span><span class="n">keyword</span><span class="p">,</span>
-<span class="o">|</span>   <span class="o">|</span>   <span class="n">versionIRI</span><span class="p">,</span> <span class="n">profileVersionIRI</span><span class="p">,</span> <span class="n">conformsTo</span> <span class="o">-&gt;</span> <span class="n">section</span> <span class="n">name</span>
-<span class="o">|</span>   <span class="o">|-&gt;</span> <span class="n">every</span> <span class="n">hint</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">the</span> <span class="n">index</span><span class="p">,</span> <span class="ow">in</span> <span class="n">hint</span> <span class="n">order</span> <span class="p">(</span><span class="n">EQ</span><span class="p">,</span> <span class="n">OP</span><span class="p">,</span> <span class="n">SC</span> <span class="k">for</span> <span class="n">a</span> <span class="n">CGMES</span> <span class="mf">3.0</span> <span class="n">EQ</span> <span class="n">file</span><span class="p">)</span>
-<span class="o">|</span>   <span class="s1">'-&gt; fallback: legacy 2.4.15 Model.profile URL substrings (PROFILE_URL_MAP)</span>
-<span class="o">|-&gt;</span> <span class="n">fallback</span><span class="p">:</span> <span class="n">the</span> <span class="n">schema</span><span class="s1">'s root entries (a flat schema; warns on a sectioned one)</span>
-<span class="o">|</span>
-<span class="s1">'-&gt; _header.merge_sections(): the matched sections as one schema, merged like</span>
-    <span class="n">validation</span><span class="s1">'s rdf_map_scope; then a class concrete in any matched section is</span>
-    <span class="n">instantiated</span> <span class="p">(</span><span class="n">rdf</span><span class="p">:</span><span class="n">ID</span> <span class="ow">in</span> <span class="n">ED1</span><span class="p">),</span> <span class="n">described</span> <span class="p">(</span><span class="n">rdf</span><span class="p">:</span><span class="n">about</span><span class="p">)</span> <span class="n">only</span> <span class="n">when</span> <span class="n">every</span> <span class="n">matched</span>
-    <span class="n">section</span> <span class="n">describes</span> <span class="n">it</span><span class="p">;</span> <span class="n">the</span> <span class="n">first</span> <span class="n">matched</span> <span class="n">section</span> <span class="n">gives</span> <span class="n">the</span> <span class="n">ProfileNamespaceMap</span>
-</pre></div>
-</div>
-<p>A flat schema — entries at the root, no profile sections — is used as it is. At the
-root, a dict with a <code class="docutils literal notranslate"><span class="pre">type</span></code> string is an entry, one without is a profile section;
-<code class="docutils literal notranslate"><span class="pre">ProfileMetadata</span></code> and <code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code> are neither.</p>
-<p><code class="docutils literal notranslate"><span class="pre">versionIRI</span></code> is the RDFS vocabulary’s own IRI; <code class="docutils literal notranslate"><span class="pre">profileVersionIRI</span></code> is the profile
-IRI headers declare. With W3C PROF descriptors in <code class="docutils literal notranslate"><span class="pre">rdfs/&lt;bundle&gt;/PROF/</span></code> it is the
-<code class="docutils literal notranslate"><span class="pre">owl:versionIRI</span></code> of the <code class="docutils literal notranslate"><span class="pre">prof:Profile</span></code> whose own <code class="docutils literal notranslate"><span class="pre">owl:versionIRI</span></code> or one of whose
-<code class="docutils literal notranslate"><span class="pre">prof:hasResource</span></code> equals the RDFS <code class="docutils literal notranslate"><span class="pre">versionIRI</span></code>; without PROF it equals <code class="docutils literal notranslate"><span class="pre">versionIRI</span></code>.
-They differ only in NC: an NC dataset declares <code class="docutils literal notranslate"><span class="pre">dcterms:conformsTo</span></code>
-<code class="docutils literal notranslate"><span class="pre">https://ap.cim4.eu/&lt;Profile&gt;/&lt;ver&gt;</span></code>, its vocabulary is <code class="docutils literal notranslate"><span class="pre">https://ap-voc.cim4.eu/...</span></code>.
-CGMES 2.4.15 has no RDFS ontology header; its <code class="docutils literal notranslate"><span class="pre">versionIRI</span></code> is the ENTSO-E profile URI
-constant (<code class="docutils literal notranslate"><span class="pre">entsoeURI</span></code>; EQ / EQBD <code class="docutils literal notranslate"><span class="pre">entsoeURIcore</span></code>, FH <code class="docutils literal notranslate"><span class="pre">europeanProfileURI</span></code>).</p>
+<p>The CIM XML export reads the header of each file:</p>
+<ol class="arabic simple">
+<li><p>It takes <code class="docutils literal notranslate"><span class="pre">Model.messageType</span></code>, <code class="docutils literal notranslate"><span class="pre">keyword</span></code>, <code class="docutils literal notranslate"><span class="pre">Model.profile</span></code> and <code class="docutils literal notranslate"><span class="pre">conformsTo</span></code>, in this order.</p></li>
+<li><p>It compares each value with the section names and with <code class="docutils literal notranslate"><span class="pre">keyword</span></code>, <code class="docutils literal notranslate"><span class="pre">versionIRI</span></code>, <code class="docutils literal notranslate"><span class="pre">profileVersionIRI</span></code> and <code class="docutils literal notranslate"><span class="pre">conformsTo</span></code> in
+<code class="docutils literal notranslate"><span class="pre">ProfileMetadata</span></code>. A value that several sections have selects none of them.</p></li>
+<li><p>If no section is found, it looks for parts of the CGMES 2.4.15 profile URLs: <code class="docutils literal notranslate"><span class="pre">EquipmentCore</span></code> selects <code class="docutils literal notranslate"><span class="pre">EQ</span></code>.</p></li>
+<li><p>If still none is found, it uses the entries at the top level. The bundles have none: a warning says that the header <code class="docutils literal notranslate"><span class="pre">matches</span> <span class="pre">none</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">schema</span> <span class="pre">profiles</span></code>, and the file has no objects unless you set <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code>.</p></li>
+</ol>
+<p>Several sections, such as <code class="docutils literal notranslate"><span class="pre">EQ</span></code>, <code class="docutils literal notranslate"><span class="pre">OP</span></code> and <code class="docutils literal notranslate"><span class="pre">SC</span></code> for a CGMES 3.0 EQ file, are merged as in the
+<a class="reference internal" href="validation.html#merged-schema-schema-scope-scoped-rdf-map"><span class="std std-ref">validation</span></a>. A class that one of them defines and another only
+extends (<code class="docutils literal notranslate"><span class="pre">stereotyped</span></code>) is written as a defined class.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cgmes_tools.declared_profiles(data,</span> <span class="pre">rdf_map)</span></code> gives the sections of each file. <code class="docutils literal notranslate"><span class="pre">cgmes_tools.validate_by_header</span></code> uses them.</p>
 </section>
 <section id="generation-pipeline">
 <h2>Generation Pipeline<a class="headerlink" href="#generation-pipeline" title="Link to this heading">¶</a></h2>
-<p>Two registry-driven scripts in <code class="docutils literal notranslate"><span class="pre">triplets/rdfs_tools/</span></code>; both take bundle names
-as arguments and default to all:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>python -m triplets.rdfs_tools.fetch_profiles [bundle ...]
-|
-|-&gt; SOURCES registry: name -&gt; {repo, ref (branch or commit), path?, prof_path?}
-|-&gt; shallow sparse fetch of the upstream ref
-|-&gt; per path: wipe + recreate rdfs/&lt;bundle&gt;/ (path), rdfs/&lt;bundle&gt;/PROF/ (prof_path),
-|   copy *.rdf
-'-&gt; write SOURCE.json {repo, ref, commit, path, prof_path, fetched} into the first
-    of them (PROF/ for a PROF-only spec)
-
-python -m triplets.rdfs_tools.cim_rdfs_to_json [bundle ...]
-|
-|-&gt; BUNDLES registry: name -&gt; {rdfs_dir, header, exclude, index}
-|
-'-&gt; build_bundle(name, spec)
-    |
-    |-&gt; parse header RDFS -&gt; convert_profile(552_ED2)   # header entries + namespaces
-    |   '-&gt; header identity (get_metadata) kept for ProfileMetadata["header"]
-    |
-    |-&gt; parse all profile RDFS in rdfs_dir (minus exclude)
-    |   parse(..., engine="python_lxml_pandas", local_resources=False)
-    |   # lossless: ranges/inheritance/stereotypes are cross-namespace URIs
-    |
-    |-&gt; profile_version_iris(rdfs_dir/PROF)   # RDFS versionIRI -&gt; profile versionIRI
-    |
-    '-&gt; per serialization edition (552_ED1, 552_ED2):
-        |-&gt; convert(): one section per RDFS profile (classes, attributes,
-        |   associations, enumerations, datatypes + ProfileMetadata)
-        |   # xsd:type: CIMDatatype .value → XSD rdfs:range, or → Primitive
-        |   #   via cgmes_data_types_map; "" if neither resolves
-        |   # attribute→class binding (rdfs_tools.get_class_parameters):
-        |   # CIM-owned terms bind via rdfs:domain; reused external terms
-        |   # (dcterms:/prov:/dcat:) via the non-inferential
-        |   # schema:domainIncludes (application-profiles-library#92)
-        |-&gt; spec["index"]: section keying strategy
-        |   index_by_keyword          (CGMES 3.0, NC — error on missing keyword)
-        |   index_largest_per_keyword (CGMES 2.4 — dedup, "_" stripped)
-        |-&gt; inject header entries per section, only where missing
-        |   (a profile's own definitions are never overwritten)
-        '-&gt; write triplets/export_schema/&lt;name&gt;_&lt;edition&gt;.json
+<p>Run the scripts in a checkout of the repository. Without a name they do every release in their list, <code class="docutils literal notranslate"><span class="pre">SOURCES</span></code> or <code class="docutils literal notranslate"><span class="pre">BUNDLES</span></code>:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># download the RDFS files into rdfs/&lt;bundle&gt;/. The files there are deleted first</span>
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.fetch_profiles<span class="w"> </span>ENTSOE_NC_2.5.0
+<span class="c1"># write triplets/export_schema/&lt;bundle&gt;_552_ED1.json and _552_ED2.json</span>
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.cim_rdfs_to_json<span class="w"> </span>ENTSOE_NC_2.5.0
 </pre></div>
 </div>
-<p>Generation is deterministic — regenerating must produce no diff:</p>
+<p><code class="docutils literal notranslate"><span class="pre">SOURCES</span></code> in <code class="docutils literal notranslate"><span class="pre">fetch_profiles.py</span></code> has the git repository, the branch or commit (<code class="docutils literal notranslate"><span class="pre">ref</span></code>) and the directories: <code class="docutils literal notranslate"><span class="pre">path</span></code> for the RDFS
+files, <code class="docutils literal notranslate"><span class="pre">prof_path</span></code> for the PROF files. It covers the NC bundles, and for CGMES 3.0.0 only the PROF files. The other CGMES files
+are copied by hand.</p>
+<p><code class="docutils literal notranslate"><span class="pre">BUNDLES</span></code> in <code class="docutils literal notranslate"><span class="pre">cim_rdfs_to_json.py</span></code> has all bundles, and says how each schema is made:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rdfs_dir</span></code>, <code class="docutils literal notranslate"><span class="pre">exclude</span></code></p></td>
+<td><p>directory of the RDFS files, and files to leave out</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">header</span></code></p></td>
+<td><p>RDFS file of the header profile. Its entries are added to every section that does not have them</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">external_values</span></code></p></td>
+<td><p>list of CIM properties for the <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code> entries</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">index</span></code></p></td>
+<td><p>how the sections are named. <code class="docutils literal notranslate"><span class="pre">index_by_keyword</span></code>: by <code class="docutils literal notranslate"><span class="pre">keyword</span></code>. <code class="docutils literal notranslate"><span class="pre">index_largest_per_keyword</span></code>: the same without <code class="docutils literal notranslate"><span class="pre">_</span></code>, and only the largest of several files with one keyword</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>A property belongs to a class by <code class="docutils literal notranslate"><span class="pre">rdfs:domain</span></code> or <code class="docutils literal notranslate"><span class="pre">schema:domainIncludes</span></code>. One without either is in no <code class="docutils literal notranslate"><span class="pre">parameters</span></code>, and is
+logged as a warning.</p></li>
+<li><p>An association that is not used (<code class="docutils literal notranslate"><span class="pre">AssociationUsed</span></code> is <code class="docutils literal notranslate"><span class="pre">No</span></code>) is left out.</p></li>
+<li><p>A CIM datatype gets the <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> of its <code class="docutils literal notranslate"><span class="pre">.value</span></code>, and a primitive the one in <code class="docutils literal notranslate"><span class="pre">cgmes_data_types_map</span></code>.</p></li>
+<li><p>An RDFS file without a <code class="docutils literal notranslate"><span class="pre">keyword</span></code> is left out and logged as an error. The header file in <code class="docutils literal notranslate"><span class="pre">rdfs/ENTSOE_CGMES_3.0.0/</span></code>
+always gives this error.</p></li>
+</ul>
+<p>The same RDFS files always give the same JSON. This must show no difference:</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.cim_rdfs_to_json
 git<span class="w"> </span>diff<span class="w"> </span>--exit-code<span class="w"> </span>triplets/export_schema
 </pre></div>
@@ -535,10 +648,9 @@ git<span class="w"> </span>diff<span class="w"> </span>--exit-code<span class="w
 <section id="onboarding-a-new-release">
 <h2>Onboarding a New Release<a class="headerlink" href="#onboarding-a-new-release" title="Link to this heading">¶</a></h2>
 <ol class="arabic simple">
-<li><p>Add one entry to <code class="docutils literal notranslate"><span class="pre">SOURCES</span></code> (<code class="docutils literal notranslate"><span class="pre">fetch_profiles.py</span></code>) and one to <code class="docutils literal notranslate"><span class="pre">BUNDLES</span></code>
-(<code class="docutils literal notranslate"><span class="pre">cim_rdfs_to_json.py</span></code>). Unpublished drafts keep a <code class="docutils literal notranslate"><span class="pre">-dev</span></code> suffix
-until a release branch exists.</p></li>
-<li><p>Fetch, generate, and run the roundtrip suite:</p></li>
+<li><p>Add the release to <code class="docutils literal notranslate"><span class="pre">SOURCES</span></code> and <code class="docutils literal notranslate"><span class="pre">BUNDLES</span></code>. The test in step 2 covers only the schemas in <code class="docutils literal notranslate"><span class="pre">ROUNDTRIP_MAPS</span></code> and
+<code class="docutils literal notranslate"><span class="pre">RESOLUTION_BUNDLES</span></code> of <code class="docutils literal notranslate"><span class="pre">tests/test_roundtrip_nc.py</span></code>: add the new ones there.</p></li>
+<li><p>Fetch, generate and test:</p></li>
 </ol>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.fetch_profiles<span class="w"> </span>ENTSOE_NC_X.Y.Z
 uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.cim_rdfs_to_json<span class="w"> </span>ENTSOE_NC_X.Y.Z
@@ -546,58 +658,51 @@ uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </sp
 </pre></div>
 </div>
 <ol class="arabic simple" start="3">
-<li><p>Commit the snapshot and the generated JSONs — the bundle appears as
-<code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_NC_X_Y_Z_552_ED*</span></code> automatically.</p></li>
+<li><p>Commit <code class="docutils literal notranslate"><span class="pre">rdfs/ENTSOE_NC_X.Y.Z/</span></code> and the JSON files. The schemas are then <code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_NC_X_Y_Z_552_ED1</span></code> and <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code>.</p></li>
 </ol>
-<p>The roundtrip suite (<code class="docutils literal notranslate"><span class="pre">tests/test_roundtrip_nc.py</span></code>) parses every ReliCapGrid
-(TSO, profile) example instance, exports it through the bundle, re-parses and
-requires exact row-set equality — deviations are named per case in
-<code class="docutils literal notranslate"><span class="pre">EXPECTED_FAILURES</span></code> (strict xfail, linked to the upstream issue) and <code class="docutils literal notranslate"><span class="pre">KNOWN_MISMATCH</span></code>,
-never tolerated fuzzily.</p>
+<p>The test reads the NC files of ReliCapGrid, exports them with the schema and reads the result. All rows must be the same.
+Known differences are in <code class="docutils literal notranslate"><span class="pre">EXPECTED_FAILURES</span></code> and <code class="docutils literal notranslate"><span class="pre">KNOWN_MISMATCH</span></code>.</p>
 </section>
 <section id="file-layout">
 <h2>File Layout<a class="headerlink" href="#file-layout" title="Link to this heading">¶</a></h2>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">rdfs</span><span class="o">/</span>                              <span class="c1"># RDFS sources (committed snapshots)</span>
-<span class="o">|--</span> <span class="n">README</span><span class="o">.</span><span class="n">md</span>                      <span class="c1"># provenance, onboarding, upstream defects</span>
-<span class="o">|--</span> <span class="n">ENTSOE_NC_2</span><span class="mf">.4.1</span><span class="o">/</span>               <span class="c1"># fetched: *.rdf + PROF/ + SOURCE.json commit pin</span>
-<span class="o">|--</span> <span class="n">ENTSOE_NC_2</span><span class="mf">.5.0</span><span class="o">/</span>               <span class="c1"># fetched: *.rdf + PROF/ + SOURCE.json commit pin</span>
-<span class="o">|--</span> <span class="n">ENTSOE_CGMES_2</span><span class="mf">.4.15</span><span class="o">/</span>           <span class="c1"># legacy hand-collected</span>
-<span class="o">|--</span> <span class="n">ENTSOE_CGMES_3</span><span class="mf">.0.0</span><span class="o">/</span>            <span class="c1"># legacy hand-collected RDFS; fetched PROF/ + SOURCE.json</span>
-<span class="s1">'-- ENTSOE_FH/                     # header profiles for the CGMES bundles</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">rdfs</span><span class="o">/</span>                              <span class="c1"># RDFS sources, see rdfs/README.md</span>
 
 <span class="n">triplets</span><span class="o">/</span><span class="n">rdfs_tools</span><span class="o">/</span>
-<span class="o">|--</span> <span class="n">fetch_profiles</span><span class="o">.</span><span class="n">py</span>              <span class="c1"># SOURCES registry, upstream snapshot fetch</span>
-<span class="o">|--</span> <span class="n">cim_rdfs_to_json</span><span class="o">.</span><span class="n">py</span>            <span class="c1"># BUNDLES registry, build_bundle(), converters</span>
-<span class="s1">'-- rdfs_tools.py                  # RDFS query helpers (lossless parse, stereotypes)</span>
+<span class="o">|--</span> <span class="n">fetch_profiles</span><span class="o">.</span><span class="n">py</span>              <span class="c1"># SOURCES, downloads the RDFS files</span>
+<span class="o">|--</span> <span class="n">cim_rdfs_to_json</span><span class="o">.</span><span class="n">py</span>            <span class="c1"># BUNDLES, writes the schemas</span>
+<span class="o">|--</span> <span class="n">rdfs_tools</span><span class="o">.</span><span class="n">py</span>                  <span class="c1"># functions that read RDFS</span>
+<span class="o">|--</span> <span class="n">cim_rdfs_to_html</span><span class="o">.</span><span class="n">py</span>            <span class="c1"># RDFS as HTML pages</span>
+<span class="s1">'-- RDFS_to_AzureDTDL_V2.py        # RDFS as Azure DTDL</span>
 
 <span class="n">triplets</span><span class="o">/</span><span class="n">export_schema</span><span class="o">/</span>
-<span class="o">|--</span> <span class="fm">__init__</span><span class="o">.</span><span class="n">py</span>                    <span class="c1"># schemas object: filename -&gt; attribute</span>
-<span class="s1">'-- ENTSOE_*_552_ED{1,2}.json      # the generated bundles</span>
+<span class="o">|--</span> <span class="fm">__init__</span><span class="o">.</span><span class="n">py</span>                    <span class="c1"># the schemas object</span>
+<span class="s1">'-- ENTSOE_*_552_ED{1,2}.json      # the bundles</span>
 </pre></div>
 </div>
 </section>
 <section id="usage">
 <h2>Usage<a class="headerlink" href="#usage" title="Link to this heading">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">triplets.export_schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span>
 
+<span class="n">rdf_map</span> <span class="o">=</span> <span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_NC_2_5_0_552_ED1</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">([</span><span class="s2">"nc_instances.zip"</span><span class="p">])</span>
 
-<span class="c1"># exporters take a bundle as rdf_map (Path or dict)</span>
-<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_NC_2_4_1_552_ED1</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="c1"># N-Quads is edition-independent (always absolute urn:uuid: IRIs) — see the note below</span>
-<span class="n">data</span><span class="o">.</span><span class="n">export_to_nquads</span><span class="p">(</span><span class="s2">"nc.nq"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_NC_2_4_1_552_ED2</span><span class="p">)</span>
+<span class="c1"># exports</span>
+<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">export_to_nquads</span><span class="p">(</span><span class="s2">"nc.nq"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>
 
-<span class="c1"># validation and its context enrichment use the same bundles, scoped to the profiles</span>
-<span class="n">report</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate_shacl</span><span class="p">(</span><span class="n">shapes</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED1</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
-<span class="n">report</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">enrich</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED1</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
+<span class="c1"># validation, with the descriptions of the schema</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="s2">"shapes.ttl"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"AE"</span><span class="p">])</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">enrich</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>
 
-<span class="c1"># a bundle is plain JSON — inspect it directly</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<span class="n">schema</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_NC_2_4_1_552_ED1</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="p">[</span><span class="s2">"AE"</span><span class="p">][</span><span class="s2">"ProfileMetadata"</span><span class="p">][</span><span class="s2">"versionInfo"</span><span class="p">])</span>     <span class="c1"># profile version</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="p">[</span><span class="s2">"AE"</span><span class="p">][</span><span class="s2">"ProfileMetadata"</span><span class="p">][</span><span class="s2">"header"</span><span class="p">])</span>          <span class="c1"># injected header identity</span>
+<span class="c1"># a bundle is a JSON file</span>
+<span class="n">schema</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="p">[</span><span class="s2">"AE"</span><span class="p">][</span><span class="s2">"ProfileMetadata"</span><span class="p">][</span><span class="s2">"versionInfo"</span><span class="p">])</span>     <span class="c1"># version of the profile</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="p">[</span><span class="s2">"AE"</span><span class="p">][</span><span class="s2">"ProfileMetadata"</span><span class="p">][</span><span class="s2">"header"</span><span class="p">])</span>          <span class="c1"># the header profile</span>
 </pre></div>
 </div>
 </section>
@@ -613,7 +718,7 @@ never tolerated fuzzily.</p>
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">SPARQL Architecture</div>
+                <div class="title">SPARQL</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -624,7 +729,7 @@ never tolerated fuzzily.</p>
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Export Architecture</div>
+                <div class="title">Exports</div>
                 
               </div>
             </a>
@@ -662,7 +767,10 @@ never tolerated fuzzily.</p>
 <li><a class="reference internal" href="#shipped-bundles">Shipped Bundles</a></li>
 <li><a class="reference internal" href="#ed1-vs-552-ed2">552_ED1 vs 552_ED2</a></li>
 <li><a class="reference internal" href="#anatomy-of-a-bundle">Anatomy of a Bundle</a><ul>
+<li><a class="reference internal" href="#your-own-schema">Your own schema</a></li>
+<li><a class="reference internal" href="#datatypes-xsd-type">Datatypes (<code class="docutils literal notranslate"><span class="pre">xsd:type</span></code>)</a></li>
 <li><a class="reference internal" href="#fixed-language-tag-language">Fixed language tag (<code class="docutils literal notranslate"><span class="pre">language</span></code>)</a></li>
+<li><a class="reference internal" href="#references-to-schema-terms-externalvalue">References to schema terms (<code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code>)</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#how-exporters-pick-a-section">How Exporters Pick a Section</a></li>
@@ -681,7 +789,7 @@ never tolerated fuzzily.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6f4d8279"></script>
+</div><script src="../_static/documentation_options.js?v=1ad4c97d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
