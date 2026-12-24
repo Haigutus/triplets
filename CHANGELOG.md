@@ -6,6 +6,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+First stable release of the 0.3 line, the same code as 0.3.0rc2. Everything new since 0.2.0 is in the
+0.3.0rc1 and 0.3.0rc2 sections below. What a 0.2 caller changes is in
+[docs/migration_0.2_to_0.3.md](docs/migration_0.2_to_0.3.md).
+
 ## [0.3.0rc2] - 2026-12-24
 
 Fixes two regressions of 0.3.0rc1, which the tests of downstream projects showed.
@@ -2097,6 +2103,7 @@ See [docs/migration_0.0_to_0.1.md](docs/migration_0.0_to_0.1.md) for full upgrad
   modules. Several `tools` and `cgmes_tools` functions were renamed; the old names keep
   working with a warning. All of these will be removed in 0.2.
 
+[0.3.0]: https://github.com/Haigutus/triplets/releases/tag/0.3.0
 [0.3.0rc2]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc2
 [0.3.0rc1]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc1
 [0.2.0]: https://github.com/Haigutus/triplets/releases/tag/0.2.0
