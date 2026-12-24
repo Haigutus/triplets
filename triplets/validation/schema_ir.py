@@ -207,7 +207,7 @@ def _class_meta(sections, entries):
     for name, entry in entries.items():
         if isinstance(entry, dict) and entry.get("type") == "Class":
             yield {"shape_id": f"{prefix}{name}", "shapes": (f"{prefix}{name}",), "target_on": name,
-                   "target_by": "Type", "path": None, "inverse": False, "via_type": False,
+                   "target_by": "Type", "path": None, "steps": (),
                    "component": None, "params": None, "message": None,
                    # no name: the SARIF title synthesizes "RDFS <profile> <Class> <attr>"
                    "name": None, "description": entry.get("description")}, entry

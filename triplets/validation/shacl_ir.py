@@ -10,7 +10,7 @@ shapes never recompiles anything.
 
 IR: one row per shape x target x path x constraint component::
 
-    shape_id, shapes, target_on, target_by, path, inverse, via_type,
+    shape_id, shapes, target_on, target_by, path, steps,
     component, params, severity, message, name, description
 
 ``params`` holds the component's parameter: a scalar (sh:minCount), a
@@ -19,8 +19,8 @@ pair (sh:lessThan beside a sh:datatype), a list
 (sh:in), or nested row-dict lists (sh:or / sh:and / sh:xone / sh:not, and the
 ``rows`` of sh:node / sh:property). A nested row without a path below a property
 shape's sh:node or logical operators has ``focus_path``: that shape's
-(path, inverse, via_type), whose value nodes it judges, each read as that path
-reads it. Unknown components are kept as rows and logged: an engine skips what it does not
+(path, steps), whose value nodes it judges, each read as that path reads it.
+Unknown components are kept as rows and logged: an engine skips what it does not
 have, pyshacl runs every component. ``shapes`` is the row's
 lineage — the shape ids whose ``sh:deactivated`` removes it; every shape
 compiles, and ``CompiledShapes.active()`` filters the switched-off ones.
@@ -31,6 +31,7 @@ import os
 import re
 
 from dataclasses import dataclass, field, replace
+from itertools import product
 from types import SimpleNamespace
 
 import pandas
@@ -43,7 +44,7 @@ from .value_space import bound_space, datatype_patterns, pair_operands, pair_par
 
 logger = logging.getLogger(__name__)
 
-IR_COLUMNS = ["shape_id", "shapes", "target_on", "target_by", "path", "inverse", "via_type",
+IR_COLUMNS = ["shape_id", "shapes", "target_on", "target_by", "path", "steps",
               "component", "params", "severity", "message", "name", "description"]
 
 _SHAPE_FORMATS = {".ttl": "turtle", ".rdf": "xml", ".xml": "xml", ".nt": "nt", ".jsonld": "json-ld"}
@@ -71,6 +72,7 @@ class CompiledShapes:
     base: object = field(default=None, repr=False)   # the full compile this one was filtered from
     _active: dict = field(default_factory=dict, repr=False, compare=False)   # switched-off set → filtered
     _runnable: dict = field(default_factory=dict, repr=False, compare=False)   # engine name → without its unusable patterns
+    _evaluable: dict = field(default_factory=dict, repr=False, compare=False)   # schema → without what it cannot evaluate
     # what the IR cannot express, as (lineage, text, drop): a switched-off shape takes its entries
     # along; drop — what pyshacl's graph loses because its run would stop on it (a malformed
     # shape, a constraint), else None
@@ -204,6 +206,12 @@ def every_row(rows):
             yield from every_row(member)
 
 
+def rows_with_steps(ir):
+    """The rows of *ir* whose path is more than one KEY, the nested ones included, as dicts."""
+    walked = ir.loc[ir["steps"].astype(bool) | ir["component"].isin(_NESTED)]
+    return [row for row in every_row(walked.to_dict("records")) if row["steps"]]
+
+
 def _components_in(rows):
     """Every component in *rows*, the nested ones included."""
     return {row["component"] for row in every_row(rows)}
@@ -293,32 +301,63 @@ SPARQL_ON_VALUES = ("sh:sparql on value nodes (literal, enumeration or class val
                     "native SHACL components (sh:minExclusive, sh:pattern, sh:in, sh:class, …) or a sh:sparql on the object")
 
 
-def without_value_sparql(compiled, value_types, value_prefixes):
-    """*compiled* without the sh:sparql constraints whose focus nodes ($this) are value nodes
-    other than objects (``_on_values``), each named in ``skipped_shapes``; a logical operator
-    over a member holding one and a sh:node target with nothing left go too, as at compile
-    time (``_logical_rows``). The same object when there is none. For the vectorized
-    engines: the sh:sparql bind their focus nodes as object IRIs."""
-    skipped = set()
-    walked = compiled.ir.loc[compiled.ir["component"].isin({"sh:sparql", *_NESTED})]
-    rows = {index: _without_value_sparql(row, None, value_types, value_prefixes, skipped)
-            for index, row in zip(walked.index, walked.to_dict("records"))}
-    if not skipped:
-        return compiled
+def evaluable(compiled, value_types, value_prefixes):
+    """*compiled* without the constraints that the vectorized engines cannot evaluate by the schema,
+    each named in ``skipped_shapes``; cached per schema:
+
+    - a sh:sparql whose focus nodes ($this) are value nodes other than objects (``_on_values``):
+      the engines bind them as object IRIs;
+    - a path with a step that does not fit the values it starts from (``_unfit_step``).
+
+    A logical operator over a member holding one and a sh:node target with nothing left go too, as
+    at compile time (``_logical_rows``). The same object when there is none."""
+    schema = (frozenset(value_types.items()), frozenset(value_prefixes.items()))
+    if schema not in compiled._evaluable:
+        skipped = set()
+        walked = compiled.ir.loc[compiled.ir["component"].isin({"sh:sparql", *_NESTED}) | compiled.ir["steps"].astype(bool)]
+        rows = {index: _evaluable(row, None, value_types, value_prefixes, skipped)
+                for index, row in zip(walked.index, walked.to_dict("records"))}
+        compiled._evaluable[schema] = _with_rows(compiled, rows, skipped) if skipped else compiled
+    return compiled._evaluable[schema]
+
+
+def _with_rows(compiled, rows, skipped):
+    """*compiled* with the *rows* ({index: row, or None for one that goes}) in place of its own."""
     ir = compiled.ir.drop(index=[index for index, row in rows.items() if row is None])
     ir["params"] = pandas.Series([rows[index]["params"] if index in rows else params
                                   for index, params in zip(ir.index, ir["params"])], index=ir.index, dtype=object)
     ir = ir.reset_index(drop=True)
-    skipped |= compiled._skipped
+    skipped = skipped | compiled._skipped
     return replace(compiled, ir=ir, stats=_shape_stats(compiled.graph, ir, skipped, compiled.deactivated),
-                   plans={}, _skipped=frozenset(skipped))
+                   plans={}, _skipped=frozenset(skipped), _evaluable={})
 
 
-def _without_value_sparql(row, focus, value_types, value_prefixes, skipped):
-    """*row* without its value-node sh:sparql (``without_value_sparql``), None when it goes
-    itself. *focus*: the (path, inverse, via_type) whose value nodes are *row*'s focus
-    nodes, None for the target's."""
+def _unfit_step(row, focus, value_types, value_prefixes):
+    """The first step of *row*'s path that does not fit the values it starts from by the schema, as text, else None.
+    An inverse step over an Attribute starts from its text, every other step from an object: the parsers do not read
+    what is nested in an Attribute (``Location.mainAddress``), and a class or an enumeration value is no object.
+    A KEY that the schema lacks can be of any kind. *focus* as for ``_evaluable``."""
+    if focus is None:   # the target's: a step from a text (sh:targetObjectsOf an Attribute) is judged as in pyshacl
+        start = REFERENCE if focus_kind(SimpleNamespace(**row), value_types) == REFERENCE else None
+    else:
+        start, _ = value_text(SimpleNamespace(path=focus[0], steps=focus[1]), value_types, value_prefixes)
+    for steps in row["steps"] or (((row["path"], False),),):
+        kind = start
+        for key, inverse in steps:
+            own = CLASS if key == TYPE_KEY else value_types.get(key)
+            if kind in (CLASS, ENUM) or kind and (kind == LITERAL) != (inverse and own == LITERAL):
+                return f"{'^' * inverse}{key} from a VALUE ({kind})"
+            kind = REFERENCE if inverse else own
+    return None
+
+
+def _evaluable(row, focus, value_types, value_prefixes, skipped):
+    """*row* without what ``evaluable`` leaves out, None when it goes itself. *focus*: the
+    (path, steps) whose value nodes are *row*'s focus nodes, None for the target's."""
     component = row["component"]
+    if row["path"] is not None and (step := _unfit_step(row, focus, value_types, value_prefixes)):
+        _skip(skipped, row["shapes"], f"{row['shape_id']}: sh:path step {step} not evaluated")
+        return None
     if component == "sh:sparql":
         if not _on_values(row, focus, value_types, value_prefixes):
             return row
@@ -327,13 +366,13 @@ def _without_value_sparql(row, focus, value_types, value_prefixes, skipped):
     if component not in _NESTED:
         return row
     # below a path, its value nodes are the focus nodes
-    inner = (row["path"], row["inverse"], row["via_type"]) if row["path"] is not None else focus
+    inner = (row["path"], row["steps"]) if row["path"] is not None else focus
     lists, rebuild = _NESTED[component]
     kept, reasons = [], []
     for rows in lists(row["params"]):
         found = set()
         kept.append([new for nested in rows
-                     if (new := _without_value_sparql(nested, inner, value_types, value_prefixes, found)) is not None])
+                     if (new := _evaluable(nested, inner, value_types, value_prefixes, found)) is not None])
         skipped |= found
         if not found:
             continue
@@ -358,9 +397,9 @@ def _on_values(row, focus, value_types, value_prefixes):
     if focus is None:
         if row["target_by"] != "VALUE" or holds_names(row["target_on"], value_types):
             return False   # objects (a class's instances, subjects, a sh:targetNode, a SPARQL target) or name IRIs
-        focus = (row["target_on"], False, False)
-    path, inverse, via_type = focus
-    kind, _ = value_text(SimpleNamespace(path=path, inverse=inverse, via_type=via_type), value_types, value_prefixes)
+        focus = (row["target_on"], ())
+    path, steps = focus
+    kind, _ = value_text(SimpleNamespace(path=path, steps=steps), value_types, value_prefixes)
     return kind in (LITERAL, ENUM, CLASS)
 
 
@@ -604,7 +643,7 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     sh:property only, it is a sh:property row whose property shapes report their
     own findings on the value nodes.
     A component of NODE_LEVEL without a path judges the focus node itself, in the
-    term kind ``focus_kind`` gives it. *focus_path*: the (path, inverse, via_type) of
+    term kind ``focus_kind`` gives it. *focus_path*: the (path, steps) of
     the enclosing shape whose value nodes are the focus nodes here (below its sh:node
     or in its logical operators); a row without a path records it as ``focus_path`` and
     is judged as on that path.
@@ -624,11 +663,11 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
         skipped.add(((*shapes, str(shape_uri)), f"{shape_uri}: {reason}", shape_uri))
         return []
     path_node = graph.value(shape_uri, SH.path)
-    path, inverse, via_type = _resolve_path(graph, SH, path_node)
+    path, steps = _resolve_path(graph, SH, path_node)
     if path_node is not None and path is None:
         logger.warning(
-            "sh:path at %s is a property path the vectorized engines cannot express "
-            "as one KEY — property shape skipped; use engine=\"pyshacl\" for coverage",
+            "sh:path at %s has no fixed number of steps (* + ?) or is malformed — property shape skipped by the vectorized engines; "
+            "use engine=\"pyshacl\" for coverage",
             shape_uri)
         skipped.add(((*shapes, str(shape_uri)), f"{shape_uri}: unsupported sh:path form", None))
         return []
@@ -637,8 +676,7 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
         logger.warning("%s: sh:flags \"%s\" beyond i m s q — shape skipped", shape_uri, flags)
         skipped.add(((*shapes, str(shape_uri)), f'{shape_uri}: sh:flags "{flags}" not supported', None))
         return []
-    meta = _shape_meta(graph, SH, shape_uri, target_on, path, inverse,
-                       target_by=target_by, via_type=via_type, shapes=shapes)
+    meta = _shape_meta(graph, SH, shape_uri, target_on, path, steps, target_by=target_by, shapes=shapes)
     if parent is not None:
         meta["name"] = meta["name"] or parent["name"]
         meta["description"] = meta["description"] or parent["description"]
@@ -647,7 +685,7 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     walk = {"target_on": target_on, "visited": visited, "target_by": target_by, "skipped": skipped,
             "shapes": meta["shapes"], "judged": judged, "unknown_focus": unknown_focus,
             # below this shape's path, its value nodes are the focus nodes
-            "focus_path": (path, inverse, via_type) if path is not None else focus_path,
+            "focus_path": (path, steps) if path is not None else focus_path,
             "literal_focus": literal_focus and path is None, "unusable": unusable}
     rows = [*_component_rows(graph, SH, shape_uri, meta, unknown_focus and focus_path is None, skipped, unusable),
             *_sparql_rows(graph, SH, shape_uri, meta, literal_focus, skipped),
@@ -667,7 +705,15 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
     elif own:
         rows.append({**meta, "component": "sh:node" if judged else "sh:property",
                      "params": {"shape": split_iri(shape_uri)[1], "rows": own}})
+    if path is not None and last_step(path, steps) is None:   # the VALUEs of different KEYs: no one kind to read them by
+        for component in sorted({row["component"] for row in rows} & KNOWN_COMPONENTS - _OF_ANY_KEYS):
+            _skip(skipped, meta["shapes"], f"{shape_uri}: {component} on alternatives of different KEYs not evaluated")
+        rows = [row for row in rows if row["component"] not in KNOWN_COMPONENTS - _OF_ANY_KEYS]
     return rows
+
+
+# the components that run on alternatives of different KEYs: they do not compare a VALUE
+_OF_ANY_KEYS = {"sh:minCount", "sh:maxCount", "sh:sparql"}
 
 
 def _component_rows(graph, SH, shape, meta, unknown_focus, skipped, unusable):
@@ -732,8 +778,8 @@ def _node_rows(graph, SH, shape, meta, **walk):
 
 def _closed_rows(graph, SH, shape, meta):
     """sh:closed — params = the complete allowed list, resolved at compile time:
-    every sh:ignoredProperties list (pyshacl unions them) + every (non-inverse)
-    sh:path value of THIS shape's sh:property shapes: a property shape skipped
+    every sh:ignoredProperties list (pyshacl unions them) + every sh:path value
+    that is one KEY of THIS shape's sh:property shapes: a property shape skipped
     for two sh:path values keeps both declared."""
     closed = graph.value(shape, SH.closed)
     if closed is None or closed.toPython() is not True:
@@ -741,8 +787,8 @@ def _closed_rows(graph, SH, shape, meta):
     allowed = [key for ignored in graph.objects(shape, SH.ignoredProperties) for key in _rdf_list(graph, ignored, local_key)]
     for property_shape in graph.objects(shape, SH.property):
         for path_node in graph.objects(property_shape, SH.path):
-            path, inverse, _ = _resolve_path(graph, SH, path_node)
-            if path is not None and not inverse:
+            path, steps = _resolve_path(graph, SH, path_node)
+            if path is not None and not steps:
                 allowed.append(path)
     return [{**meta, "component": "sh:closed", "params": allowed}]
 
@@ -843,14 +889,14 @@ NOT_CODE = re.compile(r"""<[^<>\s]*>|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#.*""")
 
 
 def _sparql_path(graph, SH, path_node):
-    """A sh:path as the SPARQL property path $PATH stands for: an IRI, or any other form in brackets."""
+    """A sh:path that ``_resolve_path`` reads as the SPARQL property path $PATH stands for: an IRI, or any other
+    form in brackets."""
     import rdflib
 
     if isinstance(path_node, rdflib.URIRef):
         return f"<{path_node}>"
-    for name, form in (("inversePath", "(^{})"), ("zeroOrMorePath", "({}*)"), ("oneOrMorePath", "({}+)"), ("zeroOrOnePath", "({}?)")):
-        if (step := graph.value(path_node, SH[name])) is not None:
-            return form.format(_sparql_path(graph, SH, step))
+    if (step := graph.value(path_node, SH.inversePath)) is not None:
+        return f"(^{_sparql_path(graph, SH, step)})"
     alternative = graph.value(path_node, SH.alternativePath)
     steps = [_sparql_path(graph, SH, step) for step in _rdf_list(graph, path_node if alternative is None else alternative)]
     return f"({('/' if alternative is None else '|').join(steps)})"
@@ -874,8 +920,7 @@ def _prefixes(graph, SH, node):
         for declaration in graph.objects(ontology, SH.declare)}))
 
 
-def _shape_meta(graph, SH, shape_uri, target_on, path, inverse, target_by="Type",
-                via_type=False, shapes=()):
+def _shape_meta(graph, SH, shape_uri, target_on, path, steps, target_by="Type", shapes=()):
     severity = graph.value(shape_uri, SH.severity)
     message = _message(graph, SH, shape_uri)
     name = graph.value(shape_uri, SH.name)
@@ -889,11 +934,9 @@ def _shape_meta(graph, SH, shape_uri, target_on, path, inverse, target_by="Type"
         # or a SPARQL target's query text
         "target_on": target_on,
         "target_by": target_by,
+        # the KEY of the findings; steps: the whole path when it is more than this KEY (_resolve_path)
         "path": path,
-        "inverse": inverse,
-        # ( assoc rdf:type ) sequence path: the constraint's value nodes are
-        # the types of the referenced objects, not the association values
-        "via_type": via_type,
+        "steps": steps,
         "severity": split_iri(severity)[1] if severity is not None else "Violation",
         "message": message,
         "name": str(name) if name is not None else None,
@@ -902,33 +945,57 @@ def _shape_meta(graph, SH, shape_uri, target_on, path, inverse, target_by="Type"
 
 
 def _resolve_path(graph, SH, path_node):
-    """Resolve sh:path → (KEY name, inverse, via_type); handles sh:inversePath of a property,
-    sh:alternativePath whose members all resolve to the same result (one
-    property in several namespaces), and the two-step sequence
-    ``( assoc rdf:type )`` (the profile "valueType" pattern — the constraint
-    applies to the type of the referenced object, via_type=True). Any other
-    blank-node path (longer sequences, zeroOrMorePath, ...) spans more than
-    one KEY and cannot be expressed as an IR row → (None, False, False);
-    callers skip the shape."""
+    """sh:path → (KEY, steps). The KEY is the one its findings name: the first of the path, which is a
+    KEY of the object in ID (of several alternatives the first that is not inverse). *steps* is ``()``
+    when the path is this KEY and nothing more, else its ``_alternatives``. Without any → (None, ())."""
+    alternatives = _alternatives(graph, SH, path_node)
+    if not alternatives:
+        return None, ()
+    key, _ = min((steps[0] for steps in alternatives), key=lambda step: step[1])
+    return key, () if alternatives == (((key, False),),) else alternatives
+
+
+def _alternatives(graph, SH, path_node, around=()):
+    """A sh:path as the ways it leads from an object to its values, each a tuple of ``(KEY, inverse)``
+    steps: ``( assoc rdf:type )`` → ``(((assoc, False), ("Type", False)),)``. An inverse step goes from a
+    VALUE to the IDs that have it. Alternatives that are one KEY in several namespaces are one way.
+    ``()``: no path, one without a fixed number of steps, or a malformed one, such as a path that is
+    also one of those *around* it."""
     import rdflib
 
-    if path_node is None:
-        return None, False, False
     if isinstance(path_node, rdflib.URIRef):
-        return local_key(path_node), False, False
-    inverse = graph.value(path_node, SH.inversePath)
-    if isinstance(inverse, rdflib.URIRef):
-        return local_key(inverse), True, False
-    alternative = graph.value(path_node, SH.alternativePath)
-    if alternative is not None:
-        members = {_resolve_path(graph, SH, item) for item in _rdf_list(graph, alternative)}
-        return members.pop() if len(members) == 1 else (None, False, False)
-    if graph.value(path_node, rdflib.RDF.first) is not None:   # sequence path
-        steps = _rdf_list(graph, path_node)
-        if (len(steps) == 2 and isinstance(steps[0], rdflib.URIRef)
-                and steps[1] == rdflib.RDF.type):
-            return local_key(steps[0]), False, True
-    return None, False, False
+        return (((local_key(path_node), False),),)
+    if path_node in around:
+        return ()
+    walk = lambda node: _alternatives(graph, SH, node, (*around, path_node))  # noqa: E731
+    if (inverse := graph.value(path_node, SH.inversePath)) is not None:
+        return tuple(tuple((key, not back) for key, back in reversed(steps)) for steps in walk(inverse))
+    if (members := graph.value(path_node, SH.alternativePath)) is not None:
+        ways = _rdf_list(graph, members, walk)
+        return tuple(dict.fromkeys(sum(ways, ()))) if all(ways) else ()
+    if path_node is not None and graph.value(path_node, rdflib.RDF.first) is not None:   # a sequence, of two or more
+        steps = _rdf_list(graph, path_node, walk)
+        return tuple(sum(ways, ()) for ways in product(*steps)) if len(steps) > 1 else ()
+    return ()
+
+
+def path_key(rule):
+    """The KEY the engines keep the values of *rule*'s path under: its ``path``, or the whole path as
+    text when it has steps: ``Model.DependentOn/Model.profile``, ``^Terminal.ConductingEquipment``, ``A|B``."""
+    if not rule.steps:
+        return rule.path
+    return "|".join("/".join("^" * inverse + key for key, inverse in steps) for steps in rule.steps)
+
+
+def path_steps(rules):
+    """The paths with steps among *rules*, each once, as rows (PATH: its ``path_key``, WAY: a number for each
+    alternative, STEP, LAST: whether it is the last step, KEY, INVERSE). An engine follows all of them
+    together, one join per step, and keeps the values as rows under the KEY PATH: every rule then
+    reads one KEY."""
+    ways = [(path, steps) for path, alternatives in {path_key(rule): rule.steps for rule in rules if rule.steps}.items()
+            for steps in alternatives]
+    return [(path, way, step, step == len(steps) - 1, key, inverse)
+            for way, (path, steps) in enumerate(ways) for step, (key, inverse) in enumerate(steps)]
 
 
 # SHACL term → (component short name, params transform). Short names match the
@@ -1148,7 +1215,7 @@ def message(rule, component=None, **words):
         return rule.message
     texts = MESSAGES if rule.path is not None else {**MESSAGES, **_NODE_MESSAGES}
     return texts[component or rule.component].format(
-        **{"path": rule.path, "params": rule.params, "bound": range_bound(rule.params)[1],
+        **{"path": path_key(rule), "params": rule.params, "bound": range_bound(rule.params)[1],
            "other": pair_operands(rule.params)[0], **words})
 
 
@@ -1159,37 +1226,40 @@ def _on_focus_path(rule):
     focus_path = getattr(rule, "focus_path", None) if rule.path is None else None
     if focus_path is None:
         return rule
-    path, inverse, via_type = focus_path
-    return SimpleNamespace(**{**vars(rule), "path": path, "inverse": inverse, "via_type": via_type})
+    path, steps = focus_path
+    return SimpleNamespace(**{**vars(rule), "path": path, "steps": steps})
+
+
+def last_step(path, steps):
+    """The (KEY, inverse) of the step that gives the value nodes of a path (``_resolve_path``),
+    None when its alternatives end in different ones."""
+    last = {alternative[-1] for alternative in steps} or {(path, False)}
+    return last.pop() if len(last) == 1 else None
 
 
 def path_kind(rule, value_types):
-    """The :data:`~triplets.iri.TERM_KINDS` kind of *rule*'s value nodes: ``class`` on a
-    ``( association rdf:type )`` path and under ``rdf:type``, ``reference`` on an inverse
-    path (the subjects), else the KEY's schema entry type; None for a KEY the schema lacks.
+    """The :data:`~triplets.iri.TERM_KINDS` kind of *rule*'s value nodes, by the ``last_step`` of its path:
+    ``class`` under ``rdf:type``, ``reference`` for an inverse step (the subjects), else the KEY's
+    schema entry type; None for a KEY the schema lacks.
     Without a path the value node is the focus node (``focus_kind``), or a value node of
     the enclosing property shape's path (``focus_path``)."""
     rule = _on_focus_path(rule)
     if rule.path is None:
         return focus_kind(rule, value_types)
-    if rule.via_type or (rule.path == TYPE_KEY and not rule.inverse):
-        return CLASS
-    if rule.inverse:
-        return REFERENCE
-    return value_types.get(rule.path)
+    key, inverse = last_step(rule.path, rule.steps)
+    return REFERENCE if inverse else CLASS if key == TYPE_KEY else value_types.get(key)
 
 
 def path_prefix(rule, value_prefixes):
-    """The ``iri.value_prefixes`` entry of *rule*'s KEY when its value nodes are that KEY's
-    values (not on an inverse or ``rdf:type`` path); without a path, that of a
+    """The ``iri.value_prefixes`` entry of the KEY whose VALUEs *rule*'s value nodes are (the
+    ``last_step`` of its path, None for an inverse or ``rdf:type`` step); without a path, that of a
     ``sh:targetObjectsOf`` KEY (the IRI of a name passes it unchanged); None otherwise.
     Below a property shape, that of its path (``focus_path``)."""
     rule = _on_focus_path(rule)
     if rule.path is None:
         return value_prefixes.get(rule.target_on) if rule.target_by == "VALUE" else None
-    if rule.via_type or rule.inverse or rule.path == TYPE_KEY:
-        return None
-    return value_prefixes.get(rule.path)
+    key, inverse = last_step(rule.path, rule.steps)
+    return None if inverse or key == TYPE_KEY else value_prefixes.get(key)
 
 
 def value_text(rule, value_types, value_prefixes):
@@ -1208,18 +1278,17 @@ def value_text(rule, value_types, value_prefixes):
 
 def name_key(rule):
     """The KEY whose VALUEs *rule*'s ``class`` / ``enum`` value nodes (``value_text``) are:
-    ``Type`` on a ``( association rdf:type )`` path, else the path, else the
-    ``sh:targetObjectsOf`` KEY; below a property shape, that of its path (``focus_path``)."""
+    that of the ``last_step`` of the path, without a path the ``sh:targetObjectsOf`` KEY; below a
+    property shape, that of its path (``focus_path``)."""
     rule = _on_focus_path(rule)
-    return TYPE_KEY if rule.via_type else rule.path or rule.target_on
+    return rule.target_on if rule.path is None else last_step(rule.path, rule.steps)[0]
 
 
 def value_node_kind(rule, value_types):
     """sh:nodeKind: ``"iri"`` or ``"literal"`` for every value node of *rule* when its
     ``path_kind`` decides it, else None (a KEY the schema lacks: the value form decides).
-    Only a ``literal`` kind is a literal: the types under ``rdf:type`` and on a
-    ``( association rdf:type )`` path, the subjects on an inverse path and the values of an
-    Association or Enumeration KEY are IRIs."""
+    Only a ``literal`` kind is a literal: the types under ``rdf:type``, the subjects of an inverse
+    step and the values of an Association or Enumeration KEY are IRIs."""
     kind = path_kind(rule, value_types)
     return None if kind is None else LITERAL if kind == LITERAL else "iri"
 

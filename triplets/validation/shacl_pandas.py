@@ -12,9 +12,9 @@ check reads the text of the VALUE and has two levels:
 
 Structure: one pure function per constraint component
 ``(context, rule) → violations DataFrame``, registered in
-CONSTRAINT_VALIDATORS. Every validator sees the rule's path normalized to
-(FOCUS, PATH_VALUE) pairs — inverse paths (sh:inversePath) swap the columns,
-so direction is handled once in ``_Context.path_rows``.
+CONSTRAINT_VALIDATORS. Every validator sees the rule's path as (FOCUS, PATH_VALUE)
+pairs: ``_Context.path_rows``. The values of a path with steps are found once, for all
+its rules (``_Context._path``).
 
 sh:sparql constraints are delegated to triplets.sparql (auto engine — qlever
 when built, else oxigraph, else rdflib): the engine loads the data once
@@ -48,7 +48,7 @@ from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_pandas, name_kind,
                    namespaces, prefixes, rdf_map_entries, split_iri, value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
-from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, holds_names, message, regex_error, rule_members,
+from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, holds_names, message, path_key, regex_error, rule_members,
                        value_node_kind, value_text)
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from . import value_space
@@ -87,6 +87,7 @@ class _Context:
         self.prefixes = prefixes(rdf_map)
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self._by_key = None
+        self._paths = {}   # path_key → the rows of a path with steps
         self._class_ids = None
         self._all_ids = None
         self._typed_ids = None
@@ -183,45 +184,45 @@ class _Context:
         return self.class_ids(rule.target_on)
 
     def path_rows(self, rule):
-        """The rule's path as (FOCUS, PATH_VALUE) pairs, restricted to the rule's focus.
-
-        Normal path:  FOCUS = row ID,   PATH_VALUE = row VALUE.
-        Inverse path: FOCUS = row VALUE (the referenced focus object),
-                      PATH_VALUE = row ID (the referencing object); a class
-                      or enum VALUE is the IRI node it stands for (``nodes``).
-        via_type:     PATH_VALUE = the referenced object's type (the
-                      ( assoc rdf:type ) sequence path; SHACL path semantics:
-                      a reference whose target has no Type row yields no
-                      value node, hence the inner join).
-        No path:      PATH_VALUE = FOCUS (the value node is the focus node).
-        A row without a VALUE is no value node.
-        """
+        """The rule's path as (FOCUS, PATH_VALUE) pairs, restricted to the rule's focus: the ID and VALUE of
+        the KEY's rows; without a path the focus node twice (it is the value node). A row without a VALUE
+        is no value node."""
         ids = self.focus(rule)
         if rule.path is None:
             return pandas.DataFrame({"FOCUS": ids, "PATH_VALUE": ids}, dtype=object)
-        rows = self.key_rows(rule.path)
-        if rule.inverse:
-            nodes = self.nodes(rule.path, rows["VALUE"])
-            found = _isin(nodes, ids)
-            frame = pandas.DataFrame({"FOCUS": nodes[found].to_numpy(),
-                                      "PATH_VALUE": rows.loc[found, "ID"].to_numpy()})
-        else:
-            rows = rows[_isin(rows["ID"], ids) & rows["VALUE"].notna()]
-            frame = pandas.DataFrame({"FOCUS": rows["ID"].to_numpy(),
-                                      "PATH_VALUE": rows["VALUE"].to_numpy()})
-        if rule.via_type:
-            # a set: an object typed in several instances yields each type once
-            types = self.key_rows(TYPE_KEY)[["ID", "VALUE"]].astype(str).drop_duplicates()
-            frame = (frame.merge(types, left_on="PATH_VALUE", right_on="ID")
-                     [["FOCUS", "VALUE"]].rename(columns={"VALUE": "PATH_VALUE"}))
-        return frame
+        rows = self._path(rule) if rule.steps else self._step(rule.path, False)
+        rows = rows[_isin(rows["ID"], ids)]
+        return pandas.DataFrame({"FOCUS": rows["ID"].to_numpy(), "PATH_VALUE": rows["VALUE"].to_numpy()})
+
+    def _path(self, rule):
+        """The (ID, VALUE) rows of a path with steps: each step goes on from the VALUEs of the one before,
+        a VALUE without a row for it ends there. The values of the alternatives together, each once."""
+        path = path_key(rule)
+        if path not in self._paths:
+            ways = []
+            for first, *others in rule.steps:
+                # both sides object: merge raises on one side with pandas 3's arrow-backed str dtype
+                rows = self._step(*first).astype(object).drop_duplicates()   # stated in several instances: once
+                for step in others:
+                    onward = self._step(*step).astype(object).drop_duplicates().set_axis(["VALUE", "NEXT"], axis=1)
+                    rows = rows.merge(onward, on="VALUE")[["ID", "NEXT"]].set_axis(["ID", "VALUE"], axis=1)
+                ways.append(rows)
+            self._paths[path] = pandas.concat(ways, ignore_index=True).drop_duplicates()
+        return self._paths[path]
+
+    def _step(self, key, inverse):
+        """The (ID, VALUE) rows of the KEY; swapped for an inverse step, which goes from the VALUE — a class
+        or enumeration name as the IRI it stands for (``nodes``) — to the ID."""
+        rows = self.key_rows(key)
+        rows = rows.loc[rows["VALUE"].notna(), ["ID", "VALUE"]]
+        return pandas.DataFrame({"ID": self.nodes(key, rows["VALUE"]), "VALUE": rows["ID"]}) if inverse else rows
 
     def pair_rows(self, rule, other_path):
         """FOCUS + both paths' values, for the pair constraints (equals/disjoint/lessThan)."""
         left = self.path_rows(rule)
         other = SimpleNamespace(target_on=rule.target_on,
                                 target_by=rule.target_by,
-                                path=other_path, inverse=False, via_type=False,
+                                path=other_path, steps=(),
                                 focus_ids=getattr(rule, "focus_ids", None))
         right = self.path_rows(other).rename(columns={"PATH_VALUE": "OTHER_VALUE"})
         return left, right
@@ -643,7 +644,7 @@ def _not_evaluated(rule, reason):
     its target/path (anonymous property shapes only have a blank-node id),
     say plainly that nothing was checked — a shapes bug, not a data finding."""
     target = rule.target_on if rule.target_by != "SPARQL" else "sh:target"
-    where = f"{target}/{rule.path}" if rule.path else target
+    where = f"{target}/{path_key(rule)}" if rule.path else target
     return (f"sh:sparql constraint of shape {split_iri(str(rule.shape_id))[1]} ({where}) was "
             f"NOT evaluated — {reason}. "
             f"A shapes bug, not a data finding; this constraint went unchecked.")

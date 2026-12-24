@@ -19,7 +19,7 @@ from .._engine_detect import flavor, instance_text, instances, to_pandas, with_i
 from .._header import distribution_labels, instances_sql, of_instances
 from ..iri import REFERENCE, TYPE_KEY, load_rdf_map, value_types
 from .schema_scope import SCOPE_KEY, _merged_entries
-from .shacl_ir import CompiledShapes, IR_COLUMNS, compile as compile_shapes
+from .shacl_ir import CompiledShapes, IR_COLUMNS, compile as compile_shapes, last_step, rows_with_steps
 from .locations import ABSENT_KEY_TYPES, member_name
 from .shacl_report import VIOLATION_COLUMNS, run_language
 
@@ -121,7 +121,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
             ir = compiled.ir if compiled is not None and compiled.ir is not None else pandas.DataFrame(columns=IR_COLUMNS)
             _add_target(enriched, own, data, ir, value_types(rdf_map))
             _warn_unknown_instances(own, data)
-            _add_instance_context(enriched, own, data)
+            _add_instance_context(enriched, own, data, ir)
             _add_named_object(enriched, data)
             enriched["INSTANCE_ID"] = enriched["INSTANCE_ID"].mask(enriched["INSTANCE_ID"] == "", None)
     if compiled is not None:
@@ -247,7 +247,7 @@ def _add_target(violations, own, data, ir, value_kinds):
       and ``triplets:missing``; VALUE = the ref): the target's id, Type and name, or
       the fact that it does not exist — a found target's id and Type also in
       TARGET_ID and TARGET_TYPE;
-    - valueType rows (``via_type``): the found type (the id is not carried);
+    - a path that ends in ``rdf:type``: the found type (the id is not carried);
     - ``sh:maxCount`` / ``xsd:maxOccurs``: the actual duplicate values, in the row's
       *own* instance when it names one.
 
@@ -260,16 +260,18 @@ def _add_target(violations, own, data, ir, value_kinds):
     if violations.empty:
         return
     keys = pandas.Series(list(zip(violations["SOURCE_SHAPE"], violations["KEY"])), index=violations.index)
-    via_rules = set(zip(ir.loc[ir["via_type"], "shape_id"], ir.loc[ir["via_type"], "path"])) if len(ir) else set()
-    range_rules = set(zip(ir.loc[ir["component"] == "triplets:range", "shape_id"],
-                          ir.loc[ir["component"] == "triplets:range", "path"])) if len(ir) else set()
+    rules = lambda chosen: set(zip(ir.loc[chosen, "shape_id"], ir.loc[chosen, "path"])) if len(ir) else set()  # noqa: E731
+    stepped = {(row["shape_id"], row["path"]): last_step(row["path"], row["steps"]) for row in rows_with_steps(ir)}
+    via_rules = {rule for rule, last in stepped.items() if last == (TYPE_KEY, False)}
+    range_rules = rules(ir["component"] == "triplets:range")
     described = violations["VALUE"].notna()
     via = described & keys.isin(via_rules)
     presented_range = violations["VIOLATION_TYPE"].eq("rdfs:range") & (
         keys.isin(range_rules) | violations["KEY"].map(value_kinds).eq(REFERENCE))
     of_class = described & ~via & (violations["VIOLATION_TYPE"].isin(("sh:class", "triplets:range",
                                                                         "triplets:missing")) | presented_range)
-    over_count = violations["VIOLATION_TYPE"].isin(("sh:maxCount", "xsd:maxOccurs")) & violations["KEY"].notna()
+    over_count = (violations["VIOLATION_TYPE"].isin(("sh:maxCount", "xsd:maxOccurs")) & violations["KEY"].notna()
+                  & ~keys.isin(stepped))   # with steps the KEY's own values are not the ones counted
     if via.any():
         violations.loc[via, "TARGET"] = ("association target found, of type "
                                          + violations.loc[via, "VALUE"].astype(str))
@@ -411,11 +413,12 @@ def _warn_unknown_instances(own, data):
                        "duplicate values in TARGET stay empty", len(unknown), named)
 
 
-def _add_instance_context(violations, own, data):
+def _add_instance_context(violations, own, data, ir):
     """INSTANCE_ID: the row's *own*, else the first instance holding its triple (ID, KEY,
     VALUE); for a finding of an absent property (``ABSENT_KEY_TYPES``) the first instance
     holding its ID but not its KEY, in either direction (``(ID, KEY, ·)``, or ``(·, KEY, ID)``
-    for an inverse path); else the first holding its ID. Its INSTANCE_LABEL;
+    for an inverse path) — not over a path of several KEYs, by the *ir* of the shapes: the KEY of
+    the finding can be there; else the first holding its ID. Its INSTANCE_LABEL;
     OBJECT_TYPE and OBJECT_NAME as that instance states them, else as the first instance
     stating them."""
     identifier = data["ID"].astype(str)
@@ -432,7 +435,9 @@ def _add_instance_context(violations, own, data):
         triples = violations.loc[stated, ["ID", "KEY", "VALUE"]].astype(str)
         found = holder.reindex(pandas.MultiIndex.from_frame(triples)).set_axis(triples.index)
         attributed[stated] = found.where(found.notna(), attributed[stated])
-    absent = own.isna() & violations["KEY"].notna() & violations["VIOLATION_TYPE"].isin(ABSENT_KEY_TYPES)
+    several = {row["shape_id"] for row in rows_with_steps(ir) if sum(map(len, row["steps"])) > 1}
+    absent = (own.isna() & violations["KEY"].notna() & violations["VIOLATION_TYPE"].isin(ABSENT_KEY_TYPES)
+              & ~violations["SOURCE_SHAPE"].isin(several))
     if absent.any():                      # a validation of part of the data finds a KEY absent that another file holds
         ids = set(violations.loc[absent, "ID"].astype(str))
         rows = data.loc[identifier.isin(ids), ["ID", "KEY", "INSTANCE_ID"]].astype(str)
