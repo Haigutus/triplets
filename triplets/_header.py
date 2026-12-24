@@ -232,17 +232,19 @@ def without_metadata(data):
 
 def distribution_labels(data, label_key="label"):
     """The *label_key* rows of the ``Distribution`` objects, in the frame's own flavor (pandas
-    or polars) — the source file name the parsers write for each instance. A ``label`` row
-    of any other object is data, and a null label is no label."""
+    or polars) — the source file name the parsers write for each instance. A ``label`` row of an
+    object of another type is data, and a null label is no label. An object without a Type row
+    counts as a ``Distribution``: *data* can be some rows of a file, such as its header and its label."""
     if flavor(data) == "polars":
         import polars
         key, value = polars.col("KEY").cast(polars.Utf8), polars.col("VALUE").cast(polars.Utf8)
-        distributions = data.filter((key == TYPE_KEY) & (value == "Distribution"))["ID"]
-        return data.filter((key == label_key) & value.is_not_null() & polars.col("ID").is_in(distributions.implode()))
+        labels = data.filter((key == label_key) & value.is_not_null())
+        others = data.filter((key == TYPE_KEY) & (value != "Distribution") & polars.col("ID").is_in(labels["ID"].implode()))["ID"]
+        return labels.filter(~polars.col("ID").is_in(others.implode()))
     labels = data.loc[(data["KEY"] == label_key) & data["VALUE"].notna()]
     owners = data.loc[data["ID"].isin(labels["ID"])]              # the few labelled objects: one ID pass
-    distributions = owners.loc[(owners["KEY"] == TYPE_KEY) & (owners["VALUE"] == "Distribution"), "ID"]
-    return labels.loc[labels["ID"].isin(distributions)]
+    others = owners.loc[(owners["KEY"] == TYPE_KEY) & (owners["VALUE"] != "Distribution"), "ID"]
+    return labels.loc[~labels["ID"].isin(others)]
 
 
 def split_instances(data):
