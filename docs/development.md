@@ -48,6 +48,14 @@ DuckDB.
 `register_engine(name, module)` of `triplets.parser`, `triplets.sparql` and `triplets.validation` adds an engine from outside
 the package. Choose it with `engine=name`.
 
+### Engine file names
+
+| Files of | Name | Example |
+|---|---|---|
+| the parser | `{runtime}_{lib}_{output}`: `python` or `cython` (compiled), the XML library, `pandas` (DataFrame) or `arrow` (RecordBatch) | `python_lxml_arrow.py` |
+| the exports | `{format}_{engine}.py`. `{format}_utils.py` has what the engines of one format share | `cimxml_pugixml.py`, `cimxml_utils.py` |
+| SPARQL, the validation | `{purpose}_{engine}.py` | `sparql_oxigraph.py`, `shacl_polars.py` |
+
 ## IRI contract (`triplets.iri`)
 
 `triplets/iri/` has the only rules for the change between local names and absolute IRIs. Never split on `#`, remove `urn:uuid:`

@@ -1,7 +1,6 @@
-# Export Architecture
+# Exports
 
-> **Single source of truth:** edit this file only. The published docs include it
-> from `docs/source/guides/exports.md` via MyST `{include}`.
+<!-- For contributors: edit this file. docs/source/guides/exports.md includes it in the published docs. -->
 
 ## Formats and Engines
 
@@ -32,6 +31,8 @@ Short names: `performance` and `pugixml` mean `cython_pugixml`, `lxml` and `pand
 
 Both engines write the same data. Only the white space and the place of generated prefixes differ. A namespace without a
 prefix gets one (`ns0`, `ns1`, …): `cython_pugixml` declares it on the root, `python_lxml` on the elements that use it.
+
+How to build the compiled extension from source: [building.md](building.md#local-development-build).
 
 ### Names that the schema does not have
 
@@ -203,6 +204,8 @@ triplets/export/
 '-- networkx_pandas.py         # NetworkX graph
 ```
 
+How engine files are named: [Development Notes](development.md#engine-file-names).
+
 ## Usage
 
 ```python
@@ -246,30 +249,3 @@ con.read_rdf(["grid.zip"])
 con.export_to_nquads("grid.nq")
 con.triplets.export_to_csv(export_to_memory=True)
 ```
-
-## Building the Cython Engine
-
-One build makes both compiled extensions, the parser and the CIM XML export:
-
-```shell
-git submodule update --init vendor/pugixml   # the build stops without it
-uv sync --all-extras
-pixi run build-cython-pugixml-arrow
-```
-
-Or without pixi, with the C++ compiler of your system:
-
-```shell
-uv run --with Cython --with setuptools python setup_cython_parser.py build_ext --inplace
-```
-
-More in [building.md](building.md#local-development-build).
-
-## Naming Convention
-
-Engine files are named `{format}_{engine}.py`:
-
-- **format**: `cimxml`, `csv`, `nquads`, `excel` or `networkx`
-- **engine**: `pandas`, `polars` or `pugixml`
-
-`{format}_utils.py` has the functions that the engines of one format share.

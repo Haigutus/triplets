@@ -1,4 +1,4 @@
-# SPARQL Architecture
+# SPARQL
 
 `sparql.query(data, query_string)` runs a SPARQL query on a pandas or polars DataFrame, an arrow table or a DuckDB
 connection. DataFrames and connections have the same function: `data.sparql.query(query_string)`.
@@ -10,8 +10,8 @@ On a DuckDB connection it reads the table of the connection. It has no `table=` 
 
 - **`SELECT` returns text**, for numbers and dates too. Convert the columns yourself.
 - **Give `rdf_map` to compare, sort or add numbers and dates.** Without it they are text inside the query: `"10"` sorts
-  before `"9"`, and `FILTER(?length > 5)` gives wrong rows. With `rdf_map` a number can come back in another form: `01.50` as
-  `1.5`, or `9` as `9.0` (qlever, rdflib).
+  before `"9"`, and `FILTER(?length > 5)` gives no rows, or all rows with rdflib. With `rdf_map` a number or a dateTime can
+  come back in another form: `007` as `7`, `9` as `9.0`, or `2020-06-01T00:00:00Z` as `2020-06-01T00:00:00+00:00` (rdflib).
 - **Names that `rdf_map` does not have are in the CIM100 namespace.** Without `rdf_map` that is all names. For CGMES 2.4.15
   data, give `rdf_map` or `undefined_namespace="http://iec.ch/TC57/2013/CIM-schema-cim16#"`.
 - A query can only read: `INSERT` and `DELETE` raise an error.
@@ -53,62 +53,6 @@ new INSTANCE_ID, so it is loaded again. The same rows in pandas and in polars ar
   `TRIPLETS_QLEVER_DIR=/dev/shm` they are in memory.
 - **Threads**: queries in several threads run in parallel on qlever and oxigraph, not on rdflib.
 
-## The qlever C++ Boundary
-
-For contributors. qlever runs inside the Python process, without a server, through its class `qlever::Qlever`. Data goes in
-and out as Arrow columns:
-
-| Direction | Function | What it does |
-|---|---|---|
-| data in | `build_index_from_arrow` | `ArrowTripleParser` turns each row into a triple and gives it to the index builder of qlever, on several threads |
-| rows out | `select_arrow`, `construct_arrow` | run the query and write the result into Arrow text columns. An unbound variable is null |
-| text out | `query` | SPARQL JSON, for `ASK` and `terms=True` |
-
-`ArrowTripleParser` has the same rules as the N-Quads export, with the maps of `triplets.iri` (`value_types`, `namespaces`,
-`datatypes`, `languages`, `value_prefixes`). When you change a rule there, change it here too. Then raise the number in the
-key in `_index_for`, so that old index files are not used. All functions release the GIL.
-
-```
-triplets/sparql/
-|-- _qlever_wrapper.h/.cpp      # the C++ class: build_index_from_arrow, query, select_arrow, construct_arrow
-|-- _qlever_arrow_parser.h/.cpp # ArrowTripleParser: Arrow rows -> triples
-|-- _qlever.pyx                 # the Cython binding
-'-- sparql_qlever.py            # the engine: loaded indexes, result types
-```
-
-[building.md](building.md) says how to build it.
-
-## Shared Loading (`_rdflib_loader.py`)
-
-The rdflib engine and the pyshacl validation load data with the same function, so they see the same graph:
-
-| Function | Returns |
-|----------|----------|
-| `load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=CIM_NS)` | an `rdflib.Dataset` with one named graph `urn:uuid:<INSTANCE_ID>` for each instance. A query sees all of them as one graph. Do not change it: other calls use it too |
-| `scoped_graph(dataset, data_scope=None)` | the whole dataset, or a `Graph` with only the instances of `data_scope` |
-
-## Call Sequence
-
-```
-data.sparql.query(q)
-|
-'-> sparql.query(data, q, engine="auto")
-    |
-    |-> get_engine("auto")                       # qlever, else oxigraph, else rdflib
-    |
-    |-> load, only when this data is not loaded yet
-    |   |-> qlever:   export_to_arrow  -> index files
-    |   |-> oxigraph: export_to_nquads -> pyoxigraph.Store
-    |   '-> rdflib:   export_to_nquads -> rdflib.Dataset
-    |
-    |-> run the query, on the graphs of data_scope
-    |
-    '-> result
-        |-> ASK                -> bool
-        |-> SELECT             -> DataFrame, one column per variable
-        '-> CONSTRUCT/DESCRIBE -> triplets [ID, KEY, VALUE, INSTANCE_ID]
-```
-
 ## Result Structure
 
 | Query | Returns | Content |
@@ -133,21 +77,6 @@ unbound variable is still null, an empty text is `""`.
 | `"pandas"` | `pandas.DataFrame`. With qlever its columns are Arrow columns |
 | `"polars"` | `polars.DataFrame` |
 | `"arrow"` | `pyarrow.Table` |
-
-## File Layout
-
-```
-triplets/
-|-- _content_key.py          # recognises data that is loaded already; data_unchanged
-|-- _caches.py               # clear_caches(), cache_scope()
-|-- _rdflib_loader.py        # load_dataset(), scoped_graph(); shared with the validation
-|-- parser/nquads.py         # read_nquads; the engines use it for CONSTRUCT results
-'-- sparql/
-    |-- __init__.py          # query(), engine registry
-    |-- sparql_qlever.py     # qlever engine
-    |-- sparql_oxigraph.py   # oxigraph engine
-    '-- sparql_rdflib.py     # rdflib engine
-```
 
 ## Usage
 
@@ -224,6 +153,80 @@ Inside a query, an instance is the graph `urn:uuid:<INSTANCE_ID>`:
 
 qlever calculates numbers less exactly: `0.2 + 0 + 0.8 != 1` is true. Compare with a tolerance, or use another engine.
 
-## Naming Convention
+## For contributors
 
-Engine files are named `{purpose}_{engine}.py`, as in the parser and export modules: `sparql_oxigraph.py`.
+### The qlever C++ boundary
+
+qlever runs inside the Python process, without a server, through its class `qlever::Qlever`. Data goes in and
+out as Arrow columns:
+
+| Direction | Function | What it does |
+|---|---|---|
+| data in | `build_index_from_arrow` | `ArrowTripleParser` turns each row into a triple and gives it to the index builder of qlever, on several threads |
+| rows out | `select_arrow`, `construct_arrow` | run the query and write the result into Arrow text columns. An unbound variable is null |
+| text out | `query` | SPARQL JSON, for `ASK` and `terms=True` |
+
+`ArrowTripleParser` has the same rules as the N-Quads export, with the maps of `triplets.iri` (`value_types`, `namespaces`,
+`datatypes`, `languages`, `value_prefixes`). When you change a rule there, change it here too. Then raise the number in the
+key in `_index_for`, so that old index files are not used. All functions release the GIL.
+
+```
+triplets/sparql/
+|-- _qlever_wrapper.h/.cpp      # the C++ class: build_index_from_arrow, query, select_arrow, construct_arrow
+|-- _qlever_arrow_parser.h/.cpp # ArrowTripleParser: Arrow rows -> triples
+|-- _qlever.pyx                 # the Cython binding
+'-- sparql_qlever.py            # the engine: loaded indexes, result types
+```
+
+[building.md](building.md) says how to build it.
+
+### Shared loading (`_rdflib_loader.py`)
+
+The rdflib engine and the pyshacl validation load data with the same function, so they see the same graph:
+
+| Function | Returns |
+|----------|----------|
+| `load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=CIM_NS)` | an `rdflib.Dataset` with one named graph `urn:uuid:<INSTANCE_ID>` for each instance. A query sees all of them as one graph. Do not change it: other calls use it too |
+| `scoped_graph(dataset, data_scope=None)` | the whole dataset, or a `Graph` with only the instances of `data_scope` |
+
+The rdflib engine loads all rows, then calls `scoped_graph`. pyshacl loads only the rows in `data_scope`. The pandas, polars
+and duckdb validation engines call `load_dataset` when a `sh:sparql` rule has to run on rdflib.
+
+### Call sequence
+
+```
+data.sparql.query(q)
+|
+'-> sparql.query(data, q, engine="auto")
+    |
+    |-> get_engine("auto")                       # qlever, else oxigraph, else rdflib
+    |
+    |-> load, only when this data is not loaded yet
+    |   |-> qlever:   export_to_arrow  -> index files
+    |   |-> oxigraph: export_to_nquads -> pyoxigraph.Store
+    |   '-> rdflib:   export_to_nquads -> rdflib.Dataset
+    |
+    |-> run the query, on the graphs of data_scope
+    |
+    '-> result
+        |-> ASK                -> bool
+        |-> SELECT             -> DataFrame, one column per variable
+        '-> CONSTRUCT/DESCRIBE -> triplets [ID, KEY, VALUE, INSTANCE_ID]
+```
+
+### File layout
+
+```
+triplets/
+|-- _content_key.py          # recognises data that is loaded already; data_unchanged
+|-- _caches.py               # clear_caches(), cache_scope()
+|-- _rdflib_loader.py        # load_dataset(), scoped_graph(); shared with the validation
+|-- parser/nquads.py         # read_nquads; the engines use it for CONSTRUCT results
+'-- sparql/
+    |-- __init__.py          # query(), engine registry
+    |-- sparql_qlever.py     # qlever engine
+    |-- sparql_oxigraph.py   # oxigraph engine
+    '-- sparql_rdflib.py     # rdflib engine
+```
+
+How engine files are named: [Development Notes](development.md#engine-file-names).

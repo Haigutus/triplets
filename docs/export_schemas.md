@@ -1,7 +1,6 @@
 # Export Schemas
 
-> **Single source of truth:** edit this file only. The published docs include it
-> from `docs/source/guides/export_schemas.md` via MyST `{include}`.
+<!-- For contributors: edit this file. docs/source/guides/export_schemas.md includes it in the published docs. -->
 
 An export schema describes the classes and KEYs of the profiles: namespace, datatype, number of values. The CIM XML and
 N-Quads exports, SPARQL and the validation read it. Give it as `rdf_map`: a bundled schema, the path of your own JSON file, or
@@ -103,7 +102,7 @@ The fields of an entry:
 | `xsd:minOccours`, `xsd:maxOccours` | KEYs | lowest and highest number of values. `"n"` is no limit. `multiplicity` has both as one text |
 | `range` | Association, Enumeration | IRI of the class or enumeration that the VALUE belongs to |
 | `values` | Enumeration | names of the allowed values |
-| `xsd:type` | Attribute, datatypes | datatype of the text, see [Datatypes](#datatypes-xsdtype) |
+| `xsd:type` | Attribute, datatypes | datatype of the text, see [Datatypes](#datatypes-xsdtype). The bundles also have it on Association and Enumeration, where it has no effect |
 | `dataType` | Attribute | name of the datatype entry |
 | `language` | Attribute | [fixed language tag](#fixed-language-tag-language) |
 | `description` | all but `ExternalValue` | text from the RDFS. `enrich` adds it to the findings |
@@ -132,7 +131,8 @@ header. They differ only in the NC profiles.
 Change a bundled schema, as in the example [below](#fixed-language-tag-language), or write your own dict or JSON file.
 
 - Every entry needs `type` and `namespace`, and a `Class` also needs `attrib`. For a class without `namespace` or `attrib`
-  the CIM XML export raises `KeyError`. A reference KEY without `attrib` is written as text in CIM XML.
+  the CIM XML export raises `KeyError`. A reference KEY without `attrib` is written as text in CIM XML. An Attribute without
+  `type` or `namespace` is left out of CIM XML without a message, and gets the namespace `http://triplets#` in N-Quads.
 - The validation needs the other fields. `validate_structure` checks only the KEYs in `parameters`.
 - Sections are optional. Without them, put the entries at the top level: the exports use them for every file, and the
   validation takes them without `rdf_map_scope`. A dict with a `type` text is an entry, a dict without one is a section.
@@ -205,7 +205,7 @@ extends (`stereotyped`) is written as a defined class.
 
 ## Generation Pipeline
 
-Run the scripts in a checkout of the repository. Without a name they do all bundles:
+Run the scripts in a checkout of the repository. Without a name they do every release in their list, `SOURCES` or `BUNDLES`:
 
 ```shell
 # download the RDFS files into rdfs/<bundle>/. The files there are deleted first
@@ -214,8 +214,11 @@ uv run python -m triplets.rdfs_tools.fetch_profiles ENTSOE_NC_2.5.0
 uv run python -m triplets.rdfs_tools.cim_rdfs_to_json ENTSOE_NC_2.5.0
 ```
 
-`SOURCES` in `fetch_profiles.py` has the git repository, the branch or commit (`ref`) and the directories of each bundle: `path`
-for the RDFS files, `prof_path` for the PROF files. `BUNDLES` in `cim_rdfs_to_json.py` says how the schema is made:
+`SOURCES` in `fetch_profiles.py` has the git repository, the branch or commit (`ref`) and the directories: `path` for the RDFS
+files, `prof_path` for the PROF files. It covers the NC bundles, and for CGMES 3.0.0 only the PROF files. The other CGMES files
+are copied by hand.
+
+`BUNDLES` in `cim_rdfs_to_json.py` has all bundles, and says how each schema is made:
 
 | Key | Meaning |
 |---|---|

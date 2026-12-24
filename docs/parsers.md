@@ -1,7 +1,6 @@
-# Parser Architecture
+# Parsers
 
-> **Single source of truth:** edit this file only. The published docs include it
-> from `docs/source/guides/parsers.md` via MyST `{include}`.
+<!-- For contributors: edit this file. docs/source/guides/parsers.md includes it in the published docs. -->
 
 ## Engines
 
@@ -24,6 +23,8 @@ All engines give the same rows. The compiled engine has these limits:
 - It passes a file that declares entities in its DTD to `python_lxml_arrow`.
 
 Each engine module has a function `load_rdf_to_dataframe(path_or_fileobject, …)` that reads one file.
+
+How to build the compiled extension from source: [building.md](building.md#local-development-build).
 
 ## Streaming — `parse_batches()`
 
@@ -58,7 +59,7 @@ The two objects get new IDs in every parse. They are not part of the model:
 |---|---|
 | CIM XML export | written only with `export_undefined=True` or without an `rdf_map`. The `""` row is never written: it is the `xmlns` of the root element |
 | `cim-diff`, `cim-spreadsheet` | left out. `--keep-metadata` keeps them |
-| `content_hash` | left out, unless you change `ignore_types` |
+| `content_hash` | left out, and the `FullModel` header too, unless you change `ignore_types` |
 | N-Quads export, SPARQL | kept, with names in the `undefined_namespace`, such as `http://triplets#belongsToContainer` |
 
 ## Persistent instance IDs
@@ -220,6 +221,8 @@ triplets/parser/
 '-- cython_pugixml_arrow.pyx # pugixml (C++) -> pyarrow.RecordBatch
 ```
 
+How engine files are named: [Development Notes](development.md#engine-file-names).
+
 ## Usage
 
 ```python
@@ -353,27 +356,3 @@ DEBUG:triplets.parser.cython_pugixml_arrow:[grid_EQ.xml] XML parse: 0.052 s
 
 The python engines log the times as `triplets.parser.utils`. The engine is logged only when you give `engine=`.
 `triplets.engines()` shows what `"auto"` chooses.
-
-## Building the Cython Engine
-
-```shell
-git submodule update --init vendor/pugixml   # the build stops without it
-uv sync --all-extras
-pixi run build-cython-pugixml-arrow
-```
-
-Or without pixi, with the C++ compiler of your system:
-
-```shell
-uv run --with Cython --with setuptools python setup_cython_parser.py build_ext --inplace
-```
-
-More in [building.md](building.md#local-development-build).
-
-## Naming Convention
-
-Engine files are named `{runtime}_{lib}_{output}`:
-
-- **runtime**: `python`, or `cython` for a compiled engine
-- **lib**: the XML library, `lxml` or `pugixml`
-- **output**: `pandas` (DataFrame) or `arrow` (RecordBatch)

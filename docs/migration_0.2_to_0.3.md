@@ -1,7 +1,6 @@
 # Migration: 0.2 → 0.3
 
-> **Single source of truth:** edit this file only. The published docs include it
-> from `docs/source/guides/migration_0.2_to_0.3.md` via MyST `{include}`.
+<!-- For contributors: edit this file. docs/source/guides/migration_0.2_to_0.3.md includes it in the published docs. -->
 
 What a 0.2 caller changes. The full list is in the
 [CHANGELOG](https://github.com/Haigutus/triplets/blob/main/CHANGELOG.md).

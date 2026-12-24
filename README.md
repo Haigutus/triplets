@@ -28,7 +28,7 @@ Extras:
 
 | Extra | What it adds |
 |-------|---------|
-| `arrow` | the compiled parser |
+| `arrow` | the compiled parser and the compiled CIM XML export |
 | `polars` | polars DataFrames (`polars.read_rdf`, `data.triplets`) |
 | `duckdb` | DuckDB connections (`data.read_rdf`, SQL over the triplets) |
 | `sparql` | SPARQL queries with rdflib |
@@ -283,16 +283,17 @@ same, 1 when they differ and 2 on an error.
 
 `cim-spreadsheet` back to CIM XML:
 
-- The files are named `<uuid>.xml` and go to `-o`.
-- Use `--keep-metadata` in both directions to write each file to the path it was read from. An absolute path
-  overwrites the source file. A relative path is created under `-o`.
+- The result is one zip, `Export.zip`, in `-o`. `--no-zip` writes the XML files themselves. They are named `<uuid>.xml`.
+- With `--keep-metadata` in both directions, the files keep the path they were read from. Together with `--no-zip`, an
+  absolute path overwrites the source file, and a relative path is created under `-o`.
 - Without `--rdf-map` the classes and KEYs are written in the triplets namespace, with a warning.
-- Numbers can change their form (`500` becomes `500.0`). Excel keeps 15 digits, and 31 characters of a sheet name.
-  Use CSV (`-f csv`) for longer numbers and class names.
+- Values are written as text and come back unchanged. A number cell that you make in Excel keeps only about 15 digits.
+- Excel allows 31 characters in a sheet name. Use CSV (`-f csv`) for models with longer class names.
 
-## Performance (RealGrid, 1.14M rows)
+## Performance
 
-Run the benchmarks with `pytest -m performance`. The results are in `tests/performance_results/`.
+Times for RealGrid, a CGMES 2.4.15 test model with 1.14 million rows. Run the benchmarks with
+`pytest -m performance`. The results are in `tests/performance_results/`.
 
 | Operation | pandas | polars | DuckDB |
 |-----------|--------|--------|--------|
@@ -301,5 +302,5 @@ Run the benchmarks with `pytest -m performance`. The results are in `tests/perfo
 | `filter_triplets_by_type` | 33 ms | 9 ms | 45 ms |
 | `get_types_count` | 35 ms | 8 ms | 8 ms |
 
-The functions of `triplets.rdf_parser` are deprecated and give a `DeprecationWarning`. Their replacements are in
+Most functions of `triplets.rdf_parser` are deprecated and give a `DeprecationWarning`. Their replacements are in
 [docs/migration_0.0_to_0.1.md](https://github.com/Haigutus/triplets/blob/main/docs/migration_0.0_to_0.1.md).

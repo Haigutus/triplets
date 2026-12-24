@@ -1,7 +1,6 @@
 # Building
 
-> **Single source of truth:** edit this file only. The published docs include it
-> from `docs/source/guides/building.md` via MyST `{include}`.
+<!-- For contributors: edit this file. docs/source/guides/building.md includes it in the published docs. -->
 
 ## Local Development Build
 
@@ -111,8 +110,8 @@ It builds the wheel in the manylinux image, sets the tag and tests the installed
 | macOS arm64 | macos-15 | none | – |
 | Windows AMD64 | windows-latest | delvewheel | `--no-dll arrow*.dll` |
 
-The wheels are for CPython 3.11 to 3.14. There is no wheel for macOS x86_64. The arrow libraries are not in the wheel:
-they come with pyarrow, so the compiled engines need pyarrow installed.
+The wheels are for CPython 3.11 to 3.14. There is no wheel for macOS on Intel: `pip` builds the package from the sdist there.
+The arrow libraries are not in the wheel: they come with pyarrow, so the compiled engines need pyarrow installed.
 
 ## qlever SPARQL engine (optional, source-only)
 

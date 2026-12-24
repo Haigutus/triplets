@@ -1,11 +1,10 @@
 # Migration: 0.0 → 0.1
 
-> **Single source of truth:** edit this file only. The published docs include it
-> from `docs/source/guides/migration_0.0_to_0.1.md` via MyST `{include}`.
+<!-- For contributors: edit this file. docs/source/guides/migration_0.0_to_0.1.md includes it in the published docs. -->
 
 ## Breaking changes
 
-#### Python 3.11 minimum
+### Python 3.11 minimum
 
 Python 3.10 is not supported.
 
@@ -60,8 +59,8 @@ data["KEY"] = data["KEY"].astype(str)
 
 ## Deprecations
 
-The functions in `rdf_parser.py` still work. They give a `DeprecationWarning` and call the new modules. A future version may
-remove them.
+The functions in `rdf_parser.py` still work and call the new modules. Most of them give a `DeprecationWarning`. A future
+version may remove them.
 
 ### Import paths
 

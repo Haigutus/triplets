@@ -1,6 +1,6 @@
-# Validation Architecture
+# Validation
 
-## Three validations
+## Validation functions
 
 You choose which instances and which profiles a run uses. The validation functions do not read file headers, so they work
 for any RDF loaded as triplets. (`cgmes_tools.validate_by_header` reads the headers and chooses for you: see
@@ -40,8 +40,9 @@ The schema validations treat all rows without an `INSTANCE_ID` as one instance.
 | `"*"` | all |
 | `None` (default) | the entries outside any section. A schema you write yourself can have them; the bundled schemas do not |
 
-These raise `ValueError`: an unknown name, an identifier that several profiles share, a scope without entries (for the
-schema validations: without classes), and `rdf_map_scope` without `rdf_map`.
+These raise `ValueError`: an unknown name, an identifier that several profiles share, `"*"` together with other names, a
+scope without entries (for the schema validations: without classes), `rdf_map_scope` without `rdf_map`, and
+`target_rdf_map_scope` without `rdf_map_scope`.
 
 ### Options
 
@@ -49,7 +50,7 @@ schema validations: without classes), and `rdf_map_scope` without `rdf_map`.
 |---|---|---|---|
 | `engine` | all | `"auto"` | see [Engines](#engines) |
 | `severity` | schema | `"Violation"` | severity of the findings: `"Violation"`, `"Warning"` or `"Info"` |
-| `structure`, `associations` | `schema.validate` | `True` | `False` leaves that check out. Use `associations=False` when the referenced files are not loaded |
+| `structure`, `associations` | `schema.validate` | `True` | `False` leaves that check out, but not both. Use `associations=False` when the referenced files are not loaded |
 | `report_undefined_keys` | `validate_structure` | `False` | also report KEYs that the profiles do not define for the class |
 | `target_data_scope` | `validate_associations` | `None` (all) | instances to look for the referenced objects in |
 | `target_rdf_map_scope` | `validate_associations` | `()` | profiles that define the classes of the referenced objects |
@@ -57,7 +58,7 @@ schema validations: without classes), and `rdf_map_scope` without `rdf_map`.
 | `ignored_references` | `validate_associations` | `()` | references not to check: a KEY, or a class whose references to leave out |
 | `inheritance` | `shacl.validate` | `False` | a rule for a class also applies to its subclasses |
 | `inheritance` | `validate_associations` | `True` | a reference to a subclass of the expected class is correct |
-| `lexical` | all | `True` | report values with an unusual text form, see [The Lexical-Form Datatype Deviation](#the-lexical-form-datatype-deviation) |
+| `lexical` | all | `True` | report values with an unusual text form, see [Values with an unusual text form](#values-with-an-unusual-text-form) |
 | `deactivated_shapes` | `shacl.validate` | `None` | shapes to switch off. `None`: those that the shapes file switches off |
 | `undefined_namespace` | `shacl.validate` | CIM100 | namespace of names that the schema does not have, for SPARQL rules and pyshacl |
 | `abort_on_first` | `shacl.validate` | `False` | stop when a `Violation` is found. Use it for a yes or no answer: the list of findings is not complete |
@@ -73,14 +74,15 @@ table (`table`, `schema`, `table_name`). A keyword that nothing takes raises `Ty
 | `triplets.validation.schema` | `validate`, `validate_structure`, `validate_associations`, `compile`, `compile_associations`, `schema_name` |
 | `triplets.validation.report` | `enrich`, `locate`, `to_sarif`, `to_shacl_report`, `to_csv`, `to_excel`, `concat_violations`, `has_violation` |
 
-The same functions are on the data and on the findings, with the same path:
+The `validate` functions are also on the data, and the report functions on the findings, with the same path:
 
 ```python
 data.validation.shacl.validate(shapes)              # triplets.validation.shacl.validate(data, shapes)
 violations.validation.report.to_sarif(path="r.sarif")   # triplets.validation.report.to_sarif(violations, path="r.sarif")
 ```
 
-pandas and polars DataFrames have all three. A DuckDB connection has `shacl` and `schema`.
+pandas and polars DataFrames have all three. A DuckDB connection has `shacl` and `schema`. `compile`, `compile_associations`,
+`schema_name` and `concat_violations` are only in the modules.
 
 ### Merged schema (`schema_scope.scoped_rdf_map`)
 
@@ -105,7 +107,7 @@ The run metadata lists what was left out or made looser. A warning gives the num
 | Entry | Holds |
 |---|---|
 | `skipped_shapes` | datatypes that were not checked |
-| `relaxed_constraints` | counts and enumeration values that became looser, with the value of each profile: `cardinality relaxed to 0..2 (DL: 1..1, DY: 0..1, GL: 1..2)` |
+| `relaxed_constraints` | counts and enumeration values that became looser: `cardinality relaxed to 0..2 (DL: 1..1, DY: 0..1, GL: 1..2)`, `enumeration values united (EQ + SSH)` |
 
 ### Class inheritance (`schema_scope.class_ancestors`)
 
@@ -121,7 +123,8 @@ in `rdf_map_scope`. All engines use the same parents.
 ### Findings and parser rows
 
 A wrong VALUE that is in two files gives two findings, each with its `INSTANCE_ID`. A missing KEY or a wrong count belongs to
-no file: its `INSTANCE_ID` is empty, unless `data_scope` is one instance. A rule that two shapes share gives one finding.
+no file: its `INSTANCE_ID` is empty, unless `data_scope` is one instance. A property shape that several node shapes use gives
+one finding. Two property shapes with the same rule give two.
 
 A `sh:sparql` rule gives one finding for each row of its query result. `{?name}` or `{$name}` in its `sh:message` is replaced
 by the value of that variable.
@@ -148,10 +151,13 @@ violations.attrs["validation"]["skipped_components"]   # kinds of rules that the
 
 A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with such a rule inside is left out as a whole, and listed.
 
+The three engines read these forms of `sh:path`: a KEY, `sh:inversePath`, `( KEY rdf:type )` (the class of the referenced
+object), and `sh:alternativePath` for one property in several namespaces.
+
 | Left out by the three engines | Listed in | pyshacl |
 |---|---|---|
-| a property shape with a `sh:path` other than: a KEY, `sh:inversePath`, `( KEY rdf:type )` (the class of the referenced object), `sh:alternativePath` for one property in several namespaces | `skipped_shapes` | evaluates it. `KEY` is a generated label |
-| `sh:target` without `sh:select` | `skipped_shapes` | evaluates a `sh:SPARQLTargetType`, else raises `ShapeLoadError` |
+| a property shape with another `sh:path` | `skipped_shapes` | evaluates it. `KEY` is a generated label |
+| `sh:target` without `sh:select` | `skipped_shapes` | evaluates a `sh:SPARQLTargetType`. Another target stops the run with an error |
 | `sh:rule` | `skipped_shapes` | applies it before the checks |
 | a range limit (`sh:minInclusive`, …) that is not a number, date or dateTime, or not valid (`"2020-02-30"^^xsd:date`) | `skipped_shapes` | evaluates it. A limit that is not valid reports every VALUE |
 | `sh:nodeKind` other than `sh:IRI` and `sh:Literal` | `skipped_shapes` | evaluates it |
@@ -159,32 +165,39 @@ A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with such a rule inside is left out a
 | `sh:minCount`, `sh:maxCount`, `sh:uniqueLang`, `sh:lessThan`, `sh:lessThanOrEquals` without `sh:path` | `skipped_shapes` | leaves it out too, and lists it |
 | a `sh:property` that names a shape without `sh:path`. Use `sh:node` for a node shape | `skipped_shapes` | leaves it out too, and lists it |
 | `sh:in`, `sh:datatype`, … without `sh:path`, when the target is a SPARQL query or a text in `sh:targetNode` | `skipped_shapes` | evaluates them |
-| `sh:sparql` on VALUEs that are texts, numbers, enumeration values or classes. Use `sh:pattern`, `sh:in` or `sh:class`, or write the query for the object | `skipped_shapes` | evaluates it |
+| `sh:sparql` where `$this` is a text, a number, an enumeration value or a class: with `sh:targetObjectsOf`, or in the `sh:node` of a KEY | `skipped_shapes` | evaluates it |
+| the same for a text from a SPARQL target, or under a KEY that the `rdf_map` does not have: the text is read as an ID | **nowhere** | evaluates it |
 | a shape with `sh:flags` other than `i`, `m`, `s`, `q` | `skipped_shapes` | evaluates it |
 | `sh:qualifiedValueShape` and its counts, `sh:uniqueLang`, `sh:languageIn` | `skipped_components` | evaluates them |
 | a reference from a shape back to itself | `skipped_shapes` | leaves it out too inside `sh:or`, `sh:and`, `sh:xone` and `sh:not`, and lists it. Evaluates it in `sh:node` and `sh:property` |
 | `sh:expression`, your own kinds of rules (`sh:ConstraintComponent`) | `skipped_shapes` | evaluates them |
 | a query with `$currentShape` | `skipped_shapes` | evaluates it |
 | a query with `$shapesGraph`, or with `$PATH` on a node shape | `skipped_shapes` | leaves it out too, and lists it |
-| `sh:sparql` on a SPARQL target that returns texts: each text is read as an ID | **nowhere** | evaluates it |
+
+Instead of a `sh:sparql` rule on a text, number, enumeration value or class, use `sh:pattern`, `sh:in` or `sh:class`, or write
+the query for the object that has it.
 
 Every engine lists malformed shapes in `skipped_shapes` (see [Malformed shapes](#malformed-shapes)), and each `sh:pattern`
 that it cannot read. pyshacl cannot read `\p{L}` and `sh:flags "q"`; the three engines can.
 
 ### Rules that are evaluated differently
 
+A KEY has no datatype when the run has no `rdf_map`, when the schema does not have the KEY, or when the
+[merged profiles](#merged-schema-schema_scopescoped_rdf_map) give it different ones (`skipped_shapes` then lists it).
+
 | Rule | The three engines | pyshacl |
 |---|---|---|
-| `sh:datatype` or a number or date limit, on a KEY without a datatype: no `rdf_map`, a KEY that the schema does not have, or an `xsd:type` that differs between the [merged profiles](#merged-schema-schema_scopescoped_rdf_map) (listed in `skipped_shapes`) | the text of the VALUE is checked | every VALUE is a finding, except with `sh:datatype xsd:string` |
-| the same rules on a KEY with a datatype that does not fit: `xsd:string` with `sh:datatype xsd:integer` or a date limit | the text of the VALUE is checked | every VALUE is a finding |
+| `sh:datatype`, or a number or date limit, on a KEY without a datatype | the text of the VALUE is checked | every VALUE is a finding, except with `sh:datatype xsd:string` |
+| the same on a KEY with another datatype, such as `xsd:string` with `sh:datatype xsd:integer` | the text of the VALUE is checked | every VALUE is a finding |
 | `sh:datatype` | checks the form of the text: `2020-02-30` is an `xsd:date`, `999` an `xsd:byte`. Some types are not checked (`xsd:unsignedInt`, `rdf:langString`) | reports these too |
 | `sh:datatype` on references | checks the text | reports every VALUE |
-| `sh:in`, `sh:hasValue`, `sh:equals`, `sh:disjoint`, `sh:minCount`, `sh:maxCount` with numbers | compare texts: `1` is not `1.0`. The datatype of a `sh:in` member is ignored | compares numbers: `1` is `1.0`. An `xsd:float` is never an `xsd:decimal` member |
+| `sh:equals`, `sh:disjoint`, `sh:minCount`, `sh:maxCount` with numbers | compare texts: `1` is not `01` and not `1.0` | compares numbers: `1` is `01`. `1` is `1.0` for `xsd:float` and `xsd:double`, not for `xsd:decimal` |
+| `sh:in`, `sh:hasValue` with numbers | compare the VALUE with the text that rdflib writes for the member. `"1"^^xsd:float` is `1.0`, so the VALUE `1` is a finding. The datatype of a `sh:in` member is ignored | compares numbers, as above. An `xsd:float` is never an `xsd:decimal` member |
 | `VALUE` of a finding | the text in the data | can be rewritten (`5` to `5.0`). `INSTANCE_ID` is then empty, and the lexical check can add the VALUE as written |
 | `sh:closed` | always allows `Type` | reports `Type`, unless `sh:ignoredProperties` has `rdf:type` |
 | `sh:closed` on a property shape | `ID` is the referenced object | `ID` is the object with the reference |
-| a class in `sh:targetClass`, `sh:class`, `sh:in`, `sh:hasValue` | matches by local name: `cim16:ACLineSegment` is every `ACLineSegment` | matches with the namespace. The data has the namespace from the schema, else `undefined_namespace` |
-| `sh:nodeKind` on a KEY that the schema does not have | IRI: a UUID, `urn:…`, `scheme://…`, `Name.attr`, an ID in the data | IRI: a full IRI, a lowercase UUID |
+| a class in `sh:targetClass`, `sh:class`, `sh:in`, `sh:hasValue`, or a KEY in `sh:path` | matches by local name: `cim16:ACLineSegment` is every `ACLineSegment` | matches with the namespace. The data has the namespace from the schema, else `undefined_namespace` |
+| `sh:nodeKind` on a KEY that the schema does not have | IRI: a UUID, `urn:…`, `scheme://…`, `Name.attr`, an ID in the data | IRI: `http://…`, `https://…`, `urn:…`, a UUID in lower case |
 | `$` in a `sh:pattern`, without the `m` flag | the end of the text | also before a last line break |
 | a class that is also a shape, without `a sh:NodeShape` and without `sh:property`: only rules such as `sh:class` | evaluated | not evaluated |
 
@@ -203,7 +216,7 @@ is checked.
 | a date with a time zone | the zone is ignored | the same |
 | two dateTimes with time zones | compared as moments, to the microsecond | the same |
 | a dateTime with and one without a time zone | a finding | a finding for a limit. `sh:lessThan` can miss it |
-| a date and a dateTime | a finding | converted for a limit. `sh:lessThan` misses it |
+| a date and a dateTime | a finding | a finding for a limit, except when the KEY has the type of the limit: then the text is converted. `sh:lessThan` misses it |
 | KEYs of two other kinds in `sh:lessThan`: a number and a date, an `xsd:string` and a number | a finding | the same |
 | texts in `sh:lessThan` | compared as numbers: `9` is less than `10`, `a` is a finding | compared as texts: `9` is not less than `10` |
 | a limit with the type `xsd:dateTimeStamp` | read as a dateTime | every VALUE is a finding |
@@ -215,7 +228,8 @@ A limit in the wrong form is read as rdflib reads it: `"2020-06-01T12:00:00Z"^^x
 
 - **References keep only the local name.** The CIM XML parser reads the reference
   `http://iec.ch/TC57/CIM100#ACDCConverter.targetPpcc` as the VALUE `ACDCConverter.targetPpcc`. Under an
-  `Association` KEY, the exports, `sh:sparql` rules and pyshacl make `urn:uuid:ACDCConverter.targetPpcc` of it.
+  `Association` KEY, the exports, `sh:sparql` rules and pyshacl make `urn:uuid:ACDCConverter.targetPpcc` of it, unless the KEY
+  has the `value_prefix` `""` in the schema.
 - **`sh:pattern`, `sh:minLength` and `sh:maxLength` read the exported text.** A reference is `urn:uuid:` + ID (or another
   [prefix](terminology.md#prefixes) from the schema), a class or an enumeration value is namespace + name. The finding shows
   the VALUE of the data. `rdf:ID="_x"` and `rdf:about="urn:uuid:x"` are both `urn:uuid:x`: a pattern cannot tell them apart.
@@ -245,7 +259,8 @@ then loads the table into memory. `triplets.set_engine(validation="pandas")` cha
   cannot read.
 - `max_workers=N` runs the `sh:sparql` queries on N threads, with the SPARQL engine qlever or oxigraph. With rdflib they run
   one by one, and a warning is logged.
-- `components=("sh:minCount", "sh:in")` runs only these kinds of rules.
+- `components="sh:minCount"` or `components=("sh:minCount", "sh:in")` runs only these kinds of rules. The schema validations
+  use the same names. A name that the engines do not have raises `ValueError`.
 
 pyshacl takes neither `max_workers` nor `components`. To add your own engine, see [Engine Contract](#engine-contract).
 
@@ -386,7 +401,7 @@ triplets.validation.shacl.validate(data_b, compiled, deactivated_shapes=["http:/
 ```
 
 `triplets.clear_caches()` removes compiled shapes from memory, and `with triplets.cache_scope():` those that were compiled
-inside the block (see [sparql.md](sparql.md)).
+inside the block (see [Loaded data](sparql.md#loaded-data)).
 
 ## Engine Contract
 
@@ -417,17 +432,25 @@ validate(data, compiled: CompiledShapes, rdf_map=None, data_scope=None, ancestor
 pyshacl runs the `sh:sparql` rules and SPARQL targets itself. The other engines use `triplets.sparql`: qlever, else oxigraph,
 else rdflib. rdflib is the slowest: for shapes with many `sh:sparql` rules install `triplets[oxigraph]`. Each rule is one
 query. `VALUES ?this {...}` with the IDs is added at the start of its `WHERE`, and `$PATH` becomes the `sh:path` of the shape:
-`<IRI of the KEY>`, or `(^<IRI of the KEY>)` for `sh:inversePath`. Use `$PATH` only as the property of a triple, with a
-space before it: pyshacl does not fill it in after another character, as in `^$PATH`.
+
+| `sh:path` | `$PATH` |
+|---|---|
+| a KEY | `<IRI of the KEY>` |
+| `sh:inversePath` | `(^<IRI of the KEY>)` |
+| `( KEY rdf:type )` | `(<IRI of the KEY>/<IRI of rdf:type>)` |
+
+Use `$PATH` only as the property of a triple, after a space or a bracket. pyshacl does not fill it in after another character,
+as in `^$PATH`.
 
 Queries run as they are written. A mistake gives a finding without an `ID`:
 
 | Query | Finding | Result |
 |---|---|---|
 | qlever or oxigraph rejects it, rdflib runs it | `triplets:invalidSparql`, `Warning` | evaluated with rdflib, where `max_workers` does not help |
+| any query, when qlever cannot load the data: a VALUE does not fit its datatype in the `rdf_map` (`abc` for a number) | one `triplets:invalidSparql` `Warning` for the run, with the KEY and the VALUE | all queries are evaluated with rdflib |
 | rdflib cannot read it either: a missing prefix, a syntax error | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. The other rules run. Inside `sh:or`, `sh:node`, … it counts as fulfilled, so `sh:not` over it reports every object |
 | its result has no `?this`, as for an `ASK` query | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. For a target query: the whole shape |
-| only pyshacl cannot run it: `^$PATH`, a variable such as `?PATHS`, `$shapesGraph` in a comment | `triplets:invalidSparql`, `Violation` on pyshacl | the other engines evaluate it |
+| only pyshacl cannot run it: `^$PATH`, a variable of your own that starts with `PATH` (`?PATHS`), `$shapesGraph` in a comment | `triplets:invalidSparql`, `Violation` on pyshacl | the other engines evaluate it |
 | pyshacl refuses it, such as a nested `SELECT` without `$this` | `triplets:validationFailure`, `Violation` | pyshacl stops: no other findings. `skipped_shapes` has the reason |
 
 - The prefixes come from `sh:declare` of the node that `sh:prefixes` names. When it has none, pyshacl takes those of every
@@ -435,7 +458,7 @@ Queries run as they are written. A mistake gives a finding without an `ID`:
 - A number or another typed value in a query (`cim:TransformerEnd.endNumber 3`) matches only when `rdf_map_scope` has the
   datatype of the KEY.
 
-## The Lexical-Form Datatype Deviation
+## Values with an unusual text form
 
 A `sh:datatype` rule also reports a value that is valid but has an unusual text form. pyshacl alone accepts it.
 
@@ -589,8 +612,8 @@ counted once. Other values that differ become a list. A joined frame can be join
 join (`ValueError`): give them to [`to_sarif`](#sarif-210-export-validationsarifpy) as a list.
 
 `report_source=` and `report_references=` of `to_shacl_report` replace the file names. A frame without metadata (read from a
-file, or joined with `pandas.concat`) exports without it; the SHACL report then has the time of the export. Its language is
-`rdfs` when every `SOURCE_SHAPE` is a schema rule, else `shacl`.
+file, or joined with `pandas.concat`) exports without it; the SHACL report then has the time of the export. The exports take
+such a frame as a schema validation when every `SOURCE_SHAPE` is a schema rule, else as a SHACL validation.
 
 ### Message tags
 
@@ -634,7 +657,7 @@ read.
 ## Schema validation (`schema.validate` / `validate_structure` / `validate_associations`)
 
 These functions check the data against the export schema (`rdf_map`), without SHACL shapes. For the scopes and options see
-[Three validations](#three-validations).
+[Validation functions](#validation-functions).
 
 ```python
 import triplets
@@ -667,7 +690,7 @@ The `pyshacl` engine cannot run them (`ValueError`).
 | a required KEY is missing | `xsd:minOccours` | `xsd:minOccurs` |
 | a KEY has too many values (the same value twice counts as two) | `xsd:maxOccours` | `xsd:maxOccurs` |
 | a value does not fit the datatype | `xsd:type` | `xsd:type` |
-| a value fits, but has [an unusual text form](#the-lexical-form-datatype-deviation) | `xsd:type` | `triplets:lexicalForm` |
+| a value fits, but has [an unusual text form](#values-with-an-unusual-text-form) | `xsd:type` | `triplets:lexicalForm` |
 | a value is not in the enumeration | `values` | `rdfs:range` |
 | the class does not have the KEY (`report_undefined_keys=True`) | the KEYs of the class | `schema:domainIncludes` |
 | the referenced object has the wrong class | the range of the association | `rdfs:range` |
@@ -716,13 +739,6 @@ several profiles share matches none. An instance without a match gets `[]`.
 - An instance whose header matches no profile is not checked. `skipped_shapes` names it.
 - `rdf_map_scope=` replaces the profiles of every instance. Use it for data without headers.
 
-## Shared Loading (`_rdflib_loader.py`)
-
-For contributors. The rdflib SPARQL engine and the pyshacl engine load data with the same two functions, `load_dataset` and
-`scoped_graph`: see [Shared Loading](sparql.md#shared-loading-_rdflib_loaderpy). The SPARQL engine loads all rows, then calls
-`scoped_graph`. The pyshacl engine loads only the rows in `data_scope`. The other engines call `load_dataset` when a
-`sh:sparql` rule has to run on rdflib.
-
 ## Call Sequence
 
 For contributors:
@@ -750,7 +766,8 @@ schema.validate_associations(...)
 '-> only references that the source instance holds, then as above
 ```
 
-`report.enrich` is a separate call.
+`report.enrich` is a separate call. `load_dataset` is shared with SPARQL: see
+[Shared loading](sparql.md#shared-loading-_rdflib_loaderpy).
 
 ## File Layout
 
@@ -777,6 +794,8 @@ triplets/
     |-- locations.py         # locate
     '-- sarif.py             # SARIF
 ```
+
+How engine files are named: [Development Notes](development.md#engine-file-names).
 
 ## Usage
 
@@ -927,7 +946,7 @@ in the message lists the samples. A text that several samples share is there onl
 
 | In the file | Content | In GitHub |
 |---|---|---|
-| rule title | `SHACL <sh:name>`. Without a `sh:name`: `SHACL <KEY> <VIOLATION_TYPE>`. Schema validation: `RDFS <profiles> <class> <KEY>`. A grouped rule ends with the number of findings: `(8×)` | title of the alert |
+| rule title | `SHACL <sh:name>`. Without a `sh:name`: `SHACL <KEY> <VIOLATION_TYPE>`. Schema validation: `RDFS <profiles> <class> <KEY>`, without the class when the KEY starts with it. A grouped rule ends with the number of findings: `(8×)` | title of the alert |
 | `level` | `error`, `warning` or `note`, for `Violation`, `Warning` or `Info` | severity |
 | `message` | lines with [tags](#message-tags). An empty `MESSAGE` gets a standard text | text of the alert |
 | rule `help` | what the rule checks, the schema texts (needs `rdf_map`), the shape, the profiles, the shapes file when there is only one, and a link to the definition of the constraint | text under the alert |
@@ -976,9 +995,3 @@ all of them. The tool name of a run is `triplets-rdfs` or `triplets-shacl`, and 
 Each entry of `skipped_shapes` and `skipped_components` in the [run metadata](#run-metadata) is a warning in
 `toolConfigurationNotifications`, with the id `triplets/skippedShape` or `triplets/skippedComponent`. GitHub does not show
 these warnings. The `properties` of the run have both lists too.
-
-## Naming Convention
-
-Engine files are named `{purpose}_{engine}.py`, as in the parser and export modules: `shacl_polars.py`. Shared
-files: `_rdflib_loader.py` loads the data into rdflib, `shacl_ir.py` compiles the shapes, and `shacl_report.py` turns a SHACL
-report into findings and back.

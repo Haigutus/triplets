@@ -10,7 +10,10 @@ Open work only. Finished work is in CHANGELOG.md, how things work is in docs/.
   - a range rule with a limit of another type (`xsd:time`, `xsd:duration`, a string) is skipped;
   - `sh:lessThan` and `sh:lessThanOrEquals` read values of another type as numbers, so a value that is no number is a
     finding. pyshacl compares them in their own type.
-- [ ] `string_to_number=True` raises on DuckDB (`tools/duckdb_engine.py:_check_string_to_number`).
+- [ ] `string_to_number=True` of the tableview functions raises on DuckDB
+  (`tools/duckdb_engine.py:_check_string_to_number`).
+- [ ] A tableview has no `INSTANCE_ID`. `tableview_to_triplets` can give all rows only one, with `instance_id=`: the file that
+  each value came from is lost.
 - [ ] CIM XML export of a DuckDB table loads the whole table. It could read one instance at a time
   (`ORDER BY INSTANCE_ID`). The N-Quads export already reads in parts.
 - [ ] No test validates a DuckDB database that is larger than the memory.
@@ -29,7 +32,8 @@ Open work only. Finished work is in CHANGELOG.md, how things work is in docs/.
 
 ## Process
 
-- [ ] Delete the branch `dev_shacl` when nothing more is taken from it.
+- [ ] Archive the branch `dev_shacl` when nothing more is taken from it: tag it, then delete it locally and on GitHub. It is
+  checked out in the main worktree.
 
 ## ENTSO-E SHACL notes (application-profiles-library)
 

@@ -1,7 +1,6 @@
 # Testing
 
-> **Single source of truth:** edit this file only. The published docs include it
-> from `docs/source/guides/testing.md` via MyST `{include}`.
+<!-- For contributors: edit this file. docs/source/guides/testing.md includes it in the published docs. -->
 
 ## Quick Start
 
@@ -54,7 +53,7 @@ The docstring at the top of each file says what it tests.
 - `tests/data/sarif-schema-2.1.0.json` — the SARIF 2.1.0 schema, to check the SARIF export
 
 **Submodules** (`git submodule update --init test_data/relicapgrid test_data/CGMES-AP test_data/application-profiles-library-cgmes-v2-4`):
-- `test_data/relicapgrid/` — [ReliCapGrid](https://github.com/entsoe/relicapgrid) : CGMES 3.0 grids and NC 2.5 files
+- `test_data/relicapgrid/` — [ReliCapGrid](https://github.com/entsoe/relicapgrid): CGMES 3.0 grids and NC 2.5 files
 - `test_data/CGMES-AP/` — [CGMES-AP](https://github.com/entsoe/CGMES-AP): CGMES 3.0 SHACL shapes
 - `test_data/application-profiles-library-cgmes-v2-4/` — [application-profiles-library](https://github.com/entsoe/application-profiles-library) branch `cgmes-v2-4`: CGMES 2.4 SHACL shapes
 
@@ -156,17 +155,7 @@ name the repository `Haigutus/triplets`, the workflow `build-wheels.yml` and the
 
 Each wheel is tested during the build. A wheel without its compiled extensions fails.
 
-#### Build matrix
-
-| Platform | Runner | Architecture |
-|----------|--------|-------------|
-| Linux (manylinux) | `ubuntu-latest` | x86_64 |
-| Linux (manylinux) | `ubuntu-24.04-arm` | aarch64 |
-| macOS (Apple Silicon) | `macos-15` | arm64 |
-| Windows | `windows-latest` | AMD64 |
-
-The wheels are for CPython 3.11 to 3.14. Each one has the compiled parser and CIM XML export, which need pyarrow. There is no
-wheel for macOS on Intel: `pip` builds the package from the sdist there.
+The platforms and Python versions are in [Building](building.md#ci-build-overview).
 
 ## Publishing a Release
 

@@ -1,7 +1,6 @@
 # Terminology
 
-> **Single source of truth:** edit this file only. The published docs include it
-> from `docs/source/guides/terminology.md` via MyST `{include}`.
+<!-- For contributors: edit this file. docs/source/guides/terminology.md includes it in the published docs. -->
 
 triplets holds RDF data as a table with four text columns. This page explains the words of the documentation and gives the
 RDF, SHACL and SPARQL words for the same things.
@@ -66,8 +65,8 @@ kind of its VALUEs and what they become in RDF (`triplets.iri.value_types`):
 | reference | Association | IRI of the ID that the VALUE names |
 | class | none: the KEY is `Type` | IRI: namespace + class name |
 
-For a KEY that the schema does not have, the text decides. An absolute IRI or a UUID in lower case is a reference. Any other
-text is a literal.
+For a KEY that the schema does not have, the text decides. An absolute IRI (`http://`, `https://`, `urn:`) or a UUID in lower case
+is a reference. Any other text is a literal.
 
 ## Prefixes
 
