@@ -232,6 +232,11 @@ def references_to_simple(data, reference, columns=["Type"]):
     pandas.DataFrame
         Pivoted DataFrame with IDs of referencing objects and specified columns.
 
+    Notes
+    -----
+    - A categorical ID column (``parse(categorical_columns=[..., "ID"])``) is not supported on pandas:
+      ``pivot`` raises ``ArrowInvalid``. Use polars, or keep ID a text column (the default).
+
     Examples
     --------
     >>> table = data.references_to_simple("99722373_VL_TN1")
