@@ -195,4 +195,6 @@ def to_return_type(frame, return_type):
     if return_type == "arrow":
         import pyarrow
         return pyarrow.Table.from_pandas(frame, preserve_index=False)
+    if return_type != "pandas":
+        raise ValueError(f"Unknown return_type: {return_type}")
     return frame

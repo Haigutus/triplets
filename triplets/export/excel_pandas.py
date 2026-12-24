@@ -58,7 +58,8 @@ def export_to_excel(data, path=None, multivalue=True, export_to_memory=False, si
         source file name, as CIM XML names its files) with its extension replaced — a
         directory in the label is kept, under *path*; ``<uuid>.xlsx`` without one.
     filename : str, optional
-        Filename to use when single_file=True. If None, uses 'export.xlsx'.
+        Filename to use when single_file=True. If None, uses 'export.xlsx'. A *path*
+        that ends in .xlsx names the file itself.
     apply_formatting : bool, default True
         If True, apply column width and freeze panes formatting.
     string_to_number : bool, default False
@@ -85,9 +86,10 @@ def export_to_excel(data, path=None, multivalue=True, export_to_memory=False, si
         files = [(instance_id, workbook(os.path.splitext(name)[0] + ".xlsx", frame, f"INSTANCE_ID {instance_id}"))
                  for instance_id, name, frame in named_instances(data)]
         return export_files([file for file in files if file[1]], path, export_to_memory)
+    if path.endswith(".xlsx") and not export_to_memory and not os.path.isdir(path):
+        path, filename = os.path.split(path)
     file_object = workbook("export.xlsx" if filename is None else filename, data)
     if export_to_memory or file_object is None:
         return file_object
-    is_file = path.endswith(".xlsx") and not os.path.isdir(path)
-    save_file(file_object, path if is_file else os.path.join(path, file_object.name))
+    save_file(file_object, os.path.join(path, file_object.name))
     return file_object.name

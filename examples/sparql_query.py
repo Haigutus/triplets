@@ -1,4 +1,4 @@
-"""Demonstration of the new SPARQL query engine (triplets.sparql).
+"""SPARQL queries on triplet data (triplets.sparql).
 
 Loads a real CGMES EQ instance and shows the four SPARQL query forms and the
 result structure each one returns: SELECT -> DataFrame, ASK -> bool,
@@ -43,12 +43,13 @@ no = data.sparql.query(PREFIXES + "ASK { ?s rdf:type cim:NoSuchClass }")
 print(f"ASK Substation exists?  {yes!r}   (type {type(yes).__name__})")
 print(f"ASK NoSuchClass exists? {no!r}")
 
-header("4. SELECT with rdf_map  ->  literals come back python-typed")
-q = PREFIXES + "SELECT ?l WHERE { ?s cim:Conductor.length ?l } LIMIT 3"
-untyped = data.sparql.query(q)
-typed = data.sparql.query(q, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
-print(f"no rdf_map : value={untyped['l'].iloc[0]!r}  python type={type(untyped['l'].iloc[0]).__name__}")
-print(f"rdf_map    : value={typed['l'].iloc[0]!r}  python type={type(typed['l'].iloc[0]).__name__}")
+header("4. SELECT with rdf_map  ->  numbers are numbers inside the query")
+q = PREFIXES + "SELECT ?l WHERE { ?s cim:Conductor.length ?l } ORDER BY DESC(?l) LIMIT 3"
+as_text = data.sparql.query(q)
+as_number = data.sparql.query(q, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
+print(f"no rdf_map : sorted as text    {as_text['l'].tolist()}")
+print(f"rdf_map    : sorted as numbers {as_number['l'].tolist()}")
+print("The values of a result are always text.")
 
 header("5. CONSTRUCT  ->  triplet DataFrame [ID, KEY, VALUE, INSTANCE_ID]")
 q = PREFIXES + """
@@ -70,4 +71,4 @@ print(f"ACLineSegments in EQ instance graph : {in_scope}")
 print(f"ACLineSegments in an empty graph    : {out_scope}")
 
 header("Done")
-print("Engine: rdflib reference  |  API: df.sparql.query(sparql, rdf_map=, data_scope=)")
+print(f"Engine: {triplets.sparql.get_engine()[0]}  |  data.sparql.query(query, rdf_map=, data_scope=)")

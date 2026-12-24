@@ -1,7 +1,6 @@
 """SPARQL engine comparison on the real Svedala IGM model.
 
-Benchmarks the triplets rdflib, oxigraph and qlever engines over four
-representative queries. These are the measurements behind the engine table in docs/sparql.md.
+Times four queries on the rdflib, oxigraph and qlever engines.
 
 Run:  uv run python examples/sparql_backend_benchmark.py
 """
