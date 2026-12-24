@@ -156,12 +156,12 @@ A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with such a rule inside is left out a
 | a range limit (`sh:minInclusive`, …) that is not a number, date or dateTime, or not valid (`"2020-02-30"^^xsd:date`) | `skipped_shapes` | evaluates it. A limit that is not valid reports every VALUE |
 | `sh:nodeKind` other than `sh:IRI` and `sh:Literal` | `skipped_shapes` | evaluates it |
 | `sh:equals`, `sh:disjoint` without `sh:path` | `skipped_shapes` | evaluates them |
-| `sh:minCount`, `sh:maxCount`, `sh:lessThan`, `sh:lessThanOrEquals` without `sh:path` | `skipped_shapes` | leaves it out too, and lists it |
+| `sh:minCount`, `sh:maxCount`, `sh:uniqueLang`, `sh:lessThan`, `sh:lessThanOrEquals` without `sh:path` | `skipped_shapes` | leaves it out too, and lists it |
 | `sh:in`, `sh:datatype`, … without `sh:path`, when the target is a SPARQL query or a text in `sh:targetNode` | `skipped_shapes` | evaluates them |
 | `sh:sparql` on VALUEs that are texts, numbers, enumeration values or classes. Use `sh:pattern`, `sh:in` or `sh:class`, or write the query for the object | `skipped_shapes` | evaluates it |
 | a shape with `sh:flags` other than `i`, `m`, `s`, `q` | `skipped_shapes` | evaluates it |
 | `sh:qualifiedValueShape` and its counts, `sh:uniqueLang`, `sh:languageIn` | `skipped_components` | evaluates them |
-| a reference from a shape back to itself | `skipped_shapes` | evaluates it. A circle through `sh:or` raises an error |
+| a reference from a shape back to itself | `skipped_shapes` | leaves it out too inside `sh:or`, `sh:and`, `sh:xone` and `sh:not`, and lists it. Evaluates it in `sh:node` and `sh:property` |
 | `sh:expression`, your own kinds of rules (`sh:ConstraintComponent`) | `skipped_shapes` | evaluates them |
 | a query with `$currentShape` | `skipped_shapes` | evaluates it |
 | a query with `$shapesGraph`, or with `$PATH` on a node shape | `skipped_shapes` | leaves it out too, and lists it |
@@ -338,7 +338,8 @@ shape is skipped alone, a node shape together with its property shapes. The othe
 | `sh:deactivated`, `sh:pattern` or a range limit that is an IRI or a blank node | `the sh:pattern value … is not a literal` |
 | a count or length that is not a whole number of 0 or more | `the sh:minCount value … is not a non-negative xsd:integer` |
 | `sh:ignoredProperties` without `sh:closed` | `sh:ignoredProperties without sh:closed` |
-| a `sh:PropertyShape` without `sh:path` | `sh:PropertyShape without sh:path` |
+| a `sh:PropertyShape`, or a value of `sh:property`, without `sh:path` | `sh:PropertyShape without sh:path` |
+| a `sh:NodeShape` with `sh:path` | `sh:NodeShape with sh:path` |
 
 A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with a malformed shape inside is skipped and listed too, and a `sh:node` whose shape
 has nothing left to check. pyshacl still raises `ConstraintLoadError` when a malformed shape is inside a
@@ -424,7 +425,8 @@ Queries run as they are written. A mistake gives a finding without an `ID`:
 |---|---|---|
 | qlever or oxigraph rejects it, rdflib runs it | `triplets:invalidSparql`, `Warning` | evaluated with rdflib, where `max_workers` does not help |
 | rdflib cannot read it either: a missing prefix, a syntax error | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. The other rules run. Inside `sh:or`, `sh:node`, … it counts as fulfilled |
-| a target query without `?this` | `triplets:invalidSparql`, `Violation` | the shape is not evaluated |
+| its result has no `?this`, as for an `ASK` query | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. For a target query: the whole shape |
+| only pyshacl cannot run it: `^$PATH`, a variable such as `?PATHS`, `$shapesGraph` in a comment | `triplets:invalidSparql`, `Violation` on pyshacl | the other engines evaluate it |
 | pyshacl refuses it, such as a nested `SELECT` without `$this` | `triplets:validationFailure`, `Violation` | pyshacl stops: no other findings. `skipped_shapes` has the reason |
 
 - The prefixes come from `sh:declare` of the node that `sh:prefixes` names. When it has none, pyshacl takes those of every
