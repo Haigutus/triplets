@@ -15,8 +15,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     reports `Model.version-datatype` for each header.
   - `Model.created`, `Model.description`, `Model.modelingAuthoritySet`, `Model.profile`, `Model.scenarioTime` and
     `Model.version` are required. `schema.validate` reports a header without them.
-  - The 34 `dcterms`, `dcat` and other KEYs of the document header are not in the CGMES schemas. The CIM XML export leaves
-    them out of a `FullModel` unless their entries are added to the schema:
+  - The other 34 KEYs of the document header (`dcterms`, `dcat`, `prov`, `eumd` and `Model.applicationSoftware`) are not in
+    the CGMES schemas. For a `FullModel` that has them, the CIM XML export leaves them out and N-Quads writes them in the
+    namespace `http://triplets#`. To keep them, add their entries to the schema:
     [docs/export_schemas.md](docs/export_schemas.md#the-file-header).
 
 ## [0.3.0] - 2026-12-24
