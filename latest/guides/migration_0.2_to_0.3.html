@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Migration: 0.0 → 0.1" href="migration_0.0_to_0.1.html"><link rel="prev" title="Development Notes" href="development.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Migration: 0.2 → 0.3 - triplets 0.3.0rc1 documentation</title>
+        <title>Migration: 0.2 → 0.3 - triplets 0.3.0rc2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -479,7 +479,9 @@ came after it by keyword.</p>
 <p><code class="docutils literal notranslate"><span class="pre">shorten_resources=</span></code> is <code class="docutils literal notranslate"><span class="pre">local_resources=</span></code>, in <code class="docutils literal notranslate"><span class="pre">parse</span></code> and <code class="docutils literal notranslate"><span class="pre">parse_batches</span></code>.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">True</span></code> (default): a reference without an underscore, <code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#SS1&quot;</span></code>, now gives the VALUE
-<code class="docutils literal notranslate"><span class="pre">SS1</span></code>, the ID of <code class="docutils literal notranslate"><span class="pre">rdf:ID=&quot;SS1&quot;</span></code> (0.2 kept <code class="docutils literal notranslate"><span class="pre">#SS1</span></code>, which matched nothing).</p></li>
+<code class="docutils literal notranslate"><span class="pre">SS1</span></code>, the ID of <code class="docutils literal notranslate"><span class="pre">rdf:ID=&quot;SS1&quot;</span></code> (0.2 kept <code class="docutils literal notranslate"><span class="pre">#SS1</span></code>, which matched nothing).
+An <code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;#Name&quot;</span></code> gives the ID <code class="docutils literal notranslate"><span class="pre">Name</span></code> (0.2: <code class="docutils literal notranslate"><span class="pre">#Name</span></code>), so <code class="docutils literal notranslate"><span class="pre">namespace,</span> <span class="pre">name</span> <span class="pre">=</span> <span class="pre">id.split(&quot;#&quot;)</span></code> raises
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> on such a class of an RDFS file. An absolute <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code> keeps its <code class="docutils literal notranslate"><span class="pre">#</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">False</span></code> now gives absolute IRIs, resolved against the document’s <code class="docutils literal notranslate"><span class="pre">xml:base</span></code> (else
 <code class="docutils literal notranslate"><span class="pre">parse(default_base=...)</span></code>). As in 0.2 it needs a <code class="docutils literal notranslate"><span class="pre">python_lxml_*</span></code> engine (<code class="docutils literal notranslate"><span class="pre">parse_batches</span></code>:
 <code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code>): the compiled engine, which <code class="docutils literal notranslate"><span class="pre">engine=&quot;auto&quot;</span></code> picks, raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
@@ -521,6 +523,12 @@ position: the n-th new value replaces the n-th old one. One new value for such a
 first value only; 0.2 wrote it to all of them. <code class="docutils literal notranslate"><span class="pre">cgmes_tools.update_FullModel_from_dict</span></code> does the same,
 and <code class="docutils literal notranslate"><span class="pre">get_metadata_from_FullModel</span></code> gives the first value (0.2: the last). To remove values, use
 <code class="docutils literal notranslate"><span class="pre">remove_triplets_from_triplets</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">update_triplets_from_triplets</span></code> on pandas keeps repeated rows of the data; 0.2 kept one of each when
+<code class="docutils literal notranslate"><span class="pre">add=True</span></code>. For the old result call <code class="docutils literal notranslate"><span class="pre">data</span> <span class="pre">=</span> <span class="pre">data.drop_duplicates(keep=&quot;last&quot;,</span> <span class="pre">ignore_index=True)</span></code> before
+the update.</p></li>
+<li><p>The file name of an instance is the <code class="docutils literal notranslate"><span class="pre">label</span></code> of its <code class="docutils literal notranslate"><span class="pre">Distribution</span></code>, else the <code class="docutils literal notranslate"><span class="pre">label</span></code> of an object without a
+<code class="docutils literal notranslate"><span class="pre">Type</span></code> row. The <code class="docutils literal notranslate"><span class="pre">label</span></code> of an object of another type (<code class="docutils literal notranslate"><span class="pre">rdfs:label</span></code>) is data: the exports and the
+<code class="docutils literal notranslate"><span class="pre">cgmes_tools</span></code> functions do not use it as a file name.</p></li>
 <li><p>polars <code class="docutils literal notranslate"><span class="pre">get_object_data</span></code> returns an empty frame, not <code class="docutils literal notranslate"><span class="pre">None</span></code>, for an ID the data does not hold.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">references_to_simple</span></code>, <code class="docutils literal notranslate"><span class="pre">references_from_simple</span></code> and <code class="docutils literal notranslate"><span class="pre">references_simple</span></code> leave out an asked column that
 the data lacks; pandas raised <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>, so a typing error in <code class="docutils literal notranslate"><span class="pre">columns</span></code> no longer shows.</p></li>
@@ -676,7 +684,7 @@ alerts do not match the new results: make the baseline again.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=1ad4c97d"></script>
+</div><script src="../_static/documentation_options.js?v=3a655396"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

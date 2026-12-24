@@ -1,0 +1,692 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Migration: 0.0 → 0.1" href="migration_0.0_to_0.1.html"><link rel="prev" title="Development Notes" href="development.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Migration: 0.2 → 0.3 - triplets 0.3.0rc2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=17187ace" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  
+  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="export_schemas.html">Export Schemas</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="building.html">Building</a></li>
+<li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development.html">Development Notes</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Migration: 0.2 → 0.3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.html">Package (engines, parse, caches)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.parser.html">Parser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.iri.html">IRI contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.tools.html">Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.export.html">Export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.cli.html">CLI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.cgmes_tools.html">CGMES Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.rdfs_tools.html">RDFS Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.rdf_parser.html">rdf_parser (deprecated)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.export_schema.html">Export Schema</a></li>
+</ul>
+
+</div></div><div id="version-selector" style="padding: 0.5rem 1rem; border-top: 1px solid var(--color-sidebar-border);">
+  <label for="version-select" style="font-size: 0.85em; color: var(--color-sidebar-caption);">Version</label>
+  <select id="version-select" onchange="if(this.value) window.location.href=this.value"
+          style="width: 100%; padding: 0.3em; margin-top: 0.3em; border-radius: 4px;
+                 border: 1px solid var(--color-sidebar-border);
+                 background: var(--color-sidebar-background);
+                 color: var(--color-sidebar-text);">
+    <option value="">Loading...</option>
+  </select>
+</div>
+<script>
+  fetch('/triplets/versions.json')
+    .then(r => r.json())
+    .then(versions => {
+      const sel = document.getElementById('version-select');
+      const current = window.location.pathname.split('/')[2];  // /triplets/<version>/...
+      const stable = versions.find(v => /^\d+\.\d+\.\d+$/.test(v));  // newest final release
+      sel.innerHTML = '';
+      ['latest'].concat(versions).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = '/triplets/' + v + '/';
+        opt.textContent = v === 'latest' ? 'latest (dev)' : v === stable ? v + ' (stable)' : v;
+        opt.selected = v === current;
+        sel.appendChild(opt);
+      });
+    })
+    .catch(() => {
+      document.getElementById('version-select').innerHTML =
+        '<option value="">latest</option>';
+    });
+</script>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="../_sources/guides/migration_0.2_to_0.3.md.txt" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="migration-0-2-0-3">
+<span id="migration-02--03"></span><h1>Migration: 0.2 → 0.3<a class="headerlink" href="#migration-0-2-0-3" title="Link to this heading">¶</a></h1>
+<!-- For contributors: edit this file. docs/source/guides/migration_0.2_to_0.3.md includes it in the published docs. -->
+<p>What a 0.2 caller changes. The full list is in the
+<a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
+<section id="validation">
+<h2>Validation<a class="headerlink" href="#validation" title="Link to this heading">¶</a></h2>
+<section id="module-paths-and-the-accessor">
+<h3>Module paths and the accessor<a class="headerlink" href="#module-paths-and-the-accessor" title="Link to this heading">¶</a></h3>
+<p>Validation lives in three submodules; the <code class="docutils literal notranslate"><span class="pre">df.validation</span></code> accessor uses the same paths.
+<code class="docutils literal notranslate"><span class="pre">df.shacl</span></code> is gone.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>0.2</p></th>
+<th class="head"><p>0.3 module</p></th>
+<th class="head"><p>0.3 accessor</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validation.validate</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.shacl.validate</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data.validation.shacl.validate</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">validation.compile</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.shacl.compile</span></code></p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validation.validate_schema</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cgmes_tools.validate_by_header</span></code> (by header) or <code class="docutils literal notranslate"><span class="pre">validation.schema.validate</span></code> (given profiles)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data.validation.schema.validate</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>–</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.schema.validate_structure</span></code> (cardinality, datatypes, enumerations)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data.validation.schema.validate_structure</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>–</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.schema.validate_associations</span></code> (reference types)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data.validation.schema.validate_associations</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">validation.compile_schema</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.schema.compile</span></code></p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CompiledSchema</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.shacl.CompiledShapes</span></code> (what both <code class="docutils literal notranslate"><span class="pre">compile</span></code> functions return)</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">validation.enrich</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.report.enrich</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">violations.validation.report.enrich</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validation.locate_violations</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.report.locate</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">violations.validation.report.locate</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">validation.export_to_sarif</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.report.to_sarif</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">violations.validation.report.to_sarif</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validation.export_to_shacl_report</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.report.to_shacl_report</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">violations.validation.report.to_shacl_report</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">validation.violations_to_csv</span></code> / <code class="docutils literal notranslate"><span class="pre">_excel</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.report.to_csv</span></code> / <code class="docutils literal notranslate"><span class="pre">to_excel</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">violations.validation.report.to_csv</span></code> / <code class="docutils literal notranslate"><span class="pre">to_excel</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="shacl-scope-is-data-scope-profiles-are-rdf-map-scope">
+<span id="shacl-scope-is-data_scope-profiles-are-rdf_map_scope"></span><h3>SHACL: <code class="docutils literal notranslate"><span class="pre">scope</span></code> is <code class="docutils literal notranslate"><span class="pre">data_scope</span></code>, profiles are <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code><a class="headerlink" href="#shacl-scope-is-data-scope-profiles-are-rdf-map-scope" title="Link to this heading">¶</a></h3>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 0.2</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="s2">"shapes.ttl"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="p">[</span><span class="n">instance_id</span><span class="p">])</span>
+
+<span class="c1"># 0.3</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="s2">"shapes.ttl"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="p">[</span><span class="n">instance_id</span><span class="p">],</span>
+                                            <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>A schema with profile sections (every bundled schema) needs <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code>: the profiles that the run uses, or <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code> for
+all of them.</p>
+</section>
+<section id="schema-validation-by-header-or-by-the-profiles-you-name">
+<h3>Schema validation: by header, or by the profiles you name<a class="headerlink" href="#schema-validation-by-header-or-by-the-profiles-you-name" title="Link to this heading">¶</a></h3>
+<p>0.2 <code class="docutils literal notranslate"><span class="pre">validate_schema</span></code> read each instance’s header and checked it against the profiles the
+header declares. That is now <code class="docutils literal notranslate"><span class="pre">cgmes_tools.validate_by_header</span></code>; <code class="docutils literal notranslate"><span class="pre">schema.validate</span></code> takes the
+profiles from the caller and merges them into one schema. Both run the structure checks
+(<code class="docutils literal notranslate"><span class="pre">schema.validate_structure</span></code>) and the association checks (<code class="docutils literal notranslate"><span class="pre">schema.validate_associations</span></code>).</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 0.2</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate_schema</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate_schema</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">profiles</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
+
+<span class="c1"># 0.3, a full model loaded (every instance the references point into)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets</span><span class="w"> </span><span class="kn">import</span> <span class="n">cgmes_tools</span>
+
+<span class="n">violations</span> <span class="o">=</span> <span class="n">cgmes_tools</span><span class="o">.</span><span class="n">validate_by_header</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">)</span>
+
+<span class="c1"># 0.3, one file or one profile on its own: structure only</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">cgmes_tools</span><span class="o">.</span><span class="n">validate_by_header</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">associations</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">validate_structure</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">],</span> <span class="n">report_undefined_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">closed=</span></code> is <code class="docutils literal notranslate"><span class="pre">report_undefined_keys=</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">profiles=</span></code> is <code class="docutils literal notranslate"><span class="pre">rdf_map_scope=</span></code> (on <code class="docutils literal notranslate"><span class="pre">validate_by_header</span></code> it overrides the headers).</p></li>
+<li><p>Listed profiles are merged into one schema, not run one by one.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">structure=False</span></code> / <code class="docutils literal notranslate"><span class="pre">associations=False</span></code> switch either check off.</p></li>
+<li><p>0.3 reports a reference to an object that is not in the data as <code class="docutils literal notranslate"><span class="pre">triplets:missing</span></code>. 0.2 did not;
+<code class="docutils literal notranslate"><span class="pre">report_missing_targets=False</span></code> turns it off. For one file alone run only the structure checks: every reference to
+another file would be a finding.</p></li>
+</ul>
+</section>
+<section id="enrichment-is-its-own-call">
+<h3>Enrichment is its own call<a class="headerlink" href="#enrichment-is-its-own-call" title="Link to this heading">¶</a></h3>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 0.2</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="s2">"shapes.ttl"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># 0.3</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="s2">"shapes.ttl"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">enrich</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">shapes</span><span class="o">=</span><span class="s2">"shapes.ttl"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span>
+                                                 <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
+</pre></div>
+</div>
+</section>
+<section id="schema-and-shacl-results-in-one-report">
+<h3>Schema and SHACL results in one report<a class="headerlink" href="#schema-and-shacl-results-in-one-report" title="Link to this heading">¶</a></h3>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 0.2</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">schema_violations</span><span class="p">,</span> <span class="n">shacl_violations</span><span class="p">])</span>
+<span class="n">violations</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">to_sarif</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">"report.sarif"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
+
+<span class="c1"># 0.3: one SARIF file, one run per check</span>
+<span class="n">triplets</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">to_sarif</span><span class="p">([</span><span class="n">schema_violations</span><span class="p">,</span> <span class="n">shacl_violations</span><span class="p">],</span> <span class="n">path</span><span class="o">=</span><span class="s2">"report.sarif"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Do not use <code class="docutils literal notranslate"><span class="pre">pandas.concat</span></code>: it drops the run metadata, and the schema findings are then
+exported as SHACL findings, in one SHACL run.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">report.concat_violations</span></code> joins several runs of one check (SHACL with SHACL, schema with
+schema) and keeps their metadata. It raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> on a mix of the two.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">to_shacl_report</span></code>, <code class="docutils literal notranslate"><span class="pre">to_csv</span></code> and <code class="docutils literal notranslate"><span class="pre">to_excel</span></code> take one frame: write a file per check.</p></li>
+</ul>
+</section>
+<section id="shacl-findings-name-their-file">
+<h3>SHACL findings name their file<a class="headerlink" href="#shacl-findings-name-their-file" title="Link to this heading">¶</a></h3>
+<p>The findings of <code class="docutils literal notranslate"><span class="pre">shacl.validate</span></code> have an <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> column. The same wrong value in two files gives two findings, one for
+each file. A finding about something that is missing has no <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code>, except when you validate one instance
+(<code class="docutils literal notranslate"><span class="pre">data_scope=[instance_id]</span></code>). When you remove repeated findings of several runs, include <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> in the key.</p>
+</section>
+<section id="unknown-keywords-raise-typeerror">
+<h3>Unknown keywords raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code><a class="headerlink" href="#unknown-keywords-raise-typeerror" title="Link to this heading">¶</a></h3>
+<p>0.2 ignored a keyword that it did not know. 0.3 raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>, also for the 0.2 keywords <code class="docutils literal notranslate"><span class="pre">scope=</span></code>, <code class="docutils literal notranslate"><span class="pre">closed=</span></code>,
+<code class="docutils literal notranslate"><span class="pre">profiles=</span></code> and <code class="docutils literal notranslate"><span class="pre">context=</span></code>. An option of one engine raises with the other engines: <code class="docutils literal notranslate"><span class="pre">max_workers</span></code> is for pandas, polars and
+duckdb, <code class="docutils literal notranslate"><span class="pre">inference</span></code> for pyshacl.</p>
+<p>pyshacl and <code class="docutils literal notranslate"><span class="pre">load_dataset</span></code> have no <code class="docutils literal notranslate"><span class="pre">store</span></code> option: leave out <code class="docutils literal notranslate"><span class="pre">store=&quot;oxigraph&quot;</span></code>. The findings are the same. The <code class="docutils literal notranslate"><span class="pre">oxigraph</span></code>
+extra does not install <code class="docutils literal notranslate"><span class="pre">oxrdflib</span></code>: install it yourself if your own code uses it.</p>
+</section>
+</section>
+<section id="debug-output">
+<h2>Debug output<a class="headerlink" href="#debug-output" title="Link to this heading">¶</a></h2>
+<p>No function has a <code class="docutils literal notranslate"><span class="pre">debug</span></code> parameter: the logger level decides what is logged. Leave the argument out. Pass the arguments that
+came after it by keyword.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 0.2</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="n">paths</span><span class="p">,</span> <span class="n">debug</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">debug</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># 0.3</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">()</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"triplets"</span><span class="p">)</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>     <span class="c1"># or triplets.parser, triplets.export</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="sparql">
+<h2>SPARQL<a class="headerlink" href="#sparql" title="Link to this heading">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 0.2</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">sparql</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">query_string</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="p">[</span><span class="n">instance_id</span><span class="p">])</span>
+
+<span class="c1"># 0.3</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">sparql</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">query_string</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="p">[</span><span class="n">instance_id</span><span class="p">])</span>
+</pre></div>
+</div>
+</section>
+<section id="parsing">
+<h2>Parsing<a class="headerlink" href="#parsing" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">shorten_resources=</span></code> is <code class="docutils literal notranslate"><span class="pre">local_resources=</span></code>, in <code class="docutils literal notranslate"><span class="pre">parse</span></code> and <code class="docutils literal notranslate"><span class="pre">parse_batches</span></code>.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">True</span></code> (default): a reference without an underscore, <code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#SS1&quot;</span></code>, now gives the VALUE
+<code class="docutils literal notranslate"><span class="pre">SS1</span></code>, the ID of <code class="docutils literal notranslate"><span class="pre">rdf:ID=&quot;SS1&quot;</span></code> (0.2 kept <code class="docutils literal notranslate"><span class="pre">#SS1</span></code>, which matched nothing).
+An <code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;#Name&quot;</span></code> gives the ID <code class="docutils literal notranslate"><span class="pre">Name</span></code> (0.2: <code class="docutils literal notranslate"><span class="pre">#Name</span></code>), so <code class="docutils literal notranslate"><span class="pre">namespace,</span> <span class="pre">name</span> <span class="pre">=</span> <span class="pre">id.split(&quot;#&quot;)</span></code> raises
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> on such a class of an RDFS file. An absolute <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code> keeps its <code class="docutils literal notranslate"><span class="pre">#</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">False</span></code> now gives absolute IRIs, resolved against the document’s <code class="docutils literal notranslate"><span class="pre">xml:base</span></code> (else
+<code class="docutils literal notranslate"><span class="pre">parse(default_base=...)</span></code>). As in 0.2 it needs a <code class="docutils literal notranslate"><span class="pre">python_lxml_*</span></code> engine (<code class="docutils literal notranslate"><span class="pre">parse_batches</span></code>:
+<code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code>): the compiled engine, which <code class="docutils literal notranslate"><span class="pre">engine=&quot;auto&quot;</span></code> picks, raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">parse</span></code> of a file that does not exist logs a warning and gives no rows for it; 0.2 raised
+<code class="docutils literal notranslate"><span class="pre">FileNotFoundError</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">rdf_parser.load_RDF_objects_from_XML</span></code> is removed: use <code class="docutils literal notranslate"><span class="pre">parse</span></code>, or <code class="docutils literal notranslate"><span class="pre">rdf_parser.load_RDF_to_list(path)</span></code>
+for a list of rows. <code class="docutils literal notranslate"><span class="pre">load_RDF_to_list</span></code> has no <code class="docutils literal notranslate"><span class="pre">keep_ns</span></code> parameter, and gives the default
+namespace the KEY <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> (0.2: <code class="docutils literal notranslate"><span class="pre">None</span></code>) and a <code class="docutils literal notranslate"><span class="pre">Path</span></code> input its whole path as <code class="docutils literal notranslate"><span class="pre">label</span></code> (0.2: the file name).
+<code class="docutils literal notranslate"><span class="pre">parser.utils.get_namespace_map_from_root</span></code> is removed: use <code class="docutils literal notranslate"><span class="pre">triplets.tools.get_namespace_map(data)</span></code>.</p>
+</section>
+<section id="tableviews-and-exports">
+<h2>Tableviews and exports<a class="headerlink" href="#tableviews-and-exports" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">triplets_to_tableviews</span></code> on a DuckDB connection takes <code class="docutils literal notranslate"><span class="pre">string_to_number</span></code> by keyword
+only, after <code class="docutils literal notranslate"><span class="pre">multivalue</span></code> (0.2 had <code class="docutils literal notranslate"><span class="pre">string_to_number,</span> <span class="pre">multivalue</span></code> by position).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">export_to_excel</span></code> and <code class="docutils literal notranslate"><span class="pre">export_to_csv</span></code> write every VALUE as its text by default; pass
+<code class="docutils literal notranslate"><span class="pre">string_to_number=True</span></code> for number cells.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">export_to_cimxml</span></code> writes the files in the order of the instances in the data; on pandas 0.2 sorted
+them by <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code>. A character XML cannot hold (a control character) raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> with both
+engines; the compiled one wrote a file that no XML parser reads.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">multivalue=True</span></code>, the default of the CSV and Excel exports, the columns of a pandas tableview
+are in the order of the data, <code class="docutils literal notranslate"><span class="pre">Type</span></code> first; 0.2 sorted them by name.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">export_to_nquads</span></code> writes a name the schema does not list, and every name when no <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> is
+given, under <code class="docutils literal notranslate"><span class="pre">http://triplets#</span></code>; 0.2 wrote <code class="docutils literal notranslate"><span class="pre">http://iec.ch/TC57/CIM100#</span></code>. For the old names pass
+<code class="docutils literal notranslate"><span class="pre">undefined_namespace=&quot;http://iec.ch/TC57/CIM100#&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">sparql.query</span></code> keeps CIM100, so <code class="docutils literal notranslate"><span class="pre">cim:</span></code>
+queries work as before.</p></li>
+<li><p>With an <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>, an Attribute whose value is an IRI (<code class="docutils literal notranslate"><span class="pre">Model.profile</span></code>,
+<code class="docutils literal notranslate"><span class="pre">Model.modelingAuthoritySet</span></code>) is a literal in <code class="docutils literal notranslate"><span class="pre">export_to_nquads</span></code> and <code class="docutils literal notranslate"><span class="pre">sparql.query</span></code>; 0.2 made it a
+resource. A query that matches <code class="docutils literal notranslate"><span class="pre">&lt;http://…&gt;</span></code> finds nothing: match <code class="docutils literal notranslate"><span class="pre">&quot;http://…&quot;^^xsd:anyURI</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">FILTER(STR(?value)</span> <span class="pre">=</span> <span class="pre">&quot;http://…&quot;)</span></code>.</p></li>
+</ul>
+</section>
+<section id="tools-and-cgmes-tools">
+<h2>Tools and CGMES tools<a class="headerlink" href="#tools-and-cgmes-tools" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">update_triplets_from_triplets</span></code> and <code class="docutils literal notranslate"><span class="pre">update_triplets_from_tableview</span></code> update a KEY with several values by
+position: the n-th new value replaces the n-th old one. One new value for such a KEY changes the
+first value only; 0.2 wrote it to all of them. <code class="docutils literal notranslate"><span class="pre">cgmes_tools.update_FullModel_from_dict</span></code> does the same,
+and <code class="docutils literal notranslate"><span class="pre">get_metadata_from_FullModel</span></code> gives the first value (0.2: the last). To remove values, use
+<code class="docutils literal notranslate"><span class="pre">remove_triplets_from_triplets</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">update_triplets_from_triplets</span></code> on pandas keeps repeated rows of the data; 0.2 kept one of each when
+<code class="docutils literal notranslate"><span class="pre">add=True</span></code>. For the old result call <code class="docutils literal notranslate"><span class="pre">data</span> <span class="pre">=</span> <span class="pre">data.drop_duplicates(keep=&quot;last&quot;,</span> <span class="pre">ignore_index=True)</span></code> before
+the update.</p></li>
+<li><p>The file name of an instance is the <code class="docutils literal notranslate"><span class="pre">label</span></code> of its <code class="docutils literal notranslate"><span class="pre">Distribution</span></code>, else the <code class="docutils literal notranslate"><span class="pre">label</span></code> of an object without a
+<code class="docutils literal notranslate"><span class="pre">Type</span></code> row. The <code class="docutils literal notranslate"><span class="pre">label</span></code> of an object of another type (<code class="docutils literal notranslate"><span class="pre">rdfs:label</span></code>) is data: the exports and the
+<code class="docutils literal notranslate"><span class="pre">cgmes_tools</span></code> functions do not use it as a file name.</p></li>
+<li><p>polars <code class="docutils literal notranslate"><span class="pre">get_object_data</span></code> returns an empty frame, not <code class="docutils literal notranslate"><span class="pre">None</span></code>, for an ID the data does not hold.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">references_to_simple</span></code>, <code class="docutils literal notranslate"><span class="pre">references_from_simple</span></code> and <code class="docutils literal notranslate"><span class="pre">references_simple</span></code> leave out an asked column that
+the data lacks; pandas raised <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>, so a typing error in <code class="docutils literal notranslate"><span class="pre">columns</span></code> no longer shows.</p></li>
+<li><p>DuckDB <code class="docutils literal notranslate"><span class="pre">filter_triplets_by_type</span></code> takes <code class="docutils literal notranslate"><span class="pre">type_key</span></code> before <code class="docutils literal notranslate"><span class="pre">table</span></code>, as pandas does. Name the table by
+keyword: <code class="docutils literal notranslate"><span class="pre">filter_triplets_by_type(&quot;Terminal&quot;,</span> <span class="pre">table=&quot;my_table&quot;)</span></code>. By position the table name
+is read as <code class="docutils literal notranslate"><span class="pre">type_key</span></code>, and nothing matches.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">print_triplets_diff</span></code> on DuckDB takes <code class="docutils literal notranslate"><span class="pre">table</span></code> after the new <code class="docutils literal notranslate"><span class="pre">include_objects</span></code>, <code class="docutils literal notranslate"><span class="pre">context_keys</span></code> and
+<code class="docutils literal notranslate"><span class="pre">stat</span></code>: name it by keyword too. On every engine it returns the number of differing
+triplets.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cgmes_tools.get_loaded_models</span></code> is keyed by the root header’s <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code>, not its ID: two files
+can have the same header ID. For the ID, read it in the frame, which holds every part of the model:
+<code class="docutils literal notranslate"><span class="pre">models[i].loc[models[i][&quot;INSTANCE_ID&quot;]</span> <span class="pre">==</span> <span class="pre">i,</span> <span class="pre">&quot;ID&quot;]</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cgmes_tools.get_loaded_model_parts</span></code> has an <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> column.</p></li>
+</ul>
+</section>
+<section id="command-line">
+<h2>Command line<a class="headerlink" href="#command-line" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">cim-spreadsheet</span></code> leaves out <code class="docutils literal notranslate"><span class="pre">NamespaceMap</span></code> and <code class="docutils literal notranslate"><span class="pre">Distribution</span></code>; <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code> keeps them.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triplets.cli.cim_spreadsheet.detect_conversion_direction</span></code> takes the input path only.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cim-diff</span></code> failed on every input in 0.2.0. It exits with 1 when the files differ and 2 on an error;
+<code class="docutils literal notranslate"><span class="pre">-ex</span></code> takes one comma-separated list (<code class="docutils literal notranslate"><span class="pre">-ex</span> <span class="pre">Terminal,Substation</span></code>), and <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code> replaces
+<code class="docutils literal notranslate"><span class="pre">--no-default-exclusions</span></code>.</p></li>
+</ul>
+</section>
+<section id="sarif">
+<h2>SARIF<a class="headerlink" href="#sarif" title="Link to this heading">¶</a></h2>
+<p>The rule IDs, the shape IRIs of schema findings and the tool name of schema runs
+(<code class="docutils literal notranslate"><span class="pre">triplets-rdfs</span></code>, was <code class="docutils literal notranslate"><span class="pre">triplets-shacl</span></code>) are new. Stored baselines and open GitHub code scanning
+alerts do not match the new results: make the baseline again.</p>
+</section>
+<section id="requirements">
+<h2>Requirements<a class="headerlink" href="#requirements" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>The <code class="docutils literal notranslate"><span class="pre">polars</span></code> extra needs polars 1.28 or later.</p></li>
+<li><p>pandas 2.2 and 2.3 are excluded. Python 3.13 and later need pandas 3; 3.11 and 3.12 also take 2.1.</p></li>
+</ul>
+</section>
+<section id="helpers-that-moved">
+<h2>Helpers that moved<a class="headerlink" href="#helpers-that-moved" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>0.2</p></th>
+<th class="head"><p>0.3</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parser.clean_ID</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">parser.local_id</span></code> (also <code class="docutils literal notranslate"><span class="pre">iri.local_id</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">export.nquads_utils.build_key_metadata</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">iri.namespaces</span></code>, <code class="docutils literal notranslate"><span class="pre">iri.value_types</span></code>, <code class="docutils literal notranslate"><span class="pre">iri.datatypes</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validation.VIOLATION_COLUMNS</span></code>, <code class="docutils literal notranslate"><span class="pre">ENRICHMENT_COLUMNS</span></code>, <code class="docutils literal notranslate"><span class="pre">LOCATION_COLUMNS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validation.report</span></code>, same names</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">export_schema.Schemas</span></code>, <code class="docutils literal notranslate"><span class="pre">sanitize_name</span></code>, <code class="docutils literal notranslate"><span class="pre">load_schema_files</span></code></p></td>
+<td><p>removed; <code class="docutils literal notranslate"><span class="pre">export_schema.schemas</span></code> has the bundled files</p></td>
+</tr>
+<tr class="row-even"><td><p>namespace constants in <code class="docutils literal notranslate"><span class="pre">export</span></code> / <code class="docutils literal notranslate"><span class="pre">parser</span></code> modules (<code class="docutils literal notranslate"><span class="pre">RDF_NS</span></code>, <code class="docutils literal notranslate"><span class="pre">XSD_NS</span></code>, <code class="docutils literal notranslate"><span class="pre">CIM_NS</span></code>, <code class="docutils literal notranslate"><span class="pre">RDF_TYPE</span></code>, <code class="docutils literal notranslate"><span class="pre">TRIPLETS_NS</span></code>, <code class="docutils literal notranslate"><span class="pre">UUID_RE</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="migration_0.0_to_0.1.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Migration: 0.0 → 0.1</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="development.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Development Notes</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025-2026, Kristjan Vilgo
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Migration: 0.2 → 0.3</a><ul>
+<li><a class="reference internal" href="#validation">Validation</a><ul>
+<li><a class="reference internal" href="#module-paths-and-the-accessor">Module paths and the accessor</a></li>
+<li><a class="reference internal" href="#shacl-scope-is-data-scope-profiles-are-rdf-map-scope">SHACL: <code class="docutils literal notranslate"><span class="pre">scope</span></code> is <code class="docutils literal notranslate"><span class="pre">data_scope</span></code>, profiles are <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code></a></li>
+<li><a class="reference internal" href="#schema-validation-by-header-or-by-the-profiles-you-name">Schema validation: by header, or by the profiles you name</a></li>
+<li><a class="reference internal" href="#enrichment-is-its-own-call">Enrichment is its own call</a></li>
+<li><a class="reference internal" href="#schema-and-shacl-results-in-one-report">Schema and SHACL results in one report</a></li>
+<li><a class="reference internal" href="#shacl-findings-name-their-file">SHACL findings name their file</a></li>
+<li><a class="reference internal" href="#unknown-keywords-raise-typeerror">Unknown keywords raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#debug-output">Debug output</a></li>
+<li><a class="reference internal" href="#sparql">SPARQL</a></li>
+<li><a class="reference internal" href="#parsing">Parsing</a></li>
+<li><a class="reference internal" href="#tableviews-and-exports">Tableviews and exports</a></li>
+<li><a class="reference internal" href="#tools-and-cgmes-tools">Tools and CGMES tools</a></li>
+<li><a class="reference internal" href="#command-line">Command line</a></li>
+<li><a class="reference internal" href="#sarif">SARIF</a></li>
+<li><a class="reference internal" href="#requirements">Requirements</a></li>
+<li><a class="reference internal" href="#helpers-that-moved">Helpers that moved</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=3a655396"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

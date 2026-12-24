@@ -1,0 +1,721 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Migration: 0.2 → 0.3" href="migration_0.2_to_0.3.html"><link rel="prev" title="Testing" href="testing.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Development Notes - triplets 0.3.0rc2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=17187ace" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  
+  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="export_schemas.html">Export Schemas</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="building.html">Building</a></li>
+<li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.html">Package (engines, parse, caches)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.parser.html">Parser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.iri.html">IRI contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.tools.html">Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.export.html">Export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.cli.html">CLI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.cgmes_tools.html">CGMES Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.rdfs_tools.html">RDFS Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.rdf_parser.html">rdf_parser (deprecated)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.export_schema.html">Export Schema</a></li>
+</ul>
+
+</div></div><div id="version-selector" style="padding: 0.5rem 1rem; border-top: 1px solid var(--color-sidebar-border);">
+  <label for="version-select" style="font-size: 0.85em; color: var(--color-sidebar-caption);">Version</label>
+  <select id="version-select" onchange="if(this.value) window.location.href=this.value"
+          style="width: 100%; padding: 0.3em; margin-top: 0.3em; border-radius: 4px;
+                 border: 1px solid var(--color-sidebar-border);
+                 background: var(--color-sidebar-background);
+                 color: var(--color-sidebar-text);">
+    <option value="">Loading...</option>
+  </select>
+</div>
+<script>
+  fetch('/triplets/versions.json')
+    .then(r => r.json())
+    .then(versions => {
+      const sel = document.getElementById('version-select');
+      const current = window.location.pathname.split('/')[2];  // /triplets/<version>/...
+      const stable = versions.find(v => /^\d+\.\d+\.\d+$/.test(v));  // newest final release
+      sel.innerHTML = '';
+      ['latest'].concat(versions).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = '/triplets/' + v + '/';
+        opt.textContent = v === 'latest' ? 'latest (dev)' : v === stable ? v + ' (stable)' : v;
+        opt.selected = v === current;
+        sel.appendChild(opt);
+      });
+    })
+    .catch(() => {
+      document.getElementById('version-select').innerHTML =
+        '<option value="">latest</option>';
+    });
+</script>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="../_sources/guides/development.md.txt" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="development-notes">
+<h1>Development Notes<a class="headerlink" href="#development-notes" title="Link to this heading">¶</a></h1>
+<p>Rules for changing the code. What the functions do for a user is in the other guides. The words are in
+<a class="reference internal" href="terminology.html"><span class="std std-doc">terminology.md</span></a>, the tests in <a class="reference internal" href="testing.html"><span class="std std-doc">testing.md</span></a>.</p>
+<section id="engine-model">
+<h2>Engine model<a class="headerlink" href="#engine-model" title="Link to this heading">¶</a></h2>
+<p>A registry has one of two policies:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">policy</span></code></p></th>
+<th class="head"><p>Used for</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> takes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code></p></td>
+<td><p>parsed files, exported files, query results, findings: the result is the same for every input type</p></td>
+<td><p>the first installed engine of the auto order</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;input&quot;</span></code></p></td>
+<td><p>functions that take a table and return a table</p></td>
+<td><p>the engine of the input: pandas for pandas, polars for polars. Never convert to run faster</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>All engines are chosen by <code class="docutils literal notranslate"><span class="pre">triplets._registry.EngineRegistry</span></code>. Do not write another list of modules or <code class="docutils literal notranslate"><span class="pre">try:</span> <span class="pre">import</span></code>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Registry</p></th>
+<th class="head"><p>Policy</p></th>
+<th class="head"><p>Auto order</p></th>
+<th class="head"><p>Needs (<code class="docutils literal notranslate"><span class="pre">requires</span></code>)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parser_cimxml</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code></p></td>
+<td><p>pyarrow for the first two</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sparql</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">qlever</span></code>, <code class="docutils literal notranslate"><span class="pre">oxigraph</span></code>, <code class="docutils literal notranslate"><span class="pre">rdflib</span></code></p></td>
+<td><p>the <code class="docutils literal notranslate"><span class="pre">_qlever</span></code> extension and pyarrow; pyoxigraph; rdflib</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validation</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">polars</span></code>, <code class="docutils literal notranslate"><span class="pre">pandas</span></code>, <code class="docutils literal notranslate"><span class="pre">pyshacl</span></code>. <code class="docutils literal notranslate"><span class="pre">duckdb</span></code> only by name</p></td>
+<td><p>polars; duckdb; pyshacl and rdflib</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">exporter_nquads</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">polars</span></code>, <code class="docutils literal notranslate"><span class="pre">pandas</span></code></p></td>
+<td><p>polars</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">exporter_cimxml</span></code></p></td>
+<td><p>auto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code>, <code class="docutils literal notranslate"><span class="pre">python_lxml</span></code></p></td>
+<td><p>the compiled extension and pyarrow</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">exporter_csv</span></code></p></td>
+<td><p>input</p></td>
+<td><p></p></td>
+<td><p>polars</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tools</span></code></p></td>
+<td><p>input</p></td>
+<td><p></p></td>
+<td><p>polars; duckdb</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>A registry for one file format has a name that starts with <code class="docutils literal notranslate"><span class="pre">parser_</span></code> or <code class="docutils literal notranslate"><span class="pre">exporter_</span></code>.</p></li>
+<li><p>It looks for an engine with <code class="docutils literal notranslate"><span class="pre">find_spec</span></code>, which imports nothing. The module is imported on first use.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triplets.engines()</span></code> shows the engine and the alternatives. An <code class="docutils literal notranslate"><span class="pre">&quot;input&quot;</span></code> registry has <code class="docutils literal notranslate"><span class="pre">engine:</span> <span class="pre">None</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triplets.set_engine(sparql=&quot;rdflib&quot;)</span></code> sets the engine for the whole process. It raises an error for an engine that is unknown
+or not installed, and for an <code class="docutils literal notranslate"><span class="pre">&quot;input&quot;</span></code> registry.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">engine=</span></code> in a call wins over <code class="docutils literal notranslate"><span class="pre">set_engine</span></code>. Code that runs in parallel uses <code class="docutils literal notranslate"><span class="pre">engine=</span></code>.</p></li>
+<li><p>An N-Quads export of a <code class="docutils literal notranslate"><span class="pre">RecordBatchReader</span></code> works only with polars and raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> without it.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">cgmes_tools</span></code> has no registry. pandas and polars tables run in their own engine. pyarrow and DuckDB data is converted with
+<code class="docutils literal notranslate"><span class="pre">to_pandas(plain=True)</span></code>, because the pandas engine changes VALUE in place. The result is pyarrow for pyarrow, and pandas for
+DuckDB.</p>
+<section id="add-an-engine">
+<h3>Add an engine<a class="headerlink" href="#add-an-engine" title="Link to this heading">¶</a></h3>
+<ol class="arabic simple">
+<li><p>Write a module with the same functions and parameters as the modules of the other engines. For the validation see the
+<a class="reference internal" href="validation.html#engine-contract"><span class="std std-ref">engine contract</span></a>. Its import must raise <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> when a library is missing: <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> then
+takes the next engine.</p></li>
+<li><p>Add it to <code class="docutils literal notranslate"><span class="pre">modules</span></code> of the <code class="docutils literal notranslate"><span class="pre">EngineRegistry</span></code>, and set <code class="docutils literal notranslate"><span class="pre">auto</span></code> (the order), <code class="docutils literal notranslate"><span class="pre">requires</span></code> (what to look for) and <code class="docutils literal notranslate"><span class="pre">hints</span></code> (how to
+install it).</p></li>
+<li><p>Add it to the parity tests (<code class="docutils literal notranslate"><span class="pre">tests/test_parity_*.py</span></code>), which compare the engines.</p></li>
+</ol>
+<p><code class="docutils literal notranslate"><span class="pre">register_engine(name,</span> <span class="pre">module)</span></code> of <code class="docutils literal notranslate"><span class="pre">triplets.parser</span></code>, <code class="docutils literal notranslate"><span class="pre">triplets.sparql</span></code> and <code class="docutils literal notranslate"><span class="pre">triplets.validation</span></code> adds an engine from outside
+the package. Choose it with <code class="docutils literal notranslate"><span class="pre">engine=name</span></code>.</p>
+</section>
+<section id="engine-file-names">
+<h3>Engine file names<a class="headerlink" href="#engine-file-names" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Files of</p></th>
+<th class="head"><p>Name</p></th>
+<th class="head"><p>Example</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the parser</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{runtime}_{lib}_{output}</span></code>: <code class="docutils literal notranslate"><span class="pre">python</span></code> or <code class="docutils literal notranslate"><span class="pre">cython</span></code> (compiled), the XML library, <code class="docutils literal notranslate"><span class="pre">pandas</span></code> (DataFrame) or <code class="docutils literal notranslate"><span class="pre">arrow</span></code> (RecordBatch)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python_lxml_arrow.py</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>the exports</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{format}_{engine}.py</span></code>. <code class="docutils literal notranslate"><span class="pre">{format}_utils.py</span></code> has what the engines of one format share</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cimxml_pugixml.py</span></code>, <code class="docutils literal notranslate"><span class="pre">cimxml_utils.py</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>SPARQL, the validation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{purpose}_{engine}.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sparql_oxigraph.py</span></code>, <code class="docutils literal notranslate"><span class="pre">shacl_polars.py</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+<section id="iri-contract-triplets-iri">
+<span id="iri-contract-tripletsiri"></span><h2>IRI contract (<code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code>)<a class="headerlink" href="#iri-contract-triplets-iri" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">triplets/iri/</span></code> has the only rules for the change between local names and absolute IRIs. Never split on <code class="docutils literal notranslate"><span class="pre">#</span></code>, remove <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>
+or add <code class="docutils literal notranslate"><span class="pre">CIM100#</span></code> in other code. Take the function for the column:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>column / context</p></th>
+<th class="head"><p>local</p></th>
+<th class="head"><p>absolute</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ID</span></code>, <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code>, focus node, graph</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">local_id</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">absolute_id</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">KEY</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">local_key(iri,</span> <span class="pre">type_key=&quot;Type&quot;)</span></code>: <em>type_key</em> for <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code>, else the local name</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">absolute_key</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">local_value(iri,</span> <span class="pre">kind)</span></code>: the name for <code class="docutils literal notranslate"><span class="pre">class</span></code> and <code class="docutils literal notranslate"><span class="pre">enum</span></code>, <code class="docutils literal notranslate"><span class="pre">local_id</span></code> for <code class="docutils literal notranslate"><span class="pre">reference</span></code>, a guess for <code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">absolute_value</span></code>, gives <code class="docutils literal notranslate"><span class="pre">(kind,</span> <span class="pre">payload)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>namespace and local name of any IRI</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">split_iri</span></code></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">split_iri</span></code> cuts after the last <code class="docutils literal notranslate"><span class="pre">#</span></code> or <code class="docutils literal notranslate"><span class="pre">/</span></code>, or after the last <code class="docutils literal notranslate"><span class="pre">:</span></code> of a <code class="docutils literal notranslate"><span class="pre">urn:</span></code>.</p></li>
+<li><p>A KEY, class or enumeration value loses its namespace. The schema puts it back in the export.</p></li>
+<li><p>An ID or reference loses only one of <code class="docutils literal notranslate"><span class="pre">urn:uuid:</span></code>, <code class="docutils literal notranslate"><span class="pre">#_</span></code>, <code class="docutils literal notranslate"><span class="pre">#</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>. Other IRIs stay whole.</p></li>
+<li><p>The guess takes an <code class="docutils literal notranslate"><span class="pre">http(s)</span></code> IRI with a <code class="docutils literal notranslate"><span class="pre">#</span></code> as a name, and everything else as an ID or a link.</p></li>
+<li><p>A name in a SHACL shape follows the column it is compared with: <code class="docutils literal notranslate"><span class="pre">local_key</span></code> for a path, <code class="docutils literal notranslate"><span class="pre">local_value(…,</span> <span class="pre">&quot;class&quot;)</span></code> for
+<code class="docutils literal notranslate"><span class="pre">sh:class</span></code> and targets, <code class="docutils literal notranslate"><span class="pre">local_value</span></code> for <code class="docutils literal notranslate"><span class="pre">sh:in</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:hasValue</span></code>.</p></li>
+</ul>
+<p><strong>Maps from the schema.</strong> Each function makes one flat dict from <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>. The first entry of a name wins: top level, then the
+sections in their order.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Function</p></th>
+<th class="head"><p>Gives</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">namespaces</span></code></p></td>
+<td><p>name → namespace</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">key_types</span></code></p></td>
+<td><p>name → <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">stereotype</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">value_types</span></code></p></td>
+<td><p>KEY → <code class="docutils literal notranslate"><span class="pre">literal</span></code>, <code class="docutils literal notranslate"><span class="pre">reference</span></code> or <code class="docutils literal notranslate"><span class="pre">enum</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">value_prefixes</span></code></p></td>
+<td><p>KEY → absolute <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for an Association. The ID forms of CIM XML are left out</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">class_id_prefixes</span></code></p></td>
+<td><p>class → ID prefix, for <code class="docutils literal notranslate"><span class="pre">absolute_ids</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">datatypes</span></code></p></td>
+<td><p>Attribute KEY → datatype IRI. <code class="docutils literal notranslate"><span class="pre">None</span></code> for <code class="docutils literal notranslate"><span class="pre">xsd:string</span></code> and <code class="docutils literal notranslate"><span class="pre">rdf:langString</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">languages</span></code></p></td>
+<td><p>Attribute KEY → language tag</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">prefixes</span></code></p></td>
+<td><p>prefix → namespace, from every <code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Nothing is cached. A public function calls <code class="docutils literal notranslate"><span class="pre">load_rdf_map</span></code> once and passes the dict on. The validation passes the merged schema
+of its scope (<code class="docutils literal notranslate"><span class="pre">validation.schema_scope.scoped_rdf_map</span></code>). <code class="docutils literal notranslate"><span class="pre">xsd_base</span></code> gives the XSD type for a datatype such as <code class="docutils literal notranslate"><span class="pre">cim:ActivePower</span></code>.</p>
+<p><strong>The entry type decides the form</strong>, never <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> and never the text:</p>
+<ul class="simple">
+<li><p>An Attribute is a literal, also when the text is a UUID or starts with <code class="docutils literal notranslate"><span class="pre">https://</span></code>.</p></li>
+<li><p>An Association is <code class="docutils literal notranslate"><span class="pre">absolute_id(value)</span></code>, an Enumeration is the IRI of a name. A <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> in <code class="docutils literal notranslate"><span class="pre">value_prefixes</span></code> goes first.</p></li>
+<li><p>Only for a KEY that the schema does not have, the text decides: an absolute IRI or a UUID is a reference.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">shacl_ir.value_node_kind</span></code> gives the SHACL engines the same answer.</p>
+<p><strong>Characters.</strong> <code class="docutils literal notranslate"><span class="pre">encode_iri</span></code> encodes what an IRI cannot hold, and <code class="docutils literal notranslate"><span class="pre">decode_iri</span></code> in the readers decodes only that. Literals are
+never encoded.</p>
+<p><strong>Names that the schema does not have</strong> get <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code>: every name without an <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>, and CIM classes that no
+profile lists, such as <code class="docutils literal notranslate"><span class="pre">ConductingEquipment</span></code>. <code class="docutils literal notranslate"><span class="pre">iri.defined</span></code> tests a row. The exports have <code class="docutils literal notranslate"><span class="pre">export_undefined</span></code>
+(<a class="reference internal" href="exports.html#names-that-the-schema-does-not-have"><span class="std std-ref">exports.md</span></a>). <code class="docutils literal notranslate"><span class="pre">sparql.query</span></code>, <code class="docutils literal notranslate"><span class="pre">shacl.validate</span></code> and <code class="docutils literal notranslate"><span class="pre">report.to_shacl_report</span></code>
+always use these rows, with CIM100 as the default. So a table without a schema gives <code class="docutils literal notranslate"><span class="pre">triplets#Breaker</span></code> in N-Quads and
+<code class="docutils literal notranslate"><span class="pre">CIM100#Breaker</span></code> in SPARQL.</p>
+<p><strong>Flavors.</strong> The same rules, with the same function names, for whole columns:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Module</p></th>
+<th class="head"><p>Takes and gives</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">iri_pandas</span></code></p></td>
+<td><p>Series</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">iri_polars</span></code></p></td>
+<td><p>expressions, no Python functions</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">iri_duckdb</span></code></p></td>
+<td><p>SQL text. Only the functions that the DuckDB validation and <code class="docutils literal notranslate"><span class="pre">absolute_ids</span></code> need</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">iri_arrow</span></code></p></td>
+<td><p>a table. Only <code class="docutils literal notranslate"><span class="pre">absolute_ids</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">triplets/iri/__init__.py</span></code> imports only the standard library.</p></li>
+<li><p>The compiled parser (<code class="docutils literal notranslate"><span class="pre">clean_id</span></code>, <code class="docutils literal notranslate"><span class="pre">clean_ref_value</span></code>) and the qlever ingest (<code class="docutils literal notranslate"><span class="pre">isUri</span></code>, <code class="docutils literal notranslate"><span class="pre">isUuid</span></code>, <code class="docutils literal notranslate"><span class="pre">namespaceFor</span></code>, <code class="docutils literal notranslate"><span class="pre">encodeIri</span></code>)
+have the rules in C++. Change them together with the Python functions.</p></li>
+<li><p>Take the patterns from the constants <code class="docutils literal notranslate"><span class="pre">ID_PREFIX_RE</span></code>, <code class="docutils literal notranslate"><span class="pre">URI_PREFIXES</span></code>, <code class="docutils literal notranslate"><span class="pre">URI_PREFIX_RE</span></code> and <code class="docutils literal notranslate"><span class="pre">UUID_RE</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">UUID_RE</span></code> (lower case only) is for the export. <code class="docutils literal notranslate"><span class="pre">REFERENCE_LIKE</span></code> accepts more and is only for <code class="docutils literal notranslate"><span class="pre">sh:nodeKind</span></code>.</p></li>
+</ul>
+<p><strong>Types.</strong> The constants are <code class="docutils literal notranslate"><span class="pre">iri.TYPE_KEY</span></code> (<code class="docutils literal notranslate"><span class="pre">Type</span></code>) and <code class="docutils literal notranslate"><span class="pre">iri.DESCRIPTION_TYPE</span></code> (<code class="docutils literal notranslate"><span class="pre">Description</span></code>, not a class):
+<a class="reference internal" href="parsers.html#types-type-vs-rdf-type"><span class="std std-ref">parsers.md</span></a>.</p>
+<p><strong>Importers:</strong></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>importer</p></th>
+<th class="head"><p>rules from</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>CIM XML: <code class="docutils literal notranslate"><span class="pre">python_lxml_pandas</span></code>, <code class="docutils literal notranslate"><span class="pre">python_lxml_arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf_parser.load_RDF_to_list</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">parser.utils.iter_rdf_rows</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>CIM XML: <code class="docutils literal notranslate"><span class="pre">cython_pugixml_arrow</span></code></p></td>
+<td><p>the same rules in C++</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">read_nquads</span></code>, SPARQL <code class="docutils literal notranslate"><span class="pre">CONSTRUCT</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> results, the pyshacl report</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">iri.decode_iri</span></code>, then <code class="docutils literal notranslate"><span class="pre">local_id</span></code>, <code class="docutils literal notranslate"><span class="pre">local_key</span></code> or <code class="docutils literal notranslate"><span class="pre">local_value</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>SPARQL <code class="docutils literal notranslate"><span class="pre">SELECT</span></code></p></td>
+<td><p>none: absolute IRIs stay as they are</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The CIM XML parsers find the RDF attributes by namespace and do not decode <code class="docutils literal notranslate"><span class="pre">%XX</span></code>
+(<a class="reference internal" href="parsers.html#known-limitations"><span class="std std-ref">Known limitations</span></a>).</p>
+<p><strong>CIM XML export.</strong> It does not use <code class="docutils literal notranslate"><span class="pre">absolute_id</span></code>, but the <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> of the entry:
+<a class="reference internal" href="exports.html#ids-and-references"><span class="std std-ref">exports.md</span></a>.</p>
+</section>
+<section id="flavor-conversion">
+<h2>Flavor conversion<a class="headerlink" href="#flavor-conversion" title="Link to this heading">¶</a></h2>
+<p>Data is a pandas or polars DataFrame, a pyarrow Table or a DuckDB connection. Convert it where it enters a function, with
+<code class="docutils literal notranslate"><span class="pre">triplets._engine_detect</span></code>. Do not write your own <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">polars</span></code> / <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">duckdb</span></code> blocks:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Helper</p></th>
+<th class="head"><p>Gives</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">flavor(data)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;pandas&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;polars&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;pyarrow&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;duckdb&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">to_pandas(data,</span> <span class="pre">plain=False,</span> <span class="pre">…)</span></code></p></td>
+<td><p>pandas. <code class="docutils literal notranslate"><span class="pre">plain=True</span></code> for code that changes VALUE in place</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">to_arrow(data,</span> <span class="pre">columns=…,</span> <span class="pre">…)</span></code></p></td>
+<td><p>pyarrow</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">to_polars(data,</span> <span class="pre">…)</span></code></p></td>
+<td><p>polars</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">as_frame(data)</span></code></p></td>
+<td><p>pandas and polars unchanged, others as pandas</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">collected(data)</span></code></p></td>
+<td><p>a polars <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code> as <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code>, others unchanged</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">as_lazy_as(frame,</span> <span class="pre">data)</span></code></p></td>
+<td><p>the polars <em>frame</em>, lazy when <em>data</em> is lazy</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">with_instance_id(data,</span> <span class="pre">…)</span></code></p></td>
+<td><p>data that has an <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> column</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">match_flavor(result,</span> <span class="pre">template)</span></code></p></td>
+<td><p>the pandas <em>result</em> in the flavor of <em>template</em>. For DuckDB it stays pandas</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">to_return_type(frame,</span> <span class="pre">return_type)</span></code></p></td>
+<td><p>a pandas frame as <code class="docutils literal notranslate"><span class="pre">&quot;pandas&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;polars&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;arrow&quot;</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">table</span></code>, <code class="docutils literal notranslate"><span class="pre">schema</span></code> and <code class="docutils literal notranslate"><span class="pre">table_name</span></code> choose the DuckDB table. The defaults are in <code class="docutils literal notranslate"><span class="pre">tools.duckdb_engine</span></code>.</p></li>
+<li><p>The functions of <code class="docutils literal notranslate"><span class="pre">tools</span></code>, <code class="docutils literal notranslate"><span class="pre">export</span></code>, <code class="docutils literal notranslate"><span class="pre">cgmes_tools</span></code>, <code class="docutils literal notranslate"><span class="pre">sparql</span></code> and <code class="docutils literal notranslate"><span class="pre">validation</span></code> accept a polars <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code>. Those in
+<code class="docutils literal notranslate"><span class="pre">tools._LAZY</span></code> (filters, setters, updates, diffs, tableviews to triplets) also return one. All others collect it first.</p></li>
+<li><p>The methods on a DataFrame call the engine directly and take only DataFrames. A <code class="docutils literal notranslate"><span class="pre">LazyFrame</span></code> does not have them.</p></li>
+</ul>
+</section>
+<section id="polars-engine-guidance">
+<h2>Polars Engine Guidance<a class="headerlink" href="#polars-engine-guidance" title="Link to this heading">¶</a></h2>
+<p>Rules for the polars validation engine (<code class="docutils literal notranslate"><span class="pre">validation/shacl_polars.py</span></code>). Speed is more important than memory:</p>
+<ul class="simple">
+<li><p>Make lazy plans and run all of them with one <code class="docutils literal notranslate"><span class="pre">polars.collect_all</span></code>. Components with many rules (<code class="docutils literal notranslate"><span class="pre">BATCH_BUILDERS</span></code>) make one
+plan for all their rules, the others one plan per rule.</p></li>
+<li><p>Make the shared parts once per run: the IDs of each class, the set of all IDs.</p></li>
+<li><p>Use expressions and joins only. No <code class="docutils literal notranslate"><span class="pre">map_elements</span></code>, <code class="docutils literal notranslate"><span class="pre">map_rows</span></code> or <code class="docutils literal notranslate"><span class="pre">iter_rows</span></code>, and no <code class="docutils literal notranslate"><span class="pre">.collect()</span></code> or <code class="docutils literal notranslate"><span class="pre">.to_pandas()</span></code> between.</p></li>
+<li><p>Read a number or a date with <code class="docutils literal notranslate"><span class="pre">strict=False</span></code> and check for null.</p></li>
+<li><p>Do not use the streaming engine of polars. For data that does not fit in memory there is the DuckDB engine.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="migration_0.2_to_0.3.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Migration: 0.2 → 0.3</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="testing.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Testing</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025-2026, Kristjan Vilgo
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Development Notes</a><ul>
+<li><a class="reference internal" href="#engine-model">Engine model</a><ul>
+<li><a class="reference internal" href="#add-an-engine">Add an engine</a></li>
+<li><a class="reference internal" href="#engine-file-names">Engine file names</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#iri-contract-triplets-iri">IRI contract (<code class="docutils literal notranslate"><span class="pre">triplets.iri</span></code>)</a></li>
+<li><a class="reference internal" href="#flavor-conversion">Flavor conversion</a></li>
+<li><a class="reference internal" href="#polars-engine-guidance">Polars Engine Guidance</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=3a655396"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

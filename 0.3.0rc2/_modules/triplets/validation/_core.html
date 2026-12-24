@@ -1,0 +1,793 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../../../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>triplets.validation._core - triplets 0.3.0rc2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=17187ace" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
+  
+  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.html">Package (engines, parse, caches)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.parser.html">Parser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.iri.html">IRI contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.tools.html">Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.export.html">Export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.cli.html">CLI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.cgmes_tools.html">CGMES Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.rdfs_tools.html">RDFS Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.rdf_parser.html">rdf_parser (deprecated)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.export_schema.html">Export Schema</a></li>
+</ul>
+
+</div></div><div id="version-selector" style="padding: 0.5rem 1rem; border-top: 1px solid var(--color-sidebar-border);">
+  <label for="version-select" style="font-size: 0.85em; color: var(--color-sidebar-caption);">Version</label>
+  <select id="version-select" onchange="if(this.value) window.location.href=this.value"
+          style="width: 100%; padding: 0.3em; margin-top: 0.3em; border-radius: 4px;
+                 border: 1px solid var(--color-sidebar-border);
+                 background: var(--color-sidebar-background);
+                 color: var(--color-sidebar-text);">
+    <option value="">Loading...</option>
+  </select>
+</div>
+<script>
+  fetch('/triplets/versions.json')
+    .then(r => r.json())
+    .then(versions => {
+      const sel = document.getElementById('version-select');
+      const current = window.location.pathname.split('/')[2];  // /triplets/<version>/...
+      const stable = versions.find(v => /^\d+\.\d+\.\d+$/.test(v));  // newest final release
+      sel.innerHTML = '';
+      ['latest'].concat(versions).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = '/triplets/' + v + '/';
+        opt.textContent = v === 'latest' ? 'latest (dev)' : v === stable ? v + ' (stable)' : v;
+        opt.selected = v === current;
+        sel.appendChild(opt);
+      });
+    })
+    .catch(() => {
+      document.getElementById('version-select').innerHTML =
+        '<option value="">latest</option>';
+    });
+</script>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <h1>Source code for triplets.validation._core</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Shared run plumbing of the validations: the engine registry, the engine pass and</span>
+<span class="sd">the presentation and metadata passes every entry point (``shacl.validate``,</span>
+<span class="sd">``schema.validate_structure``, ``schema.validate_associations``) runs."""</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">flavor</span><span class="p">,</span> <span class="n">instance_text</span><span class="p">,</span> <span class="n">instances</span><span class="p">,</span> <span class="n">to_pandas</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._keywords</span><span class="w"> </span><span class="kn">import</span> <span class="n">forwards</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">EngineRegistry</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">CIM_NS</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="n">absolute_ids</span><span class="p">,</span> <span class="n">absolute_value</span><span class="p">,</span> <span class="n">is_absolute</span><span class="p">,</span> <span class="n">is_iri</span><span class="p">,</span> <span class="n">local_value</span><span class="p">,</span> <span class="n">split_iri</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">KNOWN_COMPONENTS</span><span class="p">,</span> <span class="n">MESSAGE_VARIABLE</span><span class="p">,</span> <span class="n">_mark_switched_off</span><span class="p">,</span> <span class="n">_term</span><span class="p">,</span> <span class="n">is_literal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.schema_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">PRESENTED</span> <span class="k">as</span> <span class="n">_PRESENTED</span><span class="p">,</span> <span class="n">schema_name</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">SHAPE_NOTES</span><span class="p">,</span> <span class="n">VIOLATION_COLUMNS</span><span class="p">,</span> <span class="n">has_violation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">_numbered</span><span class="p">,</span> <span class="n">_rows</span><span class="p">,</span> <span class="n">file_names</span> <span class="k">as</span> <span class="n">_file_names</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.value_space</span><span class="w"> </span><span class="kn">import</span> <span class="n">pair_operands</span><span class="p">,</span> <span class="n">range_bound</span>
+
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="c1"># "auto" takes the first that can be imported: polars → pandas → pyshacl. duckdb is for data</span>
+<span class="c1"># larger than the memory and runs only when the caller names it. engine="reference" is pyshacl.</span>
+<span class="n">_REGISTRY</span> <span class="o">=</span> <span class="n">EngineRegistry</span><span class="p">(</span>
+    <span class="s2">"validation"</span><span class="p">,</span> <span class="n">__package__</span><span class="p">,</span>
+    <span class="n">modules</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">"polars"</span><span class="p">:</span> <span class="s2">".shacl_polars"</span><span class="p">,</span>
+        <span class="s2">"pandas"</span><span class="p">:</span> <span class="s2">".shacl_pandas"</span><span class="p">,</span>
+        <span class="s2">"duckdb"</span><span class="p">:</span> <span class="s2">".shacl_duckdb"</span><span class="p">,</span>
+        <span class="s2">"pyshacl"</span><span class="p">:</span> <span class="s2">".shacl_pyshacl"</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="n">aliases</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">"reference"</span><span class="p">:</span> <span class="s2">"pyshacl"</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="n">default_hint</span><span class="o">=</span><span class="s2">"Install with: pip install triplets[validation]."</span><span class="p">,</span>
+    <span class="n">auto</span><span class="o">=</span><span class="p">[</span><span class="s2">"polars"</span><span class="p">,</span> <span class="s2">"pandas"</span><span class="p">,</span> <span class="s2">"pyshacl"</span><span class="p">],</span>
+    <span class="n">requires</span><span class="o">=</span><span class="p">{</span><span class="s2">"polars"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"polars"</span><span class="p">,),</span> <span class="s2">"duckdb"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"duckdb"</span><span class="p">,),</span>
+              <span class="s2">"pyshacl"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"pyshacl"</span><span class="p">,</span> <span class="s2">"rdflib"</span><span class="p">)},</span>
+<span class="p">)</span>
+<span class="c1"># engines whose datatype check already emits the lexical findings itself</span>
+<span class="n">_LEXICAL_BUILTIN</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"polars"</span><span class="p">,</span> <span class="s2">"pandas"</span><span class="p">,</span> <span class="s2">"duckdb"</span><span class="p">}</span>
+
+
+<div class="viewcode-block" id="register_engine">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.register_engine">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">register_engine</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">module</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Register a custom validation engine."""</span>
+    <span class="n">_REGISTRY</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">module</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="get_engine">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.get_engine">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_engine</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"auto"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Resolve validation engine name (with aliases) and return (name, module)."""</span>
+    <span class="k">return</span> <span class="n">_REGISTRY</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_engine_validate</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The chosen engine's ``validate``: its named parameters are the engine's options."""</span>
+    <span class="k">return</span> <span class="n">get_engine</span><span class="p">(</span><span class="n">name</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">validate</span>
+
+
+<span class="c1"># the entry points' **kwargs go to the table resolve, the engine pass and the engine</span>
+<span class="n">_TO_ENGINE</span> <span class="o">=</span> <span class="n">forwards</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="p">(</span><span class="n">_table_ref</span><span class="p">,</span> <span class="n">_run</span><span class="p">),</span> <span class="n">engine</span><span class="o">=</span><span class="n">_engine_validate</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">engine_name</span><span class="p">,</span> <span class="n">engine_mod</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">lexical</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">,</span>
+         <span class="n">ancestors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">abort_on_first</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""One engine pass, plus the lexical datatype supplement when the engine</span>
+<span class="sd">    does not emit it itself — raw violations, presentation columns not yet added."""</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">components</span> <span class="o">:=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"components"</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"components"</span><span class="p">]</span> <span class="o">=</span> <span class="n">chosen</span> <span class="o">=</span> <span class="p">{</span><span class="n">components</span><span class="p">}</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">set</span><span class="p">(</span><span class="n">components</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unknown</span> <span class="o">:=</span> <span class="n">chosen</span> <span class="o">-</span> <span class="n">KNOWN_COMPONENTS</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">ir</span><span class="p">[</span><span class="s2">"component"</span><span class="p">]):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"components has names of no constraint component: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">))</span><span class="si">}</span><span class="s2">. "</span>
+                             <span class="sa">f</span><span class="s2">"Known are </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">KNOWN_COMPONENTS</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">violations</span> <span class="o">=</span> <span class="n">engine_mod</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="n">data_scope</span><span class="p">,</span> <span class="n">lexical</span><span class="o">=</span><span class="n">lexical</span><span class="p">,</span>
+                                     <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">undefined_namespace</span><span class="p">,</span> <span class="n">ancestors</span><span class="o">=</span><span class="n">ancestors</span><span class="p">,</span>
+                                     <span class="n">abort_on_first</span><span class="o">=</span><span class="n">abort_on_first</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">lexical</span> <span class="ow">and</span> <span class="n">engine_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_LEXICAL_BUILTIN</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">abort_on_first</span> <span class="ow">and</span> <span class="n">has_violation</span><span class="p">(</span><span class="n">violations</span><span class="p">)):</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">shacl_pandas</span>
+        <span class="n">tables</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">kwargs</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"table"</span><span class="p">,</span> <span class="s2">"schema"</span><span class="p">,</span> <span class="s2">"table_name"</span><span class="p">)</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">}</span>
+        <span class="n">supplement</span> <span class="o">=</span> <span class="n">shacl_pandas</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="n">data_scope</span><span class="p">,</span>
+                                           <span class="n">components</span><span class="o">=</span><span class="p">(</span><span class="s2">"sh:datatype"</span><span class="p">,),</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">undefined_namespace</span><span class="p">,</span>
+                                           <span class="n">ancestors</span><span class="o">=</span><span class="n">ancestors</span><span class="p">,</span> <span class="o">**</span><span class="n">tables</span><span class="p">)</span>
+        <span class="n">violations</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">violations</span><span class="p">,</span> <span class="n">supplement</span><span class="p">],</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="c1"># a value node without a path that is the focus node is held in ID alone, as the</span>
+    <span class="c1"># report reader takes pyshacl's echo of it (shacl_report); a sh:sparql literal or name</span>
+    <span class="c1"># IRI (class, enum) of the focus ID's text is another term</span>
+    <span class="n">echo</span> <span class="o">=</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">==</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="s2">"VALUE_KIND"</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="n">echo</span> <span class="o">&amp;=</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"VALUE_KIND"</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span> <span class="o">|</span> <span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"VALUE_KIND"</span><span class="p">]</span> <span class="o">==</span> <span class="n">REFERENCE</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">echo</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="n">violations</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="o">~</span><span class="n">echo</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="c1"># identical findings once: a property shape on a parent and a child node shape</span>
+    <span class="c1"># both reach a subclass instance, the same triple sits in two instance files</span>
+    <span class="c1"># (_per_instance names them), the lexical supplement repeats pyshacl (in its own words). The solutions of a</span>
+    <span class="c1"># sh:sparql constraint are told apart by their message too: two that differ in</span>
+    <span class="c1"># another variable than ?value are two findings, and by the term kind of ?value</span>
+    <span class="c1"># (the class Breaker and the literal "Breaker")</span>
+    <span class="n">solution</span> <span class="o">=</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"MESSAGE"</span><span class="p">]</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"sh:sparql"</span><span class="p">)</span>
+    <span class="n">kinds</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"VALUE_KIND"</span><span class="p">]</span> <span class="k">if</span> <span class="s2">"VALUE_KIND"</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="n">repeated</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">MESSAGE</span><span class="o">=</span><span class="n">solution</span><span class="p">)</span><span class="o">.</span><span class="n">duplicated</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"VIOLATION_TYPE"</span><span class="p">,</span>
+                                                                      <span class="s2">"SOURCE_SHAPE"</span><span class="p">,</span> <span class="s2">"SEVERITY"</span><span class="p">,</span> <span class="s2">"MESSAGE"</span><span class="p">,</span> <span class="o">*</span><span class="n">kinds</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">violations</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="o">~</span><span class="n">repeated</span><span class="p">]</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_focus_kinds</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">ir</span><span class="p">,</span> <span class="n">types</span><span class="p">,</span> <span class="n">subjects</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""ID_KIND (``iri.TERM_KINDS``) per row when a focus node is a literal. A focus that</span>
+<span class="sd">    a ``sh:targetObjectsOf`` KEY gives has the term kind the export writes for that VALUE</span>
+<span class="sd">    (:func:`~triplets.iri.absolute_value`: the KEY's schema entry, else the text — an IRI</span>
+<span class="sd">    or UUID is a node, any other text a literal); a focus any other target gives is a</span>
+<span class="sd">    node. When the targets of the row's shape give its ID both kinds, the ID is a node if</span>
+<span class="sd">    it is a subject in the data (*subjects*: ids → the subjects among them), else a</span>
+<span class="sd">    literal. No column when no focus is a literal. A frame with the column (the pyshacl</span>
+<span class="sd">    report's terms) fills the rows without a kind (the lexical supplement) as nodes."""</span>
+    <span class="k">if</span> <span class="s2">"ID_KIND"</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="n">violations</span><span class="p">[</span><span class="s2">"ID_KIND"</span><span class="p">]</span> <span class="o">=</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"ID_KIND"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">REFERENCE</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">violations</span>
+    <span class="n">targets</span> <span class="o">=</span> <span class="p">{}</span>   <span class="c1"># shape → the KEYs of its sh:targetObjectsOf, None for any other target</span>
+    <span class="k">for</span> <span class="n">shape</span><span class="p">,</span> <span class="n">target_by</span><span class="p">,</span> <span class="n">target_on</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">ir</span><span class="p">[</span><span class="s2">"shape_id"</span><span class="p">],</span> <span class="n">ir</span><span class="p">[</span><span class="s2">"target_by"</span><span class="p">],</span> <span class="n">ir</span><span class="p">[</span><span class="s2">"target_on"</span><span class="p">]):</span>
+        <span class="n">targets</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">target_on</span> <span class="k">if</span> <span class="n">target_by</span> <span class="o">==</span> <span class="s2">"VALUE"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">targets</span> <span class="o">=</span> <span class="p">{</span><span class="n">shape</span><span class="p">:</span> <span class="n">keys</span> <span class="k">for</span> <span class="n">shape</span><span class="p">,</span> <span class="n">keys</span> <span class="ow">in</span> <span class="n">targets</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">keys</span> <span class="o">!=</span> <span class="p">{</span><span class="kc">None</span><span class="p">}}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">targets</span><span class="p">:</span>                <span class="c1"># no sh:targetObjectsOf: every focus is a node</span>
+        <span class="k">return</span> <span class="n">violations</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">term_kinds</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">focus</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The term kinds the targets of *shape* give *focus*."""</span>
+        <span class="k">if</span> <span class="n">shape</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">targets</span> <span class="ow">or</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">focus</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">{</span><span class="n">REFERENCE</span><span class="p">}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">LITERAL</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">absolute_value</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">focus</span><span class="p">),</span> <span class="n">value_types</span><span class="o">=</span><span class="n">types</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">LITERAL</span>
+                <span class="k">else</span> <span class="n">REFERENCE</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">[</span><span class="n">shape</span><span class="p">]}</span>
+
+    <span class="n">kinds</span> <span class="o">=</span> <span class="p">[</span><span class="n">term_kinds</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">focus</span><span class="p">)</span> <span class="k">for</span> <span class="n">shape</span><span class="p">,</span> <span class="n">focus</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">],</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">])]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">LITERAL</span> <span class="ow">in</span> <span class="n">kind</span> <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">kinds</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">violations</span>
+    <span class="n">both</span> <span class="o">=</span> <span class="p">{</span><span class="n">focus</span> <span class="k">for</span> <span class="n">focus</span><span class="p">,</span> <span class="n">kind</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">],</span> <span class="n">kinds</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">}</span>
+    <span class="n">nodes</span> <span class="o">=</span> <span class="n">subjects</span><span class="p">(</span><span class="n">both</span><span class="p">)</span> <span class="k">if</span> <span class="n">both</span> <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="n">violations</span><span class="p">[</span><span class="s2">"ID_KIND"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">LITERAL</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="p">{</span><span class="n">LITERAL</span><span class="p">}</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">focus</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">nodes</span><span class="p">)</span> <span class="k">else</span> <span class="n">REFERENCE</span>
+                             <span class="k">for</span> <span class="n">focus</span><span class="p">,</span> <span class="n">kind</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">],</span> <span class="n">kinds</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">violations</span>
+
+
+<span class="c1"># rows of one kind together, the same order in every run and on every engine; the rows of one</span>
+<span class="c1"># finding stay in the order of their instances in the data</span>
+<span class="n">_ORDER</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VIOLATION_TYPE"</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"MESSAGE"</span><span class="p">,</span> <span class="s2">"SEVERITY"</span><span class="p">,</span> <span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_present</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">ir</span><span class="p">,</span> <span class="n">language</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The shared presentation pass — from the rules alone: EXPECTED /</span>
+<span class="sd">    MESSAGE_SOURCE, the vocabulary-accurate violation types for non-SHACL</span>
+<span class="sd">    constraint languages, and the order of the rows (``_ORDER``). What was found</span>
+<span class="sd">    in the data is ``enrich``'s TARGET."""</span>
+    <span class="n">violations</span><span class="p">[</span><span class="s2">"EXPECTED"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_expected</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">ir</span><span class="p">)</span>
+    <span class="n">violations</span><span class="p">[</span><span class="s2">"MESSAGE_SOURCE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_message_sources</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">ir</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">language</span> <span class="o">!=</span> <span class="s2">"shacl"</span><span class="p">:</span>              <span class="c1"># present vocabulary-accurate types, not fake SHACL</span>
+        <span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">_PRESENTED</span><span class="p">)</span>
+                                        <span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="n">violations</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="n">_ORDER</span><span class="p">,</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_absolute_ids</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">_other</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""(*data* after :func:`~triplets.iri.absolute_ids`, the table keywords that read it) for one</span>
+<span class="sd">    run — the validated IDs are the IRIs the N-Quads export writes, as in a parsed file. A DuckDB</span>
+<span class="sd">    connection reads the step through a temporary view of the session (nothing is written to</span>
+<span class="sd">    its database), dropped on exit; the keywords name the view. Without a step: *data* and no</span>
+<span class="sd">    keywords."""</span>
+    <span class="n">stepped</span> <span class="o">=</span> <span class="n">absolute_ids</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">stepped</span> <span class="ow">is</span> <span class="n">data</span> <span class="ow">or</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"duckdb"</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="n">stepped</span><span class="p">,</span> <span class="p">{}</span>
+        <span class="k">return</span>
+    <span class="n">view</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"triplets_absolute_ids_</span><span class="si">{</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">data</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s1">'CREATE TEMP VIEW "</span><span class="si">{</span><span class="n">view</span><span class="si">}</span><span class="s1">" AS </span><span class="si">{</span><span class="n">stepped</span><span class="o">.</span><span class="n">sql_query</span><span class="p">()</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="n">data</span><span class="p">,</span> <span class="p">{</span><span class="s2">"table"</span><span class="p">:</span> <span class="n">view</span><span class="p">,</span> <span class="s2">"schema"</span><span class="p">:</span> <span class="s2">"temp"</span><span class="p">}</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">data</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s1">'DROP VIEW IF EXISTS temp."</span><span class="si">{</span><span class="n">view</span><span class="si">}</span><span class="s1">"'</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_table_ref</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">_other</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The SQL relation the helper queries read: duckdb inputs resolve through</span>
+<span class="sd">    the connection's configured table/schema exactly like the duckdb engine</span>
+<span class="sd">    (call keywords → connection config → package default); other flavors never</span>
+<span class="sd">    read it. Takes the entry point's whole **kwargs, the other keywords unread."""</span>
+    <span class="k">if</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"duckdb"</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..tools.duckdb_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_table</span>
+        <span class="k">return</span> <span class="n">_resolve_table</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">table_name</span> <span class="ow">or</span> <span class="s2">"triplets"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_shown</span><span class="p">(</span><span class="n">member</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A sh:in / sh:hasValue member as EXPECTED words it: an IRI by its local name, a literal</span>
+<span class="sd">    as its text."""</span>
+    <span class="k">return</span> <span class="n">local_value</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">member</span><span class="p">))</span> <span class="k">if</span> <span class="n">is_iri</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">member</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_literal</span><span class="p">(</span><span class="n">member</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">member</span><span class="p">)</span>
+
+
+<span class="c1"># what a violated constraint requires, worded from its IR parameter — the</span>
+<span class="c1"># report states what IS allowed even when the authored message does not</span>
+<span class="n">_EXPECTED</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"sh:minCount"</span><span class="p">:</span> <span class="s2">"at least </span><span class="si">{}</span><span class="s2"> value(s)"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:maxCount"</span><span class="p">:</span> <span class="s2">"at most </span><span class="si">{}</span><span class="s2"> value(s)"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:minLength"</span><span class="p">:</span> <span class="s2">"length &gt;= </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:maxLength"</span><span class="p">:</span> <span class="s2">"length &lt;= </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:minInclusive"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"value &gt;= </span><span class="si">{</span><span class="n">range_bound</span><span class="p">(</span><span class="n">params</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"sh:maxInclusive"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"value &lt;= </span><span class="si">{</span><span class="n">range_bound</span><span class="p">(</span><span class="n">params</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"sh:minExclusive"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"value &gt; </span><span class="si">{</span><span class="n">range_bound</span><span class="p">(</span><span class="n">params</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"sh:maxExclusive"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"value &lt; </span><span class="si">{</span><span class="n">range_bound</span><span class="p">(</span><span class="n">params</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"sh:pattern"</span><span class="p">:</span> <span class="s2">"value matching </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:datatype"</span><span class="p">:</span> <span class="s2">"a </span><span class="si">{}</span><span class="s2"> value"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:class"</span><span class="p">:</span> <span class="s2">"a reference to a </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:nodeKind"</span><span class="p">:</span> <span class="s2">"an </span><span class="si">{}</span><span class="s2"> value"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:hasValue"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">param</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"value </span><span class="si">{</span><span class="n">_shown</span><span class="p">(</span><span class="n">param</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"sh:in"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="s2">"one of: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">_shown</span><span class="p">(</span><span class="n">param</span><span class="p">)</span> <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">params</span><span class="p">)),</span>
+    <span class="s2">"triplets:range"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="s2">"a reference to one of: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">params</span><span class="p">)),</span>
+    <span class="s2">"triplets:missing"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="s2">"a referenced object in the data, one of: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">params</span><span class="p">)),</span>
+    <span class="s2">"sh:equals"</span><span class="p">:</span> <span class="s2">"equal to </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:disjoint"</span><span class="p">:</span> <span class="s2">"different from </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">,</span>
+    <span class="s2">"sh:lessThan"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"less than </span><span class="si">{</span><span class="n">pair_operands</span><span class="p">(</span><span class="n">params</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"sh:lessThanOrEquals"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"at most </span><span class="si">{</span><span class="n">pair_operands</span><span class="p">(</span><span class="n">params</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"sh:xone"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">params</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"exactly one of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">params</span><span class="p">)</span><span class="si">}</span><span class="s2"> alternatives"</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_expected</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">ir</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""EXPECTED column: the violated constraint's requirement in words."""</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="p">{(</span><span class="n">rule</span><span class="o">.</span><span class="n">shape_id</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">component</span><span class="p">):</span> <span class="n">rule</span><span class="o">.</span><span class="n">params</span>
+              <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">ir</span><span class="o">.</span><span class="n">itertuples</span><span class="p">()</span> <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">component</span> <span class="ow">in</span> <span class="n">_EXPECTED</span><span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">words</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">violation_type</span><span class="p">):</span>
+        <span class="n">component</span> <span class="o">=</span> <span class="s2">"sh:datatype"</span> <span class="k">if</span> <span class="n">violation_type</span> <span class="o">==</span> <span class="s2">"triplets:lexicalForm"</span> <span class="k">else</span> <span class="n">violation_type</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">shape</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">component</span><span class="p">))</span>
+        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_EXPECTED</span><span class="p">[</span><span class="n">component</span><span class="p">](</span><span class="n">value</span><span class="p">)</span>
+
+    <span class="n">rules</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">],</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">],</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]))</span>
+    <span class="n">expected</span> <span class="o">=</span> <span class="p">{</span><span class="n">rule</span><span class="p">:</span> <span class="n">words</span><span class="p">(</span><span class="o">*</span><span class="n">rule</span><span class="p">)</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">rules</span><span class="p">)}</span>   <span class="c1"># worded once per rule, not per finding</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">expected</span><span class="p">[</span><span class="n">rule</span><span class="p">]</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">rules</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_source_shapes</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">compiled</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""{shape id: N-Triples text} of the violated shapes' definitions (CBD) — the</span>
+<span class="sd">    SHACL report embeds these so sh:sourceShape is never an empty node. Text, so</span>
+<span class="sd">    the frame's attrs stay plain values; the blank-node labels in it are the</span>
+<span class="sd">    compiled graph's, the ones SOURCE_SHAPE names (shacl_report.shape_triples</span>
+<span class="sd">    reads them back unchanged). sh:deactivated as the run used it."""</span>
+    <span class="n">texts</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">compiled</span><span class="o">.</span><span class="n">graph</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>           <span class="c1"># schema-compiled IR — no shapes graph to embed</span>
+        <span class="k">return</span> <span class="n">texts</span>
+    <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)):</span>
+        <span class="n">cbd</span> <span class="o">=</span> <span class="n">compiled</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">cbd</span><span class="p">(</span><span class="n">_term</span><span class="p">(</span><span class="n">shape</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">cbd</span><span class="p">):</span>
+            <span class="n">texts</span><span class="p">[</span><span class="n">shape</span><span class="p">]</span> <span class="o">=</span> <span class="n">_mark_switched_off</span><span class="p">(</span><span class="n">cbd</span><span class="p">,</span> <span class="n">compiled</span><span class="p">)</span><span class="o">.</span><span class="n">serialize</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"nt"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">texts</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_message_sources</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">ir</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Per row: "shacl" when the text is the shape's own sh:message (engines</span>
+<span class="sd">    use it verbatim; post-pass suffixes append after it), else "engine"."""</span>
+    <span class="n">authored</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">({</span><span class="n">rule</span><span class="o">.</span><span class="n">message</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">ir</span><span class="o">.</span><span class="n">itertuples</span><span class="p">()</span>
+                             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">message</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">rule</span><span class="o">.</span><span class="n">message</span><span class="p">},</span>
+                            <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="c1"># the sh:sparql messages of a shape, their {?variable} placeholders filled with any values</span>
+    <span class="n">filled</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">ir</span><span class="o">.</span><span class="n">itertuples</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">component</span> <span class="o">==</span> <span class="s2">"sh:sparql"</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">message</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">MESSAGE_VARIABLE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">message</span><span class="p">):</span>
+            <span class="n">parts</span> <span class="o">=</span> <span class="n">MESSAGE_VARIABLE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">message</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">filled</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">shape_id</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">".*"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span> <span class="n">parts</span><span class="p">)),</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_authored</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">violation_type</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">message</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">authored</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">violation_type</span> <span class="o">==</span> <span class="s2">"sh:sparql"</span>
+                                                <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">pattern</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message</span><span class="p">)</span> <span class="k">for</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">filled</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="p">())))</span>
+    <span class="k">return</span> <span class="p">[</span><span class="s2">"shacl"</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">is_authored</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">violation_type</span><span class="p">,</span> <span class="n">shape</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"engine"</span>
+            <span class="k">for</span> <span class="n">message</span><span class="p">,</span> <span class="n">violation_type</span><span class="p">,</span> <span class="n">shape</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"MESSAGE"</span><span class="p">],</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">],</span>
+                                                      <span class="n">violations</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">])]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_concat_instances</span><span class="p">(</span><span class="n">frames</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The per-instance raw frames as one, each row carrying the INSTANCE_ID it was found in."""</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">frames</span><span class="p">,</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="n">frames</span>
+            <span class="k">else</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">VIOLATION_COLUMNS</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_schema_metadata</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">engine_name</span><span class="p">,</span> <span class="n">started</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">validated</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">sections</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Run metadata of the schema validations of the *validated* instances (no shapes graph,</span>
+<span class="sd">    rdfs language)."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+
+    <span class="n">finished</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"started_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">started</span><span class="p">),</span>
+        <span class="s2">"generated_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">finished</span><span class="p">),</span>
+        <span class="s2">"duration_seconds"</span><span class="p">:</span> <span class="nb">round</span><span class="p">((</span><span class="n">finished</span> <span class="o">-</span> <span class="n">started</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">(),</span> <span class="mi">3</span><span class="p">),</span>
+        <span class="s2">"engine"</span><span class="p">:</span> <span class="n">engine_name</span><span class="p">,</span>
+        <span class="s2">"creator"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"triplets </span><span class="si">{</span><span class="n">triplets</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"source"</span><span class="p">:</span> <span class="n">_source_labels</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">validated</span><span class="p">,</span> <span class="n">table_name</span><span class="p">),</span>
+        <span class="c1"># the entry point's own argument: the compile below it was handed the loaded dict</span>
+        <span class="s2">"references"</span><span class="p">:</span> <span class="p">[</span><span class="n">schema_name</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)],</span>
+        <span class="s2">"compiled_hash"</span><span class="p">:</span> <span class="n">compiled</span><span class="o">.</span><span class="n">hash</span><span class="p">,</span>
+        <span class="s2">"language"</span><span class="p">:</span> <span class="s2">"rdfs"</span><span class="p">,</span>
+        <span class="s2">"profiles"</span><span class="p">:</span> <span class="n">sections</span><span class="p">,</span>
+        <span class="s2">"node_shapes"</span><span class="p">:</span> <span class="n">compiled</span><span class="o">.</span><span class="n">stats</span><span class="p">[</span><span class="s2">"node_shapes"</span><span class="p">],</span>
+        <span class="s2">"constraints"</span><span class="p">:</span> <span class="n">compiled</span><span class="o">.</span><span class="n">stats</span><span class="p">[</span><span class="s2">"constraints"</span><span class="p">],</span>
+        <span class="s2">"skipped_shapes"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">stats</span><span class="p">[</span><span class="s2">"skipped_shapes"</span><span class="p">]),</span>
+        <span class="s2">"relaxed_constraints"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">stats</span><span class="p">[</span><span class="s2">"relaxed_constraints"</span><span class="p">]),</span>
+        <span class="s2">"skipped_components"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">plans</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">engine_name</span><span class="p">,</span> <span class="p">((),</span> <span class="p">(),</span> <span class="p">()))[</span><span class="mi">2</span><span class="p">]),</span>
+        <span class="s2">"source_shapes"</span><span class="p">:</span> <span class="p">{},</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_per_instance</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">ir</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="s2">"triplets"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The findings of a merged-graph run, one row per instance to fix: a finding whose triple</span>
+<span class="sd">    (ID, KEY, VALUE) several of the run's instances state is a row for each, INSTANCE_ID naming</span>
+<span class="sd">    it, in data order. A finding of no stated triple (an absent property, a count, a value</span>
+<span class="sd">    found over an inverse or sequence path) stays one row without an INSTANCE_ID. In a run of</span>
+<span class="sd">    one instance every finding is that instance's."""</span>
+    <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">data_scope</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">instance</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">data_scope</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">index</span><span class="o">=</span><span class="n">violations</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">violations</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">INSTANCE_ID</span><span class="o">=</span><span class="n">instance</span><span class="o">.</span><span class="n">mask</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">SHAPE_NOTES</span><span class="p">),</span> <span class="kc">None</span><span class="p">))</span>
+    <span class="n">triple</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]</span>
+    <span class="n">stepped</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">ir</span><span class="p">[</span><span class="s2">"inverse"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span> <span class="o">|</span> <span class="n">ir</span><span class="p">[</span><span class="s2">"via_type"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">),</span> <span class="s2">"shape_id"</span><span class="p">]</span>   <span class="c1"># VALUE is not the KEY's</span>
+    <span class="n">stated</span> <span class="o">=</span> <span class="n">violations</span><span class="p">[</span><span class="n">triple</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">violations</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">stepped</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">stated</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">violations</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">INSTANCE_ID</span><span class="o">=</span><span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">violations</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">))</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">stated</span><span class="p">,</span> <span class="n">triple</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">_rows</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">found</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">(),</span> <span class="n">found</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">(),</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">table_name</span><span class="p">)</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">astype</span><span class="p">({</span><span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="nb">str</span><span class="p">})</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
+    <span class="n">holders</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">rename_axis</span><span class="p">(</span><span class="s2">"ROW"</span><span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="n">triple</span><span class="p">)</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"ROW"</span><span class="p">)[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">violations</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">holders</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">))</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_instance_triples</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">instances</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="s2">"triplets"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""{INSTANCE_ID: {(ID, KEY, VALUE)}} of the *instances*' rows at *keys* — one pass</span>
+<span class="sd">    over the data for every source instance (any input flavor)."""</span>
+    <span class="n">triples</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">instances</span> <span class="ow">and</span> <span class="n">keys</span><span class="p">:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">_rows</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="kc">None</span> <span class="ow">in</span> <span class="n">instances</span> <span class="k">else</span> <span class="n">instances</span><span class="p">,</span> <span class="n">table_name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="o">*</span><span class="n">triple</span><span class="p">,</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">itertuples</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+            <span class="n">triples</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">instance_text</span><span class="p">(</span><span class="n">instance</span><span class="p">),</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">triple</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">triples</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_profile_column</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">sections</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""PROFILE: the list of scoped section keys on every row (None for the root entries)."""</span>
+    <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">([</span><span class="kc">None</span> <span class="k">if</span> <span class="n">sections</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">sections</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">violations</span><span class="p">))],</span>
+                         <span class="n">index</span><span class="o">=</span><span class="n">violations</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_instances</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="s2">"triplets"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Every INSTANCE_ID in the data as text, None for the rows without one, in first-seen order</span>
+<span class="sd">    (any input flavor)."""</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"duckdb"</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT INSTANCE_ID FROM </span><span class="si">{</span><span class="n">_numbered</span><span class="p">(</span><span class="n">table_name</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                                                 <span class="sa">f</span><span class="s2">"GROUP BY INSTANCE_ID ORDER BY min(_row)"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()]</span>
+    <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"polars"</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">maintain_order</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">to_pandas</span><span class="p">(</span><span class="n">data</span><span class="p">)[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">instances</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_scope</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="s2">"triplets"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The INSTANCE_IDs to validate (``instances``): those of *data_scope* that the data holds, every</span>
+<span class="sd">    one for None, the rows without an ID as one instance. What is left out is logged: an ID the data</span>
+<span class="sd">    does not hold, no data."""</span>
+    <span class="n">loaded</span> <span class="o">=</span> <span class="n">_instances</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table_name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">loaded</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"not validated: the data is empty"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">loaded</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="n">instances</span><span class="p">(</span><span class="n">data_scope</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">absent</span> <span class="o">:=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">instance</span><span class="p">)</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="k">if</span> <span class="n">instance</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">loaded</span><span class="p">]:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"not validated: no INSTANCE_ID </span><span class="si">%s</span><span class="s2"> in the data"</span><span class="p">,</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">absent</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">instance</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="k">if</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">loaded</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_report_metadata</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">engine_name</span><span class="p">,</span> <span class="n">started</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="s2">"triplets"</span><span class="p">,</span> <span class="n">notes</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The validation-run facts every report exporter reads (violations.attrs).</span>
+
+<span class="sd">    Coverage (skipped_shapes / skipped_components) is what THIS run did not</span>
+<span class="sd">    evaluate: the schema merge's skips in *notes* (every engine), compile-level skips</span>
+<span class="sd">    plus the engine's own gaps for vectorized engines — only the malformed shapes'</span>
+<span class="sd">    entries for the spec-complete pyshacl reference engine. relaxed_constraints: the</span>
+<span class="sd">    merge's loosened checks.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+
+    <span class="n">finished</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="n">notes</span> <span class="o">=</span> <span class="n">notes</span> <span class="ow">or</span> <span class="p">{</span><span class="s2">"skipped_shapes"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"relaxed_constraints"</span><span class="p">:</span> <span class="p">[]}</span>
+    <span class="k">if</span> <span class="n">engine_name</span> <span class="o">==</span> <span class="s2">"pyshacl"</span><span class="p">:</span>
+        <span class="n">skipped_shapes</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">notes</span><span class="p">[</span><span class="s2">"skipped_shapes"</span><span class="p">],</span> <span class="o">*</span><span class="n">compiled</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"malformed_shapes"</span><span class="p">,</span> <span class="p">[])]</span>
+        <span class="n">skipped_components</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">skipped_shapes</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">notes</span><span class="p">[</span><span class="s2">"skipped_shapes"</span><span class="p">],</span> <span class="o">*</span><span class="n">compiled</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"skipped_shapes"</span><span class="p">,</span> <span class="p">[])]</span>
+        <span class="n">skipped_components</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="o">*</span><span class="n">compiled</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unknown_components"</span><span class="p">,</span> <span class="p">()),</span>
+                                     <span class="o">*</span><span class="n">compiled</span><span class="o">.</span><span class="n">plans</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">engine_name</span><span class="p">,</span> <span class="p">((),</span> <span class="p">(),</span> <span class="p">()))[</span><span class="mi">2</span><span class="p">]})</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"started_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">started</span><span class="p">),</span>
+        <span class="s2">"generated_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">finished</span><span class="p">),</span>
+        <span class="s2">"duration_seconds"</span><span class="p">:</span> <span class="nb">round</span><span class="p">((</span><span class="n">finished</span> <span class="o">-</span> <span class="n">started</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">(),</span> <span class="mi">3</span><span class="p">),</span>
+        <span class="s2">"engine"</span><span class="p">:</span> <span class="n">engine_name</span><span class="p">,</span>
+        <span class="s2">"creator"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"triplets </span><span class="si">{</span><span class="n">triplets</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"source"</span><span class="p">:</span> <span class="n">_source_labels</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">table_name</span><span class="p">),</span>
+        <span class="s2">"references"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">sources</span><span class="p">),</span>
+        <span class="s2">"compiled_hash"</span><span class="p">:</span> <span class="n">compiled</span><span class="o">.</span><span class="n">hash</span><span class="p">,</span>
+        <span class="s2">"deactivated_shapes"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">deactivated</span><span class="p">),</span>
+        <span class="s2">"node_shapes"</span><span class="p">:</span> <span class="n">compiled</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"node_shapes"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+        <span class="s2">"constraints"</span><span class="p">:</span> <span class="n">compiled</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"constraints"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+        <span class="s2">"language"</span><span class="p">:</span> <span class="n">compiled</span><span class="o">.</span><span class="n">language</span><span class="p">,</span>
+        <span class="s2">"skipped_shapes"</span><span class="p">:</span> <span class="n">skipped_shapes</span><span class="p">,</span>
+        <span class="s2">"relaxed_constraints"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">notes</span><span class="p">[</span><span class="s2">"relaxed_constraints"</span><span class="p">]),</span>
+        <span class="s2">"skipped_components"</span><span class="p">:</span> <span class="n">skipped_components</span><span class="p">,</span>
+        <span class="s2">"anonymous_shapes"</span><span class="p">:</span> <span class="n">_anonymous_shapes</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">compiled</span><span class="p">),</span>
+        <span class="c1"># the violated shapes' definitions as N-Triples — the SHACL report embeds</span>
+        <span class="c1"># them; SARIF properties and the csv/excel sidecars skip this key</span>
+        <span class="s2">"source_shapes"</span><span class="p">:</span> <span class="n">_source_shapes</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">compiled</span><span class="p">),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_anonymous_shapes</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">compiled</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""{blank-node label: stable name} of the violated shapes without an IRI — the label</span>
+<span class="sd">    is new at every parse, the stable name is the shape part of the SARIF ruleId: the</span>
+<span class="sd">    nearest named shape above it, its path, and eight hex digits of the SHA-1 of that</span>
+<span class="sd">    shape's IRI and the canonical definition (``BreakerShape.IdentifiedObject.name-5c1d07aa``;</span>
+<span class="sd">    ``BreakerShape-5c1d07aa`` without a path, ``shape-5c1d07aa`` with no named shape</span>
+<span class="sd">    above). Two anonymous shapes of one parent and path have two names."""</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="p">{</span><span class="n">shape</span> <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">is_absolute</span><span class="p">(</span><span class="n">shape</span><span class="p">)}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">labels</span> <span class="ow">or</span> <span class="n">compiled</span><span class="o">.</span><span class="n">graph</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{}</span>
+    <span class="n">ir</span> <span class="o">=</span> <span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">base</span> <span class="ow">or</span> <span class="n">compiled</span><span class="p">)</span><span class="o">.</span><span class="n">ir</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">ir</span><span class="p">[</span><span class="s2">"shape_id"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">labels</span><span class="p">)]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"shape_id"</span><span class="p">)</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"shape_id"</span><span class="p">)</span>
+    <span class="n">stable</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">labels</span><span class="p">):</span>
+        <span class="n">lineage</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">label</span><span class="p">,</span> <span class="s2">"shapes"</span><span class="p">]</span> <span class="k">if</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">index</span> <span class="k">else</span> <span class="p">()</span>
+        <span class="n">lineage</span> <span class="o">=</span> <span class="n">lineage</span><span class="p">[:</span><span class="n">lineage</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">label</span><span class="p">)]</span> <span class="k">if</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">lineage</span> <span class="k">else</span> <span class="p">()</span>   <span class="c1"># the shapes above it</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">label</span><span class="p">,</span> <span class="s2">"path"</span><span class="p">]</span> <span class="k">if</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">index</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">named</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">shape</span> <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">lineage</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_absolute</span><span class="p">(</span><span class="n">shape</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="s2">"."</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">filter</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="p">(</span><span class="n">split_iri</span><span class="p">(</span><span class="n">named</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">named</span> <span class="k">else</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="n">path</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">named</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)))</span>
+        <span class="n">stable</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">_definition_digest</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">graph</span><span class="p">,</span><span class="w"> </span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="n">named</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="n">stable</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_definition_digest</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Eight hex digits of the SHA-1 of a blank-node shape's definition (CBD), its</span>
+<span class="sd">    blank nodes labelled canonically, and the IRI of the named shape above it: the</span>
+<span class="sd">    same for the same Turtle in every parse."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">rdflib.compare</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_canonical_graph</span>
+
+    <span class="n">lines</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">to_canonical_graph</span><span class="p">(</span><span class="n">graph</span><span class="o">.</span><span class="n">cbd</span><span class="p">(</span><span class="n">_term</span><span class="p">(</span><span class="n">label</span><span class="p">)))</span><span class="o">.</span><span class="n">serialize</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"nt"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">parent</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="n">lines</span><span class="p">])</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">8</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_iso</span><span class="p">(</span><span class="n">moment</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""UTC datetime → Zulu ISO string — one lexical form across RDF and SARIF."""</span>
+    <span class="k">return</span> <span class="n">moment</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_source_labels</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">validated</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="s2">"triplets"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The distinct file names of the *validated* instances, any input flavor — the names</span>
+<span class="sd">    context.enrich writes as INSTANCE_LABEL (context.file_names). None: of every instance."""</span>
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_file_names</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">table_name</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                              <span class="k">if</span> <span class="n">validated</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">validated</span><span class="p">))</span>
+</pre></div>
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          
+          
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025-2026, Kristjan Vilgo
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer no-toc">
+      
+      
+      
+    </aside>
+  </div>
+</div><script src="../../../_static/documentation_options.js?v=3a655396"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

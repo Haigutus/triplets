@@ -1,0 +1,1276 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.rdfs_tools package" href="triplets.rdfs_tools.html"><link rel="prev" title="triplets.cli" href="triplets.cli.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>triplets.cgmes_tools module - triplets 0.3.0rc2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=17187ace" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
+  
+  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/building.html">Building</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/testing.html">Testing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="triplets.html">Package (engines, parse, caches)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.parser.html">Parser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.iri.html">IRI contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.tools.html">Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.export.html">Export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.cli.html">CLI</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">CGMES Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.rdfs_tools.html">RDFS Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.rdf_parser.html">rdf_parser (deprecated)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="triplets.export_schema.html">Export Schema</a></li>
+</ul>
+
+</div></div><div id="version-selector" style="padding: 0.5rem 1rem; border-top: 1px solid var(--color-sidebar-border);">
+  <label for="version-select" style="font-size: 0.85em; color: var(--color-sidebar-caption);">Version</label>
+  <select id="version-select" onchange="if(this.value) window.location.href=this.value"
+          style="width: 100%; padding: 0.3em; margin-top: 0.3em; border-radius: 4px;
+                 border: 1px solid var(--color-sidebar-border);
+                 background: var(--color-sidebar-background);
+                 color: var(--color-sidebar-text);">
+    <option value="">Loading...</option>
+  </select>
+</div>
+<script>
+  fetch('/triplets/versions.json')
+    .then(r => r.json())
+    .then(versions => {
+      const sel = document.getElementById('version-select');
+      const current = window.location.pathname.split('/')[2];  // /triplets/<version>/...
+      const stable = versions.find(v => /^\d+\.\d+\.\d+$/.test(v));  // newest final release
+      sel.innerHTML = '';
+      ['latest'].concat(versions).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = '/triplets/' + v + '/';
+        opt.textContent = v === 'latest' ? 'latest (dev)' : v === stable ? v + ' (stable)' : v;
+        opt.selected = v === current;
+        sel.appendChild(opt);
+      });
+    })
+    .catch(() => {
+      document.getElementById('version-select').innerHTML =
+        '<option value="">latest</option>';
+    });
+</script>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="_sources/triplets.cgmes_tools.rst.txt" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="module-triplets.cgmes_tools">
+<span id="triplets-cgmes-tools-module"></span><h1>triplets.cgmes_tools module<a class="headerlink" href="#module-triplets.cgmes_tools" title="Link to this heading">¶</a></h1>
+<p>CGMES tools — metadata, visualization, and data quality utilities.</p>
+<p>The functions take triplets as pandas, polars, a pyarrow Table or RecordBatch, or a
+DuckDB connection (its configured table). The type of the input chooses the engine:</p>
+<ul class="simple">
+<li><p>polars: polars_engine.py, the result is polars;</p></li>
+<li><p>pandas: pandas_engine.py;</p></li>
+<li><p>pyarrow, DuckDB: converted to pandas and run on pandas_engine.py. A table result is
+a pyarrow Table for pyarrow, pandas for DuckDB. Tables inside a dict
+(<code class="docutils literal notranslate"><span class="pre">get_loaded_models</span></code>) stay pandas.</p></li>
+</ul>
+<p>The draw_references_* functions find the references in the engine of the input and
+draw them with the same pandas function.</p>
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.generate_instance_ids">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">generate_instance_ids</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dependencies</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{'EQ':</span> <span class="pre">['EQBD'],</span> <span class="pre">'EQBD':</span> <span class="pre">[],</span> <span class="pre">'SSH':</span> <span class="pre">['EQ'],</span> <span class="pre">'SV':</span> <span class="pre">['TPBD',</span> <span class="pre">'TP',</span> <span class="pre">'SSH'],</span> <span class="pre">'TP':</span> <span class="pre">['EQ'],</span> <span class="pre">'TPBD':</span> <span class="pre">['EQBD']}</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cgmes_tools/pandas_engine.html#generate_instance_ids"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cgmes_tools.generate_instance_ids" title="Link to this definition">¶</a></dt>
+<dd><p>Generate UUIDs for each profile defined in the dependencies dictionary.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>dependencies</strong> (<em>dict</em><em>, </em><em>optional</em>) – Dictionary mapping profile names to lists of dependent profile names.
+Defaults to a predefined CGMES profile dependencies dictionary.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Dictionary with profile names as keys and generated UUIDs as values.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">generate_instance_ids</span><span class="p">()</span>
+<span class="go">{'EQ': '123e4567-e89b-12d3-a456-426614174000', ...}</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_metadata_from_filename">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_metadata_from_filename</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">file_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cgmes_tools/pandas_engine.html#get_metadata_from_filename"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cgmes_tools.get_metadata_from_filename" title="Link to this definition">¶</a></dt>
+<dd><p>Extract metadata from a CGMES filename following the CGMES naming convention.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>file_name</strong> (<em>str</em>) – Name of the CGMES file (e.g., ‘20230101T0000Z_A01_ENTITY_EQ_001.xml’).</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Dictionary containing metadata keys (e.g., ‘Model.scenarioTime’, ‘Model.processType’)
+and their corresponding values extracted from the filename.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<ul class="simple">
+<li><p>Expects filenames to follow CGMES conventions with underscores separating metadata fields.</p></li>
+<li><p>Handles cases with 4 or 5 metadata elements, setting ‘Model.processType’ to empty string
+for older formats (pre-QoDC 2.1).</p></li>
+<li><p>Splits ‘Model.modelingEntity’ into ‘Model.mergingEntity’, ‘Model.domain’, and
+‘Model.forEntity’ if applicable.</p></li>
+</ul>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">get_metadata_from_filename</span><span class="p">(</span><span class="s1">'20230101T0000Z_A01_ENTITY_EQ_001.xml'</span><span class="p">)</span>
+<span class="go">{'Model.scenarioTime': '20230101T0000Z', 'Model.processType': 'A01', ...}</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_filename_from_metadata">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_filename_from_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">meta_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'xml'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename_mask</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'{scenarioTime:%Y%m%dT%H%MZ}_{processType}_{modelingEntity}_{messageType}_{version:03d}'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cgmes_tools/pandas_engine.html#get_filename_from_metadata"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cgmes_tools.get_filename_from_metadata" title="Link to this definition">¶</a></dt>
+<dd><p>Generate a CGMES filename from metadata using a specified filename mask.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>meta_data</strong> (<em>dict</em>) – Dictionary containing metadata keys (e.g., ‘scenarioTime’, ‘processType’) and values.</p></li>
+<li><p><strong>file_type</strong> (<em>str</em><em>, </em><em>optional</em>) – File extension for the generated filename (default is ‘xml’).</p></li>
+<li><p><strong>filename_mask</strong> (<em>str</em><em>, </em><em>optional</em>) – Format string defining the filename structure (default follows CGMES convention).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Generated filename adhering to the CGMES naming convention.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<ul class="simple">
+<li><p>Removes the ‘Model.’ prefix from metadata keys for compatibility with string formatting;
+a key without a prefix (‘keyword’) keeps its name.</p></li>
+<li><p>Converts ‘scenarioTime’ to datetime and ‘version’ to integer before formatting.</p></li>
+<li><p>Uses the provided filename_mask to construct the filename.</p></li>
+</ul>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">meta</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Model.scenarioTime'</span><span class="p">:</span> <span class="s1">'20230101T0000Z'</span><span class="p">,</span> <span class="s1">'Model.processType'</span><span class="p">:</span> <span class="s1">'A01'</span><span class="p">,</span> <span class="o">...</span><span class="p">}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">get_filename_from_metadata</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
+<span class="go">'20230101T0000Z_A01_ENTITY_EQ_001.xml'</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_metadata_from_xml">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_metadata_from_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filepath_or_fileobject</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cgmes_tools/pandas_engine.html#get_metadata_from_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cgmes_tools.get_metadata_from_xml" title="Link to this definition">¶</a></dt>
+<dd><p>Extract metadata from the FullModel element of a CGMES XML file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>filepath_or_fileobject</strong> (<em>str</em><em> or </em><em>file-like object</em>) – Path to the XML file or a file-like object containing CGMES XML data.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>DataFrame with columns [‘tag’, ‘text’, ‘attrib’] containing metadata from the
+FullModel element.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">get_metadata_from_xml</span><span class="p">(</span><span class="s1">'path/to/file.xml'</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
+<span class="go">   tag                text  attrib</span>
+<span class="go">0  Model.scenarioTime  20230101T0000Z  {}</span>
+<span class="go">...</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.declared_profiles">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">declared_profiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cgmes_tools.html#declared_profiles"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cgmes_tools.declared_profiles" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{INSTANCE_ID:</span> <span class="pre">[schema</span> <span class="pre">section,</span> <span class="pre">...]}</span></code> — the profiles each instance header declares.</p>
+<p>The header’s profile-identity fields (<code class="docutils literal notranslate"><span class="pre">Model.messageType</span></code>, <code class="docutils literal notranslate"><span class="pre">keyword</span></code>,
+<code class="docutils literal notranslate"><span class="pre">Model.profile</span></code>, <code class="docutils literal notranslate"><span class="pre">conformsTo</span></code>) are matched against the schema profiles’
+own declared identity (section key / keyword / versionIRI / profileVersionIRI /
+conformsTo; an identifier several profiles share identifies none),
+CGMES 2.4.15 profile URLs by a part of the URL. An instance without a match maps to
+an empty list. DuckDB: <code class="docutils literal notranslate"><span class="pre">table</span></code> / <code class="docutils literal notranslate"><span class="pre">schema</span></code> / <code class="docutils literal notranslate"><span class="pre">table_name</span></code> name the triplets relation.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">declared_profiles</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED2</span><span class="p">)</span>
+<span class="go">{'4f8d…': ['EQ'], '9a1c…': ['SSH']}</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.validate_by_header">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">validate_by_header</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map_scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">structure</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">associations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">severity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Violation'</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cgmes_tools.html#validate_by_header"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cgmes_tools.validate_by_header" title="Link to this definition">¶</a></dt>
+<dd><p>Schema-validate every instance against the profiles its header declares.</p>
+<p>Instances declaring the same profiles run together through
+<code class="docutils literal notranslate"><span class="pre">triplets.validation.schema.validate</span></code> (each instance still counted on its
+own, its declared profiles merged); associations are checked against every
+loaded instance and its declared profiles. An instance whose header matches
+no profile is skipped and named in <code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code>. Every finding carries
+the INSTANCE_ID it was found in.</p>
+<dl class="simple">
+<dt>data_scope<span class="classifier">INSTANCE_ID or iterable of them, optional</span></dt><dd><p>The instances to validate; None = every instance, the rows without an
+INSTANCE_ID as one. References are still
+looked up in every loaded instance.</p>
+</dd>
+<dt>rdf_map_scope<span class="classifier">profile identifier(s), optional</span></dt><dd><p>Override the declared profiles for every instance (header-less data).</p>
+</dd>
+<dt>structure, associations<span class="classifier">bool, default True</span></dt><dd><p>Run <code class="docutils literal notranslate"><span class="pre">validation.schema.validate_structure</span></code> / <code class="docutils literal notranslate"><span class="pre">validate_associations</span></code>.
+Associations need the referenced instances loaded too: pass
+<code class="docutils literal notranslate"><span class="pre">associations=False</span></code> for data that holds one profile only.</p>
+</dd>
+<dt>severity<span class="classifier">{“Violation”, “Warning”, “Info”}, default “Violation”</span></dt><dd><p>The SEVERITY of every finding of both validations (<code class="docutils literal notranslate"><span class="pre">triplets:lexicalForm</span></code>
+stays Warning).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">**kwargs</span></code></dt><dd><p>Passed on to <code class="docutils literal notranslate"><span class="pre">declared_profiles</span></code> and <code class="docutils literal notranslate"><span class="pre">validation.schema.validate</span></code>, each
+the keywords it takes; a keyword none of them takes raises TypeError before
+any run.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.count_GeneratingUnit_types">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">count_GeneratingUnit_types</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.count_GeneratingUnit_types" title="Link to this definition">¶</a></dt>
+<dd><p>Calculate statistics for GeneratingUnit types in a CGMES dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>DataFrame with counts, total, and percentage of each GeneratingUnit type.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">stats</span> <span class="o">=</span> <span class="n">count_GeneratingUnit_types</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">stats</span><span class="p">)</span>
+<span class="go">   Type  count  TOTAL    %</span>
+<span class="go">0  Hydro   10     20  50.0</span>
+<span class="go">...</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.draw_references">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">draw_references</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">UUID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">levels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">open_browser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.draw_references" title="Link to this definition">¶</a></dt>
+<dd><p>Visualize all references (incoming and outgoing) for a specific UUID.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>UUID</strong> (<em>str</em>) – UUID of the object to visualize references for.</p></li>
+<li><p><strong>notebook</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, render the graph for Jupyter notebook (default is False).</p></li>
+<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Number of levels to traverse (default is 2).</p></li>
+<li><p><strong>open_browser</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, open the generated HTML file in the default browser
+(default is True; only applies when notebook=False).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>File path to the generated HTML file (if notebook=False) or the graph
+HTML (if notebook=True).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str or RelationsGraph</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">file_path</span> <span class="o">=</span> <span class="n">draw_references</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s1">'uuid1'</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.draw_references_from">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">draw_references_from</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">UUID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">open_browser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.draw_references_from" title="Link to this definition">¶</a></dt>
+<dd><p>Visualize references originating from a specific UUID in a CGMES dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>UUID</strong> (<em>str</em>) – UUID of the object to visualize outgoing references for.</p></li>
+<li><p><strong>notebook</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, render the graph for Jupyter notebook (default is False).</p></li>
+<li><p><strong>open_browser</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, open the generated HTML file in the default browser
+(default is True; only applies when notebook=False).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>File path to the generated HTML file (if notebook=False) or the graph
+HTML (if notebook=True).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str or RelationsGraph</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">file_path</span> <span class="o">=</span> <span class="n">draw_references_from</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s1">'uuid1'</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.draw_references_to">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">draw_references_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">UUID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">open_browser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.draw_references_to" title="Link to this definition">¶</a></dt>
+<dd><p>Visualize references pointing to a specific UUID in a CGMES dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>UUID</strong> (<em>str</em>) – UUID of the object to visualize incoming references for.</p></li>
+<li><p><strong>notebook</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, render the graph for Jupyter notebook (default is False).</p></li>
+<li><p><strong>open_browser</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, open the generated HTML file in the default browser
+(default is True; only applies when notebook=False).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>File path to the generated HTML file (if notebook=False) or the graph
+HTML (if notebook=True).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str or RelationsGraph</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">file_path</span> <span class="o">=</span> <span class="n">draw_references_to</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s1">'uuid1'</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_EIC_to_mRID_map">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_EIC_to_mRID_map</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">type</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_EIC_to_mRID_map" title="Link to this definition">¶</a></dt>
+<dd><p>Map Energy Identification Codes (EIC) to mRIDs for a specific object type.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>type</strong> (<em>str</em>) – Object type to filter (e.g., ‘PowerTransformer’).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>DataFrame with columns [‘mRID’, ‘EIC’] mapping EICs to mRIDs.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<ul class="simple">
+<li><p>Filters data for objects of the specified type with ‘IdentifiedObject.energyIdentCodeEic’ key.</p></li>
+<li><p>TODO: Add support for type=None to return all types and include type in result.</p></li>
+</ul>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">eic_map</span> <span class="o">=</span> <span class="n">get_EIC_to_mRID_map</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s1">'PowerTransformer'</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">eic_map</span><span class="p">)</span>
+<span class="go">   mRID                                  EIC</span>
+<span class="go">0  uuid1  10X1001A1001A021</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_GeneratingUnits">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_GeneratingUnits</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_GeneratingUnits" title="Link to this definition">¶</a></dt>
+<dd><p>Retrieve a table of GeneratingUnits from a CGMES dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>DataFrame containing GeneratingUnit data, filtered by ‘GeneratingUnit.maxOperatingP’.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">units</span> <span class="o">=</span> <span class="n">get_GeneratingUnits</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">units</span><span class="p">)</span>
+<span class="go">   ID  GeneratingUnit.maxOperatingP  ...</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_dangling_references">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_dangling_references</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detailed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_dangling_references" title="Link to this definition">¶</a></dt>
+<dd><p>Identify dangling references in a CGMES dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>detailed</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, return detailed DataFrame of dangling references; otherwise, return
+counts of dangling reference types (default is False).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>If detailed=True, a DataFrame with dangling references; otherwise, a Series with
+counts of dangling reference keys.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame or pandas.Series</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<ul class="simple">
+<li><p>Identifies references using the CGMES convention (e.g., keys with ‘.&lt;CapitalLetter&gt;’).</p></li>
+<li><p>A dangling reference is one where the referenced ID does not exist in the dataset.</p></li>
+</ul>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">dangling</span> <span class="o">=</span> <span class="n">get_dangling_references</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">detailed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_limits">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_limits</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_limits" title="Link to this definition">¶</a></dt>
+<dd><p>Retrieve operational limits from a CGMES dataset, including equipment types.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>DataFrame containing operational limits with associated equipment types.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<ul class="simple">
+<li><p>Combines OperationalLimitSet, OperationalLimit, OperationalLimitType, and Terminal data.</p></li>
+<li><p>Links equipment via Terminal.ConductingEquipment or OperationalLimitSet.Equipment.</p></li>
+</ul>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">limits</span> <span class="o">=</span> <span class="n">get_limits</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_loaded_model_parts">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_loaded_model_parts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">header_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('FullModel',</span> <span class="pre">'Dataset')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_loaded_model_parts" title="Link to this definition">¶</a></dt>
+<dd><p>Wide table of the loaded header objects (model parts), one row per header
+of each instance — two files that share a header ID are two rows.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>header_types</strong> (<em>sequence</em><em> of </em><em>str</em><em>, </em><em>optional</em>) – Header classes to select (default: old <code class="docutils literal notranslate"><span class="pre">FullModel</span></code> and new dcat
+<code class="docutils literal notranslate"><span class="pre">Dataset</span></code>); the result is the union of their columns.</p></li>
+<li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, convert numeric-looking columns to numeric types (default
+False — header metadata like <code class="docutils literal notranslate"><span class="pre">Model.version</span></code> “1” stays text).</p></li>
+<li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, repeated keys (<code class="docutils literal notranslate"><span class="pre">Model.DependentOn</span></code>, <code class="docutils literal notranslate"><span class="pre">requires</span></code>) become
+lists (pandas/polars input only — list cells cannot convert back to
+arrow). Default False keeps the first value.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Pivoted DataFrame with header IDs as index, the <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> column
+and the keys as columns, or None when no header object is present.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame or None</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">model_parts</span> <span class="o">=</span> <span class="n">get_loaded_model_parts</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_loaded_models">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_loaded_models</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Model.DependentOn',</span> <span class="pre">'requires')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">profile_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Model.messageType',</span> <span class="pre">'keyword',</span> <span class="pre">'Model.profile',</span> <span class="pre">'conformsTo')</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_loaded_models" title="Link to this definition">¶</a></dt>
+<dd><p>Loaded models: each root instance with its dependency closure.</p>
+<p>A model starts from a root — a loaded instance nothing loaded depends on
+(in-degree 0 over <a class="reference internal" href="#triplets.cgmes_tools.get_model_relations" title="triplets.cgmes_tools.get_model_relations"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_model_relations()</span></code></a> edges): the SV part of a
+power-flow set, the process instance of a network-code set. Works across
+header generations; a mixed frame yields one entry per root. Two files that
+share a header ID are two parts; a part that depends on that ID depends on
+both, a twin that names the shared ID depends on neither.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>root</strong> (<em>str</em><em>, </em><em>optional</em>) – Restrict roots by profile identity — matched against the root
+header’s profile hint VALUEs exactly, as substring, or as a
+section name (“SV” also matches the 2.4/3.0 StateVariables URIs).
+Default None keeps every root.</p></li>
+<li><p><strong>reference_keys</strong> (<em>sequence</em><em> of </em><em>str</em><em>, </em><em>optional</em>) – Header vocabulary, as in <a class="reference internal" href="#triplets.cgmes_tools.get_model_relations" title="triplets.cgmes_tools.get_model_relations"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_model_relations()</span></code></a>.</p></li>
+<li><p><strong>profile_keys</strong> (<em>sequence</em><em> of </em><em>str</em><em>, </em><em>optional</em>) – Header vocabulary, as in <a class="reference internal" href="#triplets.cgmes_tools.get_model_relations" title="triplets.cgmes_tools.get_model_relations"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_model_relations()</span></code></a>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>{root INSTANCE_ID: DataFrame(ID, PROFILE, INSTANCE_ID)} — the profile
+declarations of every model part in the root’s dependency closure, roots
+in load order. A root with a null INSTANCE_ID is keyed None.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">models</span> <span class="o">=</span> <span class="n">get_loaded_models</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sv_models</span> <span class="o">=</span> <span class="n">get_loaded_models</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s2">"SV"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_loaded_profiles">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_loaded_profiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">profile_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Model.messageType',</span> <span class="pre">'keyword',</span> <span class="pre">'Model.profile',</span> <span class="pre">'conformsTo')</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_loaded_profiles" title="Link to this definition">¶</a></dt>
+<dd><p>Inventory of the profiles each loaded instance declares.</p>
+<p>Key-driven across old (FullModel) and new (dcat:Dataset) headers: scans
+for <em>profile_keys</em> wherever they appear; the header class is reported
+verbatim in HEADER, never matched.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>profile_keys</strong> (<em>sequence</em><em> of </em><em>str</em><em>, </em><em>optional</em>) – Header KEYs that declare profile identity (default covers both
+header generations).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>One row per profile declaration, columns
+<code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span> <span class="pre">|</span> <span class="pre">label</span> <span class="pre">|</span> <span class="pre">HEADER</span> <span class="pre">|</span> <span class="pre">HEADER_ID</span> <span class="pre">|</span> <span class="pre">KEY</span> <span class="pre">|</span> <span class="pre">VALUE</span></code>.
+<code class="docutils literal notranslate"><span class="pre">label</span></code> is the source filename, <code class="docutils literal notranslate"><span class="pre">HEADER</span></code> the header object’s Type.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">profiles</span> <span class="o">=</span> <span class="n">get_loaded_profiles</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">profiles</span><span class="p">[</span><span class="n">profiles</span><span class="o">.</span><span class="n">KEY</span> <span class="o">==</span> <span class="s2">"keyword"</span><span class="p">]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_metadata_from_FullModel">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_metadata_from_FullModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_metadata_from_FullModel" title="Link to this definition">¶</a></dt>
+<dd><p>Extract metadata from the FullModel entries in a CGMES triplet dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data with ‘KEY’, ‘VALUE’, and ‘ID’ columns.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Dictionary of metadata key-value pairs of the first FullModel, read
+within its own instance (another file sharing its header ID is not
+read).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<ul class="simple">
+<li><p>Assumes the dataset contains a ‘Type’ key with value ‘FullModel’.</p></li>
+<li><p>Removes the ‘Type’ key from the resulting metadata dictionary.</p></li>
+</ul>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">meta</span> <span class="o">=</span> <span class="n">get_metadata_from_FullModel</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
+<span class="go">{'Model.scenarioTime': '20230101T0000Z', 'Model.processType': 'A01', ...}</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_model_relations">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_model_relations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Model.DependentOn',</span> <span class="pre">'requires')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">profile_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Model.messageType',</span> <span class="pre">'keyword',</span> <span class="pre">'Model.profile',</span> <span class="pre">'conformsTo')</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_model_relations" title="Link to this definition">¶</a></dt>
+<dd><p>Dependency edges between model-part headers, across header generations.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>reference_keys</strong> (<em>sequence</em><em> of </em><em>str</em><em>, </em><em>optional</em>) – Header KEYs that reference other model parts
+(default: <code class="docutils literal notranslate"><span class="pre">Model.DependentOn</span></code>, <code class="docutils literal notranslate"><span class="pre">requires</span></code>).</p></li>
+<li><p><strong>profile_keys</strong> (<em>sequence</em><em> of </em><em>str</em><em>, </em><em>optional</em>) – Header KEYs that identify header objects — together with
+<em>reference_keys</em> they define the loaded parts targets resolve to.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>One row per reference, columns
+<code class="docutils literal notranslate"><span class="pre">ID_FROM</span> <span class="pre">|</span> <span class="pre">KEY</span> <span class="pre">|</span> <span class="pre">ID_TO</span> <span class="pre">|</span> <span class="pre">INSTANCE_ID_FROM</span> <span class="pre">|</span> <span class="pre">INSTANCE_ID_TO</span></code>.
+INSTANCE_ID_TO is NA when the referenced part is not loaded (and for a
+part loaded under a null INSTANCE_ID).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">relations</span> <span class="o">=</span> <span class="n">get_model_relations</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">missing</span> <span class="o">=</span> <span class="n">relations</span><span class="p">[</span><span class="n">relations</span><span class="o">.</span><span class="n">INSTANCE_ID_TO</span><span class="o">.</span><span class="n">isna</span><span class="p">()]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_model_triplets">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_model_triplets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model_instances_dataframe</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_model_triplets" title="Link to this definition">¶</a></dt>
+<dd><p>Extract data for specific CGMES model instances.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>model_instances_dataframe</strong> (<em>pandas.DataFrame</em>) – DataFrame containing ‘INSTANCE_ID’ column with model instance identifiers.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Filtered dataset containing only data for the specified model instances.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">model_data</span> <span class="o">=</span> <span class="n">get_model_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">models</span><span class="p">[</span><span class="s1">'SV_UUID'</span><span class="p">])</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.scale_load">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">scale_load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">load_setpoint</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cos_f</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.scale_load" title="Link to this definition">¶</a></dt>
+<dd><p>Scale active and reactive power loads in a CGMES SSH instance.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing SSH load information.</p></li>
+<li><p><strong>load_setpoint</strong> (<em>float</em>) – Target total active power (P) setpoint for scaling.</p></li>
+<li><p><strong>cos_f</strong> (<em>float</em><em>, </em><em>optional</em>) – Cosine of the power factor angle (cos(φ)). If None, calculated from the
+ratio of total Q to P.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated dataset with scaled P and Q values for ConformLoad instances.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<ul class="simple">
+<li><p>Scales only ConformLoad instances, preserving NonConformLoad values. Data without
+ConformLoad comes back unchanged.</p></li>
+<li><p>Maintains or computes the power factor using cos_f.</p></li>
+</ul>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">scale_load</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">load_setpoint</span><span class="o">=</span><span class="mf">1000.0</span><span class="p">,</span> <span class="n">cos_f</span><span class="o">=</span><span class="mf">0.9</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.switch_equipment_terminals">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">switch_equipment_terminals</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">equipment_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">connected</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'false'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.switch_equipment_terminals" title="Link to this definition">¶</a></dt>
+<dd><p>Update connection statuses of terminals for specified equipment in a CGMES dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing EQ and SSH information.</p></li>
+<li><p><strong>equipment_id</strong> (<em>str</em><em> or </em><em>list</em>) – Identifier(s) (mRID) of the equipment whose terminals’ statuses are to be updated.</p></li>
+<li><p><strong>connected</strong> (<em>str</em><em>, </em><em>optional</em>) – New connection status (‘true’ or ‘false’, default is ‘false’).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated dataset with modified terminal connection statuses.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If connected is not ‘true’ or ‘false’.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">switch_equipment_terminals</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">[</span><span class="s1">'uuid1'</span><span class="p">,</span> <span class="s1">'uuid2'</span><span class="p">],</span> <span class="n">connected</span><span class="o">=</span><span class="s1">'true'</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.update_FullModel_from_dict">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">update_FullModel_from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.update_FullModel_from_dict" title="Link to this definition">¶</a></dt>
+<dd><p>Update or add metadata to FullModel entries in a CGMES triplet dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>metadata</strong> (<em>dict</em>) – Dictionary of metadata key-value pairs to update or add.</p></li>
+<li><p><strong>update</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, update existing metadata keys (default is True).</p></li>
+<li><p><strong>add</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, add new metadata keys (default is False).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated triplet dataset with modified FullModel metadata.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">meta</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Model.scenarioTime'</span><span class="p">:</span> <span class="s1">'20230102T0000Z'</span><span class="p">}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">update_FullModel_from_dict</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">meta</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.update_FullModel_from_filename">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">update_FullModel_from_filename</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">get_metadata_from_filename&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.update_FullModel_from_filename" title="Link to this definition">¶</a></dt>
+<dd><p>Update FullModel metadata in a triplet dataset using metadata parsed from filenames.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data with ‘label’ keys for filenames.</p></li>
+<li><p><strong>parser</strong> (<em>callable</em><em>, </em><em>optional</em>) – Function to parse metadata from filenames, returning a dictionary
+(default is get_metadata_from_filename).</p></li>
+<li><p><strong>update</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, update existing metadata keys (default is False).</p></li>
+<li><p><strong>add</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, add new metadata keys (default is True).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated triplet dataset with FullModel metadata derived from filenames.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">update_FullModel_from_filename</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.update_filename_from_FullModel">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">update_filename_from_FullModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename_mask</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'{scenarioTime:%Y%m%dT%H%MZ}_{processType}_{modelingEntity}_{messageType}_{version:03d}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'label'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.update_filename_from_FullModel" title="Link to this definition">¶</a></dt>
+<dd><p>Update filenames in a CGMES triplet dataset based on FullModel metadata.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data with FullModel metadata.</p></li>
+<li><p><strong>filename_mask</strong> (<em>str</em><em>, </em><em>optional</em>) – Format string defining the filename structure (default follows CGMES convention).</p></li>
+<li><p><strong>filename_key</strong> (<em>str</em><em>, </em><em>optional</em>) – Key in the dataset where filenames are stored (default is ‘label’).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated triplet dataset with filenames modified based on FullModel metadata.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">update_filename_from_FullModel</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.statistics_GeneratingUnit_types">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">statistics_GeneratingUnit_types</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.statistics_GeneratingUnit_types" title="Link to this definition">¶</a></dt>
+<dd><p>Calculate statistics for GeneratingUnit types in a CGMES dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>DataFrame with counts, total, and percentage of each GeneratingUnit type.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">stats</span> <span class="o">=</span> <span class="n">count_GeneratingUnit_types</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">stats</span><span class="p">)</span>
+<span class="go">   Type  count  TOTAL    %</span>
+<span class="go">0  Hydro   10     20  50.0</span>
+<span class="go">...</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.generate_instances_ID">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">generate_instances_ID</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dependencies</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{'EQ':</span> <span class="pre">['EQBD'],</span> <span class="pre">'EQBD':</span> <span class="pre">[],</span> <span class="pre">'SSH':</span> <span class="pre">['EQ'],</span> <span class="pre">'SV':</span> <span class="pre">['TPBD',</span> <span class="pre">'TP',</span> <span class="pre">'SSH'],</span> <span class="pre">'TP':</span> <span class="pre">['EQ'],</span> <span class="pre">'TPBD':</span> <span class="pre">['EQBD']}</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.generate_instances_ID" title="Link to this definition">¶</a></dt>
+<dd><p>Generate UUIDs for each profile defined in the dependencies dictionary.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>dependencies</strong> (<em>dict</em><em>, </em><em>optional</em>) – Dictionary mapping profile names to lists of dependent profile names.
+Defaults to a predefined CGMES profile dependencies dictionary.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Dictionary with profile names as keys and generated UUIDs as values.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">generate_instance_ids</span><span class="p">()</span>
+<span class="go">{'EQ': '123e4567-e89b-12d3-a456-426614174000', ...}</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.get_model_data">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">get_model_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model_instances_dataframe</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.get_model_data" title="Link to this definition">¶</a></dt>
+<dd><p>Extract data for specific CGMES model instances.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>model_instances_dataframe</strong> (<em>pandas.DataFrame</em>) – DataFrame containing ‘INSTANCE_ID’ column with model instance identifiers.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Filtered dataset containing only data for the specified model instances.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">model_data</span> <span class="o">=</span> <span class="n">get_model_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">models</span><span class="p">[</span><span class="s1">'SV_UUID'</span><span class="p">])</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.draw_relations_to">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">draw_relations_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">UUID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">open_browser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.draw_relations_to" title="Link to this definition">¶</a></dt>
+<dd><p>Visualize references pointing to a specific UUID in a CGMES dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>UUID</strong> (<em>str</em>) – UUID of the object to visualize incoming references for.</p></li>
+<li><p><strong>notebook</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, render the graph for Jupyter notebook (default is False).</p></li>
+<li><p><strong>open_browser</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, open the generated HTML file in the default browser
+(default is True; only applies when notebook=False).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>File path to the generated HTML file (if notebook=False) or the graph
+HTML (if notebook=True).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str or RelationsGraph</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">file_path</span> <span class="o">=</span> <span class="n">draw_references_to</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s1">'uuid1'</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.draw_relations_from">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">draw_relations_from</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">UUID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">open_browser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.draw_relations_from" title="Link to this definition">¶</a></dt>
+<dd><p>Visualize references originating from a specific UUID in a CGMES dataset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>UUID</strong> (<em>str</em>) – UUID of the object to visualize outgoing references for.</p></li>
+<li><p><strong>notebook</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, render the graph for Jupyter notebook (default is False).</p></li>
+<li><p><strong>open_browser</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, open the generated HTML file in the default browser
+(default is True; only applies when notebook=False).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>File path to the generated HTML file (if notebook=False) or the graph
+HTML (if notebook=True).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str or RelationsGraph</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">file_path</span> <span class="o">=</span> <span class="n">draw_references_from</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s1">'uuid1'</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.draw_relations">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">draw_relations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">UUID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">levels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">open_browser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.cgmes_tools.draw_relations" title="Link to this definition">¶</a></dt>
+<dd><p>Visualize all references (incoming and outgoing) for a specific UUID.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset containing CGMES data.</p></li>
+<li><p><strong>UUID</strong> (<em>str</em>) – UUID of the object to visualize references for.</p></li>
+<li><p><strong>notebook</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, render the graph for Jupyter notebook (default is False).</p></li>
+<li><p><strong>levels</strong> (<em>int</em><em>, </em><em>optional</em>) – Number of levels to traverse (default is 2).</p></li>
+<li><p><strong>open_browser</strong> (<em>bool</em><em>, </em><em>optional</em>) – If True, open the generated HTML file in the default browser
+(default is True; only applies when notebook=False).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>File path to the generated HTML file (if notebook=False) or the graph
+HTML (if notebook=True).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str or RelationsGraph</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">file_path</span> <span class="o">=</span> <span class="n">draw_references</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s1">'uuid1'</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="triplets.rdfs_tools.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">triplets.rdfs_tools package</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="triplets.cli.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">triplets.cli</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025-2026, Kristjan Vilgo
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">triplets.cgmes_tools module</a><ul>
+<li><a class="reference internal" href="#triplets.cgmes_tools.generate_instance_ids"><code class="docutils literal notranslate"><span class="pre">generate_instance_ids()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_metadata_from_filename"><code class="docutils literal notranslate"><span class="pre">get_metadata_from_filename()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_filename_from_metadata"><code class="docutils literal notranslate"><span class="pre">get_filename_from_metadata()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_metadata_from_xml"><code class="docutils literal notranslate"><span class="pre">get_metadata_from_xml()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.declared_profiles"><code class="docutils literal notranslate"><span class="pre">declared_profiles()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.validate_by_header"><code class="docutils literal notranslate"><span class="pre">validate_by_header()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.count_GeneratingUnit_types"><code class="docutils literal notranslate"><span class="pre">count_GeneratingUnit_types()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.draw_references"><code class="docutils literal notranslate"><span class="pre">draw_references()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.draw_references_from"><code class="docutils literal notranslate"><span class="pre">draw_references_from()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.draw_references_to"><code class="docutils literal notranslate"><span class="pre">draw_references_to()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_EIC_to_mRID_map"><code class="docutils literal notranslate"><span class="pre">get_EIC_to_mRID_map()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_GeneratingUnits"><code class="docutils literal notranslate"><span class="pre">get_GeneratingUnits()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_dangling_references"><code class="docutils literal notranslate"><span class="pre">get_dangling_references()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_limits"><code class="docutils literal notranslate"><span class="pre">get_limits()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_loaded_model_parts"><code class="docutils literal notranslate"><span class="pre">get_loaded_model_parts()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_loaded_models"><code class="docutils literal notranslate"><span class="pre">get_loaded_models()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_loaded_profiles"><code class="docutils literal notranslate"><span class="pre">get_loaded_profiles()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_metadata_from_FullModel"><code class="docutils literal notranslate"><span class="pre">get_metadata_from_FullModel()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_model_relations"><code class="docutils literal notranslate"><span class="pre">get_model_relations()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_model_triplets"><code class="docutils literal notranslate"><span class="pre">get_model_triplets()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.scale_load"><code class="docutils literal notranslate"><span class="pre">scale_load()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.switch_equipment_terminals"><code class="docutils literal notranslate"><span class="pre">switch_equipment_terminals()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.update_FullModel_from_dict"><code class="docutils literal notranslate"><span class="pre">update_FullModel_from_dict()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.update_FullModel_from_filename"><code class="docutils literal notranslate"><span class="pre">update_FullModel_from_filename()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.update_filename_from_FullModel"><code class="docutils literal notranslate"><span class="pre">update_filename_from_FullModel()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.statistics_GeneratingUnit_types"><code class="docutils literal notranslate"><span class="pre">statistics_GeneratingUnit_types()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.generate_instances_ID"><code class="docutils literal notranslate"><span class="pre">generate_instances_ID()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.get_model_data"><code class="docutils literal notranslate"><span class="pre">get_model_data()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.draw_relations_to"><code class="docutils literal notranslate"><span class="pre">draw_relations_to()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.draw_relations_from"><code class="docutils literal notranslate"><span class="pre">draw_relations_from()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.draw_relations"><code class="docutils literal notranslate"><span class="pre">draw_relations()</span></code></a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=3a655396"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

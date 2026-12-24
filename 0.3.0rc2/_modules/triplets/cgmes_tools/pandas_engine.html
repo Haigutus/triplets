@@ -1,0 +1,1497 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../../../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>triplets.cgmes_tools.pandas_engine - triplets 0.3.0rc2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=17187ace" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
+  
+  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.html">Package (engines, parse, caches)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.parser.html">Parser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.iri.html">IRI contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.tools.html">Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.export.html">Export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.cli.html">CLI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.cgmes_tools.html">CGMES Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.rdfs_tools.html">RDFS Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.rdf_parser.html">rdf_parser (deprecated)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.export_schema.html">Export Schema</a></li>
+</ul>
+
+</div></div><div id="version-selector" style="padding: 0.5rem 1rem; border-top: 1px solid var(--color-sidebar-border);">
+  <label for="version-select" style="font-size: 0.85em; color: var(--color-sidebar-caption);">Version</label>
+  <select id="version-select" onchange="if(this.value) window.location.href=this.value"
+          style="width: 100%; padding: 0.3em; margin-top: 0.3em; border-radius: 4px;
+                 border: 1px solid var(--color-sidebar-border);
+                 background: var(--color-sidebar-background);
+                 color: var(--color-sidebar-text);">
+    <option value="">Loading...</option>
+  </select>
+</div>
+<script>
+  fetch('/triplets/versions.json')
+    .then(r => r.json())
+    .then(versions => {
+      const sel = document.getElementById('version-select');
+      const current = window.location.pathname.split('/')[2];  // /triplets/<version>/...
+      const stable = versions.find(v => /^\d+\.\d+\.\d+$/.test(v));  // newest final release
+      sel.innerHTML = '';
+      ['latest'].concat(versions).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = '/triplets/' + v + '/';
+        opt.textContent = v === 'latest' ? 'latest (dev)' : v === stable ? v + ' (stable)' : v;
+        opt.selected = v === current;
+        sel.appendChild(opt);
+      });
+    })
+    .catch(() => {
+      document.getElementById('version-select').innerHTML =
+        '<option value="">latest</option>';
+    });
+</script>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <h1>Source code for triplets.cgmes_tools.pandas_engine</h1><div class="highlight"><pre>
+<span></span><span class="c1">#-------------------------------------------------------------------------------</span>
+<span class="c1"># Name:        cgmes_tools</span>
+<span class="c1"># Purpose:     Collection of functions to work with CGMES files</span>
+<span class="c1">#</span>
+<span class="c1"># Author:      kristjan.vilgo</span>
+<span class="c1">#</span>
+<span class="c1"># Created:     2019-06-10</span>
+<span class="c1"># Copyright:   (c) kristjan.vilgo 2019</span>
+<span class="c1"># Licence:     MIT</span>
+<span class="c1">#-------------------------------------------------------------------------------</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">html</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">webbrowser</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">uuid4</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">lxml</span><span class="w"> </span><span class="kn">import</span> <span class="n">etree</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">builtins</span><span class="w"> </span><span class="kn">import</span> <span class="nb">str</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">rdf_parser</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.tools.pandas_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">_id_in</span><span class="p">,</span> <span class="n">_string_or_none</span><span class="p">,</span> <span class="n">_tableview</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets._header</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_KEYS</span><span class="p">,</span> <span class="n">PROFILE_URL_MAP</span><span class="p">,</span> <span class="n">REFERENCE_KEYS</span><span class="p">,</span> <span class="n">HEADER_TYPES</span><span class="p">,</span> <span class="n">distribution_labels</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse</span> <span class="k">as</span> <span class="n">load_all_to_dataframe</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+
+<span class="n">dependencies</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">EQ</span>   <span class="o">=</span> <span class="p">[</span><span class="s2">"EQBD"</span><span class="p">],</span>
+                    <span class="n">SSH</span>  <span class="o">=</span> <span class="p">[</span><span class="s2">"EQ"</span><span class="p">],</span>
+                    <span class="n">TP</span>   <span class="o">=</span> <span class="p">[</span><span class="s2">"EQ"</span><span class="p">],</span>
+                    <span class="n">SV</span>   <span class="o">=</span> <span class="p">[</span><span class="s2">"TPBD"</span><span class="p">,</span> <span class="s2">"TP"</span><span class="p">,</span> <span class="s2">"SSH"</span><span class="p">],</span>
+                    <span class="n">TPBD</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"EQBD"</span><span class="p">],</span>
+                    <span class="n">EQBD</span> <span class="o">=</span> <span class="p">[])</span>
+
+<div class="viewcode-block" id="generate_instance_ids">
+<a class="viewcode-back" href="../../../triplets.cgmes_tools.html#triplets.cgmes_tools.generate_instance_ids">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">generate_instance_ids</span><span class="p">(</span><span class="n">dependencies</span><span class="o">=</span><span class="n">dependencies</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Generate UUIDs for each profile defined in the dependencies dictionary.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    dependencies : dict, optional</span>
+<span class="sd">        Dictionary mapping profile names to lists of dependent profile names.</span>
+<span class="sd">        Defaults to a predefined CGMES profile dependencies dictionary.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        Dictionary with profile names as keys and generated UUIDs as values.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; generate_instance_ids()</span>
+<span class="sd">    {'EQ': '123e4567-e89b-12d3-a456-426614174000', ...}</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">profile</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">uuid4</span><span class="p">())</span> <span class="k">for</span> <span class="n">profile</span> <span class="ow">in</span> <span class="n">dependencies</span><span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="get_metadata_from_filename">
+<a class="viewcode-back" href="../../../triplets.cgmes_tools.html#triplets.cgmes_tools.get_metadata_from_filename">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_metadata_from_filename</span><span class="p">(</span><span class="n">file_name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Extract metadata from a CGMES filename following the CGMES naming convention.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    file_name : str</span>
+<span class="sd">        Name of the CGMES file (e.g., '20230101T0000Z_A01_ENTITY_EQ_001.xml').</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        Dictionary containing metadata keys (e.g., 'Model.scenarioTime', 'Model.processType')</span>
+<span class="sd">        and their corresponding values extracted from the filename.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Expects filenames to follow CGMES conventions with underscores separating metadata fields.</span>
+<span class="sd">    - Handles cases with 4 or 5 metadata elements, setting 'Model.processType' to empty string</span>
+<span class="sd">      for older formats (pre-QoDC 2.1).</span>
+<span class="sd">    - Splits 'Model.modelingEntity' into 'Model.mergingEntity', 'Model.domain', and</span>
+<span class="sd">      'Model.forEntity' if applicable.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; get_metadata_from_filename('20230101T0000Z_A01_ENTITY_EQ_001.xml')</span>
+<span class="sd">    {'Model.scenarioTime': '20230101T0000Z', 'Model.processType': 'A01', ...}</span>
+<span class="sd">    """</span>
+    <span class="c1"># Separators</span>
+    <span class="n">file_type_separator</span>           <span class="o">=</span> <span class="s2">"."</span>
+    <span class="n">meta_separator</span>                <span class="o">=</span> <span class="s2">"_"</span>
+    <span class="n">entity_and_domain_separator</span>   <span class="o">=</span> <span class="s2">"-"</span>
+
+    <span class="c1">#print(file_name)</span>
+    <span class="n">file_metadata</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="c1"># label holds the parsed path; only the file name carries metadata</span>
+    <span class="n">file_name</span><span class="p">,</span> <span class="n">file_type</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">file_name</span><span class="p">)</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="n">file_type_separator</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="c1"># Parse file metadata</span>
+    <span class="n">file_meta_list</span> <span class="o">=</span> <span class="n">file_name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">meta_separator</span><span class="p">)</span>
+
+    <span class="c1"># Naming before QoDC 2.1, where EQ might not have processType</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">file_meta_list</span><span class="p">)</span> <span class="o">==</span> <span class="mi">4</span><span class="p">:</span>
+
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.scenarioTime"</span><span class="p">],</span>\
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.modelingEntity"</span><span class="p">],</span>\
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.messageType"</span><span class="p">],</span>\
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.version"</span><span class="p">]</span> <span class="o">=</span> <span class="n">file_meta_list</span>
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.processType"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Only 4 meta elements found, expecting 5, setting Model.processType to empty string"</span><span class="p">)</span>
+
+    <span class="c1"># Naming after QoDC 2.1, always 5 positions</span>
+    <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">file_meta_list</span><span class="p">)</span> <span class="o">==</span> <span class="mi">5</span><span class="p">:</span>
+
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.scenarioTime"</span><span class="p">],</span>\
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.processType"</span><span class="p">],</span>\
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.modelingEntity"</span><span class="p">],</span>\
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.messageType"</span><span class="p">],</span>\
+        <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.version"</span><span class="p">]</span> <span class="o">=</span> <span class="n">file_meta_list</span>
+
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Non CGMES file </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">file_name</span><span class="p">))</span>
+
+    <span class="k">if</span> <span class="n">file_metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Model.modelingEntity"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+
+        <span class="n">entity_and_area_list</span> <span class="o">=</span> <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.modelingEntity"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">entity_and_domain_separator</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">entity_and_area_list</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.mergingEntity"</span><span class="p">],</span>\
+            <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.domain"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span> <span class="c1"># Set empty string for both</span>
+            <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.forEntity"</span><span class="p">]</span> <span class="o">=</span> <span class="n">entity_and_area_list</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">entity_and_area_list</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.mergingEntity"</span><span class="p">],</span>\
+            <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.domain"</span><span class="p">]</span> <span class="o">=</span> <span class="n">entity_and_area_list</span>
+            <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.forEntity"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span>
+
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">entity_and_area_list</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.mergingEntity"</span><span class="p">],</span>\
+            <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.domain"</span><span class="p">],</span>\
+            <span class="n">file_metadata</span><span class="p">[</span><span class="s2">"Model.forEntity"</span><span class="p">]</span> <span class="o">=</span> <span class="n">entity_and_area_list</span>
+
+
+    <span class="k">return</span> <span class="n">file_metadata</span></div>
+
+
+
+<span class="n">default_filename_mask</span> <span class="o">=</span> <span class="s2">"{scenarioTime:%Y%m</span><span class="si">%d</span><span class="s2">T%H%MZ}_</span><span class="si">{processType}</span><span class="s2">_</span><span class="si">{modelingEntity}</span><span class="s2">_</span><span class="si">{messageType}</span><span class="s2">_</span><span class="si">{version:03d}</span><span class="s2">"</span>
+
+
+<div class="viewcode-block" id="get_filename_from_metadata">
+<a class="viewcode-back" href="../../../triplets.cgmes_tools.html#triplets.cgmes_tools.get_filename_from_metadata">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_filename_from_metadata</span><span class="p">(</span><span class="n">meta_data</span><span class="p">,</span> <span class="n">file_type</span><span class="o">=</span><span class="s2">"xml"</span><span class="p">,</span> <span class="n">filename_mask</span><span class="o">=</span><span class="n">default_filename_mask</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Generate a CGMES filename from metadata using a specified filename mask.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    meta_data : dict</span>
+<span class="sd">        Dictionary containing metadata keys (e.g., 'scenarioTime', 'processType') and values.</span>
+<span class="sd">    file_type : str, optional</span>
+<span class="sd">        File extension for the generated filename (default is 'xml').</span>
+<span class="sd">    filename_mask : str, optional</span>
+<span class="sd">        Format string defining the filename structure (default follows CGMES convention).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        Generated filename adhering to the CGMES naming convention.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Removes the 'Model.' prefix from metadata keys for compatibility with string formatting;</span>
+<span class="sd">      a key without a prefix ('keyword') keeps its name.</span>
+<span class="sd">    - Converts 'scenarioTime' to datetime and 'version' to integer before formatting.</span>
+<span class="sd">    - Uses the provided filename_mask to construct the filename.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; meta = {'Model.scenarioTime': '20230101T0000Z', 'Model.processType': 'A01', ...}</span>
+<span class="sd">    &gt;&gt;&gt; get_filename_from_metadata(meta)</span>
+<span class="sd">    '20230101T0000Z_A01_ENTITY_EQ_001.xml'</span>
+<span class="sd">    """</span>
+    <span class="c1"># Separators</span>
+    <span class="n">file_type_separator</span> <span class="o">=</span> <span class="s2">"."</span>
+    <span class="n">meta_separator</span> <span class="o">=</span> <span class="s2">"_"</span>
+    <span class="n">entity_and_area_separator</span> <span class="o">=</span> <span class="s2">"-"</span>
+
+    <span class="c1"># Remove Model. from dictionary as python string format can't use . in variable name</span>
+    <span class="n">meta_data</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"."</span><span class="p">)[</span><span class="mi">2</span><span class="p">]:</span> <span class="n">meta_data</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">meta_data</span><span class="p">}</span>
+
+    <span class="c1"># DateTime fields from text to DateTime</span>
+    <span class="n">DateTime_fields</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"scenarioTime"</span><span class="p">]</span><span class="c1">#, 'created']</span>
+    <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">DateTime_fields</span><span class="p">:</span>
+        <span class="n">meta_data</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Timestamp</span><span class="p">(</span><span class="n">meta_data</span><span class="p">[</span><span class="n">field</span><span class="p">])</span>  <span class="c1"># lenient ISO parsing, pandas is a core dep</span>
+
+    <span class="c1"># Integers to integers</span>
+    <span class="n">meta_data</span><span class="p">[</span><span class="s2">"version"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">meta_data</span><span class="p">[</span><span class="s2">"version"</span><span class="p">])</span>
+
+    <span class="c1"># Add metadata to file name string</span>
+    <span class="n">file_name</span> <span class="o">=</span> <span class="n">filename_mask</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="o">**</span><span class="n">meta_data</span><span class="p">)</span>
+
+    <span class="c1"># Add file type to file name string</span>
+    <span class="n">file_name</span> <span class="o">=</span> <span class="n">file_type_separator</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">file_name</span><span class="p">,</span> <span class="n">file_type</span><span class="p">])</span>
+
+    <span class="k">return</span> <span class="n">file_name</span></div>
+
+
+
+<div class="viewcode-block" id="get_metadata_from_xml">
+<a class="viewcode-back" href="../../../triplets.cgmes_tools.html#triplets.cgmes_tools.get_metadata_from_xml">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_metadata_from_xml</span><span class="p">(</span><span class="n">filepath_or_fileobject</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Extract metadata from the FullModel element of a CGMES XML file.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    filepath_or_fileobject : str or file-like object</span>
+<span class="sd">        Path to the XML file or a file-like object containing CGMES XML data.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        DataFrame with columns ['tag', 'text', 'attrib'] containing metadata from the</span>
+<span class="sd">        FullModel element.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; df = get_metadata_from_xml('path/to/file.xml')</span>
+<span class="sd">    &gt;&gt;&gt; print(df)</span>
+<span class="sd">       tag                text  attrib</span>
+<span class="sd">    0  Model.scenarioTime  20230101T0000Z  {}</span>
+<span class="sd">    ...</span>
+<span class="sd">    """</span>
+    <span class="n">parsed_xml</span> <span class="o">=</span> <span class="n">etree</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">filepath_or_fileobject</span><span class="p">)</span>
+
+    <span class="n">header</span> <span class="o">=</span> <span class="n">parsed_xml</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"{*}FullModel"</span><span class="p">)</span>
+    <span class="n">meta_elements</span> <span class="o">=</span> <span class="n">header</span><span class="o">.</span><span class="n">getchildren</span><span class="p">()</span>
+
+    <span class="n">meta_list</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">element</span> <span class="ow">in</span> <span class="n">meta_elements</span><span class="p">:</span>
+         <span class="n">meta_list</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">element</span><span class="o">.</span><span class="n">tag</span><span class="p">,</span> <span class="n">element</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">element</span><span class="o">.</span><span class="n">attrib</span><span class="p">])</span>
+
+    <span class="n">xml_metadata</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">meta_list</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"tag"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"attrib"</span><span class="p">])</span>
+
+    <span class="k">return</span> <span class="n">xml_metadata</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_metadata_from_FullModel</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Extract metadata from the FullModel entries in a CGMES triplet dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data with 'KEY', 'VALUE', and 'ID' columns.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        Dictionary of metadata key-value pairs of the first FullModel, read</span>
+<span class="sd">        within its own instance (another file sharing its header ID is not</span>
+<span class="sd">        read).</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Assumes the dataset contains a 'Type' key with value 'FullModel'.</span>
+<span class="sd">    - Removes the 'Type' key from the resulting metadata dictionary.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; meta = get_metadata_from_FullModel(data)</span>
+<span class="sd">    &gt;&gt;&gt; print(meta)</span>
+<span class="sd">    {'Model.scenarioTime': '20230101T0000Z', 'Model.processType': 'A01', ...}</span>
+<span class="sd">    """</span>
+    <span class="n">header</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"FullModel"</span><span class="p">)]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">instance</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span>
+    <span class="n">own</span> <span class="o">=</span> <span class="n">instance</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span> <span class="k">if</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">header</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">])</span> <span class="k">else</span> <span class="n">instance</span> <span class="o">==</span> <span class="n">header</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span>   <span class="c1"># null-safe</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span> <span class="o">==</span> <span class="n">header</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">])</span> <span class="o">&amp;</span> <span class="n">own</span><span class="p">]</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"KEY"</span><span class="p">)</span>      <span class="c1"># the first value, as in a tableview</span>
+    <span class="n">metadata</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">],</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]))</span>
+    <span class="n">metadata</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"Type"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># Remove Type form metadata</span>
+
+    <span class="k">return</span> <span class="n">metadata</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">update_FullModel_from_dict</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">metadata</span><span class="p">,</span> <span class="n">update</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Update or add metadata to FullModel entries in a CGMES triplet dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    metadata : dict</span>
+<span class="sd">        Dictionary of metadata key-value pairs to update or add.</span>
+<span class="sd">    update : bool, optional</span>
+<span class="sd">        If True, update existing metadata keys (default is True).</span>
+<span class="sd">    add : bool, optional</span>
+<span class="sd">        If True, add new metadata keys (default is False).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Updated triplet dataset with modified FullModel metadata.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; meta = {'Model.scenarioTime': '20230102T0000Z'}</span>
+<span class="sd">    &gt;&gt;&gt; updated_data = update_FullModel_from_dict(data, meta)</span>
+<span class="sd">    """</span>
+    <span class="n">additional_meta_list</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'Type' and VALUE == 'FullModel'"</span><span class="p">)</span><span class="o">.</span><span class="n">itertuples</span><span class="p">():</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
+            <span class="n">additional_meta_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="n">_string_or_none</span><span class="p">(</span><span class="n">metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]),</span> <span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">})</span>
+
+    <span class="n">update_data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">additional_meta_list</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">])</span>
+
+    <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">update_triplets_from_triplets</span><span class="p">(</span><span class="n">update_data</span><span class="p">,</span> <span class="n">update</span><span class="p">,</span> <span class="n">add</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">update_FullModel_from_filename</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">parser</span><span class="o">=</span><span class="n">get_metadata_from_filename</span><span class="p">,</span> <span class="n">update</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Update FullModel metadata in a triplet dataset using metadata parsed from filenames.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data with 'label' keys for filenames.</span>
+<span class="sd">    parser : callable, optional</span>
+<span class="sd">        Function to parse metadata from filenames, returning a dictionary</span>
+<span class="sd">        (default is get_metadata_from_filename).</span>
+<span class="sd">    update : bool, optional</span>
+<span class="sd">        If True, update existing metadata keys (default is False).</span>
+<span class="sd">    add : bool, optional</span>
+<span class="sd">        If True, add new metadata keys (default is True).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Updated triplet dataset with FullModel metadata derived from filenames.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; updated_data = update_FullModel_from_filename(data)</span>
+<span class="sd">    """</span>
+    <span class="n">additional_meta_list</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="c1"># For each instance with a Distribution label: it holds the filename</span>
+    <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">distribution_labels</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">itertuples</span><span class="p">():</span>
+        <span class="c1"># Parse metadata from filename to dictionary</span>
+        <span class="n">metadata</span> <span class="o">=</span> <span class="n">parser</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">VALUE</span><span class="p">)</span>
+
+        <span class="c1"># Create triplets form parsed metadata</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'Type' and VALUE == 'FullModel' and INSTANCE_ID == '</span><span class="si">{}</span><span class="s2">'"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">))</span><span class="o">.</span><span class="n">itertuples</span><span class="p">():</span>
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
+                <span class="n">additional_meta_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="n">_string_or_none</span><span class="p">(</span><span class="n">metadata</span><span class="p">[</span><span class="n">key</span><span class="p">]),</span> <span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">})</span>
+
+    <span class="n">update_data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">additional_meta_list</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">])</span>
+
+    <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">update_triplets_from_triplets</span><span class="p">(</span><span class="n">update_data</span><span class="p">,</span> <span class="n">update</span><span class="p">,</span> <span class="n">add</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">update_filename_from_FullModel</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">filename_mask</span><span class="o">=</span><span class="n">default_filename_mask</span><span class="p">,</span> <span class="n">filename_key</span><span class="o">=</span><span class="s2">"label"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Update filenames in a CGMES triplet dataset based on FullModel metadata.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data with FullModel metadata.</span>
+<span class="sd">    filename_mask : str, optional</span>
+<span class="sd">        Format string defining the filename structure (default follows CGMES convention).</span>
+<span class="sd">    filename_key : str, optional</span>
+<span class="sd">        Key in the dataset where filenames are stored (default is 'label').</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Updated triplet dataset with filenames modified based on FullModel metadata.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; updated_data = update_filename_from_FullModel(data)</span>
+<span class="sd">    """</span>
+    <span class="n">list_of_updates</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">distribution_labels</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">filename_key</span><span class="p">)</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+        <span class="c1"># Get metadata</span>
+        <span class="n">metadata</span> <span class="o">=</span> <span class="n">get_metadata_from_FullModel</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"INSTANCE_ID == '</span><span class="si">{}</span><span class="s2">'"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">)))</span>
+        <span class="c1"># Get new filename</span>
+        <span class="n">filename</span> <span class="o">=</span> <span class="n">get_filename_from_metadata</span><span class="p">(</span><span class="n">metadata</span><span class="p">,</span> <span class="n">filename_mask</span><span class="o">=</span><span class="n">filename_mask</span><span class="p">)</span>
+        <span class="c1"># Set new filename</span>
+        <span class="c1"># data.loc[_, "VALUE"] = filename</span>
+        <span class="n">list_of_updates</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"ID"</span><span class="p">:</span> <span class="n">label</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">:</span> <span class="n">filename_key</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="n">filename</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="n">label</span><span class="o">.</span><span class="n">INSTANCE_ID</span><span class="p">})</span>
+
+    <span class="n">update_data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">list_of_updates</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">update_triplets_from_triplets</span><span class="p">(</span><span class="n">update_data</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_value_matches</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">root</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Mask: VALUE identifies *root* — contains it, or the part of a</span>
+<span class="sd">    profile URL that stands for it (root="SV" → "StateVariables")."""</span>
+    <span class="n">fragments</span> <span class="o">=</span> <span class="p">[</span><span class="n">root</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">part</span> <span class="k">for</span> <span class="n">part</span><span class="p">,</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">PROFILE_URL_MAP</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">section</span> <span class="o">==</span> <span class="n">root</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">values</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">fragment</span><span class="p">)</span> <span class="k">for</span> <span class="n">fragment</span> <span class="ow">in</span> <span class="n">fragments</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_instances</span><span class="p">(</span><span class="n">column</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""INSTANCE_IDs as set and dict keys: the null instance is None (NaN never equals itself)."""</span>
+    <span class="n">column</span> <span class="o">=</span> <span class="n">column</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">column</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">column</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_walk_models</span><span class="p">(</span><span class="n">relations</span><span class="p">,</span> <span class="n">profiles</span><span class="p">,</span> <span class="n">root</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""{root INSTANCE_ID: DataFrame(ID, PROFILE, INSTANCE_ID)} — the profile</span>
+<span class="sd">    rows of each root's dependency closure over the resolved edges.</span>
+
+<span class="sd">    The walk runs over instances, so two files that share a header ID stay two</span>
+<span class="sd">    parts; a reference to a shared ID resolves to each of them, except from a</span>
+<span class="sd">    header of that ID (a twin naming the shared ID depends on no twin). An edge</span>
+<span class="sd">    is resolved when its ID_TO is a loaded header (one declaring a profile or a</span>
+<span class="sd">    dependency), whatever its INSTANCE_ID_TO — the null instance is loaded too.</span>
+<span class="sd">    Roots are the loaded instances nothing loaded depends on, in load order;</span>
+<span class="sd">    *root* optionally restricts them by profile identity. BFS with a visited</span>
+<span class="sd">    set — dependency cycles terminate.</span>
+<span class="sd">    """</span>
+    <span class="n">source</span><span class="p">,</span> <span class="n">target</span> <span class="o">=</span> <span class="n">_instances</span><span class="p">(</span><span class="n">relations</span><span class="p">[</span><span class="s2">"INSTANCE_ID_FROM"</span><span class="p">]),</span> <span class="n">_instances</span><span class="p">(</span><span class="n">relations</span><span class="p">[</span><span class="s2">"INSTANCE_ID_TO"</span><span class="p">])</span>
+    <span class="n">header_to</span> <span class="o">=</span> <span class="n">relations</span><span class="p">[</span><span class="s2">"ID_TO"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+    <span class="n">loaded</span> <span class="o">=</span> <span class="n">header_to</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">relations</span><span class="p">[</span><span class="s2">"ID_FROM"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">))</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">profiles</span><span class="p">[</span><span class="s2">"HEADER_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)))</span>
+    <span class="c1"># a header naming its own ID (to itself and to its twins) and a part of its own instance are no edges</span>
+    <span class="n">edge</span> <span class="o">=</span> <span class="n">loaded</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">relations</span><span class="p">[</span><span class="s2">"ID_FROM"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">!=</span> <span class="n">header_to</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">!=</span> <span class="n">target</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">))</span>
+    <span class="n">adjacency</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">instance_from</span><span class="p">,</span> <span class="n">instance_to</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">source</span><span class="p">[</span><span class="n">edge</span><span class="p">],</span> <span class="n">target</span><span class="p">[</span><span class="n">edge</span><span class="p">]):</span>
+        <span class="n">adjacency</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">instance_from</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">instance_to</span><span class="p">)</span>
+
+    <span class="n">instance</span> <span class="o">=</span> <span class="n">_instances</span><span class="p">(</span><span class="n">profiles</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">])</span>
+    <span class="n">depended_on</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">target</span><span class="p">[</span><span class="n">edge</span><span class="p">])</span>
+    <span class="n">roots</span> <span class="o">=</span> <span class="p">[</span><span class="n">node</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">([</span><span class="o">*</span><span class="n">instance</span><span class="p">,</span> <span class="o">*</span><span class="n">source</span><span class="p">])</span> <span class="k">if</span> <span class="n">node</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">depended_on</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">matching</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">instance</span><span class="p">[</span><span class="n">_value_matches</span><span class="p">(</span><span class="n">profiles</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">],</span> <span class="n">root</span><span class="p">)])</span>
+        <span class="n">roots</span> <span class="o">=</span> <span class="p">[</span><span class="n">node</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">roots</span> <span class="k">if</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">matching</span><span class="p">]</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">profiles</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"HEADER_ID"</span><span class="p">:</span> <span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"PROFILE"</span><span class="p">})[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"PROFILE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]]</span>
+
+    <span class="n">models</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">roots</span><span class="p">:</span>
+        <span class="n">seen</span><span class="p">,</span> <span class="n">queue</span> <span class="o">=</span> <span class="p">{</span><span class="n">node</span><span class="p">},</span> <span class="p">[</span><span class="n">node</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">current</span> <span class="ow">in</span> <span class="n">queue</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">dependency</span> <span class="ow">in</span> <span class="n">adjacency</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="p">()):</span>
+                <span class="k">if</span> <span class="n">dependency</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                    <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">dependency</span><span class="p">)</span>
+                    <span class="n">queue</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">dependency</span><span class="p">)</span>
+        <span class="n">models</span><span class="p">[</span><span class="n">node</span><span class="p">]</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="n">instance</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">seen</span><span class="p">)]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">models</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_loaded_models</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">reference_keys</span><span class="o">=</span><span class="n">REFERENCE_KEYS</span><span class="p">,</span> <span class="n">profile_keys</span><span class="o">=</span><span class="n">PROFILE_KEYS</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Loaded models: each root instance with its dependency closure.</span>
+
+<span class="sd">    A model starts from a root — a loaded instance nothing loaded depends on</span>
+<span class="sd">    (in-degree 0 over :func:`get_model_relations` edges): the SV part of a</span>
+<span class="sd">    power-flow set, the process instance of a network-code set. Works across</span>
+<span class="sd">    header generations; a mixed frame yields one entry per root. Two files that</span>
+<span class="sd">    share a header ID are two parts; a part that depends on that ID depends on</span>
+<span class="sd">    both, a twin that names the shared ID depends on neither.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    root : str, optional</span>
+<span class="sd">        Restrict roots by profile identity — matched against the root</span>
+<span class="sd">        header's profile hint VALUEs exactly, as substring, or as a</span>
+<span class="sd">        section name ("SV" also matches the 2.4/3.0 StateVariables URIs).</span>
+<span class="sd">        Default None keeps every root.</span>
+<span class="sd">    reference_keys, profile_keys : sequence of str, optional</span>
+<span class="sd">        Header vocabulary, as in :func:`get_model_relations`.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        {root INSTANCE_ID: DataFrame(ID, PROFILE, INSTANCE_ID)} — the profile</span>
+<span class="sd">        declarations of every model part in the root's dependency closure, roots</span>
+<span class="sd">        in load order. A root with a null INSTANCE_ID is keyed None.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; models = get_loaded_models(data)</span>
+<span class="sd">    &gt;&gt;&gt; sv_models = get_loaded_models(data, root="SV")</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_walk_models</span><span class="p">(</span><span class="n">get_model_relations</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference_keys</span><span class="p">,</span> <span class="n">profile_keys</span><span class="p">),</span>
+                        <span class="n">get_loaded_profiles</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">profile_keys</span><span class="p">),</span> <span class="n">root</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_model_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">model_instances_dataframe</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Extract data for specific CGMES model instances.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    model_instances_dataframe : pandas.DataFrame</span>
+<span class="sd">        DataFrame containing 'INSTANCE_ID' column with model instance identifiers.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Filtered dataset containing only data for the specified model instances.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; model_data = get_model_triplets(data, models['SV_UUID'])</span>
+<span class="sd">    """</span>
+    <span class="n">IGM_data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">model_instances_dataframe</span><span class="p">[[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(),</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"INSTANCE_ID"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">IGM_data</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_EIC_to_mRID_map</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Map Energy Identification Codes (EIC) to mRIDs for a specific object type.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    type : str</span>
+<span class="sd">        Object type to filter (e.g., 'PowerTransformer').</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        DataFrame with columns ['mRID', 'EIC'] mapping EICs to mRIDs.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Filters data for objects of the specified type with 'IdentifiedObject.energyIdentCodeEic' key.</span>
+<span class="sd">    - TODO: Add support for type=None to return all types and include type in result.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; eic_map = get_EIC_to_mRID_map(data, 'PowerTransformer')</span>
+<span class="sd">    &gt;&gt;&gt; print(eic_map)</span>
+<span class="sd">       mRID                                  EIC</span>
+<span class="sd">    0  uuid1  10X1001A1001A021</span>
+<span class="sd">    """</span>
+    <span class="n">name_map</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ID"</span><span class="p">:</span> <span class="s2">"mRID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"EIC"</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">rdf_parser</span><span class="o">.</span><span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">type</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'IdentifiedObject.energyIdentCodeEic'"</span><span class="p">)[</span><span class="n">name_map</span><span class="o">.</span><span class="n">keys</span><span class="p">()]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="n">name_map</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_loaded_model_parts</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">header_types</span><span class="o">=</span><span class="n">HEADER_TYPES</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Wide table of the loaded header objects (model parts), one row per header</span>
+<span class="sd">    of each instance — two files that share a header ID are two rows.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    header_types : sequence of str, optional</span>
+<span class="sd">        Header classes to select (default: old ``FullModel`` and new dcat</span>
+<span class="sd">        ``Dataset``); the result is the union of their columns.</span>
+<span class="sd">    string_to_number : bool, optional</span>
+<span class="sd">        If True, convert numeric-looking columns to numeric types (default</span>
+<span class="sd">        False — header metadata like ``Model.version`` "1" stays text).</span>
+<span class="sd">    multivalue : bool, optional</span>
+<span class="sd">        If True, repeated keys (``Model.DependentOn``, ``requires``) become</span>
+<span class="sd">        lists (pandas/polars input only — list cells cannot convert back to</span>
+<span class="sd">        arrow). Default False keeps the first value.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame or None</span>
+<span class="sd">        Pivoted DataFrame with header IDs as index, the ``INSTANCE_ID`` column</span>
+<span class="sd">        and the keys as columns, or None when no header object is present.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; model_parts = get_loaded_model_parts(data)</span>
+<span class="sd">    """</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="p">[</span><span class="n">header_types</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">header_types</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">header_types</span><span class="p">)</span>
+    <span class="n">headers</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">types</span><span class="p">)]</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">_tableview</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="p">,</span> <span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">types</span><span class="p">),</span> <span class="n">index</span><span class="o">=</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">parts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">parts</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="s2">"INSTANCE_ID"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_loaded_profiles</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">profile_keys</span><span class="o">=</span><span class="n">PROFILE_KEYS</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Inventory of the profiles each loaded instance declares.</span>
+
+<span class="sd">    Key-driven across old (FullModel) and new (dcat:Dataset) headers: scans</span>
+<span class="sd">    for *profile_keys* wherever they appear; the header class is reported</span>
+<span class="sd">    verbatim in HEADER, never matched.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    profile_keys : sequence of str, optional</span>
+<span class="sd">        Header KEYs that declare profile identity (default covers both</span>
+<span class="sd">        header generations).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        One row per profile declaration, columns</span>
+<span class="sd">        ``INSTANCE_ID | label | HEADER | HEADER_ID | KEY | VALUE``.</span>
+<span class="sd">        ``label`` is the source filename, ``HEADER`` the header object's Type.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; profiles = get_loaded_profiles(data)</span>
+<span class="sd">    &gt;&gt;&gt; profiles[profiles.KEY == "keyword"]</span>
+<span class="sd">    """</span>
+    <span class="n">hints</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">profile_keys</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">""</span><span class="p">),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"ID"</span><span class="p">:</span> <span class="s2">"HEADER_ID"</span><span class="p">})</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">hints</span><span class="p">[</span><span class="s2">"HEADER_ID"</span><span class="p">]),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span>
+             <span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">])</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"ID"</span><span class="p">:</span> <span class="s2">"HEADER_ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"HEADER"</span><span class="p">}))</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">distribution_labels</span><span class="p">(</span><span class="n">data</span><span class="p">)[[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"INSTANCE_ID"</span><span class="p">)</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"label"</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">hints</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">types</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="p">[</span><span class="s2">"HEADER_ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">],</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)[[</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">,</span> <span class="s2">"HEADER"</span><span class="p">,</span> <span class="s2">"HEADER_ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_model_relations</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference_keys</span><span class="o">=</span><span class="n">REFERENCE_KEYS</span><span class="p">,</span> <span class="n">profile_keys</span><span class="o">=</span><span class="n">PROFILE_KEYS</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Dependency edges between model-part headers, across header generations.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    reference_keys : sequence of str, optional</span>
+<span class="sd">        Header KEYs that reference other model parts</span>
+<span class="sd">        (default: ``Model.DependentOn``, ``requires``).</span>
+<span class="sd">    profile_keys : sequence of str, optional</span>
+<span class="sd">        Header KEYs that identify header objects — together with</span>
+<span class="sd">        *reference_keys* they define the loaded parts targets resolve to.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        One row per reference, columns</span>
+<span class="sd">        ``ID_FROM | KEY | ID_TO | INSTANCE_ID_FROM | INSTANCE_ID_TO``.</span>
+<span class="sd">        INSTANCE_ID_TO is NA when the referenced part is not loaded (and for a</span>
+<span class="sd">        part loaded under a null INSTANCE_ID).</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; relations = get_model_relations(data)</span>
+<span class="sd">    &gt;&gt;&gt; missing = relations[relations.INSTANCE_ID_TO.isna()]</span>
+<span class="sd">    """</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">reference_keys</span><span class="p">),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"ID"</span><span class="p">:</span> <span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"ID_TO"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="s2">"INSTANCE_ID_FROM"</span><span class="p">})</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="o">*</span><span class="n">profile_keys</span><span class="p">,</span> <span class="o">*</span><span class="n">reference_keys</span><span class="p">]),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"ID"</span><span class="p">:</span> <span class="s2">"ID_TO"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">:</span> <span class="s2">"INSTANCE_ID_TO"</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">edges</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"ID_TO"</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">count_GeneratingUnit_types</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Calculate statistics for GeneratingUnit types in a CGMES dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        DataFrame with counts, total, and percentage of each GeneratingUnit type.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; stats = count_GeneratingUnit_types(data)</span>
+<span class="sd">    &gt;&gt;&gt; print(stats)</span>
+<span class="sd">       Type  count  TOTAL    %</span>
+<span class="sd">    0  Hydro   10     20  50.0</span>
+<span class="sd">    ...</span>
+<span class="sd">    """</span>
+    <span class="n">units</span> <span class="o">=</span> <span class="n">get_GeneratingUnits</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"Type"</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span> <span class="k">if</span> <span class="n">units</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">units</span><span class="p">[</span><span class="s2">"Type"</span><span class="p">]</span>
+    <span class="n">value_counts</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">types</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
+    <span class="n">value_counts</span><span class="p">[</span><span class="s2">"TOTAL"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_counts</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">value_counts</span><span class="p">[</span><span class="s2">"%"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_counts</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]</span><span class="o">/</span><span class="n">value_counts</span><span class="p">[</span><span class="s2">"TOTAL"</span><span class="p">]</span><span class="o">*</span><span class="mi">100</span>
+
+    <span class="k">return</span> <span class="n">value_counts</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_GeneratingUnits</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Retrieve a table of GeneratingUnits from a CGMES dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        DataFrame containing GeneratingUnit data, filtered by 'GeneratingUnit.maxOperatingP'.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; units = get_GeneratingUnits(data)</span>
+<span class="sd">    &gt;&gt;&gt; print(units)</span>
+<span class="sd">       ID  GeneratingUnit.maxOperatingP  ...</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">key_tableview</span><span class="p">(</span><span class="s2">"GeneratingUnit.maxOperatingP"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_limits</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Retrieve operational limits from a CGMES dataset, including equipment types.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        DataFrame containing operational limits with associated equipment types.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Combines OperationalLimitSet, OperationalLimit, OperationalLimitType, and Terminal data.</span>
+<span class="sd">    - Links equipment via Terminal.ConductingEquipment or OperationalLimitSet.Equipment.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; limits = get_limits(data)</span>
+<span class="sd">    """</span>
+    <span class="n">limit_sets</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"OperationalLimitSet"</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">limits</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">key_tableview</span><span class="p">(</span><span class="s2">"OperationalLimit.OperationalLimitSet"</span><span class="p">)</span>
+    <span class="n">limit_types</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"OperationalLimitType"</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">terminals</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s2">"Terminal"</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">view</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">view</span> <span class="ow">in</span> <span class="p">(</span><span class="n">limit_sets</span><span class="p">,</span> <span class="n">limits</span><span class="p">,</span> <span class="n">limit_types</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID_OperationalLimitSet"</span><span class="p">,</span> <span class="s2">"ID_OperationalLimit"</span><span class="p">,</span> <span class="s2">"ID_Equipment"</span><span class="p">,</span> <span class="s2">"Equipment_Type"</span><span class="p">])</span>
+
+    <span class="c1"># Limits of each set, their types, and the link to equipment via Terminals (a set may name its Equipment instead)</span>
+    <span class="n">limits</span> <span class="o">=</span> <span class="n">limit_sets</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">limits</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(),</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"OperationalLimit.OperationalLimitSet"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">"_OperationalLimitSet"</span><span class="p">,</span> <span class="s2">"_OperationalLimit"</span><span class="p">))</span>
+    <span class="n">limits</span> <span class="o">=</span> <span class="n">limits</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">limit_types</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(),</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"OperationalLimit.OperationalLimitType"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">terminals</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"OperationalLimitSet.Terminal"</span> <span class="ow">in</span> <span class="n">limits</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="n">limits</span> <span class="o">=</span> <span class="n">limits</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">terminals</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(),</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"OperationalLimitSet.Terminal"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"_Terminal"</span><span class="p">))</span>
+
+    <span class="n">limits</span><span class="p">[</span><span class="s2">"ID_Equipment"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="c1"># Get Equipment via terminal -&gt; 'OperationalLimitSet.Terminal' -&gt; 'Terminal.ConductingEquipment'</span>
+    <span class="k">if</span> <span class="s1">'Terminal.ConductingEquipment'</span> <span class="ow">in</span> <span class="n">limits</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="n">limits</span><span class="p">[</span><span class="s2">"ID_Equipment"</span><span class="p">]</span> <span class="o">=</span> <span class="n">limits</span><span class="p">[</span><span class="s2">"ID_Equipment"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">limits</span><span class="p">[</span><span class="s2">"Terminal.ConductingEquipment"</span><span class="p">])</span>
+
+    <span class="c1"># Get Equipment directly -&gt; 'OperationalLimitSet.Equipment'</span>
+    <span class="k">if</span> <span class="s1">'OperationalLimitSet.Equipment'</span> <span class="ow">in</span> <span class="n">limits</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="n">limits</span><span class="p">[</span><span class="s2">"ID_Equipment"</span><span class="p">]</span> <span class="o">=</span> <span class="n">limits</span><span class="p">[</span><span class="s2">"ID_Equipment"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">limits</span><span class="p">[</span><span class="s1">'OperationalLimitSet.Equipment'</span><span class="p">])</span>
+
+    <span class="c1"># Add equipment type</span>
+    <span class="n">limits</span> <span class="o">=</span> <span class="n">limits</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'Type'"</span><span class="p">)[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]],</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"ID_Equipment"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"_Type"</span><span class="p">))</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"VALUE"</span><span class="p">:</span><span class="s2">"Equipment_Type"</span><span class="p">})</span>
+
+    <span class="k">return</span> <span class="n">limits</span>
+
+
+<span class="n">GRAPH_OPTIONS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"nodes"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"shape"</span><span class="p">:</span> <span class="s2">"dot"</span><span class="p">,</span>
+        <span class="s2">"size"</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="s2">"edges"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"color"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"inherit"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+        <span class="s2">"smooth"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="s2">"layout"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"hierarchical"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"enabled"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"direction"</span><span class="p">:</span> <span class="s2">"LR"</span><span class="p">,</span>
+            <span class="s2">"sortMethod"</span><span class="p">:</span> <span class="s2">"directed"</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">},</span>
+    <span class="s2">"interaction"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"navigationButtons"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="s2">"physics"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"hierarchicalRepulsion"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"centralGravity"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="s2">"springLength"</span><span class="p">:</span> <span class="mi">75</span><span class="p">,</span>
+            <span class="s2">"nodeDistance"</span><span class="p">:</span> <span class="mi">145</span><span class="p">,</span>
+            <span class="s2">"damping"</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"maxVelocity"</span><span class="p">:</span> <span class="mi">28</span><span class="p">,</span>
+        <span class="s2">"minVelocity"</span><span class="p">:</span> <span class="mf">0.75</span><span class="p">,</span>
+        <span class="s2">"solver"</span><span class="p">:</span> <span class="s2">"hierarchicalRepulsion"</span><span class="p">,</span>
+    <span class="p">},</span>
+<span class="p">}</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">RelationsGraph</span><span class="p">(</span><span class="nb">str</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Self-contained HTML document of a relations graph. Displays inline in Jupyter."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_repr_html_</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s1">'&lt;iframe srcdoc="</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s1">" style="width:100%; height:650px; border:none"&gt;&lt;/iframe&gt;'</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_render_graph_html</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">nodes</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">options</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Fill the vis-network graph template (vendored, works offline)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">importlib.resources</span><span class="w"> </span><span class="kn">import</span> <span class="n">files</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">string</span><span class="w"> </span><span class="kn">import</span> <span class="n">Template</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">as_json</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"&lt;/"</span><span class="p">,</span> <span class="s2">"&lt;</span><span class="se">\\</span><span class="s2">/"</span><span class="p">)</span>  <span class="c1"># keep "&lt;/script&gt;" in values from closing the script tag</span>
+
+    <span class="n">static</span> <span class="o">=</span> <span class="n">files</span><span class="p">(</span><span class="s2">"triplets.cgmes_tools"</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"static"</span>
+    <span class="n">template</span> <span class="o">=</span> <span class="n">Template</span><span class="p">((</span><span class="n">static</span> <span class="o">/</span> <span class="s2">"relations_graph.html"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">template</span><span class="o">.</span><span class="n">substitute</span><span class="p">(</span>
+        <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
+        <span class="n">vis_js</span><span class="o">=</span><span class="p">(</span><span class="n">static</span> <span class="o">/</span> <span class="s2">"vis-network.min.js"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">),</span>
+        <span class="n">nodes</span><span class="o">=</span><span class="n">as_json</span><span class="p">(</span><span class="n">nodes</span><span class="p">),</span>
+        <span class="n">edges</span><span class="o">=</span><span class="n">as_json</span><span class="p">(</span><span class="n">edges</span><span class="p">),</span>
+        <span class="n">options</span><span class="o">=</span><span class="n">as_json</span><span class="p">(</span><span class="n">options</span><span class="p">),</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_instance_filenames</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Map INSTANCE_ID -&gt; source filename (no path). Distribution objects store it under KEY 'label'."""</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">distribution_labels</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">instance_id</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span> <span class="k">for</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">labels</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">],</span> <span class="n">labels</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">])}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_draw_references_graph</span><span class="p">(</span><span class="n">reference_data</span><span class="p">,</span> <span class="n">ID_COLUMN</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">notebook</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">open_browser</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">instance_labels</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Create a temporary HTML file to visualize references in a CGMES dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    reference_data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing reference data for visualization.</span>
+<span class="sd">    ID_COLUMN : str</span>
+<span class="sd">        Column name containing IDs (e.g., 'ID').</span>
+<span class="sd">    notebook : bool, optional</span>
+<span class="sd">        If True, return the graph HTML for Jupyter notebook display (default is False).</span>
+<span class="sd">    open_browser : bool, optional</span>
+<span class="sd">        If True, open the generated HTML file in the default browser</span>
+<span class="sd">        (default is True; only applies when notebook=False).</span>
+<span class="sd">    instance_labels : dict, optional</span>
+<span class="sd">        INSTANCE_ID -&gt; filename mapping shown in the object data tables.</span>
+<span class="sd">        If None, derived from reference_data (Type==Distribution, KEY==label).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str or RelationsGraph</span>
+<span class="sd">        File path to the generated HTML file (if notebook=False) or the graph</span>
+<span class="sd">        HTML (if notebook=True).</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Renders with vis-network (vendored, hierarchical layout); the HTML is</span>
+<span class="sd">      self-contained and works offline.</span>
+<span class="sd">    - Selecting a node opens a panel with the object data table and a copy button.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; file_path = _draw_references_graph(data, 'ID')</span>
+<span class="sd">    """</span>
+
+    <span class="n">pivot</span> <span class="o">=</span> <span class="n">reference_data</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="n">ID_COLUMN</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">])</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="n">ID_COLUMN</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"KEY"</span><span class="p">)[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
+
+    <span class="c1"># Node name: first available of</span>
+    <span class="c1">#   IdentifiedObject.name,</span>
+    <span class="c1">#   Model.profile (old FullModel header),</span>
+    <span class="c1">#   keyword       (new dcat:Dataset header, short profile name; conformsTo can be multiple),</span>
+    <span class="c1">#   label         (Distribution carries the source filename there),</span>
+    <span class="c1"># falling back to the object ID.</span>
+    <span class="n">node_data</span> <span class="o">=</span> <span class="n">pivot</span><span class="p">[[</span><span class="n">ID_COLUMN</span><span class="p">,</span> <span class="s2">"Type"</span><span class="p">]]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">pandas</span><span class="o">.</span><span class="n">NA</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">pivot</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"object"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"IdentifiedObject.name"</span><span class="p">,</span> <span class="s2">"Model.profile"</span><span class="p">,</span> <span class="s2">"keyword"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">pivot</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">name</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">pivot</span><span class="p">[</span><span class="n">column</span><span class="p">])</span>
+    <span class="n">node_data</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">pivot</span><span class="p">[</span><span class="n">ID_COLUMN</span><span class="p">])</span>
+
+    <span class="k">if</span> <span class="n">instance_labels</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">instance_labels</span> <span class="o">=</span> <span class="n">_instance_filenames</span><span class="p">(</span><span class="n">reference_data</span><span class="p">)</span>
+
+    <span class="c1"># Nodes: label + level for layout, object data table for the selection panel</span>
+    <span class="n">nodes</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">node_data</span><span class="o">.</span><span class="n">itertuples</span><span class="p">():</span>
+        <span class="n">object_data</span> <span class="o">=</span> <span class="n">reference_data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"</span><span class="si">{}</span><span class="s2"> == '</span><span class="si">{}</span><span class="s2">'"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">ID_COLUMN</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">ID</span><span class="p">))</span>
+        <span class="n">object_table</span> <span class="o">=</span> <span class="n">object_data</span><span class="p">[[</span><span class="n">ID_COLUMN</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="n">ID_COLUMN</span><span class="p">:</span> <span class="s2">"ID"</span><span class="p">})</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">instance_labels</span><span class="p">:</span>
+            <span class="c1"># Show the source filename instead of the instance UUID</span>
+            <span class="n">object_table</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">object_table</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">instance_labels</span><span class="p">)</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">object_table</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">])</span>
+        <span class="n">nodes</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+            <span class="s2">"id"</span><span class="p">:</span> <span class="n">node</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span>
+            <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"</span><span class="si">{}</span><span class="s2"> - </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">Type</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">name</span><span class="p">),</span>
+            <span class="s2">"title"</span><span class="p">:</span> <span class="n">node</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span>  <span class="c1"># plain-text hover tooltip</span>
+            <span class="s2">"size"</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">object_data</span><span class="o">.</span><span class="n">level</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+            <span class="s2">"objectTable"</span><span class="p">:</span> <span class="n">object_table</span><span class="o">.</span><span class="n">to_html</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+        <span class="p">})</span>
+
+    <span class="c1"># Edges</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="s2">"ID_FROM"</span> <span class="ow">in</span> <span class="n">reference_data</span><span class="o">.</span><span class="n">columns</span> <span class="ow">and</span> <span class="s2">"ID_TO"</span> <span class="ow">in</span> <span class="n">reference_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="n">connections</span> <span class="o">=</span> <span class="n">reference_data</span><span class="p">[[</span><span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="s2">"ID_TO"</span><span class="p">]]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
+        <span class="n">edges</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"from"</span><span class="p">:</span> <span class="n">id_from</span><span class="p">,</span> <span class="s2">"to"</span><span class="p">:</span> <span class="n">id_to</span><span class="p">,</span> <span class="s2">"arrows"</span><span class="p">:</span> <span class="s2">"to"</span><span class="p">}</span> <span class="k">for</span> <span class="n">id_from</span><span class="p">,</span> <span class="n">id_to</span> <span class="ow">in</span> <span class="n">connections</span><span class="o">.</span><span class="n">itertuples</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
+
+    <span class="n">from_UUID</span> <span class="o">=</span> <span class="n">reference_data</span><span class="p">[</span><span class="n">ID_COLUMN</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">graph_html</span> <span class="o">=</span> <span class="n">_render_graph_html</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">from_UUID</span><span class="p">,</span> <span class="n">nodes</span><span class="o">=</span><span class="n">nodes</span><span class="p">,</span> <span class="n">edges</span><span class="o">=</span><span class="n">edges</span><span class="p">,</span> <span class="n">options</span><span class="o">=</span><span class="n">GRAPH_OPTIONS</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">notebook</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">RelationsGraph</span><span class="p">(</span><span class="n">graph_html</span><span class="p">)</span>
+
+    <span class="n">file_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">from_UUID</span><span class="si">}</span><span class="s2">.html"</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_name</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
+        <span class="n">file</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">graph_html</span><span class="p">)</span>
+    <span class="n">file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">file_name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">open_browser</span><span class="p">:</span>
+        <span class="n">webbrowser</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="sa">f</span><span class="s2">"file://</span><span class="si">{</span><span class="n">file_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">file_path</span>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">draw_references_to</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">UUID</span><span class="p">,</span> <span class="n">notebook</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">open_browser</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Visualize references pointing to a specific UUID in a CGMES dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    UUID : str</span>
+<span class="sd">        UUID of the object to visualize incoming references for.</span>
+<span class="sd">    notebook : bool, optional</span>
+<span class="sd">        If True, render the graph for Jupyter notebook (default is False).</span>
+<span class="sd">    open_browser : bool, optional</span>
+<span class="sd">        If True, open the generated HTML file in the default browser</span>
+<span class="sd">        (default is True; only applies when notebook=False).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str or RelationsGraph</span>
+<span class="sd">        File path to the generated HTML file (if notebook=False) or the graph</span>
+<span class="sd">        HTML (if notebook=True).</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; file_path = draw_references_to(data, 'uuid1')</span>
+<span class="sd">    """</span>
+    <span class="n">reference_data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">references_to</span><span class="p">(</span><span class="n">UUID</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">99</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_draw_references_graph</span><span class="p">(</span><span class="n">reference_data</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">,</span> <span class="n">notebook</span><span class="p">,</span> <span class="n">open_browser</span><span class="o">=</span><span class="n">open_browser</span><span class="p">,</span>
+                                <span class="n">instance_labels</span><span class="o">=</span><span class="n">_instance_filenames</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">draw_references_from</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">UUID</span><span class="p">,</span> <span class="n">notebook</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">open_browser</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Visualize references originating from a specific UUID in a CGMES dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    UUID : str</span>
+<span class="sd">        UUID of the object to visualize outgoing references for.</span>
+<span class="sd">    notebook : bool, optional</span>
+<span class="sd">        If True, render the graph for Jupyter notebook (default is False).</span>
+<span class="sd">    open_browser : bool, optional</span>
+<span class="sd">        If True, open the generated HTML file in the default browser</span>
+<span class="sd">        (default is True; only applies when notebook=False).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str or RelationsGraph</span>
+<span class="sd">        File path to the generated HTML file (if notebook=False) or the graph</span>
+<span class="sd">        HTML (if notebook=True).</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; file_path = draw_references_from(data, 'uuid1')</span>
+<span class="sd">    """</span>
+    <span class="n">reference_data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">references_from</span><span class="p">(</span><span class="n">UUID</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">99</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_draw_references_graph</span><span class="p">(</span><span class="n">reference_data</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">,</span> <span class="n">notebook</span><span class="p">,</span> <span class="n">open_browser</span><span class="o">=</span><span class="n">open_browser</span><span class="p">,</span>
+                                <span class="n">instance_labels</span><span class="o">=</span><span class="n">_instance_filenames</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">draw_references</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">UUID</span><span class="p">,</span> <span class="n">notebook</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">open_browser</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Visualize all references (incoming and outgoing) for a specific UUID.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    UUID : str</span>
+<span class="sd">        UUID of the object to visualize references for.</span>
+<span class="sd">    notebook : bool, optional</span>
+<span class="sd">        If True, render the graph for Jupyter notebook (default is False).</span>
+<span class="sd">    levels : int, optional</span>
+<span class="sd">        Number of levels to traverse (default is 2).</span>
+<span class="sd">    open_browser : bool, optional</span>
+<span class="sd">        If True, open the generated HTML file in the default browser</span>
+<span class="sd">        (default is True; only applies when notebook=False).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str or RelationsGraph</span>
+<span class="sd">        File path to the generated HTML file (if notebook=False) or the graph</span>
+<span class="sd">        HTML (if notebook=True).</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; file_path = draw_references(data, 'uuid1', levels=3)</span>
+<span class="sd">    """</span>
+    <span class="n">reference_data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">references</span><span class="p">(</span><span class="n">UUID</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="n">levels</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_draw_references_graph</span><span class="p">(</span><span class="n">reference_data</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">,</span> <span class="n">notebook</span><span class="p">,</span> <span class="n">open_browser</span><span class="o">=</span><span class="n">open_browser</span><span class="p">,</span>
+                                <span class="n">instance_labels</span><span class="o">=</span><span class="n">_instance_filenames</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">scale_load</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">load_setpoint</span><span class="p">,</span> <span class="n">cos_f</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Scale active and reactive power loads in a CGMES SSH instance.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing SSH load information.</span>
+<span class="sd">    load_setpoint : float</span>
+<span class="sd">        Target total active power (P) setpoint for scaling.</span>
+<span class="sd">    cos_f : float, optional</span>
+<span class="sd">        Cosine of the power factor angle (cos(φ)). If None, calculated from the</span>
+<span class="sd">        ratio of total Q to P.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Updated dataset with scaled P and Q values for ConformLoad instances.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Scales only ConformLoad instances, preserving NonConformLoad values. Data without</span>
+<span class="sd">      ConformLoad comes back unchanged.</span>
+<span class="sd">    - Maintains or computes the power factor using cos_f.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; updated_data = scale_load(data, load_setpoint=1000.0, cos_f=0.9)</span>
+<span class="sd">    """</span>
+    <span class="c1"># Retrieve load data and calculate total P and Q</span>
+    <span class="n">load_data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s1">'ConformLoad'</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">load_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">data</span>
+    <span class="n">load_data</span> <span class="o">=</span> <span class="n">load_data</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
+    <span class="n">scalable_load_p</span> <span class="o">=</span> <span class="n">load_data</span><span class="p">[</span><span class="s2">"EnergyConsumer.p"</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">scalable_load_q</span> <span class="o">=</span> <span class="n">load_data</span><span class="p">[</span><span class="s2">"EnergyConsumer.q"</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+
+    <span class="c1"># Calculate cos_f if not provided</span>
+    <span class="k">if</span> <span class="n">cos_f</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">cos_f</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">atan</span><span class="p">(</span><span class="n">scalable_load_q</span> <span class="o">/</span> <span class="n">scalable_load_p</span><span class="p">))</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cos(f) not given, taking from base case -&gt; cos(f)=</span><span class="si">{</span><span class="n">cos_f</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Calculate total P including non-conform loads (type_tableview gives None when there are none)</span>
+    <span class="n">non_conform</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">type_tableview</span><span class="p">(</span><span class="s1">'NonConformLoad'</span><span class="p">)</span>
+    <span class="n">total_load_p</span> <span class="o">=</span> <span class="n">scalable_load_p</span> <span class="o">+</span> <span class="p">(</span><span class="mi">0</span> <span class="k">if</span> <span class="n">non_conform</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">non_conform</span><span class="p">[</span><span class="s2">"EnergyConsumer.p"</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+
+    <span class="c1"># Scale Load P across conform loads</span>
+    <span class="n">load_data</span><span class="p">[</span><span class="s2">"EnergyConsumer.p"</span><span class="p">]</span> <span class="o">*=</span> <span class="mi">1</span> <span class="o">+</span> <span class="p">(</span><span class="n">load_setpoint</span> <span class="o">-</span> <span class="n">total_load_p</span><span class="p">)</span> <span class="o">/</span> <span class="n">scalable_load_p</span>
+
+    <span class="c1"># Scale Load Q across conform loads based on the new P and the given or calculated cos_f</span>
+    <span class="n">load_data</span><span class="p">[</span><span class="s2">"EnergyConsumer.q"</span><span class="p">]</span> <span class="o">=</span> <span class="n">load_data</span><span class="p">[</span><span class="s2">"EnergyConsumer.p"</span><span class="p">]</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">tan</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">acos</span><span class="p">(</span><span class="n">cos_f</span><span class="p">))</span>
+
+    <span class="c1"># Update the dataset with the new scaled P and Q values</span>
+    <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">update_triplets_from_tableview</span><span class="p">(</span><span class="n">load_data</span><span class="p">[[</span><span class="s1">'ID'</span><span class="p">,</span> <span class="s1">'EnergyConsumer.p'</span><span class="p">,</span> <span class="s1">'EnergyConsumer.q'</span><span class="p">]],</span> <span class="n">update</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">switch_equipment_terminals</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">equipment_id</span><span class="p">,</span> <span class="n">connected</span><span class="p">:</span> <span class="nb">str</span><span class="o">=</span><span class="s2">"false"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Update connection statuses of terminals for specified equipment in a CGMES dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing EQ and SSH information.</span>
+<span class="sd">    equipment_id : str or list</span>
+<span class="sd">        Identifier(s) (mRID) of the equipment whose terminals' statuses are to be updated.</span>
+<span class="sd">    connected : str, optional</span>
+<span class="sd">        New connection status ('true' or 'false', default is 'false').</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Updated dataset with modified terminal connection statuses.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If connected is not 'true' or 'false'.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; updated_data = switch_equipment_terminals(data, ['uuid1', 'uuid2'], connected='true')</span>
+<span class="sd">    """</span>
+
+    <span class="c1"># Validate the 'connected' parameter</span>
+    <span class="k">if</span> <span class="n">connected</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"true"</span><span class="p">,</span> <span class="s2">"false"</span><span class="p">]:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"The 'connected' parameter must be 'true' or 'false'."</span><span class="p">)</span>
+
+    <span class="c1"># If only single ID is given wrap it into list</span>
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">equipment_id</span><span class="p">)</span> <span class="o">==</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">equipment_id</span> <span class="o">=</span> <span class="p">[</span><span class="n">equipment_id</span><span class="p">]</span>
+
+    <span class="n">status_attribute</span> <span class="o">=</span> <span class="s2">"ACDCTerminal.connected"</span>
+
+    <span class="c1"># Find linked terminals to given equipment_id</span>
+    <span class="n">terminals</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'Terminal.ConductingEquipment'"</span><span class="p">)</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">equipment_id</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">),</span> <span class="n">on</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">)</span>
+
+    <span class="c1"># Find correct instance ID (Status is in SSH, but EQ link in EQ)</span>
+    <span class="n">terminals</span> <span class="o">=</span> <span class="n">terminals</span><span class="p">[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == @status_attribute"</span><span class="p">)[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]],</span> <span class="n">on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">)</span>
+
+    <span class="c1"># Set the status attribute name</span>
+    <span class="n">terminals</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">=</span> <span class="n">status_attribute</span>
+
+    <span class="c1"># Set the status (true/false)</span>
+    <span class="n">terminals</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">connected</span>
+
+    <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">update_triplets_from_triplets</span><span class="p">(</span><span class="n">terminals</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">update</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_dangling_references</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">detailed</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Identify dangling references in a CGMES dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    detailed : bool, optional</span>
+<span class="sd">        If True, return detailed DataFrame of dangling references; otherwise, return</span>
+<span class="sd">        counts of dangling reference types (default is False).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame or pandas.Series</span>
+<span class="sd">        If detailed=True, a DataFrame with dangling references; otherwise, a Series with</span>
+<span class="sd">        counts of dangling reference keys.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Identifies references using the CGMES convention (e.g., keys with '.&lt;CapitalLetter&gt;').</span>
+<span class="sd">    - A dangling reference is one where the referenced ID does not exist in the dataset.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; dangling = get_dangling_references(data, detailed=True)</span>
+<span class="sd">    """</span>
+    <span class="n">cgmes_reference_pattern</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\.[A-Z]"</span>
+    <span class="c1"># Cast to str so KEY pattern-match and the ID==VALUE merge are robust to the column</span>
+    <span class="c1"># backing (category / pyarrow dictionary). Without casting the merge keys, a dtype</span>
+    <span class="c1"># mismatch makes every reference look dangling.</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">astype</span><span class="p">({</span><span class="s2">"ID"</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="nb">str</span><span class="p">})</span>
+    <span class="n">references</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">cgmes_reference_pattern</span><span class="p">)]</span>
+    <span class="n">dangling_references</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"KEY == 'Type'"</span><span class="p">)</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">references</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">indicator</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"right"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">"_TO"</span><span class="p">,</span> <span class="s2">"_FROM"</span><span class="p">))</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"_merge != 'both'"</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">detailed</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">dangling_references</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">dangling_references</span><span class="o">.</span><span class="n">KEY_FROM</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span>
+
+
+<span class="c1"># TEST and examples</span>
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">'__main__'</span><span class="p">:</span>
+
+    <span class="n">path_list</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"../test_data/TestConfigurations_packageCASv2.0/RealGrid/CGMES_v2.4.15_RealGridTestConfiguration_v2.zip"</span><span class="p">]</span>
+
+    <span class="n">data</span> <span class="o">=</span> <span class="n">load_all_to_dataframe</span><span class="p">(</span><span class="n">path_list</span><span class="p">)</span>
+
+
+    <span class="n">object_UUID</span> <span class="o">=</span> <span class="s2">"99722373_VL_TN1"</span>
+
+    <span class="n">draw_references_from</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">object_UUID</span><span class="p">)</span>
+    <span class="n">draw_references_to</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">object_UUID</span><span class="p">)</span>
+    <span class="n">draw_references</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">object_UUID</span><span class="p">)</span>
+
+
+
+
+
+
+
+
+
+
+</pre></div>
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          
+          
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025-2026, Kristjan Vilgo
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer no-toc">
+      
+      
+      
+    </aside>
+  </div>
+</div><script src="../../../_static/documentation_options.js?v=3a655396"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

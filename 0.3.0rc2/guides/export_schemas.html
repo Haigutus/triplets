@@ -1,0 +1,797 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="SPARQL" href="sparql.html"><link rel="prev" title="Exports" href="exports.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Export Schemas - triplets 0.3.0rc2 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=17187ace" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  
+  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Export Schemas</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="building.html">Building</a></li>
+<li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.html">Package (engines, parse, caches)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.parser.html">Parser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.iri.html">IRI contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.tools.html">Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.export.html">Export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.cli.html">CLI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.cgmes_tools.html">CGMES Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.rdfs_tools.html">RDFS Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.rdf_parser.html">rdf_parser (deprecated)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.export_schema.html">Export Schema</a></li>
+</ul>
+
+</div></div><div id="version-selector" style="padding: 0.5rem 1rem; border-top: 1px solid var(--color-sidebar-border);">
+  <label for="version-select" style="font-size: 0.85em; color: var(--color-sidebar-caption);">Version</label>
+  <select id="version-select" onchange="if(this.value) window.location.href=this.value"
+          style="width: 100%; padding: 0.3em; margin-top: 0.3em; border-radius: 4px;
+                 border: 1px solid var(--color-sidebar-border);
+                 background: var(--color-sidebar-background);
+                 color: var(--color-sidebar-text);">
+    <option value="">Loading...</option>
+  </select>
+</div>
+<script>
+  fetch('/triplets/versions.json')
+    .then(r => r.json())
+    .then(versions => {
+      const sel = document.getElementById('version-select');
+      const current = window.location.pathname.split('/')[2];  // /triplets/<version>/...
+      const stable = versions.find(v => /^\d+\.\d+\.\d+$/.test(v));  // newest final release
+      sel.innerHTML = '';
+      ['latest'].concat(versions).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = '/triplets/' + v + '/';
+        opt.textContent = v === 'latest' ? 'latest (dev)' : v === stable ? v + ' (stable)' : v;
+        opt.selected = v === current;
+        sel.appendChild(opt);
+      });
+    })
+    .catch(() => {
+      document.getElementById('version-select').innerHTML =
+        '<option value="">latest</option>';
+    });
+</script>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="../_sources/guides/export_schemas.md.txt" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="export-schemas">
+<h1>Export Schemas<a class="headerlink" href="#export-schemas" title="Link to this heading">¶</a></h1>
+<!-- For contributors: edit this file. docs/source/guides/export_schemas.md includes it in the published docs. -->
+<p>An export schema describes the classes and KEYs of the profiles: namespace, datatype, number of values. The CIM XML and
+N-Quads exports, SPARQL and the validation read it. Give it as <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>: a bundled schema, the path of your own JSON file, or
+a dict.</p>
+<section id="shipped-bundles">
+<h2>Shipped Bundles<a class="headerlink" href="#shipped-bundles" title="Link to this heading">¶</a></h2>
+<p>Each bundle is a JSON file with all profiles of one release. <code class="docutils literal notranslate"><span class="pre">ED1</span></code> and <code class="docutils literal notranslate"><span class="pre">ED2</span></code> are the two editions of the CIM XML format:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">schemas.</span></code></p></th>
+<th class="head"><p>Profile sections</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_2_4_15_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DL</span></code>, <code class="docutils literal notranslate"><span class="pre">DY</span></code>, <code class="docutils literal notranslate"><span class="pre">EQBD</span></code>, <code class="docutils literal notranslate"><span class="pre">EQ</span></code>, <code class="docutils literal notranslate"><span class="pre">FH</span></code>, <code class="docutils literal notranslate"><span class="pre">GL</span></code>, <code class="docutils literal notranslate"><span class="pre">SV</span></code>, <code class="docutils literal notranslate"><span class="pre">SSH</span></code>, <code class="docutils literal notranslate"><span class="pre">TPBD</span></code>, <code class="docutils literal notranslate"><span class="pre">TP</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_3_0_0_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DL</span></code>, <code class="docutils literal notranslate"><span class="pre">DY</span></code>, <code class="docutils literal notranslate"><span class="pre">EQ</span></code>, <code class="docutils literal notranslate"><span class="pre">EQBD</span></code>, <code class="docutils literal notranslate"><span class="pre">GL</span></code>, <code class="docutils literal notranslate"><span class="pre">OP</span></code>, <code class="docutils literal notranslate"><span class="pre">SC</span></code>, <code class="docutils literal notranslate"><span class="pre">SV</span></code>, <code class="docutils literal notranslate"><span class="pre">SSH</span></code>, <code class="docutils literal notranslate"><span class="pre">TP</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2_4_1_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AE</span></code>, <code class="docutils literal notranslate"><span class="pre">AS</span></code>, <code class="docutils literal notranslate"><span class="pre">CO</span></code>, <code class="docutils literal notranslate"><span class="pre">ER</span></code>, <code class="docutils literal notranslate"><span class="pre">GD</span></code>, <code class="docutils literal notranslate"><span class="pre">IAM</span></code>, <code class="docutils literal notranslate"><span class="pre">MA</span></code>, <code class="docutils literal notranslate"><span class="pre">OR</span></code>, <code class="docutils literal notranslate"><span class="pre">PS</span></code>, <code class="docutils literal notranslate"><span class="pre">PSP</span></code>, <code class="docutils literal notranslate"><span class="pre">RA</span></code>, <code class="docutils literal notranslate"><span class="pre">RAS</span></code>, <code class="docutils literal notranslate"><span class="pre">SAR</span></code>, <code class="docutils literal notranslate"><span class="pre">SM</span></code>, <code class="docutils literal notranslate"><span class="pre">SIS</span></code>, <code class="docutils literal notranslate"><span class="pre">SHS</span></code>, <code class="docutils literal notranslate"><span class="pre">SSI</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ENTSOE_NC_2_5_0_552_ED1</span></code>, <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code></p></td>
+<td><p>the same as NC 2.4.1</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Each <code class="docutils literal notranslate"><span class="pre">schemas.</span></code> name is the path of a JSON file in <code class="docutils literal notranslate"><span class="pre">triplets/export_schema/</span></code>. The bundles are generated from RDFS files
+(<a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/rdfs/README.md"><code class="docutils literal notranslate"><span class="pre">rdfs/README.md</span></code></a>). Do not edit them by hand.</p>
+</section>
+<section id="ed1-vs-552-ed2">
+<span id="552_ed1-vs-552_ed2"></span><h2>552_ED1 vs 552_ED2<a class="headerlink" href="#ed1-vs-552-ed2" title="Link to this heading">¶</a></h2>
+<p>The two editions write IDs and references in different forms:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">552_ED1</span></code> (2013)</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">552_ED2</span></code> (2016)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>object</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:ID=&quot;_&lt;ID&gt;&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>object whose class another profile defines</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;#_&lt;ID&gt;&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>reference</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#_&lt;ID&gt;&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The file header (<code class="docutils literal notranslate"><span class="pre">md:FullModel</span></code> or <code class="docutils literal notranslate"><span class="pre">dcat:Dataset</span></code>) has the <code class="docutils literal notranslate"><span class="pre">ED2</span></code> form in both.</p>
+<p>Only the CIM XML export depends on the edition. N-Quads, SPARQL and the validation give the same result with both.</p>
+</section>
+<section id="anatomy-of-a-bundle">
+<h2>Anatomy of a Bundle<a class="headerlink" href="#anatomy-of-a-bundle" title="Link to this heading">¶</a></h2>
+<p>A bundle has one section for each profile. A section has one entry for each class, KEY, enumeration value and datatype.
+This is a shortened part of <code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_3.0.0_552_ED1.json</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"EQ"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"ProfileMetadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"keyword"</span><span class="p">:</span><span class="w"> </span><span class="s2">"EQ"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"versionInfo"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3.0.0"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"versionIRI"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/ns/CIM/CoreEquipment-EU/3.0"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"profileVersionIRI"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/ns/CIM/CoreEquipment-EU/3.0"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"ProfileNamespaceMap"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"cim"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#"</span><span class="p">,</span><span class="w"> </span><span class="nt">"xsd"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://www.w3.org/2001/XMLSchema#"</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Breaker"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Class"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"attrib"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"attribute"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{http://www.w3.org/1999/02/22-rdf-syntax-ns#}ID"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value_prefix"</span><span class="p">:</span><span class="w"> </span><span class="s2">"_"</span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"inheritance"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"http://iec.ch/TC57/CIM100#Breaker"</span><span class="p">,</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#ProtectedSwitch"</span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"parameters"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Switch.retained"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Equipment.EquipmentContainer"</span><span class="p">]</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Switch.retained"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Attribute"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"dataType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Boolean"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"xsd:boolean"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"multiplicity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1..1"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:minOccours"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:maxOccours"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Equipment.EquipmentContainer"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Association"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"attrib"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"attribute"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value_prefix"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#_"</span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"range"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://iec.ch/TC57/CIM100#EquipmentContainer"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"multiplicity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0..1"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:minOccours"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"xsd:maxOccours"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">type</span></code> of an entry:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">type</span></code></p></th>
+<th class="head"><p>The entry is</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Class</span></code></p></td>
+<td><p>a class</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Attribute</span></code></p></td>
+<td><p>a KEY with a text: <code class="docutils literal notranslate"><span class="pre">Switch.retained</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Association</span></code></p></td>
+<td><p>a KEY with a reference: <code class="docutils literal notranslate"><span class="pre">Equipment.EquipmentContainer</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Enumeration</span></code></p></td>
+<td><p>a KEY with an enumeration value: <code class="docutils literal notranslate"><span class="pre">SynchronousMachine.type</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">EnumerationValue</span></code></p></td>
+<td><p>an enumeration value: <code class="docutils literal notranslate"><span class="pre">SynchronousMachineKind.generator</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code></p></td>
+<td><p>a name that no profile defines, see <a class="reference internal" href="#references-to-schema-terms-externalvalue">below</a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Primitive</span></code>, <code class="docutils literal notranslate"><span class="pre">CIMDatatype</span></code>, <code class="docutils literal notranslate"><span class="pre">Compound</span></code>, <code class="docutils literal notranslate"><span class="pre">ConstrainedPrimitive</span></code></p></td>
+<td><p>a datatype: <code class="docutils literal notranslate"><span class="pre">ActivePower</span></code>. The <code class="docutils literal notranslate"><span class="pre">type</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when the RDFS gives none of these</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The fields of an entry:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Entries</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">namespace</span></code></p></td>
+<td><p>all</p></td>
+<td><p>the IRI in front of the name</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">attrib</span></code></p></td>
+<td><p>Class, Association, Enumeration</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">attribute</span></code>: the XML attribute for the ID or the reference. <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code>: the text in front of it. <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> means that the VALUE is a name with its own entry. It can also be an <a class="reference internal" href="terminology.html#prefixes"><span class="std std-ref">IRI</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parameters</span></code></p></td>
+<td><p>Class</p></td>
+<td><p>the KEYs of the class, inherited KEYs included</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">inheritance</span></code></p></td>
+<td><p>Class</p></td>
+<td><p>IRIs of the class and its parents</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">stereotyped</span></code></p></td>
+<td><p>Class</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code>: another profile defines the class, this profile adds KEYs to it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">xsd:minOccours</span></code>, <code class="docutils literal notranslate"><span class="pre">xsd:maxOccours</span></code></p></td>
+<td><p>KEYs</p></td>
+<td><p>lowest and highest number of values. <code class="docutils literal notranslate"><span class="pre">&quot;n&quot;</span></code> is no limit. <code class="docutils literal notranslate"><span class="pre">multiplicity</span></code> has both as one text</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">range</span></code></p></td>
+<td><p>Association, Enumeration</p></td>
+<td><p>IRI of the class or enumeration that the VALUE belongs to</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">values</span></code></p></td>
+<td><p>Enumeration</p></td>
+<td><p>names of the allowed values</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">xsd:type</span></code></p></td>
+<td><p>Attribute, datatypes</p></td>
+<td><p>datatype of the text, see <a class="reference internal" href="#datatypes-xsd-type">Datatypes</a>. The bundles also have it on Association and Enumeration, where it has no effect</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dataType</span></code></p></td>
+<td><p>Attribute</p></td>
+<td><p>name of the datatype entry</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">language</span></code></p></td>
+<td><p>Attribute</p></td>
+<td><p><a class="reference internal" href="#fixed-language-tag-language">fixed language tag</a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">description</span></code></p></td>
+<td><p>all but <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code></p></td>
+<td><p>text from the RDFS. <code class="docutils literal notranslate"><span class="pre">enrich</span></code> adds it to the findings</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">stereotype</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code></p></td>
+<td><p>all but <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code></p></td>
+<td><p>types from the RDFS, as lists. Left out when the RDFS has none. <code class="docutils literal notranslate"><span class="pre">triplets.iri.key_types(rdf_map)</span></code> reads them</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A datatype entry of the NC bundles:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"DateTimeStamp"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Primitive"</span><span class="p">,</span><span class="w"> </span><span class="nt">"stereotype"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Primitive"</span><span class="p">,</span><span class="w"> </span><span class="s2">"eumd"</span><span class="p">],</span>
+<span class="w">                  </span><span class="nt">"rdf:type"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"rdfs:Class"</span><span class="p">],</span><span class="w"> </span><span class="nt">"xsd:type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"xsd:dateTimeStamp"</span><span class="p">,</span><span class="w"> </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>The other parts of a section:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Part</p></th>
+<th class="head"><p>Holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ProfileMetadata</span></code></p></td>
+<td><p>what the RDFS says about the profile. <code class="docutils literal notranslate"><span class="pre">header</span></code> has the same for the header profile</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code></p></td>
+<td><p>prefixes and their namespaces</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ProfileXMLBase</span></code></p></td>
+<td><p>the <code class="docutils literal notranslate"><span class="pre">xml:base</span></code> of the RDFS file</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In <code class="docutils literal notranslate"><span class="pre">ProfileMetadata</span></code>, <code class="docutils literal notranslate"><span class="pre">versionIRI</span></code> is the IRI of the RDFS file and <code class="docutils literal notranslate"><span class="pre">profileVersionIRI</span></code> is the IRI that data files give in their
+header. They differ only in the NC profiles.</p>
+<section id="your-own-schema">
+<h3>Your own schema<a class="headerlink" href="#your-own-schema" title="Link to this heading">¶</a></h3>
+<p>Change a bundled schema, as in the example <a class="reference internal" href="#fixed-language-tag-language">below</a>, or write your own dict or JSON file.</p>
+<ul class="simple">
+<li><p>Every entry needs <code class="docutils literal notranslate"><span class="pre">type</span></code> and <code class="docutils literal notranslate"><span class="pre">namespace</span></code>, and a <code class="docutils literal notranslate"><span class="pre">Class</span></code> also needs <code class="docutils literal notranslate"><span class="pre">attrib</span></code>. For a class without <code class="docutils literal notranslate"><span class="pre">namespace</span></code> or <code class="docutils literal notranslate"><span class="pre">attrib</span></code>
+the CIM XML export raises <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>. A reference KEY without <code class="docutils literal notranslate"><span class="pre">attrib</span></code> is written as text in CIM XML. An Attribute without
+<code class="docutils literal notranslate"><span class="pre">type</span></code> or <code class="docutils literal notranslate"><span class="pre">namespace</span></code> is left out of CIM XML without a message, and gets the namespace <code class="docutils literal notranslate"><span class="pre">http://triplets#</span></code> in N-Quads.</p></li>
+<li><p>The validation needs the other fields. <code class="docutils literal notranslate"><span class="pre">validate_structure</span></code> checks only the KEYs in <code class="docutils literal notranslate"><span class="pre">parameters</span></code>.</p></li>
+<li><p>Sections are optional. Without them, put the entries at the top level: the exports use them for every file, and the
+validation takes them without <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code>. A dict with a <code class="docutils literal notranslate"><span class="pre">type</span></code> text is an entry, a dict without one is a section.</p></li>
+</ul>
+</section>
+<section id="datatypes-xsd-type">
+<span id="datatypes-xsdtype"></span><h3>Datatypes (<code class="docutils literal notranslate"><span class="pre">xsd:type</span></code>)<a class="headerlink" href="#datatypes-xsd-type" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> is a full IRI or a name with a prefix from <code class="docutils literal notranslate"><span class="pre">ProfileNamespaceMap</span></code>: <code class="docutils literal notranslate"><span class="pre">xsd:float</span></code>, <code class="docutils literal notranslate"><span class="pre">cim:ActivePower</span></code>. The prefixes
+<code class="docutils literal notranslate"><span class="pre">xsd</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf</span></code> and <code class="docutils literal notranslate"><span class="pre">rdfs</span></code> always work. <code class="docutils literal notranslate"><span class="pre">xsd:string</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:langString</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> give a text without a datatype.</p>
+<p>N-Quads and SPARQL always use the datatype. The CIM XML export writes <code class="docutils literal notranslate"><span class="pre">rdf:datatype</span></code> only with <code class="docutils literal notranslate"><span class="pre">datatypes=True</span></code>. These
+functions and <code class="docutils literal notranslate"><span class="pre">validate_structure</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for an unknown prefix or a name without one, also when the data does
+not have the KEY.</p>
+</section>
+<section id="fixed-language-tag-language">
+<h3>Fixed language tag (<code class="docutils literal notranslate"><span class="pre">language</span></code>)<a class="headerlink" href="#fixed-language-tag-language" title="Link to this heading">¶</a></h3>
+<p>An Attribute with <code class="docutils literal notranslate"><span class="pre">&quot;language&quot;:</span> <span class="pre">&quot;en&quot;</span></code> gives every VALUE of the KEY this language: <code class="docutils literal notranslate"><span class="pre">&quot;text&quot;&#64;en</span></code> in N-Quads and SPARQL,
+<code class="docutils literal notranslate"><span class="pre">xml:lang=&quot;en&quot;</span></code> in CIM XML. The readers leave the tag out (<a class="reference internal" href="parsers.html#known-limitations"><span class="std std-ref">parsers.md</span></a>).</p>
+<ul class="simple">
+<li><p>The first section with a <code class="docutils literal notranslate"><span class="pre">language</span></code> for the KEY sets it for all profiles.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> must be <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">xsd:string</span></code> or <code class="docutils literal notranslate"><span class="pre">rdf:langString</span></code>, and the tag must look like <code class="docutils literal notranslate"><span class="pre">en</span></code> or <code class="docutils literal notranslate"><span class="pre">en-GB</span></code>. Anything else
+raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> with the name of the KEY, in the exports, in SPARQL and in <code class="docutils literal notranslate"><span class="pre">validate_structure</span></code>.</p></li>
+</ul>
+<p>In the NC bundles, <code class="docutils literal notranslate"><span class="pre">description</span></code> and <code class="docutils literal notranslate"><span class="pre">versionNotes</span></code> of the header have the tag <code class="docutils literal notranslate"><span class="pre">en</span></code>: the generator gives it to every Attribute
+with the datatype <code class="docutils literal notranslate"><span class="pre">rdf:LangString</span></code>. The CGMES bundles have no tag. The <code class="docutils literal notranslate"><span class="pre">language</span></code> in <code class="docutils literal notranslate"><span class="pre">ProfileMetadata</span></code> has no effect. Change
+or remove a tag on the loaded schema:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.export_schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_rdf_map</span>
+
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">([</span><span class="s2">"nc_instances.zip"</span><span class="p">])</span>
+<span class="n">rdf_map</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_NC_2_5_0_552_ED2</span><span class="p">)</span>      <span class="c1"># a new dict on every call</span>
+<span class="k">for</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">rdf_map</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>                             <span class="c1"># every profile has the tag</span>
+    <span class="k">if</span> <span class="s2">"description"</span> <span class="ow">in</span> <span class="n">section</span><span class="p">:</span>
+        <span class="n">section</span><span class="p">[</span><span class="s2">"description"</span><span class="p">][</span><span class="s2">"language"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"fr"</span>
+<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>   <span class="c1"># &lt;dcterms:description xml:lang="fr"&gt;…</span>
+</pre></div>
+</div>
+</section>
+<section id="references-to-schema-terms-externalvalue">
+<h3>References to schema terms (<code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code>)<a class="headerlink" href="#references-to-schema-terms-externalvalue" title="Link to this heading">¶</a></h3>
+<p>The VALUE of the NC <code class="docutils literal notranslate"><span class="pre">*.PropertyReference</span></code> KEYs (in ER and RA) is the name of a CIM property, not an ID. Their <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> is
+<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: the exports take the namespace from the entry of that name, first in the profiles of the file, then in all others. A
+property that no profile defines has an <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code> entry:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"GridStateAlteration.PropertyReference"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Association"</span><span class="p">,</span><span class="w"> </span><span class="nt">"attrib"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"value_prefix"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span><span class="p">}},</span>
+<span class="w">  </span><span class="nt">"ACDCConverter.p"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://cim.ucaiug.io/ns#"</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ExternalValue"</span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="how-exporters-pick-a-section">
+<h2>How Exporters Pick a Section<a class="headerlink" href="#how-exporters-pick-a-section" title="Link to this heading">¶</a></h2>
+<p>The CIM XML export reads the header of each file:</p>
+<ol class="arabic simple">
+<li><p>It takes <code class="docutils literal notranslate"><span class="pre">Model.messageType</span></code>, <code class="docutils literal notranslate"><span class="pre">keyword</span></code>, <code class="docutils literal notranslate"><span class="pre">Model.profile</span></code> and <code class="docutils literal notranslate"><span class="pre">conformsTo</span></code>, in this order.</p></li>
+<li><p>It compares each value with the section names and with <code class="docutils literal notranslate"><span class="pre">keyword</span></code>, <code class="docutils literal notranslate"><span class="pre">versionIRI</span></code>, <code class="docutils literal notranslate"><span class="pre">profileVersionIRI</span></code> and <code class="docutils literal notranslate"><span class="pre">conformsTo</span></code> in
+<code class="docutils literal notranslate"><span class="pre">ProfileMetadata</span></code>. A value that several sections have selects none of them.</p></li>
+<li><p>If no section is found, it looks for parts of the CGMES 2.4.15 profile URLs: <code class="docutils literal notranslate"><span class="pre">EquipmentCore</span></code> selects <code class="docutils literal notranslate"><span class="pre">EQ</span></code>.</p></li>
+<li><p>If still none is found, it uses the entries at the top level. The bundles have none: a warning says that the header <code class="docutils literal notranslate"><span class="pre">matches</span> <span class="pre">none</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">schema</span> <span class="pre">profiles</span></code>, and the file has no objects unless you set <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code>.</p></li>
+</ol>
+<p>Several sections, such as <code class="docutils literal notranslate"><span class="pre">EQ</span></code>, <code class="docutils literal notranslate"><span class="pre">OP</span></code> and <code class="docutils literal notranslate"><span class="pre">SC</span></code> for a CGMES 3.0 EQ file, are merged as in the
+<a class="reference internal" href="validation.html#merged-schema-schema-scope-scoped-rdf-map"><span class="std std-ref">validation</span></a>. A class that one of them defines and another only
+extends (<code class="docutils literal notranslate"><span class="pre">stereotyped</span></code>) is written as a defined class.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cgmes_tools.declared_profiles(data,</span> <span class="pre">rdf_map)</span></code> gives the sections of each file. <code class="docutils literal notranslate"><span class="pre">cgmes_tools.validate_by_header</span></code> uses them.</p>
+</section>
+<section id="generation-pipeline">
+<h2>Generation Pipeline<a class="headerlink" href="#generation-pipeline" title="Link to this heading">¶</a></h2>
+<p>Run the scripts in a checkout of the repository. Without a name they do every release in their list, <code class="docutils literal notranslate"><span class="pre">SOURCES</span></code> or <code class="docutils literal notranslate"><span class="pre">BUNDLES</span></code>:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># download the RDFS files into rdfs/&lt;bundle&gt;/. The files there are deleted first</span>
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.fetch_profiles<span class="w"> </span>ENTSOE_NC_2.5.0
+<span class="c1"># write triplets/export_schema/&lt;bundle&gt;_552_ED1.json and _552_ED2.json</span>
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.cim_rdfs_to_json<span class="w"> </span>ENTSOE_NC_2.5.0
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">SOURCES</span></code> in <code class="docutils literal notranslate"><span class="pre">fetch_profiles.py</span></code> has the git repository, the branch or commit (<code class="docutils literal notranslate"><span class="pre">ref</span></code>) and the directories: <code class="docutils literal notranslate"><span class="pre">path</span></code> for the RDFS
+files, <code class="docutils literal notranslate"><span class="pre">prof_path</span></code> for the PROF files. It covers the NC bundles, and for CGMES 3.0.0 only the PROF files. The other CGMES files
+are copied by hand.</p>
+<p><code class="docutils literal notranslate"><span class="pre">BUNDLES</span></code> in <code class="docutils literal notranslate"><span class="pre">cim_rdfs_to_json.py</span></code> has all bundles, and says how each schema is made:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rdfs_dir</span></code>, <code class="docutils literal notranslate"><span class="pre">exclude</span></code></p></td>
+<td><p>directory of the RDFS files, and files to leave out</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">header</span></code></p></td>
+<td><p>RDFS file of the header profile. Its entries are added to every section that does not have them</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">external_values</span></code></p></td>
+<td><p>list of CIM properties for the <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code> entries</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">index</span></code></p></td>
+<td><p>how the sections are named. <code class="docutils literal notranslate"><span class="pre">index_by_keyword</span></code>: by <code class="docutils literal notranslate"><span class="pre">keyword</span></code>. <code class="docutils literal notranslate"><span class="pre">index_largest_per_keyword</span></code>: the same without <code class="docutils literal notranslate"><span class="pre">_</span></code>, and only the largest of several files with one keyword</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>A property belongs to a class by <code class="docutils literal notranslate"><span class="pre">rdfs:domain</span></code> or <code class="docutils literal notranslate"><span class="pre">schema:domainIncludes</span></code>. One without either is in no <code class="docutils literal notranslate"><span class="pre">parameters</span></code>, and is
+logged as a warning.</p></li>
+<li><p>An association that is not used (<code class="docutils literal notranslate"><span class="pre">AssociationUsed</span></code> is <code class="docutils literal notranslate"><span class="pre">No</span></code>) is left out.</p></li>
+<li><p>A CIM datatype gets the <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> of its <code class="docutils literal notranslate"><span class="pre">.value</span></code>, and a primitive the one in <code class="docutils literal notranslate"><span class="pre">cgmes_data_types_map</span></code>.</p></li>
+<li><p>An RDFS file without a <code class="docutils literal notranslate"><span class="pre">keyword</span></code> is left out and logged as an error. The header file in <code class="docutils literal notranslate"><span class="pre">rdfs/ENTSOE_CGMES_3.0.0/</span></code>
+always gives this error.</p></li>
+</ul>
+<p>The same RDFS files always give the same JSON. This must show no difference:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.cim_rdfs_to_json
+git<span class="w"> </span>diff<span class="w"> </span>--exit-code<span class="w"> </span>triplets/export_schema
+</pre></div>
+</div>
+</section>
+<section id="onboarding-a-new-release">
+<h2>Onboarding a New Release<a class="headerlink" href="#onboarding-a-new-release" title="Link to this heading">¶</a></h2>
+<ol class="arabic simple">
+<li><p>Add the release to <code class="docutils literal notranslate"><span class="pre">SOURCES</span></code> and <code class="docutils literal notranslate"><span class="pre">BUNDLES</span></code>. The test in step 2 covers only the schemas in <code class="docutils literal notranslate"><span class="pre">ROUNDTRIP_MAPS</span></code> and
+<code class="docutils literal notranslate"><span class="pre">RESOLUTION_BUNDLES</span></code> of <code class="docutils literal notranslate"><span class="pre">tests/test_roundtrip_nc.py</span></code>: add the new ones there.</p></li>
+<li><p>Fetch, generate and test:</p></li>
+</ol>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.fetch_profiles<span class="w"> </span>ENTSOE_NC_X.Y.Z
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.cim_rdfs_to_json<span class="w"> </span>ENTSOE_NC_X.Y.Z
+uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>tests/test_roundtrip_nc.py<span class="w"> </span>-q
+</pre></div>
+</div>
+<ol class="arabic simple" start="3">
+<li><p>Commit <code class="docutils literal notranslate"><span class="pre">rdfs/ENTSOE_NC_X.Y.Z/</span></code> and the JSON files. The schemas are then <code class="docutils literal notranslate"><span class="pre">schemas.ENTSOE_NC_X_Y_Z_552_ED1</span></code> and <code class="docutils literal notranslate"><span class="pre">…_ED2</span></code>.</p></li>
+</ol>
+<p>The test reads the NC files of ReliCapGrid, exports them with the schema and reads the result. All rows must be the same.
+Known differences are in <code class="docutils literal notranslate"><span class="pre">EXPECTED_FAILURES</span></code> and <code class="docutils literal notranslate"><span class="pre">KNOWN_MISMATCH</span></code>.</p>
+</section>
+<section id="file-layout">
+<h2>File Layout<a class="headerlink" href="#file-layout" title="Link to this heading">¶</a></h2>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">rdfs</span><span class="o">/</span>                              <span class="c1"># RDFS sources, see rdfs/README.md</span>
+
+<span class="n">triplets</span><span class="o">/</span><span class="n">rdfs_tools</span><span class="o">/</span>
+<span class="o">|--</span> <span class="n">fetch_profiles</span><span class="o">.</span><span class="n">py</span>              <span class="c1"># SOURCES, downloads the RDFS files</span>
+<span class="o">|--</span> <span class="n">cim_rdfs_to_json</span><span class="o">.</span><span class="n">py</span>            <span class="c1"># BUNDLES, writes the schemas</span>
+<span class="o">|--</span> <span class="n">rdfs_tools</span><span class="o">.</span><span class="n">py</span>                  <span class="c1"># functions that read RDFS</span>
+<span class="o">|--</span> <span class="n">cim_rdfs_to_html</span><span class="o">.</span><span class="n">py</span>            <span class="c1"># RDFS as HTML pages</span>
+<span class="s1">'-- RDFS_to_AzureDTDL_V2.py        # RDFS as Azure DTDL</span>
+
+<span class="n">triplets</span><span class="o">/</span><span class="n">export_schema</span><span class="o">/</span>
+<span class="o">|--</span> <span class="fm">__init__</span><span class="o">.</span><span class="n">py</span>                    <span class="c1"># the schemas object</span>
+<span class="s1">'-- ENTSOE_*_552_ED{1,2}.json      # the bundles</span>
+</pre></div>
+</div>
+</section>
+<section id="usage">
+<h2>Usage<a class="headerlink" href="#usage" title="Link to this heading">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.export_schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span>
+
+<span class="n">rdf_map</span> <span class="o">=</span> <span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_NC_2_5_0_552_ED1</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">([</span><span class="s2">"nc_instances.zip"</span><span class="p">])</span>
+
+<span class="c1"># exports</span>
+<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">export_to_nquads</span><span class="p">(</span><span class="s2">"nc.nq"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>
+
+<span class="c1"># validation, with the descriptions of the schema</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="s2">"shapes.ttl"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"AE"</span><span class="p">])</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">report</span><span class="o">.</span><span class="n">enrich</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">)</span>
+
+<span class="c1"># a bundle is a JSON file</span>
+<span class="n">schema</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="p">[</span><span class="s2">"AE"</span><span class="p">][</span><span class="s2">"ProfileMetadata"</span><span class="p">][</span><span class="s2">"versionInfo"</span><span class="p">])</span>     <span class="c1"># version of the profile</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="p">[</span><span class="s2">"AE"</span><span class="p">][</span><span class="s2">"ProfileMetadata"</span><span class="p">][</span><span class="s2">"header"</span><span class="p">])</span>          <span class="c1"># the header profile</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="sparql.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">SPARQL</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="exports.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Exports</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025-2026, Kristjan Vilgo
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Export Schemas</a><ul>
+<li><a class="reference internal" href="#shipped-bundles">Shipped Bundles</a></li>
+<li><a class="reference internal" href="#ed1-vs-552-ed2">552_ED1 vs 552_ED2</a></li>
+<li><a class="reference internal" href="#anatomy-of-a-bundle">Anatomy of a Bundle</a><ul>
+<li><a class="reference internal" href="#your-own-schema">Your own schema</a></li>
+<li><a class="reference internal" href="#datatypes-xsd-type">Datatypes (<code class="docutils literal notranslate"><span class="pre">xsd:type</span></code>)</a></li>
+<li><a class="reference internal" href="#fixed-language-tag-language">Fixed language tag (<code class="docutils literal notranslate"><span class="pre">language</span></code>)</a></li>
+<li><a class="reference internal" href="#references-to-schema-terms-externalvalue">References to schema terms (<code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code>)</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#how-exporters-pick-a-section">How Exporters Pick a Section</a></li>
+<li><a class="reference internal" href="#generation-pipeline">Generation Pipeline</a></li>
+<li><a class="reference internal" href="#onboarding-a-new-release">Onboarding a New Release</a></li>
+<li><a class="reference internal" href="#file-layout">File Layout</a></li>
+<li><a class="reference internal" href="#usage">Usage</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=3a655396"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

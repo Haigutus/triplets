@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.export" href="triplets.export.html"><link rel="prev" title="triplets.iri package" href="triplets.iri.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.tools - triplets 0.3.0rc1 documentation</title>
+        <title>triplets.tools - triplets 0.3.0rc2 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.0rc1 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -1000,6 +1000,11 @@ bounded by the data for any <code class="docutils literal notranslate"><span cla
 <dd class="field-odd"><p>pandas.DataFrame</p>
 </dd>
 </dl>
+<p class="rubric">Notes</p>
+<ul class="simple">
+<li><p>A categorical ID column (<code class="docutils literal notranslate"><span class="pre">parse(categorical_columns=[...,</span> <span class="pre">&quot;ID&quot;])</span></code>) is not supported on pandas:
+<code class="docutils literal notranslate"><span class="pre">pivot</span></code> raises <code class="docutils literal notranslate"><span class="pre">ArrowInvalid</span></code>. Use polars, or keep ID a text column (the default).</p></li>
+</ul>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">table</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">references_to_simple</span><span class="p">(</span><span class="s2">"99722373_VL_TN1"</span><span class="p">)</span>
 </pre></div>
@@ -1725,6 +1730,11 @@ A plain string is treated as a one-item list.</p></li>
 <dd class="field-odd"><p>pandas.DataFrame</p>
 </dd>
 </dl>
+<p class="rubric">Notes</p>
+<ul class="simple">
+<li><p>A categorical ID column (<code class="docutils literal notranslate"><span class="pre">parse(categorical_columns=[...,</span> <span class="pre">&quot;ID&quot;])</span></code>) is not supported on pandas:
+<code class="docutils literal notranslate"><span class="pre">pivot</span></code> raises <code class="docutils literal notranslate"><span class="pre">ArrowInvalid</span></code>. Use polars, or keep ID a text column (the default).</p></li>
+</ul>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">table</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">references_to_simple</span><span class="p">(</span><span class="s2">"99722373_VL_TN1"</span><span class="p">)</span>
 </pre></div>
@@ -3060,7 +3070,7 @@ not comparable across engines (see pandas_engine).</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=1ad4c97d"></script>
+</div><script src="_static/documentation_options.js?v=3a655396"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
