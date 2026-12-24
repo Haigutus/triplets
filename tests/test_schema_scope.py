@@ -189,14 +189,26 @@ def test_flat_schema_declares_no_profiles():
     assert scope_sections(flat, "*") == []
 
 
-@pytest.mark.parametrize("bundle, datatype_conflicts", [
-    ("ENTSOE_CGMES_2_4_15_552_ED2", ["Model.version"]), ("ENTSOE_CGMES_3_0_0_552_ED2", []),
-    ("ENTSOE_NC_2_4_1_552_ED2", []), ("ENTSOE_NC_2_5_0_552_ED2", [])])
-def test_shipped_bundles_merge_with_one_datatype_conflict(bundle, datatype_conflicts):
-    """Merging every section of a shipped bundle: only CGMES 2.4.15 FH Model.version
-    (integer) clashes with the other profiles (string)."""
+@pytest.mark.parametrize("bundle", ["ENTSOE_CGMES_2_4_15_552_ED2", "ENTSOE_CGMES_3_0_0_552_ED2",
+                                    "ENTSOE_NC_2_4_1_552_ED2", "ENTSOE_NC_2_5_0_552_ED2"])
+def test_shipped_bundles_merge_without_a_datatype_conflict(bundle):
     _, notes = scoped_rdf_map(load_rdf_map(getattr(schemas, bundle)), "*")
-    assert [entry.split(":")[0] for entry in notes["skipped_shapes"]] == datatype_conflicts
+    assert notes["skipped_shapes"] == []
+
+
+@pytest.mark.parametrize("bundle", ["ENTSOE_CGMES_2_4_15_552_ED1", "ENTSOE_CGMES_2_4_15_552_ED2",
+                                    "ENTSOE_CGMES_3_0_0_552_ED1", "ENTSOE_CGMES_3_0_0_552_ED2"])
+def test_cgmes_sections_have_the_cgmes_file_header(bundle):
+    """Every section has the FullModel of the CGMES File Header profile (IEC 61970-600-2): its eight
+    KEYs, of which only the references are optional, and Model.version an integer."""
+    optional = {"Model.DependentOn", "Model.Supersedes"}
+    required = {"Model.created", "Model.description", "Model.modelingAuthoritySet", "Model.profile",
+                "Model.scenarioTime", "Model.version"}
+    for section in load_rdf_map(getattr(schemas, bundle)).values():
+        assert set(section["FullModel"]["parameters"]) == optional | required
+        assert {key for key in optional | required if section[key]["xsd:minOccours"] == "1"} == required
+        assert section["Model.version"]["xsd:type"] == "xsd:integer"
+        assert section["ProfileMetadata"]["header"]["keyword"] == "FH"
 
 
 SCOPED = {

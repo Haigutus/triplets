@@ -84,8 +84,8 @@ def test_key_types_hand_made_schema_gives_type_only():
 
 @pytest.mark.parametrize("name", [name for name in dir(schemas) if name.startswith("ENTSOE_")])
 def test_key_types_bundled_schema_datatype(name):
-    assert iri.key_types(getattr(schemas, name))["DateTimeStamp"] == \
-        {"type": "Primitive", "stereotype": ["Primitive", "eumd"], "rdf:type": ["rdfs:Class"]}
+    assert iri.key_types(getattr(schemas, name))["DateTime"] == \
+        {"type": "Primitive", "stereotype": ["Primitive"], "rdf:type": ["rdfs:Class"]}
 
 
 def test_datatypes_attributes_only_string_is_none():

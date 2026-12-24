@@ -155,9 +155,9 @@ def test_slash_namespace_keys_roundtrip():
     """dcterms header KEYs (552 Ed2, NC) export to their "/" namespace and read back as the
     local name — the same KEY the CIM XML parser produces."""
     from triplets.export_schema import schemas
-    frame = pandas.DataFrame([("m", "Type", "FullModel", "m"), ("m", "issued", "2024-01-01T00:00:00Z", "m"),
+    frame = pandas.DataFrame([("m", "Type", "Dataset", "m"), ("m", "issued", "2024-01-01T00:00:00Z", "m"),
                               ("m", "identifier", "m", "m")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
-    buffer = export_to_nquads(frame, rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED2, export_to_memory=True)
+    buffer = export_to_nquads(frame, rdf_map=schemas.ENTSOE_NC_2_5_0_552_ED2, export_to_memory=True)
     assert b"<http://purl.org/dc/terms/issued>" in buffer.getvalue()
     pandas.testing.assert_frame_equal(canon(read_nquads(buffer)), canon(frame))
 
