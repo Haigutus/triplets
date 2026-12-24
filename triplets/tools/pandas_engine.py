@@ -19,6 +19,12 @@ from ._shared import any_pattern, as_list, types_containing
 logger = logging.getLogger(__name__)
 
 
+def _id_in(data, ids):
+    """Which rows of *data* have an ID of the column *ids*; a null ID matches nothing. The IDs go in as
+    Python strings: Arrow does not look up a column of another type, such as a dictionary."""
+    return data["ID"].isin(ids.dropna().to_numpy(dtype=object))
+
+
 def get_namespace_map(data: pandas.DataFrame):
     """
     Extract namespace prefix-to-URI mapping and optional xml:base from a triplet dataset.
@@ -66,7 +72,7 @@ def get_namespace_map(data: pandas.DataFrame):
     if owners.empty:
         return {}, ""
 
-    rows = data.loc[data["ID"].isin(owners.tolist())]     # a list: arrow takes no Series of another dictionary
+    rows = data.loc[_id_in(data, owners)]
     namespace_map = dict(zip(rows["KEY"], rows["VALUE"]))
     namespace_map.pop("Type", None)
     xml_base = namespace_map.pop("xml_base", "")
@@ -98,7 +104,7 @@ def _tableview(rows, data, string_to_number, multivalue, label, index=("ID",)):
     index = list(index)
     selected = rows[index].drop_duplicates()
     # the selected IDs' rows first: the merge then runs on them, not on the whole frame
-    object_data = pandas.merge(selected, data[data["ID"].isin(selected["ID"])], on=index)
+    object_data = pandas.merge(selected, data[_id_in(data, selected["ID"])], on=index)
 
     cell = [*index, "KEY"]
     first = ~object_data.duplicated(cell)
@@ -712,7 +718,7 @@ def update_triplets_from_triplets(data, update_data, update=True, add=True):
         update_data = update_data.drop_duplicates([*keys, "VALUE"])
     data = data.reset_index(drop=True)
     place = [column for column in ("ID", "KEY", "INSTANCE_ID") if column in data.columns]
-    old = data.loc[data["ID"].isin(update_data["ID"]), place]
+    old = data.loc[_id_in(data, update_data["ID"]), place]
     old = old.assign(_n=old.groupby(place, observed=True, dropna=False).cumcount(), _row=old.index)
     new = update_data.assign(_n=update_data.groupby(keys, observed=True, dropna=False).cumcount())
     changes = new.merge(old[[*keys, "_n", "_row"]], on=[*keys, "_n"], how="left")
@@ -798,7 +804,7 @@ def filter_triplets_by_triplets(data, filter_triplet):
     >>> filtered = filter_triplets_by_triplets(data, filter_triplet)
     """
 
-    return data[data["ID"].isin(filter_triplet["ID"])]
+    return data[_id_in(data, filter_triplet["ID"])]
 
 
 def filter_triplets_by_type(data, type_name, type_key="Type"):
@@ -824,7 +830,7 @@ def filter_triplets_by_type(data, type_name, type_key="Type"):
     >>> filtered = filter_triplets_by_type(data, ["ACLineSegment", "Terminal"])
     """
     type_names = as_list(type_name)
-    return data[data.ID.isin(data.ID[(data.KEY == type_key) & data.VALUE.isin(type_names)])]
+    return data[_id_in(data, data.ID[(data.KEY == type_key) & data.VALUE.isin(type_names)])]
 
 
 def filter_triplets(data, ID=None, KEY=None, VALUE=None, INSTANCE_ID=None, regex=False):
@@ -996,11 +1002,11 @@ def print_triplets_diff(old_data, new_data, file_id_object="Distribution", file_
     excluded = [*(exclude_objects or []), *([file_id_object] if file_id_object else [])]
     if include_objects:
         old_data, new_data = filter_triplets_by_type(old_data, include_objects), filter_triplets_by_type(new_data, include_objects)
-    old_data, new_data = [data[~data["ID"].isin(filter_triplets_by_type(data, excluded)["ID"])] for data in (old_data, new_data)]
+    old_data, new_data = [data[~_id_in(data, filter_triplets_by_type(data, excluded)["ID"])] for data in (old_data, new_data)]
     diff = diff_triplets(old_data, new_data)
     keys = ["Type", *(context_keys or [])]
     related = pandas.concat([
-        data.loc[data["ID"].isin(diff["ID"]) & data["KEY"].isin(keys), ["ID", "KEY", "VALUE"]].assign(side=side)
+        data.loc[_id_in(data, diff["ID"]) & data["KEY"].isin(keys), ["ID", "KEY", "VALUE"]].assign(side=side)
         for side, data in (("old", old_data), ("new", new_data))]).astype({"VALUE": object}).fillna({"VALUE": ""})
     return print_diff(diff[["ID", "KEY", "VALUE"]].assign(_merge=diff["_merge"].astype(str)).itertuples(index=False, name=None),
                       related.itertuples(index=False, name=None), old_labels, new_labels, context_keys, stat)
@@ -1030,7 +1036,7 @@ def content_hash(data, ignore_types=("Distribution", "NamespaceMap", "FullModel"
     if ignore_types:
         # a few metadata objects: ~isin is faster here than an anti-merge, which copies the frame
         drop = data.loc[(data["KEY"] == "Type") & data["VALUE"].isin(ignore_types), "ID"]
-        data = data[~data["ID"].isin(drop)]
+        data = data[~_id_in(data, drop)]
     hashes = pandas.util.hash_pandas_object(data[list(columns)], index=False).to_numpy()
     if order_sensitive:
         return hashlib.blake2b(hashes.tobytes(), digest_size=16).hexdigest()
