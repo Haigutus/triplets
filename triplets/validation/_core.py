@@ -12,7 +12,7 @@ from typing import Any
 
 import pandas
 
-from .._engine_detect import flavor
+from .._engine_detect import flavor, instances
 from .._keywords import forwards
 from .._registry import EngineRegistry
 from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_iri, local_value, split_iri
@@ -28,9 +28,8 @@ logger = logging.getLogger(__name__)
 # Auto preference: first importable — polars (lazy, fast) → pandas (same
 # semantics, eager) → pyshacl (spec reference). duckdb is deliberately NOT in
 # auto: it is the explicit choice for larger-than-memory data (polars owns the
-# in-memory fast path). The vectorized engines share the IR and the deliberate
-# deviations (lexical datatype, schema-driven nodeKind); engine="reference"
-# always gives the pure pyshacl view.
+# in-memory fast path). The vectorized engines share the IR and judge sh:nodeKind
+# by the schema; engine="reference" is pyshacl.
 _REGISTRY = EngineRegistry(
     "validation", __package__,
     modules={
@@ -245,13 +244,14 @@ def _expected(violations, ir):
     params = {(rule.shape_id, rule.path, rule.component): rule.params
               for rule in ir.itertuples() if rule.component in _EXPECTED}
 
-    def lookup(shape, key, violation_type):
+    def words(shape, key, violation_type):
         component = "sh:datatype" if violation_type == "triplets:lexicalForm" else violation_type
         value = params.get((shape, key, component))
         return None if value is None else _EXPECTED[component](value)
 
-    return [lookup(shape, key, violation_type) for shape, key, violation_type in
-            zip(violations["SOURCE_SHAPE"], violations["KEY"], violations["VIOLATION_TYPE"])]
+    rules = list(zip(violations["SOURCE_SHAPE"], violations["KEY"], violations["VIOLATION_TYPE"]))
+    expected = {rule: words(*rule) for rule in set(rules)}   # worded once per rule, not per finding
+    return [expected[rule] for rule in rules]
 
 
 def _source_shapes(violations, compiled):
@@ -396,6 +396,21 @@ def _instances(data, table_name="triplets"):
     if kind == "polars":
         return data["INSTANCE_ID"].unique(maintain_order=True).to_list()
     return data["INSTANCE_ID"].unique().tolist()
+
+
+def _scope(data, data_scope, table_name="triplets"):
+    """The INSTANCE_IDs to validate, as text: those of *data_scope* that the data holds, every one
+    for None. What is left out is logged: an ID the data does not hold, rows without an ID, no data."""
+    found = _instances(data, table_name)
+    loaded = [str(instance) for instance in found if not pandas.isna(instance)]
+    if data_scope is None:
+        if len(loaded) < len(found) or not found:
+            logger.warning("not validated: %s", "rows without an INSTANCE_ID" if found else "the data is empty")
+        return loaded
+    wanted = instances(data_scope)
+    if absent := [instance for instance in wanted if instance not in loaded]:
+        logger.warning("not validated: no INSTANCE_ID %s in the data", ", ".join(absent))
+    return [instance for instance in wanted if instance in loaded]
 
 
 def _report_metadata(violations, data, compiled, engine_name, started, table_name="triplets", notes=None):

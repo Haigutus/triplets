@@ -22,6 +22,8 @@ Explicitly selected (``engine="duckdb"``), not in the auto order: polars owns
 the in-memory fast path; this engine is the deliberate choice when the data
 does not fit.
 """
+from dataclasses import replace
+
 import pandas
 
 from .._engine_detect import flavor
@@ -77,7 +79,7 @@ def _rows_sql(rule, table, context):
                f"WHERE KEY = ? AND VALUE IN ({_focus_sql(rule, table, context)})")
     else:
         sql = (f"SELECT ID AS FOCUS, VALUE AS PV FROM {table} "
-               f"WHERE KEY = ? AND ID IN ({_focus_sql(rule, table, context)})")
+               f"WHERE KEY = ? AND VALUE IS NOT NULL AND ID IN ({_focus_sql(rule, table, context)})")
     if getattr(rule, "via_type", False):
         sql = (f"SELECT r.FOCUS AS FOCUS, t.VALUE AS PV FROM ({sql}) r "
                f"JOIN (SELECT DISTINCT ID, VALUE FROM {table} WHERE KEY = '{TYPE_KEY}') t ON t.ID = r.PV")
@@ -185,7 +187,7 @@ def _max_length(rule, table, context):
 # parse; an unzoned dateTime gets a Z (TIMESTAMPTZ would read it in the session's time
 # zone, TIMESTAMP drops an offset) — read as UTC, it only compares with an unzoned bound
 _PARSE = {
-    "number": lambda text: f"TRY_CAST({text} AS DOUBLE)",
+    "number": lambda text: f"TRY_CAST(replace({text}, '_', ' _') AS DOUBLE)",   # the cast alone reads 1_0 as 10
     "date": lambda text: f"TRY_CAST(substr({text}, 1, 10) AS DATE)",
     "dateTime": lambda text: f"TRY_CAST(regexp_replace({text}, '{value_space.UNZONED_END}', '\\1Z') AS TIMESTAMPTZ)",
 }
@@ -317,6 +319,15 @@ def _in_table(rules, table, context):
              f"(SELECT 1 FROM _shacl_rule_values m WHERE m.RULE = r.RULE AND m.VALUE = {value})", [])]
 
 
+def _node_kind_table(rules, table, context):
+    """sh:nodeKind — every value of a KEY whose schema kind violates (PARAM ``always``), else the
+    values whose form is not the kind PARAM names, as ``_node_kind``."""
+    is_iri = f"(regexp_full_match(t.VALUE, ?) OR t.VALUE IN (SELECT ID FROM {table}))"
+    return [(f"SELECT t.ID, {_FINDING.format(value='t.VALUE')} FROM {_rules_rows(table, 'sh:nodeKind')} "
+             f"WHERE t.VALUE IS NOT NULL AND (r.PARAM = 'always' OR {is_iri} = (r.PARAM = 'Literal'))",
+             [REFERENCE_LIKE.pattern])]
+
+
 def _references_table(rules, table, context):
     """triplets:range and triplets:missing in one query:
 
@@ -349,6 +360,8 @@ _TABLE_COMPONENTS = {
                                            ()), _max_count_table),
     "sh:datatype": (lambda rule, context: (rule.params, f"value is not a valid {rule.params}", ()), _datatype_table),
     "sh:in": (_in_fields, _in_table),
+    "sh:nodeKind": (lambda rule, context: (rule.params if value_node_kind(rule, context.value_types) is None else "always",
+                                           f"value is not of node kind sh:{rule.params}", ()), _node_kind_table),
     "triplets:range": (lambda rule, context: (None, f"reference target is not one of {rule.params}", rule.params),
                        _references_table),
     "triplets:missing": (lambda rule, context: (None, "referenced object not found in the data", ()),
@@ -356,13 +369,20 @@ _TABLE_COMPONENTS = {
 }
 
 
+def _conforms(rule, context):
+    """Whether every value conforms: a datatype that is not checked, the node kind the schema gives the KEY."""
+    if rule.component == "sh:nodeKind":
+        kind = value_node_kind(rule, context.value_types)
+        return kind is not None and (kind == "iri") == (rule.params == "IRI")
+    return rule.component == "sh:datatype" and datatype_spec(rule, context.value_types, context.lexical) is None
+
+
 def _table_statements(connection, rules, table, context):
     """Temp ``_shacl_rules`` (RULE, KEY, TARGET_ON, VIOLATION_TYPE: the component, PARAM, and the
     finding columns), ``_shacl_rule_values`` (RULE, VALUE: the classes a triplets:range rule
     accepts, the members of a sh:in) and ``_shacl_known_classes`` (CLASS: ``known_classes``)
     of *rules*, and the statements that find their findings."""
-    rules = [rule for rule in rules if rule.component != "sh:datatype"
-             or datatype_spec(rule, context.value_types, context.lexical) is not None]
+    rules = [rule for rule in rules if not _conforms(rule, context)]
     rows, values = [], []
     for number, rule in enumerate(rules):
         param, message, members = _TABLE_COMPONENTS[rule.component][0](rule, context)
@@ -390,10 +410,9 @@ def _table_statements(connection, rules, table, context):
 
 def _node_kind(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
-    kind = value_node_kind(rule, context.value_types)
-    if kind is not None:                                 # schema decides for the whole path
-        if (kind == "iri") == (rule.params == "IRI"):
-            return None                                  # every value conforms — no query
+    if _conforms(rule, context):
+        return None
+    if value_node_kind(rule, context.value_types) is not None:   # schema decides for the whole path
         condition, condition_params = "TRUE", []         # every value violates
     else:                                                # value-form heuristic
         is_iri = f"(regexp_full_match(PV, ?) OR PV IN (SELECT DISTINCT ID FROM {table}))"
@@ -407,7 +426,7 @@ def _pair_sql(rule, table, context, other_path):
     """Both paths' values per focus node, for the pair constraints."""
     left, left_params = _rows_sql(rule, table, context)
     right = (f"SELECT ID AS FOCUS, VALUE AS OTHER FROM {table} "
-             f"WHERE KEY = ? AND ID IN ({_focus_sql(rule, table, context)})")
+             f"WHERE KEY = ? AND VALUE IS NOT NULL AND ID IN ({_focus_sql(rule, table, context)})")
     return left, left_params, right, [other_path, rule.target_on]
 
 
@@ -452,7 +471,8 @@ def _pair_compare(operator, description):
     def builder(rule, table, context):
         other, space = value_space.pair_space(rule, context.entries, context.prefixes)
         left, left_params, right, right_params = _pair_sql(rule, table, context, other)
-        holds, holds_params = ((f"TRY_CAST(a.PV AS DOUBLE) {operator} TRY_CAST(b.OTHER AS DOUBLE)", [])
+        one, two = _PARSE["number"]("a.PV"), _PARSE["number"]("b.OTHER")   # NaN sorts above every number in duckdb
+        holds, holds_params = ((f"{one} {operator} {two} AND NOT isnan({one}) AND NOT isnan({two})", [])
                                if space == "number" else _typed_pair_holds(space, operator))
         from_sql = (f"SELECT a.FOCUS AS FOCUS, a.PV AS PV FROM ({left}) a "
                     f"JOIN ({right}) b ON a.FOCUS = b.FOCUS "
@@ -524,7 +544,7 @@ def _metadata_sql(table, scoped):
     quoted = lambda names: ", ".join(f"'{name}'" for name in names)   # noqa: E731
     rows = f"(SELECT * FROM {table} WHERE {scoped})"
     return (f"SELECT DISTINCT t.ID FROM {rows} t WHERE t.KEY = '{TYPE_KEY}' AND t.VALUE IN ({quoted(METADATA_TYPES)}) "
-            f"AND t.ID IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {rows} r WHERE r.VALUE = t.ID) "
+            f"AND NOT EXISTS (SELECT 1 FROM {rows} r WHERE r.VALUE = t.ID) "
             f"AND (t.VALUE <> 'Distribution' OR (EXISTS (SELECT 1 FROM {rows} l WHERE l.ID = t.ID AND l.KEY = 'label') "
             f"AND NOT EXISTS (SELECT 1 FROM {rows} k WHERE k.ID = t.ID AND k.KEY NOT IN ({quoted(DISTRIBUTION_KEYS)}))))")
 
@@ -607,14 +627,15 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
 def _validate(connection, table, compiled, rdf_map, data_scope, components, max_workers, undefined_namespace,
               ancestors, lexical, abort_on_first, **kwargs):
     """The run of ``validate`` on *connection*; its temp objects are dropped by the caller."""
-    # the validated rows: the scoped instances, without the objects the parsers add to every file
+    # the validated rows: the scoped instances, without the objects the parsers add to every file and
+    # rows without an ID (no triple): the null in _shacl_metadata. A separate ID IS NOT NULL makes the queries slower
     scoped = "TRUE"
     if data_scope is not None:
         values = ", ".join("'" + str(instance).replace("'", "''") + "'" for instance in data_scope)
         scoped = f"INSTANCE_ID IN ({values})" if values else "FALSE"   # an empty scope loads no instance
-    connection.execute(f"CREATE OR REPLACE TEMP TABLE _shacl_metadata AS {_metadata_sql(table, scoped)}")
+    connection.execute(f"CREATE OR REPLACE TEMP TABLE _shacl_metadata AS {_metadata_sql(table, scoped)} UNION ALL SELECT NULL")
     connection.execute(f"CREATE OR REPLACE TEMP VIEW _shacl_scoped AS SELECT * FROM {table} t WHERE {scoped} "
-                       f"AND NOT EXISTS (SELECT 1 FROM _shacl_metadata m WHERE m.ID = t.ID)")
+                       f"AND NOT EXISTS (SELECT 1 FROM _shacl_metadata m WHERE m.ID IS NOT DISTINCT FROM t.ID)")
     table = '"_shacl_scoped"'
 
     if "duckdb" not in compiled.plans:   # setdefault would re-split on every call
@@ -662,8 +683,8 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     if fallback and not (abort_on_first and has_violation(violations)):
         # nested/query components run on the materialized (already scoped) table —
         # a handful of rows even in real profiles, and sh:sparql needs rdflib anyway
-        supplement = shacl_pandas.validate(frame, compiled, rdf_map=rdf_map,
-                                           components={rule.component for rule in fallback},
+        rules = replace(compiled, ir=compiled.ir.loc[[rule.Index for rule in fallback]])
+        supplement = shacl_pandas.validate(frame, rules, rdf_map=rdf_map,
                                            max_workers=max_workers, undefined_namespace=undefined_namespace,
                                            ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
                                            **kwargs)

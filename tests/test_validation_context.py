@@ -191,6 +191,7 @@ def test_enrich_data_scope_reads_what_the_run_saw(flavor):
         data = connection
     scoped = enrich(violations, data=data, data_scope=["i2"])
     assert scoped["TARGET"].tolist() == ["referenced object x1 not found in the data"]
+    assert enrich(violations, data=data, data_scope="i2")["TARGET"].tolist() == scoped["TARGET"].tolist()
     assert scoped["TARGET_ID"].tolist() == scoped["TARGET_TYPE"].tolist() == [None]   # dangling: None, not NaN
     found = enrich(violations, data=data)
     assert found["TARGET"].tolist() == ["referenced object x1 found — VoltageLevel"]

@@ -1,8 +1,8 @@
 """SHACL pandas engine — compiled-IR executor (debugging reference for the
 vectorized engine family).
 
-Operates directly on the triplet DataFrame's raw string VALUEs — no rdflib,
-no rdf_map. That enables a deliberate deviation from pyshacl: the
+Operates directly on the triplet DataFrame's raw string VALUEs, without
+rdflib. That enables a deliberate deviation from pyshacl: the
 datatype check judges the actual lexical form. rdflib reads ``"1"^^xsd:float``
 as simply valid; here it is reported, on two levels:
 
@@ -237,7 +237,7 @@ def _frame(rule, focus, values, message, violation_type=None, severity=None):
         "KEY": rule.path,
         "VALUE": list(values) if values is not None else None,
         "VIOLATION_TYPE": violation_type or rule.component,
-        "MESSAGE": rule.message or message,
+        "MESSAGE": message if violation_type else rule.message or message,   # sh:message is about the rule's component
         "SEVERITY": severity or rule.severity,
         "SOURCE_SHAPE": rule.shape_id,
     }, columns=VIOLATION_COLUMNS)
@@ -946,8 +946,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     data = _to_pandas(data, table=kwargs.get("table"), schema=kwargs.get("schema"),
                       table_name=kwargs.get("table_name"))
     if data_scope is not None:
-        data = data[data["INSTANCE_ID"].isin(list(data_scope))]
-    data = without_metadata(data)
+        data = data[data["INSTANCE_ID"].astype(str).isin([str(instance) for instance in data_scope])]
+    data = without_metadata(data.dropna(subset=["ID"]))   # a row without an ID is no triple
 
     rules = compiled.ir
     if components is not None:
@@ -964,7 +964,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
 
     frames = [notes]
     for rule in selected:
-        if rule.component != "sh:sparql":
+        if rule.component != "sh:sparql" and len(context.focus(rule)):   # no focus node, no finding
             frames.append(CONSTRAINT_VALIDATORS[rule.component](context, rule))
             if abort_on_first and has_violation(frames[-1]):
                 break

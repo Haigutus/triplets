@@ -734,6 +734,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sorted them by `INSTANCE_ID`.
 - **A ZIP per XML always ends in `.zip`**: `m.xml` → `m.zip`, `m.rdf` → `m.rdf.zip`. `m.rdf` gave ZIP
   bytes in a file named `m.rdf`, which `parse` then refused.
+- **duckdb: `sh:nodeKind` rules run as one query**, like the datatype and cardinality rules. RealGrid
+  against the CGMES 2.4 EQ shapes ran out of memory at `memory_limit='3500MB'`; it now takes 3 s.
+- **`validate_associations` is fast on polars**: instances that see the same targets share one engine
+  pass (RealGrid 33 → 0.8 s).
+- **pandas skips SHACL rules whose target has no object in the data** (Svedala against the CGMES 3.0
+  simple shapes: 28 → 3.5 s).
+- **A `sh:pattern` with look-around or a backreference runs on polars and duckdb** (through the pandas
+  engine); it raised an error. So did an empty `sh:in ()` on polars.
+- **`sh:lessThan` / `sh:lessThanOrEquals`: NaN compares with nothing on polars and duckdb**, as on
+  pandas. duckdb no longer reads `1_0` as the number 10, there and in the range constraints. A null
+  VALUE is no value in the pair constraints of every engine.
+- **`data_scope` takes one INSTANCE_ID** (`data_scope="…"`) in `sparql.query`, the validations,
+  `cgmes_tools.validate_by_header` and `report.enrich`; a string was read letter by letter and matched
+  nothing. A repeated ID counts once, and pandas matches an ID of another type.
+- **What a validation leaves out is logged**: an ID of `data_scope` or `target_data_scope` that the data
+  does not hold, and for the schema validations rows without an INSTANCE_ID and empty data.
+- **A row without an ID is no triple** for the SHACL engines: polars reported findings without an ID for
+  it, and on duckdb it switched `sh:nodeKind` off for a KEY the schema does not have.
+- **pandas: a `triplets:lexicalForm` Warning has its own message**, as on polars and duckdb, not the
+  `sh:message` of the shape's invalid values.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`

@@ -15,7 +15,7 @@ import logging
 import numpy
 import pandas
 
-from .._engine_detect import collected, flavor, to_pandas
+from .._engine_detect import collected, flavor, instances, to_pandas
 from ..iri import REFERENCE, TYPE_KEY, load_rdf_map, value_types
 from .schema_scope import SCOPE_KEY, _merged_entries
 from .shacl_ir import CompiledShapes, IR_COLUMNS, compile as compile_shapes
@@ -88,7 +88,7 @@ def enrich(violations, data=None, shapes=None, rdf_map=None, *, rdf_map_scope=No
     rdf_map_scope : profile identifier(s), or {INSTANCE_ID: profile identifier(s)}, optional
         The profiles of rows without a PROFILE (a shacl.validate run): one scope
         for every row, or one per instance.
-    data_scope : iterable of INSTANCE_ID, optional
+    data_scope : INSTANCE_ID or iterable of them, optional
         Read only these instances of *data* — pass the validation's own scope,
         so TARGET finds exactly what the run saw (data outside is not loaded).
     """
@@ -453,15 +453,15 @@ def _add_schema_context(violations, rdf_map, scopes):
 def _scoped(data, data_scope, table_name="triplets"):
     """The rows of the *data_scope* instances (None: every instance), as a pandas /
     polars frame."""
-    instances = None if data_scope is None else [str(instance) for instance in data_scope]
+    scope = instances(data_scope)
     kind = flavor(data)
     if kind == "duckdb":
-        where = "TRUE" if instances is None else f"INSTANCE_ID IN ({', '.join('?' for _ in instances)})" if instances else "FALSE"
-        return data.execute(f"SELECT * FROM {table_name} WHERE {where}", instances or []).df()
+        where = "TRUE" if scope is None else f"INSTANCE_ID IN ({', '.join('?' for _ in scope)})" if scope else "FALSE"
+        return data.execute(f"SELECT * FROM {table_name} WHERE {where}", scope or []).df()
     if kind == "pyarrow":
         data = data.to_pandas(types_mapper=pandas.ArrowDtype)
-    if instances is None:
+    if scope is None:
         return data
     if kind == "polars":
-        return data.filter(data["INSTANCE_ID"].is_in(instances))
-    return data[data["INSTANCE_ID"].astype(str).isin(instances)]
+        return data.filter(data["INSTANCE_ID"].is_in(scope))
+    return data[data["INSTANCE_ID"].astype(str).isin(scope)]

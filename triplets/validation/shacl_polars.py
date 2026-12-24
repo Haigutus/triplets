@@ -20,9 +20,11 @@ Per-rule plan builders are cached in ``CompiledShapes.plans["polars"]`` — the
 IR is split and normalized once per compiled shapes, then only re-bound to
 new data.
 
-Note: sh:pattern runs on Rust regex (no lookarounds). The ENTSO-E profiles
-use plain character-class patterns; exotic patterns belong to pyshacl.
+sh:pattern runs on Rust regex; a pattern with look-around, a backreference or
+another Python-only form runs in the pandas engine (``shacl_ir.split_rules``).
 """
+from dataclasses import replace
+
 import pandas
 import polars
 
@@ -328,24 +330,6 @@ def _class(context, rule):
     return _emit(plan, rule, f"referenced object is not of class {rule.params}")
 
 
-def _schema_range(context, rule):
-    """triplets:range — ANY of the target's types in the allowed set conforms
-    (issue #100); a target without a Type row is left to triplets:missing, one
-    typed with no known class (``known_classes``) is not judged."""
-    allowed = polars.concat([polars.Series(context.class_ids(cls)) for cls in rule.params],
-                            rechunk=True).implode()
-    plan = (context.path_rows(rule)
-            .filter(polars.col("PATH_VALUE").is_in(context.known_ids)
-                    & ~polars.col("PATH_VALUE").is_in(allowed)))
-    return _emit(plan, rule, f"reference target is not one of {rule.params}")
-
-
-def _schema_missing(context, rule):
-    """triplets:missing — the referenced object has no Type row in the validated data."""
-    plan = context.path_rows(rule).filter(~polars.col("PATH_VALUE").is_in(context.typed_ids))
-    return _emit(plan, rule, "referenced object not found in the data")
-
-
 def _node_kind(context, rule):
     kind = value_node_kind(rule, context.value_types)
     if kind is not None:                     # schema decides for the whole path
@@ -361,7 +345,7 @@ def _node_kind(context, rule):
 
 def _pair(context, rule, other_path):
     left = context.path_rows(rule)
-    right = (context.base.filter(polars.col("KEY") == other_path)
+    right = (context.base.filter((polars.col("KEY") == other_path) & polars.col("VALUE").is_not_null())
              .filter(polars.col("ID").is_in(context.focus_ids_in(rule)))
              .select(polars.col("ID").alias("FOCUS"), polars.col("VALUE").alias("OTHER")))
     return left, right
@@ -403,9 +387,8 @@ def _pair_compare(operator, description):
         other, space = value_space.pair_space(rule, context.entries, context.prefixes)
         left, right = _pair(context, rule, other)
         if space == "number":
-            a = polars.col("PATH_VALUE").cast(polars.Float64, strict=False)
-            b = polars.col("OTHER").cast(polars.Float64, strict=False)
-            holds = operator(a, b)
+            a, b = _PARSE[space](polars.col("PATH_VALUE")), _PARSE[space](polars.col("OTHER"))
+            holds = operator(a, b) & a.is_not_nan() & b.is_not_nan()
         else:
             holds = _typed_pair_holds(space, operator)
         plan = left.join(right, on="FOCUS").filter(~holds.fill_null(False))
@@ -445,8 +428,8 @@ PLAN_BUILDERS = {
     "sh:in": _in,
     "sh:hasValue": _has_value,
     "sh:class": _class,
-    "triplets:range": _schema_range,
-    "triplets:missing": _schema_missing,
+    "triplets:range": None,     # every reference rule runs batched (BATCH_BUILDERS)
+    "triplets:missing": None,
     "sh:nodeKind": _node_kind,
     "sh:equals": _equals,
     "sh:disjoint": _disjoint,
@@ -460,9 +443,8 @@ PLAN_BUILDERS = {
 # One join-plan per component instead of one plan per rule: the rules become
 # plan *data* (a frame joined on KEY + class membership) and the per-rule
 # metadata rides along as columns, so the output rows are identical to the
-# per-rule builders'. On the real Equipment profiles this turns ~4,300 plans
-# into a handful (~6x less time in polars, plan construction O(components)).
-# Rules not targeted by class and the tail components keep the per-rule path.
+# per-rule builders'. Rules not targeted by class and the tail components keep
+# the per-rule path.
 
 _RULE_COLUMNS = ["KEY", "CLASS", "INVERSE", "VIA_TYPE", "MESSAGE", "SEVERITY", "SOURCE_SHAPE"]
 
@@ -607,7 +589,7 @@ def _batch_in(context, rules):
         "CLASS": [rule.target_on for rule in rules for _ in rule.params],
         "SOURCE_SHAPE": [rule.shape_id for rule in rules for _ in rule.params],
         "_FORM": [value for rule in rules for value in members[id(rule)][1]],
-    })
+    }, schema=dict.fromkeys(("KEY", "CLASS", "SOURCE_SHAPE", "_FORM"), polars.Utf8))   # an empty sh:in types no column
     form = polars.when(polars.col("LOCAL")).then(_in_form("VALUE")).otherwise(polars.col("VALUE"))
     plan = (_batch_path_rows(context, rules_frame)
             .with_columns(form.alias("_FORM"))
@@ -615,7 +597,29 @@ def _batch_in(context, rules):
     return [_batch_emit(plan, "sh:in")]
 
 
+def _batch_range(context, rules):
+    """triplets:range — ANY of the target's types in the allowed set conforms
+    (issue #100); a target without a Type row is left to triplets:missing, one
+    typed with no known class (``known_classes``) is not judged."""
+    rule_key = ["KEY", "CLASS", "SOURCE_SHAPE"]
+    rows = (_batch_path_rows(context, _rules_frame(rules, lambda r: f"reference target is not one of {r.params}"))
+            .filter(polars.col("VALUE").is_in(context.known_ids)))
+    allowed = polars.LazyFrame([(rule.path, rule.target_on, rule.shape_id, name) for rule in rules for name in rule.params],
+                               schema=dict.fromkeys([*rule_key, "_TYPE"], polars.Utf8), orient="row")
+    types = context.types.select(polars.col("ID").alias("VALUE"), polars.col("CLASS").alias("_TYPE"))
+    conforming = rows.select("VALUE", *rule_key).unique().join(types, on="VALUE").join(allowed, on=[*rule_key, "_TYPE"], how="semi")
+    return [_batch_emit(rows.join(conforming, on=["VALUE", *rule_key], how="anti"), "triplets:range")]
+
+
+def _batch_missing(context, rules):
+    """triplets:missing — the referenced object has no Type row in the validated data."""
+    rows = _batch_path_rows(context, _rules_frame(rules, lambda r: "referenced object not found in the data"))
+    return [_batch_emit(rows.filter(~polars.col("VALUE").is_in(context.typed_ids)), "triplets:missing")]
+
+
 BATCH_BUILDERS = {
+    "triplets:range": _batch_range,
+    "triplets:missing": _batch_missing,
     "sh:maxCount": _batch_max_count,
     "sh:minCount": _batch_min_count,
     "sh:datatype": _batch_datatype,
@@ -638,7 +642,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                        table_name=kwargs.get("table_name"))
     if data_scope is not None:
         frame = frame.filter(polars.col("INSTANCE_ID").is_in([str(s) for s in data_scope]))
-    frame = without_metadata(frame)
+    frame = without_metadata(frame.drop_nulls("ID"))   # a row without an ID is no triple
 
     if "polars" not in compiled.plans:   # setdefault would re-split on every call
         compiled.plans["polars"] = split_rules(compiled.ir, PLAN_BUILDERS, FALLBACK_COMPONENTS, "polars")
@@ -682,8 +686,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     if fallback and not (abort_on_first and has_violation(violations)):
         # pass the already-converted-and-scoped frame — the pandas engine
         # would otherwise redo both from the original input
-        supplement = shacl_pandas.validate(frame, compiled, rdf_map=rdf_map,
-                                           components={rule.component for rule in fallback},
+        rules = replace(compiled, ir=compiled.ir.loc[[rule.Index for rule in fallback]])
+        supplement = shacl_pandas.validate(frame, rules, rdf_map=rdf_map,
                                            max_workers=max_workers, undefined_namespace=undefined_namespace,
                                            ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
                                            **kwargs)

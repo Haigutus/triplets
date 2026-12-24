@@ -8,7 +8,7 @@ any RDF loaded as triplets, CIM or not. Every input has a scope named after it:
 
 | Input | Scope | Values |
 |-------|-------|--------|
-| `data` | `data_scope` | INSTANCE_IDs — rows outside the scope are not loaded, so references into unscoped instances count as absent; None = every instance, `[]` = none |
+| `data` | `data_scope` | One INSTANCE_ID or several (what is left out is logged) — rows outside the scope are not loaded, so references into unscoped instances count as absent; None = every instance, `[]` = none |
 | `rdf_map` | `rdf_map_scope` | the export schema's profiles: section keys (`"EQ"`) and/or the IRIs a profile declares (keyword / versionIRI / profileVersionIRI / conformsTo), mixed, in any sequence; `"*"` = every section; None = the rdf_map's root entries (an unsectioned, hand-made schema — a sectioned bundle has none). An unknown identifier, one several profiles share, and an empty scope raise `ValueError`: no entries at all for `shacl.validate`, no Class entries for the schema validations. `rdf_map_scope` without an `rdf_map` raises too |
 
 | Function | Checks | Runs |

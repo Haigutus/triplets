@@ -111,6 +111,35 @@ def test_ignored_references_reach_validate_by_header():
     assert len(v) == 0 and v.attrs["validation"]["ignored_references"] == ["Equipment.EquipmentContainer"]
 
 
+def test_scope_is_one_id_or_several(engine, caplog):
+    """A data_scope and target_data_scope of one ID read like a list of it; an ID the data does
+    not hold and rows without an INSTANCE_ID are logged, once for both validations."""
+    data = frame(breaker("b1", "sub1") + breaker("b2", "sub1", "eq2") + CONTAINERS)
+    for one, listed in (("eq", ["eq"]), ("eq2", ["eq2", "eq2"])):
+        a, b = (validation.schema.validate(data, SCHEMA, scope, ["EQ"], target_data_scope=target, engine=engine)
+                for scope, target in ((one, "eq"), (listed, ["eq"])))
+        assert len(a) and set(a["INSTANCE_ID"]) == {one}
+        assert a[["ID", "KEY", "VIOLATION_TYPE"]].values.tolist() == b[["ID", "KEY", "VIOLATION_TYPE"]].values.tolist()
+    assert not caplog.records
+    assert validation.schema.validate(data, SCHEMA, ["ghost"], ["EQ"], engine=engine).empty
+    assert [record.getMessage() for record in caplog.records] == ["not validated: no INSTANCE_ID ghost in the data"]
+    caplog.clear()
+    validation.schema.validate_associations(data, SCHEMA, ["eq"], ["EQ"], target_data_scope="gost", engine=engine)
+    assert [record.getMessage() for record in caplog.records] == ["not validated: no INSTANCE_ID gost in the data"]
+    caplog.clear()
+    data.loc[data["INSTANCE_ID"] == "eq2", "INSTANCE_ID"] = None
+    assert set(validation.schema.validate(data, SCHEMA, rdf_map_scope=["EQ"], engine=engine)["INSTANCE_ID"]) == {"eq"}
+    assert [record.getMessage() for record in caplog.records] == ["not validated: rows without an INSTANCE_ID"]
+
+
+def test_a_source_does_not_see_another_source(engine):
+    """target_data_scope=[]: each source instance is looked up in itself only, also when several run."""
+    data = frame(breaker("b1", "bay2") + breaker("b2", "bay1", "eq2") + [("bay1", "Type", "Bay", "eq"), ("bay2", "Type", "Bay", "eq2")])
+    v = validation.schema.validate_associations(data, SCHEMA, ["eq", "eq2"], ["EQ"], target_data_scope=[], engine=engine)
+    assert violating(v, "triplets:missing") == {("b1", "bay2"), ("b2", "bay1")}
+    assert validation.schema.validate_associations(data, SCHEMA, ["eq", "eq2"], ["EQ"], engine=engine).empty
+
+
 def test_unknown_ignored_reference_is_logged(caplog):
     validation.schema.compile_associations(SCHEMA, ["EQ"], ignored_references=["SvVoltage", "SvVoltage.TopologicalNode"])
     assert not caplog.records                                                 # names of another profile
@@ -170,6 +199,15 @@ def test_targets_are_looked_up_in_the_target_instances(engine):
     everything = validation.schema.validate_associations(frame(rows), SCHEMA, rdf_map_scope=["SV"],
                                                          target_rdf_map_scope=["TP", "EQ"], engine=engine)
     assert violating(everything, "rdfs:range") == {("v2", "bay1")}
+
+
+def test_each_source_instance_has_its_own_findings(engine):
+    """Several sources in one run: a finding is reported for each instance that states the reference."""
+    rows = breaker("b1", "ghost", "eq1") + breaker("b2", "sub1", "eq2") + breaker("b1", "ghost", "eq3") + CONTAINERS
+    v = validation.schema.validate_associations(frame(rows), SCHEMA, rdf_map_scope=["EQ"], engine=engine)
+    assert set(zip(v["ID"], v["VIOLATION_TYPE"], v["INSTANCE_ID"])) == {
+        ("b1", "triplets:missing", "eq1"), ("b1", "triplets:missing", "eq3"), ("b2", "rdfs:range", "eq2")}
+    assert len(v) == 3
 
 
 def test_target_of_an_undefined_class_is_not_judged(engine):
