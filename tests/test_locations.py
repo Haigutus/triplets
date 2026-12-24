@@ -33,25 +33,24 @@ def xml_path(tmp_path):
 
 def test_definition_and_key_positions(xml_path):
     located = find_objects({"aaaa": {"Conductor.length"}, "bbbb": set()}, [xml_path])
-    line = located["aaaa"]
-    assert (line["uri"], line["startLine"]) == (xml_path, 3)
-    assert line["snippet"] == '<cim:ACLineSegment rdf:ID="_aaaa">'
-    assert line["keyLines"]["Conductor.length"] \
+    assert located["aaaa", None, None] == (xml_path, 3, '<cim:ACLineSegment rdf:ID="_aaaa">')
+    assert located["aaaa", "Conductor.length", None] \
         == (xml_path, 5, "<cim:Conductor.length>12.5</cim:Conductor.length>")
-    assert located["bbbb"]["startLine"] == 7
+    assert located["bbbb", None, None][1] == 7
+    assert {place: found for place, found in located.items() if place[2] is None} \
+        == {(object_id, key, None): found for (object_id, key, file), found in located.items() if file == xml_path}
 
 
 def test_missing_key_and_missing_object(xml_path):
     located = find_objects({"aaaa": {"NotThere.key"}, "cccc": set()}, [xml_path])
-    assert located["aaaa"]["keyLines"] == {}          # key falls back to the definition
-    assert "cccc" not in located                      # object absent from the sources
+    assert set(located) == {("aaaa", None, None), ("aaaa", None, xml_path)}   # no KEY, no object: no entry
 
 
 def test_first_definition_wins(tmp_path, xml_path):
     other = tmp_path / "other.xml"
     other.write_bytes(XML.replace(b"12.5", b"99.9"))
     located = find_objects({"aaaa": set()}, [xml_path, str(other)])
-    assert located["aaaa"]["uri"] == xml_path
+    assert located["aaaa", None, None][0] == xml_path
 
 
 def test_key_in_a_later_file_is_located_there(tmp_path):
@@ -87,21 +86,21 @@ def test_finding_is_located_in_its_instance_file(tmp_path):
   </cim:ACLineSegment>
 </rdf:RDF>
 """)
-    violations = pandas.DataFrame({"ID": ["aaaa"] * 4,
+    violations = pandas.DataFrame({"ID": ["aaaa"] * 5,
                                    "KEY": ["IdentifiedObject.name", "Conductor.length", "Absent.key",
-                                           "IdentifiedObject.name"],
-                                   "VIOLATION_TYPE": [None, None, "xsd:minOccurs", None],
-                                   "INSTANCE_LABEL": [str(ssh)] * 3 + [None]})
+                                           "Key.of.no.file", "IdentifiedObject.name"],
+                                   "VIOLATION_TYPE": [None, None, "xsd:minOccurs", None, None],
+                                   "INSTANCE_LABEL": [str(ssh)] * 4 + [None]})
     located = locate(violations, [str(eq), str(ssh)], targets=False)
     assert list(zip(located["SOURCE_URI"], located["SOURCE_LINE"])) \
-        == [(str(ssh), 4), (str(eq), 5), (str(ssh), 3), (str(eq), 4)]
+        == [(str(ssh), 4), (str(eq), 5), (str(ssh), 3), (str(ssh), 3), (str(eq), 4)]
     archive = tmp_path / "grid.zip"
     with zipfile.ZipFile(archive, "w") as bundle:
         bundle.writestr("EQ.xml", eq.read_bytes())
         bundle.writestr("SSH.xml", ssh.read_bytes())
     located = locate(violations.assign(INSTANCE_LABEL="grid.zip/SSH.xml"), [str(archive)], targets=False)
     assert located["SOURCE_URI"].tolist() == ["grid.zip/SSH.xml", "grid.zip/EQ.xml", "grid.zip/SSH.xml",
-                                              "grid.zip/SSH.xml"]
+                                              "grid.zip/SSH.xml", "grid.zip/SSH.xml"]
 
 
 def test_absent_key_finding_is_located_at_its_definition():
@@ -160,7 +159,7 @@ def test_file_like_without_seekable_and_spent_stream(xml_path, caplog):
 
     reader = Reader()
     with caplog.at_level("WARNING", logger="triplets.validation.locations"):
-        assert find_objects({"aaaa": set()}, [reader])["aaaa"]["startLine"] == 3
+        assert find_objects({"aaaa": set()}, [reader])["aaaa", None, None][1] == 3
         assert not caplog.records
         assert find_objects({"aaaa": set()}, [reader]) == {}
     assert [record.getMessage() for record in caplog.records] \
@@ -172,8 +171,7 @@ def test_zip_member(tmp_path):
     with zipfile.ZipFile(archive, "w") as bundle:
         bundle.writestr("inner/grid.xml", XML)
     located = find_objects({"aaaa": set()}, [str(archive)])
-    assert located["aaaa"]["startLine"] == 3
-    assert located["aaaa"]["uri"] == "grid.zip/inner/grid.xml"
+    assert located["aaaa", None, None][:2] == ("grid.zip/inner/grid.xml", 3)
 
 
 def test_zip_member_name_is_no_file_under_the_root(tmp_path):
@@ -241,7 +239,7 @@ def test_names_are_stamped_as_given(tmp_path, monkeypatch):
 
     located = find_objects({"aaaa": set(), "cccc": set(), "dddd": set(), "eeee": set()},
                            [str(absolute), "other.xml", "../grid.zip", handle])
-    assert {object_id: entry["uri"] for object_id, entry in located.items()} \
+    assert {object_id: uri for (object_id, _, file), (uri, *_) in located.items() if file is None} \
         == {"aaaa": str(absolute), "cccc": "other.xml", "dddd": "grid.zip/inner/grid.xml", "eeee": handle.name}
 
     violations = pandas.DataFrame([("cccc", "Conductor.length", "12.5", "sh:maxInclusive", "m", "Warning", "s")],
