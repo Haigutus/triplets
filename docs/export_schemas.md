@@ -224,6 +224,7 @@ are copied by hand.
 |---|---|
 | `rdfs_dir`, `exclude` | directory of the RDFS files, and files to leave out |
 | `header` | RDFS file of the header profile. Its entries are added to every section that does not have them |
+| `header_datatypes` | datatypes that replace those of the header file. `Model.version` is an integer in CGMES, a string in the header file 2.3.5 |
 | `external_values` | list of CIM properties for the `ExternalValue` entries |
 | `index` | how the sections are named. `index_by_keyword`: by `keyword`. `index_largest_per_keyword`: the same without `_`, and only the largest of several files with one keyword |
 

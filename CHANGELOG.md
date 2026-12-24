@@ -6,6 +6,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **`sh:in`, `sh:hasValue`, `sh:equals` and `sh:disjoint` compare numbers and dates as they are written, on every engine**, as
+  SHACL does. `"1"^^xsd:float` in a shapes file was read as `1.0`: pandas, polars and duckdb reported the VALUE `1`, and
+  pyshacl took `1` and `1.0` for the same value
+  ([#354](https://github.com/Haigutus/triplets/issues/354)).
+- The rdflib SPARQL engine returns numbers and dates as they are in the data (`9`, before `9.0`; `…Z`, before `…+00:00`).
+
+### Fixed
+- **`engine="pyshacl"` reported header rules for correct headers**, with an `rdf_map`:
+  - `Model.version` is an `xsd:integer` in the CGMES schemas, as in the CGMES header RDFS and the ENTSO-E shapes. It was an
+    `xsd:string`, also in the N-Quads export ([#367](https://github.com/Haigutus/triplets/issues/367)).
+  - A rule that reads the text of a number or a date reads the VALUE. rdflib had rewritten it, so `Model.created-HGEN4`
+    reported every time that ends with `Z` ([#368](https://github.com/Haigutus/triplets/issues/368)). The `VALUE` and
+    `INSTANCE_ID` of a pyshacl finding on a number are now those of the data.
+- **A query with `cim:Equipment.inService` no longer stops `engine="pyshacl"`**, which takes the name for the keyword
+  `SERVICE`. The rule is left out and named in `skipped_shapes`, the others run
+  ([#369](https://github.com/Haigutus/triplets/issues/369)).
+
 ## [0.3.0] - 2026-12-24
 
 First stable release of the 0.3 line, the same code as 0.3.0rc2. Everything new since 0.2.0 is in the

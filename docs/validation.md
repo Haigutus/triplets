@@ -191,15 +191,17 @@ A KEY has no datatype when the run has no `rdf_map`, when the schema does not ha
 | the same on a KEY with another datatype, such as `xsd:string` with `sh:datatype xsd:integer` | the text of the VALUE is checked | every VALUE is a finding |
 | `sh:datatype` | checks the form of the text: `2020-02-30` is an `xsd:date`, `999` an `xsd:byte`. Some types are not checked (`xsd:unsignedInt`, `rdf:langString`) | reports these too |
 | `sh:datatype` on references | checks the text | reports every VALUE |
-| `sh:equals`, `sh:disjoint`, `sh:minCount`, `sh:maxCount` with numbers | compare texts: `1` is not `01` and not `1.0` | compares numbers: `1` is `01`. `1` is `1.0` for `xsd:float` and `xsd:double`, not for `xsd:decimal` |
-| `sh:in`, `sh:hasValue` with numbers | compare the VALUE with the text that rdflib writes for the member. `"1"^^xsd:float` is `1.0`, so the VALUE `1` is a finding. The datatype of a `sh:in` member is ignored | compares numbers, as above. An `xsd:float` is never an `xsd:decimal` member |
-| `VALUE` of a finding | the text in the data | can be rewritten (`5` to `5.0`). `INSTANCE_ID` is then empty, and the lexical check can add the VALUE as written |
+| `sh:in`, `sh:hasValue`, `sh:equals`, `sh:disjoint` with numbers and dates | the texts must be the same | the datatypes must be the same too: an `xsd:float` is never an `xsd:decimal` member |
 | `sh:closed` | always allows `Type` | reports `Type`, unless `sh:ignoredProperties` has `rdf:type` |
 | `sh:closed` on a property shape | `ID` is the referenced object | `ID` is the object with the reference |
 | a class in `sh:targetClass`, `sh:class`, `sh:in`, `sh:hasValue`, or a KEY in `sh:path` | matches by local name: `cim16:ACLineSegment` is every `ACLineSegment` | matches with the namespace. The data has the namespace from the schema, else `undefined_namespace` |
 | `sh:nodeKind` on a KEY that the schema does not have | IRI: a UUID, `urn:…`, `scheme://…`, `Name.attr`, an ID in the data | IRI: `http://…`, `https://…`, `urn:…`, a UUID in lower case |
 | `$` in a `sh:pattern`, without the `m` flag | the end of the text | also before a last line break |
 | a class that is also a shape, without `a sh:NodeShape` and without `sh:property`: only rules such as `sh:class` | evaluated | not evaluated |
+
+SHACL compares the values of `sh:in`, `sh:hasValue`, `sh:equals` and `sh:disjoint` as they are written: `1` is not `01` and
+not `1.0`, and `…T12:00:00Z` is not `…T12:00:00+00:00`. A number or date limit compares the values. An rdflib Graph that you
+read yourself has rewritten numbers and dates (`"1"^^xsd:float` is `1.0`): give the path of the shapes file instead.
 
 ### Numbers, dates and times
 
@@ -422,8 +424,8 @@ validate(data, compiled: CompiledShapes, rdf_map=None, data_scope=None, ancestor
 
 - The named parameters of `validate` are the options of the engine. A keyword that it does not name raises `TypeError`.
 - The result has the columns `ID`, `KEY`, `VALUE`, `VIOLATION_TYPE`, `MESSAGE`, `SEVERITY`, `SOURCE_SHAPE`.
-- A module can also have `pattern_error(regex, nested, flags)`: why it cannot run a `sh:pattern`, or `None`. These rules
-  are then left out and listed in `skipped_shapes`.
+- A module can also have `pattern_error(regex, nested, flags)` and with it `query_error(select)`: why it cannot run a
+  `sh:pattern` or the query of a `sh:sparql`, or `None`. These rules are then left out and listed in `skipped_shapes`.
 - After an engine that you add, as after pyshacl, the pandas engine runs the `sh:datatype` rules, unless `lexical=False`.
 - pyshacl gives one finding for each result of its report, without the nested `sh:detail` results.
 
@@ -451,6 +453,7 @@ Queries run as they are written. A mistake gives a finding without an `ID`:
 | rdflib cannot read it either: a missing prefix, a syntax error | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. The other rules run. Inside `sh:or`, `sh:node`, … it counts as fulfilled, so `sh:not` over it reports every object |
 | its result has no `?this`, as for an `ASK` query | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. For a target query: the whole shape |
 | only pyshacl cannot run it: `^$PATH`, a variable of your own that starts with `PATH` (`?PATHS`), `$shapesGraph` in a comment | `triplets:invalidSparql`, `Violation` on pyshacl | the other engines evaluate it |
+| only pyshacl refuses it: it has `SERVICE` or a name that ends with it, such as `cim:Equipment.inService` | none. `skipped_shapes` on pyshacl names it | the other engines evaluate it |
 | pyshacl refuses it, such as a nested `SELECT` without `$this` | `triplets:validationFailure`, `Violation` | pyshacl stops: no other findings. `skipped_shapes` has the reason |
 
 - The prefixes come from `sh:declare` of the node that `sh:prefixes` names. When it has none, pyshacl takes those of every
@@ -533,7 +536,6 @@ the `ID`, `KEY` and `VALUE` of the finding, unless `data_scope` is one instance:
 
 - a missing KEY, too many values, or a rule about the object itself
 - a value found over an inverse path or a `( KEY rdf:type )` path
-- a number that `pyshacl` rewrites (`1.50` to `1.5`). This is one row, also when two files have the value
 
 [`enrich`](#context-enrichment-validationcontextpy) fills it.
 

@@ -11,7 +11,7 @@ On a DuckDB connection it reads the table of the connection. It has no `table=` 
 - **`SELECT` returns text**, for numbers and dates too. Convert the columns yourself.
 - **Give `rdf_map` to compare, sort or add numbers and dates.** Without it they are text inside the query: `"10"` sorts
   before `"9"`, and `FILTER(?length > 5)` gives no rows, or all rows with rdflib. With `rdf_map` a number or a dateTime can
-  come back in another form: `007` as `7`, `9` as `9.0`, or `2020-06-01T00:00:00Z` as `2020-06-01T00:00:00+00:00` (rdflib).
+  come back in another form from qlever and oxigraph: `007` as `7`, `1.50` as `1.5`. rdflib keeps the text.
 - **Names that `rdf_map` does not have are in the CIM100 namespace.** Without `rdf_map` that is all names. For CGMES 2.4.15
   data, give `rdf_map` or `undefined_namespace="http://iec.ch/TC57/2013/CIM-schema-cim16#"`.
 - A query can only read: `INSERT` and `DELETE` raise an error.
@@ -186,7 +186,7 @@ The rdflib engine and the pyshacl validation load data with the same function, s
 
 | Function | Returns |
 |----------|----------|
-| `load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=CIM_NS)` | an `rdflib.Dataset` with one named graph `urn:uuid:<INSTANCE_ID>` for each instance. A query sees all of them as one graph. Do not change it: other calls use it too |
+| `load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=CIM_NS)` | an `rdflib.Dataset` with one named graph `urn:uuid:<INSTANCE_ID>` for each instance. A query sees all of them as one graph. A literal has the text of the VALUE. Do not change it: other calls use it too |
 | `scoped_graph(dataset, data_scope=None)` | the whole dataset, or a `Graph` with only the instances of `data_scope` |
 
 The rdflib engine loads all rows, then calls `scoped_graph`. pyshacl loads only the rows in `data_scope`. The pandas, polars
