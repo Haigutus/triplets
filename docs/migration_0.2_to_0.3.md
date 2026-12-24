@@ -149,7 +149,8 @@ result = data.sparql.query(query_string, data_scope=[instance_id])
 - `export_to_excel` and `export_to_csv` write every VALUE as its text by default; pass
   `string_to_number=True` for number cells.
 - `export_to_cimxml` writes the files in the order of the instances in the data; on pandas 0.2 sorted
-  them by `INSTANCE_ID`.
+  them by `INSTANCE_ID`. A character XML cannot hold (a control character) raises `ValueError` with both
+  engines; the compiled one wrote a file that no XML parser reads.
 - With `multivalue=True`, the default of the CSV and Excel exports, the columns of a pandas tableview
   are in the order of the data, `Type` first; 0.2 sorted them by name.
 - `export_to_nquads` writes a name the schema does not list, and every name when no `rdf_map` is

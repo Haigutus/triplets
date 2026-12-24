@@ -272,9 +272,9 @@ def instances_sql(instances):
 
 
 def named_instances(data):
-    """``(file name, frame)`` per instance, as CIM XML names its files: the ``label`` of the
+    """``(INSTANCE_ID, file name, frame)`` per instance, as CIM XML names its files: the ``label`` of the
     instance's first ``Distribution`` object (:func:`distribution_labels`), else a new ``<uuid>.xml``.
     Excel and CSV replace the extension."""
     for frame in split_instances(data):
         labels = distribution_labels(frame)["VALUE"]
-        yield next(iter(labels), None) or f"{uuid.uuid4()}.xml", frame
+        yield next(iter(frame["INSTANCE_ID"])), next(iter(labels), None) or f"{uuid.uuid4()}.xml", frame

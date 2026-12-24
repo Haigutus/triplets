@@ -1,7 +1,6 @@
 """N-Quads export using pandas — vectorized over the ``triplets.iri`` pandas flavor."""
 
-from io import BytesIO
-
+from .files import memory_file
 from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, datatypes, iri_pandas, languages, load_rdf_map, namespaces,
                    value_prefixes, value_types)
 
@@ -71,9 +70,7 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
                      graphs)
 
     if export_to_memory:
-        buffer = BytesIO(content)
-        buffer.name = "export.nq"
-        return buffer
+        return memory_file("export.nq", content)
 
     with open(path, "wb") as f:
         f.write(content)

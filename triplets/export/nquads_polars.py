@@ -1,10 +1,10 @@
 """N-Quads export using polars — lazy expression plan, fully vectorized."""
 
 import logging
-from io import BytesIO
 
 import polars as pl
 
+from .files import memory_file
 from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, datatypes, iri_polars, languages, load_rdf_map, namespaces,
                    value_prefixes, value_types)
 
@@ -91,9 +91,8 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     # → "\n".join). quote_style="never" keeps each term verbatim (literals
     # carry their own quotes / internal spaces, no CSV escaping wanted).
     if export_to_memory:
-        buffer = BytesIO()
+        buffer = memory_file("export.nq")
         quads.write_csv(buffer, include_header=False, quote_style="never", separator=" ")
-        buffer.name = "export.nq"
         buffer.seek(0)
         return buffer
 
