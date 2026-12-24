@@ -164,7 +164,8 @@ A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with such a rule inside is left out a
 | a reference from a shape back to itself | only a warning in the log | evaluates it. A circle through `sh:or` raises an error |
 | a target on a shape that is not declared `a sh:NodeShape`: a property shape, or a class used as a shape | **nowhere** | evaluates it |
 | `sh:expression`, your own kinds of rules (`sh:ConstraintComponent`) | **nowhere** | evaluates them |
-| `$currentShape`, `$shapesGraph` in a query: they have no value | **nowhere** | evaluates them |
+| `$currentShape`, `$shapesGraph` in a query: they have no value | **nowhere** | fills in `$currentShape`, raises `NotImplementedError` for `$shapesGraph` |
+| `sh:sparql` on a SPARQL target that returns texts: each text is read as an ID | **nowhere** | evaluates it |
 
 Every engine lists malformed shapes in `skipped_shapes` (see [Malformed shapes](#malformed-shapes)), and each `sh:pattern`
 that it cannot read. pyshacl cannot read `\p{L}` and `sh:flags "q"`; the three engines can.
@@ -173,7 +174,7 @@ that it cannot read. pyshacl cannot read `\p{L}` and `sh:flags "q"`; the three e
 
 | Rule | The three engines | pyshacl |
 |---|---|---|
-| `sh:datatype` or a number or date limit, on a KEY without a datatype: no `rdf_map`, a KEY that the schema does not have, or an `xsd:type` that differs between the merged profiles | the text of the VALUE is checked | every VALUE is a finding, except with `sh:datatype xsd:string` |
+| `sh:datatype` or a number or date limit, on a KEY without a datatype: no `rdf_map`, a KEY that the schema does not have, or an `xsd:type` that differs between the [merged profiles](#merged-schema-schema_scopescoped_rdf_map) (listed in `skipped_shapes`) | the text of the VALUE is checked | every VALUE is a finding, except with `sh:datatype xsd:string` |
 | the same rules on a KEY with a datatype that does not fit: `xsd:string` with `sh:datatype xsd:integer` or a date limit | the text of the VALUE is checked | every VALUE is a finding |
 | `sh:datatype` | checks the form of the text: `2020-02-30` is an `xsd:date`, `999` an `xsd:byte`. Some types are not checked (`xsd:unsignedInt`, `rdf:langString`) | reports these too |
 | `sh:datatype` on references | checks the text | reports every VALUE |
@@ -189,20 +190,22 @@ that it cannot read. pyshacl cannot read `\p{L}` and `sh:flags "q"`; the three e
 ### Numbers, dates and times
 
 A range limit decides how a VALUE is read: as a number, a date or a dateTime. `sh:lessThan` and `sh:lessThanOrEquals` read
-both KEYs in one way. The type comes from the `sh:datatype` of the shape, else the schema, else the other KEY. Without a
-type, or with one such as `xsd:string`, the KEYs are compared as numbers. If the other KEY has no VALUE, nothing is checked.
+both KEYs in one way. The type comes from the `sh:datatype` of the shape, else the schema, else the other KEY. Two
+KEYs without a type, or both with one such as `xsd:string`, are compared as numbers. If the other KEY has no VALUE, nothing
+is checked.
 
 | VALUE | The three engines | pyshacl |
 |---|---|---|
 | not readable: `abc`, empty, `NaN`, `2020-02-30` | a finding | a finding for a limit. `sh:lessThan` can miss it, `sh:lessThanOrEquals` can raise `TypeError` |
-| `24:00:00` as time | a finding | a finding up to Python 3.13, the next midnight from 3.14 |
+| a dateTime with hour 24 (`2020-06-01T24:00:00`) | a finding | a finding up to Python 3.13, the next midnight from 3.14 |
 | `2020-06-01 12:00:00Z`, without `T` | a finding | a dateTime |
 | a date with a time zone | the zone is ignored | the same |
 | two dateTimes with time zones | compared as moments, to the microsecond | the same |
 | a dateTime with and one without a time zone | a finding | a finding for a limit. `sh:lessThan` can miss it |
 | a date and a dateTime | a finding | converted for a limit. `sh:lessThan` misses it |
+| KEYs of two other kinds in `sh:lessThan`: a number and a date, an `xsd:string` and a number | a finding | the same |
 | texts in `sh:lessThan` | compared as numbers: `9` is less than `10`, `a` is a finding | compared as texts: `9` is not less than `10` |
-| `xsd:dateTimeStamp` | read as a dateTime | cannot be compared |
+| a limit with the type `xsd:dateTimeStamp` | read as a dateTime | every VALUE is a finding |
 
 A limit in the wrong form is read as rdflib reads it: `"2020-06-01T12:00:00Z"^^xsd:date` is `2020-06-01`. `MESSAGE` and
 `EXPECTED` show the text that was used.
@@ -210,8 +213,8 @@ A limit in the wrong form is read as rdflib reads it: `"2020-06-01T12:00:00Z"^^x
 ### All engines
 
 - **References keep only the local name.** The CIM XML parser reads the reference
-  `http://iec.ch/TC57/CIM100#ACDCConverter.targetPpcc` as the VALUE `ACDCConverter.targetPpcc`. The exports, `sh:sparql` rules
-  and pyshacl make `urn:uuid:ACDCConverter.targetPpcc` of it.
+  `http://iec.ch/TC57/CIM100#ACDCConverter.targetPpcc` as the VALUE `ACDCConverter.targetPpcc`. Under an
+  `Association` KEY, the exports, `sh:sparql` rules and pyshacl make `urn:uuid:ACDCConverter.targetPpcc` of it.
 - **`sh:pattern`, `sh:minLength` and `sh:maxLength` read the exported text.** A reference is `urn:uuid:` + ID (or another
   [prefix](terminology.md#prefixes) from the schema), a class or an enumeration value is namespace + name. The finding shows
   the VALUE of the data. `rdf:ID="_x"` and `rdf:about="urn:uuid:x"` are both `urn:uuid:x`: a pattern cannot tell them apart.
@@ -461,7 +464,7 @@ All engines give the same columns:
 | `ID` | the object. An ID with an [ID prefix](terminology.md#prefixes) is a full IRI |
 | `KEY` | the property, such as `IdentifiedObject.name`. Empty when the rule is about the object itself |
 | `VALUE` | the wrong value. Empty for a missing or repeated KEY |
-| `VIOLATION_TYPE` | the rule type: `sh:minCount`, `sh:datatype`, …, or a [schema check](#what-is-checked). `triplets:lexicalForm`, `triplets:invalidSparql` and `triplets:validationFailure` come from triplets, not from the shapes |
+| `VIOLATION_TYPE` | the rule type: `sh:minCount`, `sh:datatype`, …, or a [schema check](#what-is-checked). `triplets:lexicalForm`, `triplets:invalidSparql` and `triplets:validationFailure` ([queries that cannot run](#rules-written-in-sparql)) come from triplets, not from the shapes |
 | `MESSAGE` | the `sh:message` of the shape, or a text from the engine |
 | `SEVERITY` | `Violation`, `Warning` or `Info` |
 | `SOURCE_SHAPE` | the IRI of the shape or schema rule. A shape without an IRI has a label that is new at each reading |
@@ -545,9 +548,10 @@ order. Plain files are read before the files in zips.
 finding on an `ID` that two files share gets the line in the first file. `to_sarif` with `data=` and `sources=` does both.
 `to_shacl_report` has no `data=`: call `enrich` first.
 
-**Give the sources the names that you parsed.** `grid.xml`, `./grid.xml` and the absolute path are different names. A file in
-a zip is `<zip file name>/<member name>`, such as `grid.zip/models/grid.xml`, without the directory of the zip. So two zips
-with the same file name and member give one name. A zip in a zip gives the name of the inner zip.
+**Give the sources the names that you parsed.** `grid.xml`, `./grid.xml` and the absolute path are different names. With
+another name, the finding gets the line in the first file that has its `ID`. A file in a zip is
+`<zip file name>/<member name>`, such as `grid.zip/models/grid.xml`, without the directory of the zip. So two zips with the
+same file name and member give one name. A zip in a zip gives the name of the inner zip.
 
 ### Run metadata
 
@@ -581,7 +585,8 @@ counted once. Other values that differ become a list. A joined frame can be join
 join (`ValueError`): give them to [`to_sarif`](#sarif-210-export-validationsarifpy) as a list.
 
 `report_source=` and `report_references=` of `to_shacl_report` replace the file names. A frame without metadata (read from a
-file, or joined with `pandas.concat`) exports without it; the SHACL report then has the time of the export.
+file, or joined with `pandas.concat`) exports without it; the SHACL report then has the time of the export. Its language is
+`rdfs` when every `SOURCE_SHAPE` is a schema rule, else `shacl`.
 
 ### Message tags
 
@@ -628,6 +633,7 @@ These functions check the data against the export schema (`rdf_map`), without SH
 [Three validations](#three-validations).
 
 ```python
+import triplets
 from triplets import cgmes_tools
 from triplets.export_schema import schemas
 
@@ -679,8 +685,9 @@ with every `severity=`. An unknown severity raises `ValueError`.
   referenced object that has only such a class gives no finding: NC data refers to grid objects that NC profiles do not
   define.
 - Only references in the source instance are reported. The same object in a target file does not add findings.
-- `ignored_references=["isVersionOf"]` leaves out one KEY. `["Dataset"]` leaves out all references that a `Dataset` object
-  holds, not the references to one. A name that the schema does not have is logged as a warning.
+- `ignored_references=["isVersionOf"]` leaves out one KEY. `["Dataset"]` (a class in the NC schemas) leaves out all
+  references that a `Dataset` object holds, not the references to one. A name that the schema does not have is logged as a
+  warning.
 
 ## CIM helpers (`triplets.cgmes_tools`)
 
@@ -709,7 +716,8 @@ several profiles share matches none. An instance without a match gets `[]`.
 
 For contributors. The rdflib SPARQL engine and the pyshacl engine load data with the same two functions, `load_dataset` and
 `scoped_graph`: see [Shared Loading](sparql.md#shared-loading-_rdflib_loaderpy). The SPARQL engine loads all rows, then calls
-`scoped_graph`. The pyshacl engine loads only the rows in `data_scope`.
+`scoped_graph`. The pyshacl engine loads only the rows in `data_scope`. The other engines call `load_dataset` when a
+`sh:sparql` rule has to run on rdflib.
 
 ## Call Sequence
 
