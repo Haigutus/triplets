@@ -99,20 +99,20 @@ def generate_xml(instance_data,
         {'filename': str, 'file': bytes (UTF-8 XML)}
     """
     rdf_map = load_rdf_map(rdf_map)
-    return _generate_xml(instance_data, rdf_map, namespace_map, iri.datatypes(rdf_map) if datatypes else {},
-                         iri.languages(rdf_map), class_KEY=class_KEY, export_undefined=export_undefined,
-                         comment=comment, debug=debug, undefined_namespace=undefined_namespace)
+    return _generate_xml(instance_data, rdf_map, namespace_map, iri.namespaces(rdf_map),
+                         iri.datatypes(rdf_map) if datatypes else {}, iri.languages(rdf_map), class_KEY=class_KEY,
+                         export_undefined=export_undefined, comment=comment, debug=debug, undefined_namespace=undefined_namespace)
 
 
-def _generate_xml(instance_data, rdf_map, namespace_map, key_datatypes, key_languages, class_KEY=TYPE_KEY,
-                  export_undefined=False, comment=None, debug=False, undefined_namespace=TRIPLETS_NS):
+def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages,
+                  class_KEY=TYPE_KEY, export_undefined=False, comment=None, debug=False, undefined_namespace=TRIPLETS_NS):
     """:func:`cimxml_pandas._generate_xml`: a loaded *rdf_map* with its KEY maps built."""
     file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)
     namespace_map = declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undefined_namespace)
 
     batch = _string_batch(instance_data)
 
-    xml = generate_xml_from_arrow(batch, rdf_map, namespace_map, instance_rdf_map, file_name,
+    xml = generate_xml_from_arrow(batch, schema_namespaces, namespace_map, instance_rdf_map, file_name,
                                   class_KEY=class_KEY, export_undefined=export_undefined, comment=comment,
                                   undefined_namespace=undefined_namespace, key_datatypes=key_datatypes,
                                   key_languages=key_languages)

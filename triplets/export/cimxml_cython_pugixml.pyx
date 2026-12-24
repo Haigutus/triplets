@@ -10,7 +10,6 @@ into pugixml nodes.
 """
 from itertools import chain, count
 
-from triplets.iri import namespaces
 from triplets.export.cimxml_utils import warn_undefined_enums
 
 from libcpp.string cimport string
@@ -169,7 +168,7 @@ cdef extern from "string_column.h" namespace "triplets_arrow":
 
 
 def generate_xml_from_arrow(arrow_table_or_batch,
-                            dict rdf_map,
+                            dict schema_namespaces,
                             dict namespace_map,
                             dict instance_rdf_map,
                             str file_name,
@@ -189,7 +188,8 @@ def generate_xml_from_arrow(arrow_table_or_batch,
     arrow_table_or_batch : pyarrow.RecordBatch or pyarrow.Table
         Must have columns: ID, KEY, VALUE — utf8 or large_utf8 string
         columns, optionally dictionary-encoded (any index width)
-    rdf_map : dict
+    schema_namespaces : dict
+        name → namespace over the whole schema (triplets.iri.namespaces)
     namespace_map : dict
         prefix → namespace, declared on the root; the prefix "" or None is the
         default namespace. A namespace it leaves unbound is written under a
@@ -287,7 +287,6 @@ def generate_xml_from_arrow(arrow_table_or_batch,
     cdef ClassDef cd
     cdef TagDef td
     cdef list unbound = []             # namespaces of the definitions that wait for a generated prefix
-    cdef dict schema_namespaces = namespaces(rdf_map)
 
     def _tag(ns, local_name):
         """(tag, index in *unbound* or -1): a tag of an unbound namespace is the local name

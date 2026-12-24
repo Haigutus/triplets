@@ -285,6 +285,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sorted by name. This is also the column order of `export_to_csv` and `export_to_excel`.
 - **`cim_spreadsheet.detect_conversion_direction(input_path)`** looks only at the input: a file, or
   the files in a directory or ZIP archive. The `output_path` argument is removed.
+- **polars `export_to_nquads` takes 236 ms on RealGrid** (1.1 M rows) instead of 410 ms: what depends on the
+  KEY or the instance only is built once per distinct value. CIM XML export of many small files
+  is about twice as fast (81 network-code files, compiled engine: 366 → 148 ms).
+- **`triplets.export_schema` has only `schemas`**, the same names and paths. Its loader helpers (`Schemas`,
+  `sanitize_name`, `load_schema_files`, `config_directory`) are removed.
 - **polars tableviews build each table with one `group_by`** instead of `unique` + `pivot`
   (`multivalue` keeps the pivot): the same tables, 1.4–1.5× faster on RealGrid (1.1 M rows:
   228 → 168 ms; copied 10×: 1749 → 1159 ms for `triplets_to_tableviews`).
@@ -723,6 +728,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   raised `AttributeError`.
 - **`read_nquads` splits lines at LF and CR only.** A literal with another Unicode line break (U+0085,
   U+2028, …), as `export_to_nquads` writes it, raised `ValueError`; so did a CONSTRUCT on oxigraph.
+- **Rows without an `INSTANCE_ID` are exported as one file** by CIM XML, CSV and Excel, on pandas and polars.
+  A CONSTRUCT result or an N-Triples read wrote no file, without a message (only polars with the
+  compiled CIM XML engine wrote it). Files come in the order of their rows; pandas CIM XML
+  sorted them by `INSTANCE_ID`.
+- **A ZIP per XML always ends in `.zip`**: `m.xml` → `m.zip`, `m.rdf` → `m.rdf.zip`. `m.rdf` gave ZIP
+  bytes in a file named `m.rdf`, which `parse` then refused.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`

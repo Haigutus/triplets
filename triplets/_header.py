@@ -245,15 +245,18 @@ def distribution_labels(data, label_key="label"):
     return labels.loc[labels["ID"].isin(distributions)]
 
 
-def instance_file_names(data):
-    """``(INSTANCE_ID, file name)`` per instance, in frame order, as CIM XML names its files: the
-    ``label`` of the instance's first ``Distribution`` object (:func:`distribution_labels`),
-    else a new ``<uuid>.xml``. Excel and CSV replace the extension."""
-    labels = distribution_labels(data)
+def split_instances(data):
+    """The frame of each INSTANCE_ID (pandas or polars), in frame order; the rows without one are one instance."""
     if flavor(data) == "polars":
-        names = dict(labels.select("INSTANCE_ID", "VALUE").reverse().iter_rows())    # the first label wins
-        instances = data["INSTANCE_ID"].drop_nulls().unique(maintain_order=True).to_list()
-    else:
-        names = dict(zip(labels["INSTANCE_ID"][::-1], labels["VALUE"][::-1]))
-        instances = data["INSTANCE_ID"].dropna().unique()
-    return [(instance, names.get(instance) or f"{uuid.uuid4()}.xml") for instance in instances]
+        return data.partition_by("INSTANCE_ID", maintain_order=True)
+    # observed=True does not apply to an ArrowDtype dictionary column: its filtered-out values give empty groups
+    return (frame for _, frame in data.groupby("INSTANCE_ID", observed=True, sort=False, dropna=False) if len(frame))
+
+
+def named_instances(data):
+    """``(file name, frame)`` per instance, as CIM XML names its files: the ``label`` of the
+    instance's first ``Distribution`` object (:func:`distribution_labels`), else a new ``<uuid>.xml``.
+    Excel and CSV replace the extension."""
+    for frame in split_instances(data):
+        labels = distribution_labels(frame)["VALUE"]
+        yield next(iter(labels), None) or f"{uuid.uuid4()}.xml", frame

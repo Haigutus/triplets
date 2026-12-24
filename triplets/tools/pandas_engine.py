@@ -66,12 +66,12 @@ def get_namespace_map(data: pandas.DataFrame):
     - Uses inner merge on ``ID`` to scope entries to the correct `NamespaceMap` instance.
     - Always returns a tuple of length 2: ``(dict, str)``.
     """
-    namespace_map_data = data.merge(data.query("KEY == 'Type' and VALUE == 'NamespaceMap'").ID)
-
-    if namespace_map_data.empty:
+    owners = data.loc[(data["KEY"] == "Type") & (data["VALUE"] == "NamespaceMap"), "ID"]
+    if owners.empty:
         return {}, ""
 
-    namespace_map = namespace_map_data.set_index("KEY")["VALUE"].to_dict()
+    rows = data.loc[data["ID"].isin(owners.tolist())]     # a list: arrow takes no Series of another dictionary
+    namespace_map = dict(zip(rows["KEY"], rows["VALUE"]))
     namespace_map.pop("Type", None)
     xml_base = namespace_map.pop("xml_base", "")
     return namespace_map, xml_base

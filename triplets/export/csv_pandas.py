@@ -7,7 +7,7 @@ import logging
 
 from io import BytesIO
 
-from triplets._header import instance_file_names
+from triplets._header import named_instances
 from triplets.tools import triplets_to_tableviews
 
 logger = logging.getLogger(__name__)
@@ -54,8 +54,7 @@ def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, sing
             exported_files.append(output)
     else:
         exported_files = []
-        for instance_id, label in instance_file_names(data):
-            instance_data = data[data.INSTANCE_ID == instance_id]
+        for label, instance_data in named_instances(data):
             tableviews = triplets_to_tableviews(instance_data, string_to_number=string_to_number, multivalue=multivalue)
             base_name = os.path.splitext(label)[0]
             for class_type, class_data in tableviews.items():

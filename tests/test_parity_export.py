@@ -660,7 +660,7 @@ def test_cimxml_without_schema_warns_once(svedala_pandas, caplog):
 def test_split_instances_skips_phantom_dictionary_groups(tmp_path):
     """A filtered arrow-parsed frame must not export empty phantom instances:
     ArrowDtype dictionary groupby yields every dictionary value (observed=True
-    is Categorical-only), so _split_instances skips empty groups."""
+    is Categorical-only), so split_instances skips empty groups."""
     xml = ('<?xml version="1.0"?>\n'
            '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
            'xmlns:cim="http://iec.ch/TC57/CIM100#">\n'
@@ -672,10 +672,11 @@ def test_split_instances_skips_phantom_dictionary_groups(tmp_path):
         path.write_text(xml)
         files.append(str(path))
     data = pandas.read_RDF(files)
+    from triplets._header import split_instances
     keep = str(data["INSTANCE_ID"].iloc[0])
     filtered = data[data["INSTANCE_ID"] == keep]
     assert str(filtered["INSTANCE_ID"].dtype).startswith("dictionary")   # the footgun dtype
-    frames = list(export._split_instances(filtered))
+    frames = list(split_instances(filtered))
     assert len(frames) == 1 and all(len(frame) for frame in frames)
 
 
@@ -728,3 +729,64 @@ def test_nquads_of_no_rows_is_empty(engine):
         pytest.importorskip("polars")
     assert _nquads([], engine) == b""
     assert _nquads([(None, "Type", "Thing", "i1")], engine) == b""
+
+
+NAMED = [("a", "Type", "Breaker", "i1"), ("a", "IdentifiedObject.name", "A", "i1")]
+COLUMNS = ["ID", "KEY", "VALUE", "INSTANCE_ID"]
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars"])
+@pytest.mark.parametrize("module, write", [
+    ("lxml", lambda data: export.export_to_cimxml(data, engine="python_lxml", export_type="xml_per_instance", export_to_memory=True)),
+    ("triplets.export.cimxml_cython_pugixml", lambda data: export.export_to_cimxml(data, engine="cython_pugixml", export_type="xml_per_instance", export_to_memory=True)),
+    ("pandas", lambda data: export.export_to_csv(data, export_to_memory=True)),
+    ("openpyxl", lambda data: export.export_to_excel(data, export_to_memory=True)),
+], ids=["lxml", "cython", "csv", "excel"])
+def test_rows_without_an_instance_are_one_file(module, write, flavor):
+    """A CONSTRUCT result or an N-Triples read has a null INSTANCE_ID: one instance, next to the named ones."""
+    pytest.importorskip(module)
+    data = pandas.DataFrame(NAMED + [(f"b{n}", "Type", "Breaker", None) for n in (1, 2)], columns=COLUMNS)
+    if flavor == "polars":
+        data = pytest.importorskip("polars").from_pandas(data)
+    assert len(write(data)) == 2
+    assert len(write(data[2:])) == 1
+
+
+@pytest.mark.parametrize("label, name", [("m.xml", "m.zip"), ("m.XML", "m.zip"), ("m.rdf", "m.rdf.zip"), ("a.xml.d/m.Xml", "a.xml.d/m.zip")])
+def test_zip_per_xml_replaces_the_extension(label, name):
+    data = pandas.DataFrame(NAMED + [("d", "Type", "Distribution", "i1"), ("d", "label", label, "i1")], columns=COLUMNS)
+    archive, = export.export_to_cimxml(data, export_to_memory=True)
+    assert archive.name == name
+    archive.seek(0)
+    assert "Breaker" in set(triplets.parse(archive)["VALUE"])
+
+
+@pytest.mark.parametrize("engine", ["python_lxml", "cython_pugixml"])
+def test_cimxml_of_a_dictionary_id_column(engine):
+    pyarrow = pytest.importorskip("pyarrow")
+    if engine == "cython_pugixml":
+        pytest.importorskip("triplets.export.cimxml_cython_pugixml")
+    data = pandas.DataFrame([("n", "Type", "NamespaceMap", "i1"), ("n", "cim", "http://c#", "i1"), ("d", "Type", "Distribution", "i1"),
+                             ("d", "label", "a.xml", "i1"), ("b", "Type", "Breaker", "i1"), ("b", "Switch.open", "true", "i1")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    options = dict(engine=engine, export_type="xml_per_instance", export_to_memory=True, export_undefined=True)
+    [expected] = triplets.export.export_to_cimxml(data, **options)
+    encoded = data.astype({"ID": pandas.ArrowDtype(pyarrow.dictionary(pyarrow.int32(), pyarrow.string()))})
+    [result] = triplets.export.export_to_cimxml(encoded, **options)
+    assert result.getvalue() == expected.getvalue() and b"Breaker" in result.getvalue()
+
+
+def test_polars_nquads_ignores_extra_columns():
+    """Also columns with the names the plan uses."""
+    polars = pytest.importorskip("polars")
+    data = polars.DataFrame({"ID": ["a"], "KEY": ["n"], "VALUE": ["v"], "INSTANCE_ID": ["i"]})
+    expected = triplets.export.export_to_nquads(data, export_to_memory=True).getvalue()
+    extra = data.with_columns(polars.lit("EXTRA").alias(name) for name in ("p", "g", "_rules", "_close"))
+    assert triplets.export.export_to_nquads(extra, export_to_memory=True).getvalue() == expected
+
+
+def test_zip_per_xml_of_labels_that_differ_after_the_dot():
+    rows = [row for n, label in enumerate(["m.xml", "m.rdf", "grid_1.0", "grid_1.1"])
+            for row in ((f"b{n}", "Type", "Breaker", f"i{n}"), (f"d{n}", "Type", "Distribution", f"i{n}"), (f"d{n}", "label", label, f"i{n}"))]
+    archives = export.export_to_cimxml(pandas.DataFrame(rows, columns=COLUMNS), export_to_memory=True)
+    assert sorted(archive.name for archive in archives) == ["grid_1.0.zip", "grid_1.1.zip", "m.rdf.zip", "m.zip"]
