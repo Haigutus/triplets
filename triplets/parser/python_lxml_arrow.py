@@ -25,7 +25,7 @@ def load_rdf_to_dataframe(path_or_fileobject: Union[str, IO], debug: bool = Fals
 
     Streaming in the sense of column-wise collection then direct Arrow (no 4-tuple list).
     """
-    parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True)
+    parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
     try:
         if isinstance(path_or_fileobject, os.PathLike):
             path_or_fileobject = os.fspath(path_or_fileobject)

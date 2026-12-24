@@ -108,7 +108,7 @@ def load_RDF_objects_from_XML(path_or_fileobject, debug=False):
         start_time = datetime.datetime.now()
 
     # LOAD XML
-    parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True)
+    parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
     parsed_xml = etree.parse(path_or_fileobject, parser=parser).getroot()  # TODO - add iterparse for Python3
 
     # Get namespace map

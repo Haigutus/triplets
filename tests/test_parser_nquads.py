@@ -227,3 +227,13 @@ def test_type_key_reads_rdf_type_as_an_ordinary_statement():
     text = "<urn:uuid:d> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> ."
     assert read_nquads(text)[["KEY", "VALUE"]].values.tolist() == [["Type", "Ontology"]]
     assert read_nquads(text, type_key="type")[["KEY", "VALUE"]].values.tolist() == [["type", "Ontology"]]
+
+
+@pytest.mark.parametrize("character", ["\x0b", "\x0c", "\x1c", "\x85", "\u2028", "\u2029"])
+def test_a_literal_with_a_unicode_line_break_is_one_line(character):
+    """Only LF and CR end an N-Quads line; str.splitlines splits on these too."""
+    data = pandas.DataFrame([("a", "Type", "A", "i"), ("a", "name", f"Line 1{character}north", "i")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    text = data.export_to_nquads(export_to_memory=True).getvalue()
+    for content in (text, text.replace(b"\n", b"\r\n")):
+        assert read_nquads(content)["VALUE"].tolist() == ["A", f"Line 1{character}north"]

@@ -715,6 +715,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `rdf:Description` and another as its class: `TARGET_TYPE` and `TARGET` gave `Description` when that
   file came last (`OBJECT_TYPE` was right). Both read the first file that states the object, as
   `OBJECT_TYPE` does; they read the last one.
+- **The compiled parser keeps CDATA text and the text after a comment.** `<![CDATA[A & B]]>` gave
+  an empty VALUE and `foo<!-- c -->bar` gave `foo`, without a message; the lxml engines were right.
+- **The compiled parser expands DTD entities.** A file whose DTD declares entities (Protégé writes OWL
+  files so) kept them as text (`&ex;a` as the ID); the lxml engine now reads such a file.
+- **A processing instruction in the XML** is skipped by the lxml engines; inside an object it
+  raised `AttributeError`.
+- **`read_nquads` splits lines at LF and CR only.** A literal with another Unicode line break (U+0085,
+  U+2028, …), as `export_to_nquads` writes it, raised `ValueError`; so did a CONSTRUCT on oxigraph.
 - **A node-level value constraint below a property shape's `sh:node` is judged** on the
   polars, pandas and duckdb engines on each value of that path, read as the path reads it:
   `sh:path P ; sh:node T` with `T a sh:NodeShape ; sh:in ( … )` flags what `sh:path P ; sh:in ( … )`
