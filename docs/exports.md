@@ -114,8 +114,9 @@ which gives `{"filename": str, "file": bytes}` for one instance. `export_to_cimx
 | `export_to_excel` | `<label>.xlsx` for each instance, one sheet per class | `export.xlsx`, or the name in `filename=` |
 | `export_to_csv` | `<label>_<Class>.csv` for each instance and class | `export_<Class>.csv`, or the name in `base_filename=` |
 
-`<label>` is the source file name without its extension: the `label` of the first `Distribution` object of the instance. CIM
-XML files get their name from it too. An instance without a `label` gets a new UUID as its name.
+`<label>` is the source file name without its extension: the `label` of the first `Distribution` object of the instance,
+else of the first object without a `Type` row. CIM XML files get their name from it too. An instance without such a
+`label` gets a new UUID as its name.
 
 The files go to `path` (`export_base_path` for CIM XML), and a directory in the `label` is kept under it. Missing
 directories are created. **An absolute `label` ignores `path`.** A file parsed as `/data/x.xml` is exported to `/data/`, and

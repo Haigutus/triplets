@@ -232,17 +232,21 @@ def without_metadata(data):
 
 def distribution_labels(data, label_key="label"):
     """The *label_key* rows of the ``Distribution`` objects, in the frame's own flavor (pandas
-    or polars) — the source file name the parsers write for each instance. A ``label`` row
-    of any other object is data, and a null label is no label."""
+    or polars) — the source file name the parsers write for each instance. Without one, those of the
+    objects without a Type row: *data* can be some rows of a file, such as its header and its label.
+    A ``label`` row of an object of another type is data, and a null label is no label."""
     if flavor(data) == "polars":
         import polars
         key, value = polars.col("KEY").cast(polars.Utf8), polars.col("VALUE").cast(polars.Utf8)
-        distributions = data.filter((key == TYPE_KEY) & (value == "Distribution"))["ID"]
-        return data.filter((key == label_key) & value.is_not_null() & polars.col("ID").is_in(distributions.implode()))
-    labels = data.loc[(data["KEY"] == label_key) & data["VALUE"].notna()]
-    owners = data.loc[data["ID"].isin(labels["ID"])]              # the few labelled objects: one ID pass
-    distributions = owners.loc[(owners["KEY"] == TYPE_KEY) & (owners["VALUE"] == "Distribution"), "ID"]
-    return labels.loc[labels["ID"].isin(distributions)]
+        labels = data.filter((key == label_key) & value.is_not_null())
+        types = data.filter((key == TYPE_KEY) & polars.col("ID").is_in(labels["ID"].implode()))
+        named = labels.filter(polars.col("ID").is_in(types.filter(value == "Distribution")["ID"].implode()))
+        return labels.filter(~polars.col("ID").is_in(types["ID"].implode())) if named.is_empty() else named
+    labels = data.loc[(data["KEY"] == label_key) & data["VALUE"].notna() & data["ID"].notna()]
+    types = data.loc[data["ID"].isin(labels["ID"].tolist())]              # the few labelled objects: one ID pass
+    types = types.loc[types["KEY"] == TYPE_KEY]
+    named = labels.loc[labels["ID"].isin(types.loc[types["VALUE"] == "Distribution", "ID"].tolist())]
+    return labels.loc[~labels["ID"].isin(types["ID"].tolist())] if named.empty else named
 
 
 def split_instances(data):

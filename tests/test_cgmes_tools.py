@@ -460,6 +460,34 @@ def _labels(data):
     return dict(zip(data.loc[data["KEY"] == "label", "ID"], data.loc[data["KEY"] == "label", "VALUE"]))
 
 
+TYPED = [("d", "Type", "Distribution", "i"), ("d", "label", "a.xml", "i")]
+UNTYPED = [("u", "label", "u.xml", "i"), ("b", "Type", "Breaker", "i")]
+
+
+@pytest.mark.parametrize("rows, expected", [
+    (TYPED, ["a.xml"]),
+    ([*TYPED, ("d", "Type", "FullModel", "i")], ["a.xml"]),                              # two Type rows
+    ([*TYPED, *[(*row[:3], "j") for row in TYPED]], ["a.xml", "a.xml"]),                 # one ID in two instances
+    (UNTYPED, ["u.xml"]),
+    ([*UNTYPED, *TYPED], ["a.xml"]),                                                     # a Distribution comes first
+    ([("c", "label", "c", "i"), ("c", "Type", "Concept", "i")], []),
+    ([(None, "label", "n.xml", "i"), ("b", "Type", "Breaker", "i")], []),
+    ([("d", "Type", "Distribution", "i"), ("d", "label", None, "i")], []),
+], ids=["distribution", "two types", "two instances", "no type", "both", "other type", "null ID", "null label"])
+@pytest.mark.parametrize("frame", ["object", "string[pyarrow]", "category", "polars"])
+def test_distribution_labels(rows, expected, frame):
+    from triplets._header import distribution_labels
+    data = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"], dtype=object)
+    if frame == "string[pyarrow]":
+        pyarrow = pytest.importorskip("pyarrow")
+        data = data.astype(pandas.ArrowDtype(pyarrow.string()))
+    elif frame == "polars":
+        data = pytest.importorskip("polars").from_pandas(data)
+    else:
+        data = data.astype(frame)
+    assert list(distribution_labels(data)["VALUE"]) == expected
+
+
 def test_loaded_profiles_label_is_the_distribution_label(labelled):
     profiles = cgmes_tools.get_loaded_profiles(labelled)
     assert set(profiles["label"]) == {"old.xml"}

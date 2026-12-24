@@ -217,6 +217,19 @@ def test_polars_parity_synthetic(synthetic_pandas, func):
     assert parity(ref, out), f"polars {func} differs from pandas on synthetic data"
 
 
+@pytest.mark.parametrize("flavor", ["pandas", "polars"])
+def test_label_of_an_object_without_a_type_is_the_file_name(flavor):
+    """The header and label rows of a file are enough: the Distribution Type row can be missing.
+    The label of an object of another type is still data."""
+    pytest.importorskip(flavor)
+    rows = pandas.DataFrame([("d", "label", "20250706T0930Z_1D_AST_SSH_002.xml", "i"), ("h", "Type", "FullModel", "i"),
+                             ("c", "Type", "Concept", "i"), ("c", "label", "20250706T0930Z_1D_AST_SSH_009.xml", "i")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    updated = cgmes.update_FullModel_from_filename(build_engine(flavor, rows))
+    updated = updated if flavor == "pandas" else updated.to_pandas()
+    assert updated.loc[updated.KEY == "Model.version", ["ID", "VALUE"]].values.tolist() == [["h", "002"]]
+
+
 def test_polars_parity_get_model_triplets(synthetic_pandas):
     polars = pytest.importorskip("polars")
     inst = pandas.DataFrame({"INSTANCE_ID": ["ssh"]})
