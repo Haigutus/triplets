@@ -923,10 +923,11 @@ def test_report_paths_follow_the_schema_namespace():
 
 @pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
 def test_subjects_of_the_scoped_data(flavor):
-    """The ids that are a subject in the data's scoped instances, on every input flavor."""
-    from triplets.validation._core import _subjects
+    """The ids that are a subject in the data's scoped instances, on every input flavor; a row
+    without a VALUE is no triple, its ID no subject."""
+    from triplets.validation._core import _rows
     data = pandas.DataFrame([("b1", "Type", "Breaker", "i1"), ("b2", "Type", "Breaker", "i2"),
-                             ("b1", "IdentifiedObject.name", "B 1", "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+                             ("b1", "IdentifiedObject.name", "B 1", "i1"), ("B 1", "Foo.bar", None, "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
     if flavor == "polars":
         data = pytest.importorskip("polars").from_pandas(data)
     elif flavor == "duckdb":
@@ -934,9 +935,9 @@ def test_subjects_of_the_scoped_data(flavor):
         connection.register("_rows", data)
         connection.execute("CREATE TABLE triplets AS SELECT * FROM _rows")
         data = connection
-    assert _subjects(data, ["b1", "b2", "B 1"]) == {"b1", "b2"}
-    assert _subjects(data, ["b1", "b2", "B 1"], ["i2"]) == {"b2"}
-    assert _subjects(data, ["b1"], []) == set()
+    assert set(_rows(data, None, ["b1", "b2", "B 1"])["ID"]) == {"b1", "b2"}
+    assert set(_rows(data, None, ["b1", "b2", "B 1"], ["i2"])["ID"]) == {"b2"}
+    assert set(_rows(data, None, ["b1"], [])["ID"]) == set()
 
 
 RDF_MAP = {"EQ": {

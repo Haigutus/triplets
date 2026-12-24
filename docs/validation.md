@@ -529,7 +529,7 @@ pins the registries together:
 | engine | registry | coverage |
 |--------|----------|----------|
 | pandas | `CONSTRAINT_VALIDATORS` | all 28 (the fallback target) |
-| polars | `PLAN_BUILDERS` (+ `BATCH_BUILDERS` fast path) | 21 vectorized + 7 delegated |
+| polars | `BATCH_BUILDERS` (one plan per component) + `PLAN_BUILDERS` (one per rule) | 21 vectorized + 7 delegated |
 | duckdb | `SQL_BUILDERS` | 21 vectorized + 7 delegated |
 | pyshacl | consumes `compiled.graph`, not the IR | full spec; report vocabulary mapped back via `shacl_report._COMPONENT_MAP` |
 

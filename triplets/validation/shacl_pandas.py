@@ -51,8 +51,8 @@ from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_pandas, name_kind,
                    namespaces, prefixes, rdf_map_entries, split_iri, value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
-from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, has_value_message, holds_names, member_values, path_kind,
-                       path_prefix, regex_error, value_node_kind, value_text)
+from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, holds_names, message, regex_error, rule_members,
+                       value_node_kind, value_text)
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from . import value_space
 
@@ -174,7 +174,7 @@ class _Context:
         focus_ids = getattr(rule, "focus_ids", None)
         if focus_ids is not None:
             return focus_ids
-        by = getattr(rule, "target_by", "Type")
+        by = rule.target_by
         if by == "SPARQL":
             return self.targets[rule.target_on]
         if by == "KEY":
@@ -212,7 +212,7 @@ class _Context:
             rows = rows[_isin(rows["ID"], ids) & rows["VALUE"].notna()]
             frame = pandas.DataFrame({"FOCUS": rows["ID"].to_numpy(),
                                       "PATH_VALUE": rows["VALUE"].to_numpy()})
-        if getattr(rule, "via_type", False):
+        if rule.via_type:
             # a set: an object typed in several instances yields each type once
             types = self.key_rows(TYPE_KEY)[["ID", "VALUE"]].astype(str).drop_duplicates()
             frame = (frame.merge(types, left_on="PATH_VALUE", right_on="ID")
@@ -223,21 +223,21 @@ class _Context:
         """FOCUS + both paths' values, for the pair constraints (equals/disjoint/lessThan)."""
         left = self.path_rows(rule)
         other = SimpleNamespace(target_on=rule.target_on,
-                                target_by=getattr(rule, "target_by", "Type"),
-                                path=other_path, inverse=False,
+                                target_by=rule.target_by,
+                                path=other_path, inverse=False, via_type=False,
                                 focus_ids=getattr(rule, "focus_ids", None))
         right = self.path_rows(other).rename(columns={"PATH_VALUE": "OTHER_VALUE"})
         return left, right
 
 
-def _frame(rule, focus, values, message, violation_type=None, severity=None):
-    """Violations DataFrame in the canonical schema."""
+def _frame(rule, focus, values, violation_type=None, severity=None, **words):
+    """Violations DataFrame in the canonical schema (*words*: as in ``shacl_ir.message``)."""
     return pandas.DataFrame({
         "ID": list(focus),
         "KEY": rule.path,
         "VALUE": list(values) if values is not None else None,
         "VIOLATION_TYPE": violation_type or rule.component,
-        "MESSAGE": message if violation_type else rule.message or message,   # sh:message is about the rule's component
+        "MESSAGE": message(rule, violation_type, **words),
         "SEVERITY": severity or rule.severity,
         "SOURCE_SHAPE": rule.shape_id,
     }, columns=VIOLATION_COLUMNS)
@@ -260,15 +260,13 @@ def _counts(context, rule):
 def _min_count(context, rule):
     counts = _counts(context, rule)
     violating = counts[counts < rule.params]
-    return _frame(rule, violating.index, None,
-                  f"{rule.path} occurs fewer than {rule.params} time(s)")
+    return _frame(rule, violating.index, None)
 
 
 def _max_count(context, rule):
     counts = _counts(context, rule)
     violating = counts[counts > rule.params]
-    return _frame(rule, violating.index, None,
-                  f"{rule.path} occurs more than {rule.params} time(s)")
+    return _frame(rule, violating.index, None)
 
 
 # ── value tests ──────────────────────────────────────────────────────────────
@@ -290,10 +288,8 @@ def _datatype(context, rule):
     warned = values.str.fullmatch(warn_pattern, flags=re.ASCII) & ~invalid if warn_pattern else invalid & False
 
     return pandas.concat([
-        _frame(rule, rows.loc[invalid, "FOCUS"], rows.loc[invalid, "PATH_VALUE"],
-               f"value is not a valid {rule.params}"),
+        _frame(rule, rows.loc[invalid, "FOCUS"], rows.loc[invalid, "PATH_VALUE"]),
         _frame(rule, rows.loc[warned, "FOCUS"], rows.loc[warned, "PATH_VALUE"],
-               f"lexical form is narrower than the declared {rule.params} (e.g. integer form for a float)",
                violation_type="triplets:lexicalForm", severity="Warning"),
     ], ignore_index=True)
 
@@ -336,22 +332,19 @@ def pattern_error(regex, nested=False, flags=""):
 def _pattern(context, rule):
     rows = context.path_rows(rule)
     bad = ~_matches(_text(context, rule, rows["PATH_VALUE"]), rule.params)
-    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
-                  f"value does not match pattern '{rule.params}'")
+    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"])
 
 
 def _min_length(context, rule):
     rows = context.path_rows(rule)
     bad = _text(context, rule, rows["PATH_VALUE"]).str.len() < rule.params
-    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
-                  f"value is shorter than {rule.params} characters")
+    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"])
 
 
 def _max_length(context, rule):
     rows = context.path_rows(rule)
     bad = _text(context, rule, rows["PATH_VALUE"]).str.len() > rule.params
-    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
-                  f"value is longer than {rule.params} characters")
+    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"])
 
 
 def _keys(space):
@@ -370,7 +363,7 @@ _PARSE = {"number": lambda values, form: pandas.to_numeric(values, errors="coerc
           "dateTime": _keys("dateTime")}
 
 
-def _range(comparison, description):
+def _range(comparison):
     """Range validator factory: the values parse in the bound's value space; a value
     that does not (no cast, NaN, another form) fails every range component (SHACL:
     the comparison is not true). A number bound is a float already; any other is
@@ -382,45 +375,36 @@ def _range(comparison, description):
         parsed = _PARSE[space](rows["PATH_VALUE"], form)
         limit = bound if space == "number" else value_space.key(space, bound)
         bad = (comparison(parsed, limit) | parsed.isna()) & rows["PATH_VALUE"].notna()
-        return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
-                      f"value is {description} {bound}")
+        return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"])
     return validator
-
-
-def _members(context, rule, members):
-    """The members as the VALUE texts they are on the rule's path (``shacl_ir.member_values``)."""
-    kind = path_kind(rule, context.value_types)
-    return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
-                               path_prefix(rule, context.value_prefixes))
 
 
 def _in(context, rule):
     """Each value against the members as the VALUEs they stand for on the path; on a KEY
     the schema lacks, the value's local form (an IRI's local id); the datatype is ignored."""
     rows = context.path_rows(rule)
-    kind, allowed = _members(context, rule, rule.params)
+    kind, allowed = rule_members(rule, context, rule.params)
     values = rows["PATH_VALUE"].astype(str)
     if kind is None:
         values = values.mask(iri_pandas.is_iri(values), iri_pandas.local_value(values))
     bad = ~values.isin(set(allowed))
     return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
-                  f"value is not one of {sorted(allowed)}")
+                  params=sorted(allowed))
 
 
 def _has_value(context, rule):
     rows = context.path_rows(rule)
-    value = _members(context, rule, [rule.params])[1][0]
+    value = rule_members(rule, context, [rule.params])[1][0]
     having = rows.loc[rows["PATH_VALUE"].astype(str) == value, "FOCUS"]
     missing = pandas.Index(context.focus(rule)).difference(having)
-    return _frame(rule, missing, None, has_value_message(rule))
+    return _frame(rule, missing, None)
 
 
 def _class(context, rule):
     rows = context.path_rows(rule)
     of_class = context.class_ids(rule.params)
     bad = ~_isin(rows["PATH_VALUE"], of_class)
-    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
-                  f"referenced object is not of class {rule.params}")
+    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"])
 
 
 def _schema_range(context, rule):
@@ -431,16 +415,14 @@ def _schema_range(context, rule):
     rows = context.path_rows(rule)
     allowed = numpy.concatenate([_NO_IDS, *(context.class_ids(cls) for cls in rule.params)])
     bad = _isin(rows["PATH_VALUE"], context.known_ids) & ~_isin(rows["PATH_VALUE"], allowed)
-    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
-                  f"reference target is not one of {rule.params}")
+    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"])
 
 
 def _schema_missing(context, rule):
     """triplets:missing — the referenced object has no Type row in the validated data."""
     rows = context.path_rows(rule)
     bad = ~_isin(rows["PATH_VALUE"], context.typed_ids)
-    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
-                  "referenced object not found in the data")
+    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"])
 
 
 def _node_kind(context, rule):
@@ -457,8 +439,7 @@ def _node_kind(context, rule):
         values = rows["PATH_VALUE"].astype(str)
         is_iri = values.str.fullmatch(REFERENCE_LIKE) | _isin(values, context.all_ids)
     bad = ~is_iri if rule.params == "IRI" else is_iri
-    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"],
-                  f"value is not of node kind sh:{rule.params}")
+    return _frame(rule, rows.loc[bad, "FOCUS"], rows.loc[bad, "PATH_VALUE"])
 
 
 # ── property pair constraints ────────────────────────────────────────────────
@@ -470,16 +451,14 @@ def _equals(context, rule):
     merged = left.merge(right.rename(columns={"OTHER_VALUE": "PATH_VALUE"}),
                         on=["FOCUS", "PATH_VALUE"], how="outer", indicator=True)
     bad = merged[merged["_merge"] != "both"]
-    return _frame(rule, bad["FOCUS"], bad["PATH_VALUE"],
-                  f"{rule.path} does not equal {rule.params}")
+    return _frame(rule, bad["FOCUS"], bad["PATH_VALUE"])
 
 
 def _disjoint(context, rule):
     left, right = context.pair_rows(rule, rule.params)
     merged = left.merge(right, on="FOCUS")
     bad = merged[merged["PATH_VALUE"] == merged["OTHER_VALUE"]]
-    return _frame(rule, bad["FOCUS"], bad["PATH_VALUE"],
-                  f"{rule.path} shares a value with {rule.params}")
+    return _frame(rule, bad["FOCUS"], bad["PATH_VALUE"])
 
 
 def _typed_pair_fails(merged, space, operator):
@@ -497,7 +476,7 @@ def _typed_pair_fails(merged, space, operator):
     return fails
 
 
-def _pair_compare(operator, description):
+def _pair_compare(operator):
     """sh:lessThan / sh:lessThanOrEquals: every path value must compare against
     every value of the other property, in the pair's value space
     (``value_space.pair_space``) — violation when the comparison fails."""
@@ -511,8 +490,7 @@ def _pair_compare(operator, description):
             bad = merged[operator(a, b)]
         else:
             bad = merged[_typed_pair_fails(merged, space, operator)]
-        return _frame(rule, bad["FOCUS"], bad["PATH_VALUE"],
-                      f"{rule.path} is not {description} {other}")
+        return _frame(rule, bad["FOCUS"], bad["PATH_VALUE"])
     return validator
 
 
@@ -526,7 +504,7 @@ def _closed(context, rule):
     allowed = set(rule.params) | {TYPE_KEY}
     ids = context.focus(rule)
     rows = context.data[_isin(context.data["ID"], ids) & ~context.data["KEY"].isin(allowed)]
-    frame = _frame(rule, rows["ID"], rows["VALUE"], "property is not allowed on a closed shape")
+    frame = _frame(rule, rows["ID"], rows["VALUE"])
     frame["KEY"] = rows["KEY"].to_numpy()
     return frame
 
@@ -566,7 +544,7 @@ def _sparql_violations(rule, result):
     if "value" in result.columns:
         node = is_node(terms["value"])
         values = _shorten(result["value"], iri_pandas.local_value, node)
-    violations = _frame(rule, focus, values, "sparql constraint violated")
+    violations = _frame(rule, focus, values)
     if values is not None:
         names = values.map(name_kind, na_action="ignore")
         kinds = names.where(values != _shorten(result["value"], iri_pandas.local_id, node), REFERENCE)
@@ -808,9 +786,9 @@ def _value_failures(context, rule, members):
     return pairs, failed
 
 
-def _value_frame(rule, pairs, message):
+def _value_frame(rule, pairs):
     pairs = sorted(pairs)
-    return _frame(rule, [focus for focus, _ in pairs], [value for _, value in pairs], message)
+    return _frame(rule, [focus for focus, _ in pairs], [value for _, value in pairs])
 
 
 def _focus_failures(context, rule, members):
@@ -822,35 +800,31 @@ def _focus_failures(context, rule, members):
 def _or(context, rule):
     """sh:or — violates only when EVERY alternative is violated: per focus node
     in a node shape, per value node in a property shape."""
-    message = "no sh:or alternative is satisfied"
     if rule.path is None:
         failed = _focus_failures(context, rule, rule.params)
-        return _frame(rule, sorted(set.intersection(*failed)) if failed else [], None, message)
+        return _frame(rule, sorted(set.intersection(*failed)) if failed else [], None)
     pairs, failed = _value_failures(context, rule, rule.params)
-    return _value_frame(rule, set.intersection(pairs, *failed), message)
+    return _value_frame(rule, set.intersection(pairs, *failed))
 
 
 def _and(context, rule):
     """sh:and — violates when ANY member is violated: per focus node in a node
     shape, per value node in a property shape."""
-    message = "not every sh:and member is satisfied"
     if rule.path is None:
-        return _frame(rule, sorted(set().union(*_focus_failures(context, rule, rule.params))), None, message)
+        return _frame(rule, sorted(set().union(*_focus_failures(context, rule, rule.params))), None)
     _, failed = _value_failures(context, rule, rule.params)
-    return _value_frame(rule, set().union(*failed), message)
+    return _value_frame(rule, set().union(*failed))
 
 
 def _xone(context, rule):
     """sh:xone — violates unless EXACTLY one alternative is satisfied: per focus
     node in a node shape, per value node in a property shape. An empty
     alternative (a switched-off member) is satisfied."""
-    message = "not exactly one sh:xone alternative is satisfied"
     if rule.path is None:
         failed = _focus_failures(context, rule, rule.params)
-        return _frame(rule, [node for node in context.focus(rule) if sum(node not in ids for ids in failed) != 1],
-                      None, message)
+        return _frame(rule, [node for node in context.focus(rule) if sum(node not in ids for ids in failed) != 1], None)
     pairs, failed = _value_failures(context, rule, rule.params)
-    return _value_frame(rule, {pair for pair in pairs if sum(pair not in fails for fails in failed) != 1}, message)
+    return _value_frame(rule, {pair for pair in pairs if sum(pair not in fails for fails in failed) != 1})
 
 
 def _node(context, rule):
@@ -863,16 +837,14 @@ def _node(context, rule):
     """
     if rule.path is None:
         nested = _run_nested(context, rule.params["rows"], getattr(rule, "focus_ids", None))
-        return _frame(rule, sorted(set(nested["ID"])), None,
-                      f"node does not conform to shape {rule.params['shape']}")
+        return _frame(rule, sorted(set(nested["ID"])), None)
     rows = context.path_rows(rule)
     referenced = rows["PATH_VALUE"].unique()
     if not len(referenced):
         return _empty()
     non_conforming = set(_run_nested(context, rule.params["rows"], referenced)["ID"])
     bad = rows[_isin(rows["PATH_VALUE"], non_conforming)]
-    return _frame(rule, bad["FOCUS"], bad["PATH_VALUE"],
-                  f"value does not conform to shape {rule.params['shape']}")
+    return _frame(rule, bad["FOCUS"], bad["PATH_VALUE"])
 
 
 def _property(context, rule):
@@ -887,10 +859,9 @@ def _not(context, rule):
     a node shape, per value node in a property shape."""
     if rule.path is None:
         (failed,) = _focus_failures(context, rule, [rule.params])
-        return _frame(rule, [focus for focus in context.focus(rule) if focus not in failed], None,
-                      "node conforms to the negated shape")
+        return _frame(rule, [focus for focus in context.focus(rule) if focus not in failed], None)
     pairs, (failed,) = _value_failures(context, rule, [rule.params])
-    return _value_frame(rule, pairs - failed, "value conforms to the negated shape")
+    return _value_frame(rule, pairs - failed)
 
 
 # component → validator. The polars and duckdb compilers implement this same
@@ -905,10 +876,10 @@ CONSTRAINT_VALIDATORS = {
     "sh:pattern": _pattern,
     "sh:minLength": _min_length,
     "sh:maxLength": _max_length,
-    "sh:minInclusive": _range(lambda v, limit: v < limit, "less than the minimum"),
-    "sh:maxInclusive": _range(lambda v, limit: v > limit, "greater than the maximum"),
-    "sh:minExclusive": _range(lambda v, limit: v <= limit, "not greater than the exclusive minimum"),
-    "sh:maxExclusive": _range(lambda v, limit: v >= limit, "not less than the exclusive maximum"),
+    "sh:minInclusive": _range(lambda v, limit: v < limit),
+    "sh:maxInclusive": _range(lambda v, limit: v > limit),
+    "sh:minExclusive": _range(lambda v, limit: v <= limit),
+    "sh:maxExclusive": _range(lambda v, limit: v >= limit),
     "sh:in": _in,
     "sh:hasValue": _has_value,
     "sh:class": _class,
@@ -917,8 +888,8 @@ CONSTRAINT_VALIDATORS = {
     "sh:nodeKind": _node_kind,
     "sh:equals": _equals,
     "sh:disjoint": _disjoint,
-    "sh:lessThan": _pair_compare(lambda a, b: ~(a < b), "less than"),
-    "sh:lessThanOrEquals": _pair_compare(lambda a, b: ~(a <= b), "less than or equal to"),
+    "sh:lessThan": _pair_compare(lambda a, b: ~(a < b)),
+    "sh:lessThanOrEquals": _pair_compare(lambda a, b: ~(a <= b)),
     "sh:closed": _closed,
     "sh:and": _and,
     "sh:or": _or,
