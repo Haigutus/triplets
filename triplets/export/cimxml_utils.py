@@ -9,49 +9,25 @@ from itertools import chain, count
 from triplets.tools import get_namespace_map
 from triplets._engine_detect import flavor
 from triplets._header import (  # noqa: F401 — load_rdf_map re-exported for the cimxml engines
-    PROFILE_KEYS, PROFILE_URL_MAP, load_rdf_map, _profile_identity_index, merge_sections, profile_sections)
+    PROFILE_KEYS, PROFILE_URL_MAP, distribution_labels, load_rdf_map, _profile_identity_index, merge_sections,
+    profile_sections)
 from triplets.iri import RDF_NS, TYPE_KEY, _root_entries, _sections
 
 logger = logging.getLogger(__name__)
 
 
-
-HEADER_KEYS = (*PROFILE_KEYS, "label")
-
-
-def _header_rows(instance_data):
-    """``(ID, KEY, VALUE)`` of the rows resolve_instance_config reads — the profile keys and
-    ``label`` — in one pass over the instance (pandas or polars frame), nulls dropped."""
-    if flavor(instance_data) == "polars":
-        import polars
-        rows = instance_data.filter(polars.col("KEY").is_in(HEADER_KEYS)).select("ID", "KEY", "VALUE")
-        return rows.filter(polars.col("VALUE").is_not_null()).rows()
-    rows = instance_data.loc[instance_data["KEY"].isin(HEADER_KEYS), ["ID", "KEY", "VALUE"]]
-    return list(rows.loc[rows["VALUE"].notna()].itertuples(index=False, name=None))
-
-
-def _instance_profile_hints(header_rows):
+def _instance_profile_hints(instance_data):
     """Profile references the instance header may carry, in priority order:
     old header messageType, new dcat:Dataset keyword, then the URI fields
     (both can repeat — e.g. multiple Model.profile rows)."""
-    return [str(value) for profile_key in PROFILE_KEYS for _, key, value in header_rows if key == profile_key]
-
-
-def _distribution_label(instance_data, header_rows):
-    """``label`` of the instance's ``Distribution`` object (the source file name the parsers
-    write), or None — a ``label`` row of any other object is data, not the file name."""
-    labels = [(object_id, value) for object_id, key, value in header_rows if key == "label"]
-    if not labels:
-        return None
-    labelled = [object_id for object_id, _ in labels]      # few objects: one ID pass finds their types
     if flavor(instance_data) == "polars":
         import polars
-        distributions = instance_data.filter(polars.col("ID").is_in(labelled) & (polars.col("KEY") == TYPE_KEY)
-                                             & (polars.col("VALUE") == "Distribution"))["ID"].to_list()
+        rows = instance_data.filter(polars.col("KEY").is_in(PROFILE_KEYS) & polars.col("VALUE").is_not_null())
     else:
-        owners = instance_data.loc[instance_data["ID"].isin(labelled)]
-        distributions = owners.loc[(owners["KEY"] == TYPE_KEY) & (owners["VALUE"] == "Distribution"), "ID"].tolist()
-    return next((value for object_id, value in labels if object_id in distributions), None)
+        rows = instance_data.loc[instance_data["KEY"].isin(PROFILE_KEYS)]
+        rows = rows.loc[rows["VALUE"].notna()]
+    rows = list(zip(rows["KEY"], rows["VALUE"]))
+    return [str(value) for profile_key in PROFILE_KEYS for key, value in rows if key == profile_key]
 
 
 def _root_classes(instance_data, rdf_map):
@@ -87,10 +63,9 @@ def resolve_instance_config(instance_data, rdf_map, namespace_map=None):
     if not namespace_map:
         namespace_map, xml_base = get_namespace_map(instance_data)
 
-    header_rows = _header_rows(instance_data)
-    file_name = _distribution_label(instance_data, header_rows) or f"{uuid.uuid4()}.xml"
+    file_name = next(iter(distribution_labels(instance_data)["VALUE"]), None) or f"{uuid.uuid4()}.xml"
 
-    hints = _instance_profile_hints(header_rows)
+    hints = _instance_profile_hints(instance_data)
     sections = profile_sections(hints, rdf_map)
     if not sections and _sections(rdf_map) and not _root_classes(instance_data, rdf_map):
         logger.warning("%s: header %s matches none of the schema profiles %s — no class of the instance is defined, "

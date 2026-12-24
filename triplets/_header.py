@@ -239,12 +239,14 @@ def distribution_labels(data, label_key="label"):
         import polars
         key, value = polars.col("KEY").cast(polars.Utf8), polars.col("VALUE").cast(polars.Utf8)
         labels = data.filter((key == label_key) & value.is_not_null())
-        others = data.filter((key == TYPE_KEY) & (value != "Distribution") & polars.col("ID").is_in(labels["ID"].implode()))["ID"]
-        return labels.filter(~polars.col("ID").is_in(others.implode()))
+        types = data.filter((key == TYPE_KEY) & polars.col("ID").is_in(labels["ID"].implode()))
+        distributions = types.filter(value == "Distribution")
+        return labels.filter(polars.col("ID").is_in(distributions["ID"].implode()) | ~polars.col("ID").is_in(types["ID"].implode()))
     labels = data.loc[(data["KEY"] == label_key) & data["VALUE"].notna()]
-    owners = data.loc[data["ID"].isin(labels["ID"])]              # the few labelled objects: one ID pass
-    others = owners.loc[(owners["KEY"] == TYPE_KEY) & (owners["VALUE"] != "Distribution"), "ID"]
-    return labels.loc[~labels["ID"].isin(others)]
+    types = data.loc[data["ID"].isin(labels["ID"].tolist())]              # the few labelled objects: one ID pass
+    types = types.loc[types["KEY"] == TYPE_KEY]
+    distributions = types.loc[types["VALUE"] == "Distribution"]
+    return labels.loc[labels["ID"].isin(distributions["ID"].tolist()) | ~labels["ID"].isin(types["ID"].tolist())]
 
 
 def split_instances(data):
