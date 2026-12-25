@@ -100,6 +100,14 @@ objects of each instance are inside the header, in `<dm:forwardDifferences rdf:p
 `"#_<ID>"` with an `ED1` schema, `"urn:uuid:<ID>"` with an `ED2` schema. An object without a `Type` row, as `read_nquads`
 gives it, is an `rdf:Description` too. These files are always written by `python_lxml`.
 
+Limits:
+
+- Only the instances of `forwardDifferences`, `reverseDifferences` and `preconditions` (network codes:
+  `forwardDifference`, `reverseDifference`) go to one file. Another property with `rdf:parseType="Statements"` is read as
+  an instance, but not written.
+- One file has one header. A file that was read with two headers gives two files.
+- Statements about the header inside one of the properties are not written.
+
 ### Datatypes and languages
 
 - `datatypes=True` writes `rdf:datatype` on literals, from the `xsd:type` in the schema. `xsd:string` gets none. N-Quads

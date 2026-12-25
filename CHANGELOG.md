@@ -21,7 +21,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   header was read, and these objects were lost without a warning.
   - A file with both properties now gives two instances, so `get_loaded_models`, `declared_profiles` and
     `validate_by_header` have two entries for it.
-  - `validate_by_header` reports the KEYs that the parts of objects do not have. Validate the new version of the model.
+  - `validate_by_header` reports as missing the KEYs that the parts of objects do not have, and in each instance the
+    header KEY of the other one. Validate the new version of the model.
 
 ### Fixed
 - **`remove_triplets_from_triplets` on a pandas table with repeated index values**, such as the result of a plain
