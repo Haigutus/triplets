@@ -465,22 +465,26 @@ def index_largest_per_keyword(merged_profiles):
             for index, profile in enumerate(merged_profiles) if index in largest}
 
 
+# header: the RDFS files of the file header, in the order they decide (``load_header``). The CGMES one is the
+# published File Header; the document header adds the dcterms, dcat, prov and eumd KEYs of a FullModel.
 BUNDLES = {
     "ENTSOE_CGMES_2.4.15": dict(rdfs_dir="ENTSOE_CGMES_2.4.15",
-                                header="ENTSOE_CGMES_2.4.15/FileHeader.rdf",
+                                header=["ENTSOE_CGMES_2.4.15/FileHeader.rdf",
+                                        "ENTSOE_FH/Header-AP-Voc-RDFS2020_v2-3-5.rdf"],
                                 index=index_largest_per_keyword),
     "ENTSOE_CGMES_3.0.0":  dict(rdfs_dir="ENTSOE_CGMES_3.0.0",
-                                header="ENTSOE_CGMES_3.0.0/61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf",
+                                header=["ENTSOE_CGMES_3.0.0/61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf",
+                                        "ENTSOE_FH/Header-AP-Voc-RDFS2020_v2-3-5.rdf"],
                                 exclude={"61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"},
                                 index=index_by_keyword),
     "ENTSOE_NC_2.4.1":     dict(rdfs_dir="ENTSOE_NC_2.4.1",
-                                header="ENTSOE_NC_2.4.1/DatasetMetadata-AP-Voc-RDFS2020.rdf",
+                                header=["ENTSOE_NC_2.4.1/DatasetMetadata-AP-Voc-RDFS2020.rdf"],
                                 exclude={"DatasetMetadata-AP-Voc-RDFS2020.rdf"},
                                 external_values="ENTSOE_ERD/PropertyReference_NCP_5.0.0.rdf",
                                 index=index_by_keyword),
     # 2.5.0 binds the DatasetMetadata attributes to their class with schema:domainIncludes
     "ENTSOE_NC_2.5.0":     dict(rdfs_dir="ENTSOE_NC_2.5.0",
-                                header="ENTSOE_NC_2.5.0/DatasetMetadata-AP-Voc-RDFS2020.rdf",
+                                header=["ENTSOE_NC_2.5.0/DatasetMetadata-AP-Voc-RDFS2020.rdf"],
                                 exclude={"DatasetMetadata-AP-Voc-RDFS2020.rdf"},
                                 external_values="ENTSOE_ERD/PropertyReference_NCP_5.1.0.rdf",
                                 index=index_by_keyword),
@@ -517,16 +521,32 @@ def add_external_values(profiles, values):
             profile[name] = {"namespace": namespace, "type": "ExternalValue"}
 
 
+def add_missing_entries(profile, header):
+    """Add to *profile* what it lacks of *header*: entries, namespaces, and the parameters of a class both have.
+    What *profile* has stays as it is."""
+    for prefix, namespace in header["ProfileNamespaceMap"].items():
+        profile["ProfileNamespaceMap"].setdefault(prefix, namespace)
+    for name, entry in header.items():
+        own = profile.setdefault(name, entry)
+        if "parameters" in entry:
+            own["parameters"] += [key for key in entry["parameters"] if key not in own["parameters"]]
+
+
+def load_header(files):
+    """The file header of a bundle: the first RDFS file, with what the next ones add (``add_missing_entries``)."""
+    header, *others = [convert(load_all_to_dataframe(str(RDFS_ROOT / file)), "552_ED2")[0] for file in files]
+    for other in others:
+        add_missing_entries(header, other)
+    return header
+
+
 def build_bundle(name, spec, serialization_versions=("552_ED1", "552_ED2")):
 
     # Load Header
-    header_data = load_all_to_dataframe(str(RDFS_ROOT / spec["header"]))
-    header_profile = convert_profile(header_data, serialization_version="552_ED2")
-    header_profile.pop("ProfileXMLBase")
-    header_namespace_map = header_profile.pop("ProfileNamespaceMap")
+    header = load_header(spec["header"])
 
     # Identity of the header profile injected into each section
-    header_metadata = {key: value for key, value in get_metadata(header_data).to_dict().items()
+    header_metadata = {key: value for key, value in header["ProfileMetadata"].items()
                        if key in ("keyword", "title", "identifier", "versionInfo", "versionIRI")}
 
     # Load Schema
@@ -547,14 +567,7 @@ def build_bundle(name, spec, serialization_versions=("552_ED1", "552_ED2")):
             if version_iri := metadata.get("versionIRI"):
                 metadata["profileVersionIRI"] = profile_iris.get(version_iri, version_iri)
 
-            # Insert Header entries into each profile, only if missing
-            profile.update({key: value for key, value in header_profile.items() if key not in profile})
-
-            # Add header namespaces to map, only if missing
-            profile["ProfileNamespaceMap"].update(
-                {key: value for key, value in header_namespace_map.items() if
-                 key not in profile["ProfileNamespaceMap"]})
-
+            add_missing_entries(profile, header)
             profile["ProfileMetadata"]["header"] = header_metadata
 
         add_external_values(indexed_profiles, values)
