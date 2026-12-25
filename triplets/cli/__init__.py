@@ -2,14 +2,22 @@
 CLI tools for the triplets package.
 """
 
-__all__ = ['cim_spreadsheet', 'cim_diff', 'METADATA_TYPES', 'add_common_arguments', 'excluded_types']
+__all__ = ['cim_spreadsheet', 'cim_diff', 'METADATA_TYPES', 'add_common_arguments', 'excluded_types', 'schema_path']
 
+import re
+
+from ..export_schema import schemas
 from ..iri import METADATA_TYPES  # the classes the parser adds to every file: not model content
 
 
 def names(value):
     """Comma-separated option value -> list, so a flag takes one argument and never swallows positionals."""
     return [name.strip() for name in value.split(',') if name.strip()]
+
+
+def schema_path(value):
+    """``--rdf-map`` value -> path: a bundled export schema by its name (``ENTSOE_CGMES_3.0.0_552_ED1``), else the value."""
+    return str(getattr(schemas, re.sub(r"\W", "_", value), value))
 
 
 def add_common_arguments(parser, purpose):

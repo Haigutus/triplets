@@ -16,6 +16,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`tools.apply_triplets_diff` and `tools.rollback_triplets_diff`** on pandas, polars and DuckDB
   ([#380](https://github.com/Haigutus/triplets/issues/380)): they change triplets by the result of `diff_triplets`, and
   take it back. See [docs/difference_models.md](docs/difference_models.md).
+- **`cim-diff --output`** writes the changes as CIM difference models: one to an XML file, those of several models to a
+  `.zip` archive. See [docs/difference_models.md](docs/difference_models.md#cim-diff).
+- `--rdf-map` of `cim-diff` and `cim-spreadsheet` takes the name of a bundled export schema, such as
+  `ENTSOE_CGMES_3.0.0_552_ED1`, or a path.
 
 ### Changed
 - **A CIM difference model is read as named graphs** ([#379](https://github.com/Haigutus/triplets/issues/379)). Each
