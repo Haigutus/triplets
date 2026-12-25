@@ -64,6 +64,26 @@ difference.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
 A difference model is two instances: one with the removed and one with the added statements, both with the header. See
 [parsers.md](parsers.md#cim-difference-models).
 
+### cim-diff
+
+The command writes a difference model without any Python code:
+
+```shell
+cim-diff original.xml modified.xml --output diff.xml --rdf-map ENTSOE_CGMES_3.0.0_552_ED1
+cim-diff original.zip modified.zip --output diff.zip --rdf-map ENTSOE_CGMES_3.0.0_552_ED1
+```
+
+- `--output` with a `.zip` name takes the difference models of all models, one XML file for each. Any other name is the XML
+  file of the only one.
+- `--rdf-map` is the path of an [export schema](export_schemas.md) or the name of a bundled one. Changes of a class or KEY
+  that the schema does not have are left out, with a warning.
+- When both inputs have one model, these two are compared, whatever their headers refer to. The difference model supersedes
+  the header ID of the original. With more models, [the headers decide](#which-model-changes).
+- The text report is printed as always. `--stat` makes it short.
+- `--include`, `-ex` and `--keep-metadata` do not go with `--output`: a difference model has every change.
+- If the inputs are the same, no file is written and the exit code is 0. If there is no difference model to write, for
+  example when only values of the header changed, the exit code is 2.
+
 ### Which model changes
 
 The header ID and the profile decide. Files of different profiles can have the same header ID.
