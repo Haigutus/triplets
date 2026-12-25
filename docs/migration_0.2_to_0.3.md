@@ -106,6 +106,16 @@ The findings of `shacl.validate` have an `INSTANCE_ID` column. The same wrong va
 each file. A finding about something that is missing has no `INSTANCE_ID`, except when you validate one instance
 (`data_scope=[instance_id]`). When you remove repeated findings of several runs, include `INSTANCE_ID` in the key.
 
+### Rules and header KEYs that 0.2 did not check
+
+- A `sh:path` with several steps or with `sh:alternativePath` runs on pandas, polars and duckdb, so a run can have new
+  findings. `KEY` is the first KEY of the path. See [Paths](https://github.com/Haigutus/triplets/blob/main/docs/validation.md#paths).
+- In the CGMES schemas `Model.version` is an integer (0.2: a string), and `Model.created`, `Model.description`,
+  `Model.modelingAuthoritySet`, `Model.profile`, `Model.scenarioTime` and `Model.version` are required (0.2: optional).
+  `schema.validate` and `cgmes_tools.validate_by_header` report a header without them. In a SPARQL query with an
+  `rdf_map` compare `Model.version` with a number: `1`, not `"001"`.
+- The rule table `compiled.ir` has the column `steps`, not `inverse` and `via_type`.
+
 ### Unknown keywords raise `TypeError`
 
 0.2 ignored a keyword that it did not know. 0.3 raises `TypeError`, also for the 0.2 keywords `scope=`, `closed=`,

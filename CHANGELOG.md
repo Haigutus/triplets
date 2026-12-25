@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0rc3] - 2026-12-25
+
+The published file header in the CGMES schemas, and SHACL paths of several steps on every engine.
+
 ### Added
 - **`sh:path` with several steps and with `sh:alternativePath` on the pandas, polars and duckdb engines**
   ([#370](https://github.com/Haigutus/triplets/issues/370), [#372](https://github.com/Haigutus/triplets/issues/372)):
@@ -48,12 +52,6 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Performance
 - Each distinct path is followed once in a run, for all rules that read it. The CGMES 3.0 shapes without their
   `sh:sparql` rules on a model of 95,000 rows: duckdb 6.7 s → 3.0 s, pandas 4.8 s → 4.5 s, polars 1.3 s as before.
-
-## [0.3.0] - 2026-12-24
-
-First stable release of the 0.3 line, the same code as 0.3.0rc2. Everything new since 0.2.0 is in the
-0.3.0rc1 and 0.3.0rc2 sections below. What a 0.2 caller changes is in
-[docs/migration_0.2_to_0.3.md](docs/migration_0.2_to_0.3.md).
 
 ## [0.3.0rc2] - 2026-12-24
 
@@ -2146,7 +2144,7 @@ See [docs/migration_0.0_to_0.1.md](docs/migration_0.0_to_0.1.md) for full upgrad
   modules. Several `tools` and `cgmes_tools` functions were renamed; the old names keep
   working with a warning. All of these will be removed in 0.2.
 
-[0.3.0]: https://github.com/Haigutus/triplets/releases/tag/0.3.0
+[0.3.0rc3]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc3
 [0.3.0rc2]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc2
 [0.3.0rc1]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc1
 [0.2.0]: https://github.com/Haigutus/triplets/releases/tag/0.2.0

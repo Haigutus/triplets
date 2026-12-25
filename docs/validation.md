@@ -161,7 +161,8 @@ rules that they leave out.
 
 ### Rules that are not evaluated
 
-The run metadata lists what was left out, with the reason. The other rules still run:
+The run metadata lists what was left out, with the reason. A shape with two reasons is in `skipped_shapes` twice. The other
+rules still run:
 
 ```python
 violations = data.validation.shacl.validate("shapes.ttl")
