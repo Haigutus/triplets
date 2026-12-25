@@ -1,6 +1,7 @@
 """Shared utilities for CIM/RDF XML parsers (python_lxml and cython_pugixml)."""
 
 from io import BytesIO
+from itertools import chain
 import os
 import uuid
 import logging
@@ -21,6 +22,9 @@ RDF_ABOUT = f"{{{RDF_NS}}}about"
 RDF_NODEID = f"{{{RDF_NS}}}nodeID"
 RDF_RESOURCE = f"{{{RDF_NS}}}resource"
 XML_BASE = "{http://www.w3.org/XML/1998/namespace}base"
+# the properties of the objects whose value is a set of statements: a named graph
+_find_statements = etree.XPath("*/*/@rdf:parseType[.='Statements']/parent::*[not(string(@rdf:resource) or string(@rdf:nodeID))]",
+                               namespaces={"rdf": RDF_NS})
 # file name suffixes of an RDF/XML file; ``.owl`` is read as RDF/XML only (no Turtle, no OWL/XML)
 RDF_XML_SUFFIXES = (".xml", ".rdf", ".owl")
 
@@ -137,9 +141,14 @@ def base_name(label: str) -> str:
 
 
 def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS):
-    """One CIM RDF/XML file, read with lxml → its ``(ID, KEY, VALUE)`` rows, one at a time: the
-    ``Distribution`` object (the names of the file), the ``NamespaceMap`` object (the prefixes and the
-    ``xml:base`` the root declares), then the RDF objects (:func:`iter_rdf_rows`)."""
+    """One CIM RDF/XML file, read with lxml → the ``(ID, KEY, VALUE)`` rows of each of its graphs, one at a time.
+
+    The rows of the file: the ``Distribution`` object (the names of the file), the ``NamespaceMap`` object (the
+    prefixes and the ``xml:base`` the root declares), then the RDF objects (:func:`iter_rdf_rows`).
+
+    A file is one graph. In a CIM difference model each property with ``rdf:parseType="Statements"``
+    (``dm:forwardDifferences``, ``dm:reverseDifferences``) is a named graph: the rows of the file, a row of this
+    property with the VALUE ``""``, then the RDF objects inside it. No graph has the property of another graph."""
     # Name of the file
     if isinstance(path_or_fileobject, (str, os.PathLike)):
         path_or_fileobject = file_name = os.fspath(path_or_fileobject)
@@ -152,29 +161,38 @@ def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPL
     start_time = time.perf_counter()
     parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
     root = etree.parse(path_or_fileobject, parser=parser).getroot()
+    base = document_base(root, default_base)
     start_time = log_duration(logger, f"[{file_name}] XML parse", start_time)
 
     # Distribution: where the data comes from
     ID = str(uuid.uuid4())
-    yield ID, TYPE_KEY, "Distribution"
-    yield ID, "label", file_name
+    metadata = [(ID, TYPE_KEY, "Distribution"), (ID, "label", file_name)]
     if base_name(file_name):
-        yield ID, "fileName", base_name(file_name)           # nfo:fileName: label without directories
+        metadata.append((ID, "fileName", base_name(file_name)))      # nfo:fileName: label without directories
     container = getattr(path_or_fileobject, "container", None)
     if container is not None:
-        yield ID, "belongsToContainer", container            # the zip this file came from (iter_all_xml)
+        metadata.append((ID, "belongsToContainer", container))       # the zip this file came from (iter_all_xml)
 
     # NamespaceMap: prefixes and xml:base
     ID = str(uuid.uuid4())
-    yield ID, TYPE_KEY, "NamespaceMap"
-    for prefix, uri in root.nsmap.items():
-        yield ID, prefix or "", uri or ""
+    metadata.append((ID, TYPE_KEY, "NamespaceMap"))
+    metadata.extend((ID, prefix or "", uri or "") for prefix, uri in root.nsmap.items())
     declared_base = document_base(root, None)                # a declared absolute one only, never the file location
     if declared_base:
-        yield ID, "xml_base", declared_base
+        metadata.append((ID, "xml_base", declared_base))
+
+    # Named graphs: the objects inside a property, read as the objects of a root
+    graphs = []
+    for element in _find_statements(root):
+        rdf_object = element.getparent()
+        ID, _, _ = next(iter_rdf_rows([rdf_object], local_resources, base))
+        graphs.append(chain([(ID, _split_prefixed_name(element.tag), "")],
+                            iter_rdf_rows(element.iterchildren(), local_resources, base)))
+        rdf_object.remove(element)
 
     # RDF objects: classes and their attributes
-    yield from iter_rdf_rows(root.iterchildren(), local_resources, document_base(root, default_base))
+    for statements in graphs or [()]:
+        yield chain(metadata, iter_rdf_rows(root.iterchildren(), local_resources, base), statements)
     log_duration(logger, f"[{file_name}] Extraction", start_time)
 
 

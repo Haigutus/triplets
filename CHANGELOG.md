@@ -7,9 +7,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **CIM XML export of difference models** ([#379](https://github.com/Haigutus/triplets/issues/379)): the instances of a
+  difference model go to one file, their objects inside `dm:forwardDifferences` and `dm:reverseDifferences`. In Excel and
+  CSV each instance has its own files, with the KEY in the name.
 - **`tools.apply_triplets_diff` and `tools.rollback_triplets_diff`** on pandas, polars and DuckDB
   ([#380](https://github.com/Haigutus/triplets/issues/380)): they change triplets by the result of `diff_triplets`, and
   take it back. See [docs/difference_models.md](docs/difference_models.md).
+
+### Changed
+- **A CIM difference model is read as named graphs** ([#379](https://github.com/Haigutus/triplets/issues/379)). Each
+  property with `rdf:parseType="Statements"` (`dm:forwardDifferences`, `dm:reverseDifferences`, `dm:preconditions`) is an
+  instance with its own `INSTANCE_ID`: the metadata rows, the header and the objects inside the property. Before, only the
+  header was read, and these objects were lost without a warning.
+  - A file with both properties now gives two instances, so `get_loaded_models`, `declared_profiles` and
+    `validate_by_header` have two entries for it.
+  - `validate_by_header` reports as missing the KEYs that the parts of objects do not have, and in each instance the
+    header KEY of the other one. Validate the new version of the model.
 
 ### Fixed
 - **`remove_triplets_from_triplets` on a pandas table with repeated index values**, such as the result of a plain

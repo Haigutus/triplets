@@ -4,7 +4,8 @@
  - The table is a pandas or polars DataFrame, or a table in DuckDB
  - Works with every CIM version and namespace
  - Reads XML files and zip files (with one or more XML files inside)
- - All files go into the same table. `INSTANCE_ID` tells which file a row comes from: filter on it to get one file
+ - All files go into the same table. `INSTANCE_ID` tells which file a row comes from: filter on it to get one file. A CIM difference model
+   has one for the removed and one for the added statements
 
 The words used in the documentation are explained in [docs/terminology.md](https://github.com/Haigutus/triplets/blob/main/docs/terminology.md).
 
