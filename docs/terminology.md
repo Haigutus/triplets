@@ -99,7 +99,7 @@ reads an IRI.
 | `sh:targetClass` | the VALUE of a `Type` row (a class) |
 | `sh:targetSubjectsOf` / `sh:targetObjectsOf` | a KEY: the rule checks its IDs / its VALUEs |
 | `sh:path` | KEY, or several KEYs one after the other |
-| `sh:in` / `sh:hasValue` members | VALUE texts |
+| `sh:in` / `sh:hasValue` members | VALUE texts, and numbers on a KEY of a number type |
 | CONSTRUCT subject / object | ID / VALUE |
 | named graph (`GRAPH`, `FROM`) | INSTANCE_ID (`data_scope`) |
 

@@ -6,6 +6,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **The SHACL report names what was not evaluated** ([#353](https://github.com/Haigutus/triplets/issues/353)):
+  `to_shacl_report` writes an `rdfs:comment` on the `sh:ValidationReport` for each entry of `skipped_shapes` and
+  `skipped_components`. `sh:conforms` does not change.
+- **`sh:nodeKind` `sh:BlankNodeOrIRI`, `sh:BlankNodeOrLiteral` and `sh:IRIOrLiteral` on the pandas, polars and duckdb
+  engines** ([#180](https://github.com/Haigutus/triplets/issues/180)). They were listed in `skipped_shapes`.
+  `sh:BlankNode` still is: no VALUE is a blank node.
+- `sh:closed` on a property shape whose path has alternatives of different KEYs.
+
+### Fixed
+- **`sh:in` and `sh:hasValue` compare numbers as numbers** ([#354](https://github.com/Haigutus/triplets/issues/354)) when
+  the KEY has a number type in the `rdf_map` and the member is a number: the VALUE `1` is the member `"1"^^xsd:float`.
+  The pandas, polars and duckdb engines compared texts, and reported it.
+- **A `sh:sparql` rule on texts is listed in `skipped_shapes`** also when only the data shows that they are texts
+  ([#355](https://github.com/Haigutus/triplets/issues/355)): under a KEY that the `rdf_map` does not have, in a run without
+  an `rdf_map`, and with a SPARQL target. The pandas, polars and duckdb engines read the texts as IDs and found nothing.
+- **`sh:closed` on a property shape** ([#179](https://github.com/Haigutus/triplets/issues/179)): the `ID` of a finding is
+  the object with the reference, as with pyshacl. It was the referenced object. `INSTANCE_ID` is now empty, and the default
+  message names the path. `sh:closed` on a node shape does not change.
+
 ## [0.3.0] - 2026-12-25
 
 First stable release of the 0.3 line, the same code as 0.3.0rc3. Everything new since 0.2.0 is in the
