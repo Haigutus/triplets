@@ -437,10 +437,46 @@ CASES = {
     "nodeKind_iri": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:nodeKind sh:IRI"), TRIO),
     "nodeKind_literal": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:Literal"), TRIO),
     "nodeKind_literal_on_association": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:nodeKind sh:Literal"), TRIO),
+    # no VALUE is a blank node: the kinds that allow one besides IRIs or literals ask for the other
+    "nodeKind_blank_or_iri": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:BlankNodeOrIRI"), TRIO),
+    "nodeKind_blank_or_iri_on_association": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:nodeKind sh:BlankNodeOrIRI"), TRIO),
+    "nodeKind_blank_or_literal": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:BlankNodeOrLiteral"), TRIO),
+    "nodeKind_blank_or_literal_on_association": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:nodeKind sh:BlankNodeOrLiteral"), TRIO),
+    "nodeKind_iri_or_literal": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:IRIOrLiteral ; sh:minCount 1"), TRIO),
+    "nodeKind_iri_or_literal_in_not": (prop("sh:path cim:IdentifiedObject.name ; sh:not [ sh:nodeKind sh:IRIOrLiteral ]"), TRIO),
+    "nodeKind_iri_or_literal_in_or": (prop('sh:path cim:IdentifiedObject.name ; sh:or ( [ sh:nodeKind sh:IRIOrLiteral ] [ sh:pattern "^x" ] )'), TRIO),
+    "node_level_nodeKind_blank_or_iri": (f"{B} sh:nodeKind sh:BlankNodeOrIRI .", TRIO),
+    "node_level_nodeKind_blank_or_literal": (f"{B} sh:nodeKind sh:BlankNodeOrLiteral .", TRIO),
+    "node_level_nodeKind_iri_or_literal": (f"{B} sh:nodeKind sh:IRIOrLiteral ; {NAME_MIN}", TRIO),
     "hasValue_literal": (prop('sh:path cim:IdentifiedObject.name ; sh:hasValue "B1"'), TRIO),
     "hasValue_iri": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:hasValue <urn:uuid:bay1>"), TRIO),
     "in_literals": (prop('sh:path cim:IdentifiedObject.name ; sh:in ( "B1" "B2" )'),
                     breaker("b1", (NAME, "B1")) + breaker("b2", (NAME, "other"))),
+    # a number on a KEY of a number type is compared as a number, whatever its text; any other value as a text
+    # (the values that violate have rdflib's normal text, "3.0", which pyshacl reports)
+    "in_number_texts": (prop('sh:path cim:Conductor.length ; sh:in ( "1"^^xsd:float "2.50"^^xsd:float "INF"^^xsd:float )'),
+                        valued(LEN, "1", "1.0", "01", "1e0", "2.5", "INF", "3.0", "abc", "")),
+    "in_integer_texts": (prop("sh:path cim:TransformerEnd.endNumber ; sh:in ( 1 9007199254740992 )"),
+                         valued(END, "1", "01", "+1", "2", "9007199254740992")),
+    "in_integer_other_forms": (prop("sh:path cim:TransformerEnd.endNumber ; sh:in ( 1 )"), valued(END, "1", "1.0")),
+    "in_integer_above_float": (prop("sh:path cim:TransformerEnd.endNumber ; sh:in ( 9007199254740992 )"), valued(END, "9007199254740993")),
+    "in_number_reads_no_text": (prop('sh:path cim:Conductor.length ; sh:in ( "1"^^xsd:float "abc" )'), valued(LEN, "1.0", "2.0")),
+    "in_numbers_as_texts": (prop('sh:path cim:IdentifiedObject.name ; sh:in ( "1" )'), valued(NAME, "1", "1.0", "01")),
+    "in_number_or": (prop('sh:path cim:Conductor.length ; sh:or ( [ sh:in ( "1"^^xsd:float ) ] [ sh:pattern "^9" ] )'),
+                     valued(LEN, "1", "1.0", "2.0", "9.0")),
+    "hasValue_number_texts": (prop('sh:path cim:Conductor.length ; sh:hasValue "1"^^xsd:float'),
+                              valued(LEN, "1", "1.0", "2.0") + breaker("two", (LEN, "2.0"), (LEN, "1.00")) + breaker("none")),
+    "hasValue_integer_texts": (prop("sh:path cim:TransformerEnd.endNumber ; sh:hasValue 1"), valued(END, "1", "01", "2")),
+    "node_level_in_number_texts": ('cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Conductor.length ; sh:in ( "1"^^xsd:float ) .',
+                                   valued(LEN, "1", "2.0")),
+    "node_level_hasValue_number_texts": ('cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Conductor.length ; sh:hasValue "1"^^xsd:float .',
+                                         valued(LEN, "1", "2.0")),
+    "in_number_target_subjects_of": ("cim:O a sh:NodeShape ; sh:targetSubjectsOf cim:Conductor.length ; sh:property "
+                                     '[ sh:path cim:Conductor.length ; sh:in ( "1"^^xsd:float ) ] .', valued(LEN, "1", "2.0")),
+    "in_number_on_path_sequence": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:Conductor.length ) ; "
+                                        'sh:in ( "1"^^xsd:float ) ; sh:hasValue "1"^^xsd:float'),
+                                   breaker("b1", (CONT, "bay1")) + breaker("b2", (CONT, "bay2")) + obj("bay1", "Bay", (LEN, "1"))
+                                   + obj("bay2", "Bay", (LEN, "2.0"))),
     # a literal that looks like an ID form is compared as it is
     "in_literals_like_ids": (prop('sh:path cim:IdentifiedObject.name ; sh:in ( "#1" "_2" "ok" )'),
                              breaker("b1", (NAME, "#1")) + breaker("b2", (NAME, "_2")) + breaker("b3", (NAME, "1"))
@@ -868,6 +904,24 @@ CASES = {
     "closed_on_property_shape": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:closed true ; "
                                       "sh:ignoredProperties ( rdf:type ) ; sh:property [ sh:path cim:IdentifiedObject.name ]"),
                                  TRIO + [("bay1", DESC, "bd", "eq")]),
+    # each focus node that refers to it has the finding
+    "closed_on_property_shape_two_refs": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:closed true ; sh:ignoredProperties ( rdf:type )"),
+                                          TRIO + breaker("b4", (CONT, "bay1"), (CONT, "sub1"))),
+    "closed_on_property_shape_of_literals": (prop("sh:path cim:IdentifiedObject.name ; sh:closed true"), TRIO),
+    "closed_on_inverse_path": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay, cim:Substation ; sh:property [ "
+                               "sh:path [ sh:inversePath cim:Equipment.EquipmentContainer ] ; sh:closed true ; "
+                               "sh:ignoredProperties ( rdf:type cim:Equipment.EquipmentContainer ) ] .", TRIO),
+    "closed_on_path_sequence": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:Equipment.EquipmentContainer ) ; sh:closed true ; "
+                                     "sh:ignoredProperties ( rdf:type cim:Equipment.EquipmentContainer )"), RING),
+    "closed_on_alternative_path": (prop("sh:path [ sh:alternativePath ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel ) ] ; "
+                                        "sh:closed true ; sh:ignoredProperties ( rdf:type )"), TRIO + [("b1", "Bay.VoltageLevel", "sub1", "eq")]),
+    "closed_on_property_shape_not": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:not [ sh:closed true ; sh:ignoredProperties ( rdf:type ) ]"),
+                                     TRIO),
+    "closed_in_node_below_path": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:node cim:C") + " cim:C a sh:NodeShape ; sh:closed true ; "
+                                  "sh:ignoredProperties ( rdf:type ) .", TRIO + breaker("b4", (CONT, "bay1"))),
+    "closed_on_property_shape_in_property": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:property [ sh:path cim:Bay.VoltageLevel ; "
+                                                  "sh:closed true ; sh:ignoredProperties ( rdf:type ) ]"),
+                                             TRIO + [("bay1", "Bay.VoltageLevel", "vl1", "eq")] + obj("vl1", "Substation", (NAME, "V"))),
     # ── deactivation ─────────────────────────────────────────────────────
     "deactivated_node_shape": (deactivated(f"{B} {NAME_MIN}"), TRIO),
     "deactivated_property_shape": (f"{B} sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ; sh:deactivated true ] ; "
@@ -1070,7 +1124,7 @@ SKIPPED = {
                                        TRIO, "node-level sh:datatype not evaluated"),
     "node_level_sparql_target": (sparql_target("SELECT DISTINCT ?this WHERE { ?s cim:IdentifiedObject.name ?this }",
                                                "sh:nodeKind sh:IRI ."), TRIO, "node-level sh:nodeKind not evaluated"),
-    # triplets hold no blank nodes: the blank-node kinds are not evaluated (pyshacl: sh:BlankNode fails every IRI)
+    # no VALUE is a blank node (pyshacl: every value violates)
     "nodeKind_blank_node": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:nodeKind sh:BlankNode"), TRIO,
                             "sh:nodeKind sh:BlankNode not evaluated"),
     "node_level_nodeKind_blank_node": (f"{B} sh:nodeKind sh:BlankNode .", TRIO, "sh:nodeKind sh:BlankNode not evaluated"),
@@ -1080,10 +1134,6 @@ SKIPPED = {
     "target_without_select": (f"cim:B a sh:NodeShape ; sh:target cim:SomeTarget ; {NAME_MIN}", TRIO, "sh:target not walked"),
     "or_over_unknown": (f"{B} sh:or ( [ sh:path cim:IdentifiedObject.name ; sh:uniqueLang true ] cim:Desc ) ." + DESCRIBED,
                         TRIO, "uses sh:uniqueLang"),
-    "nodeKind_blank_or_iri": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:BlankNodeOrIRI"), TRIO,
-                              "sh:nodeKind sh:BlankNodeOrIRI not evaluated"),
-    "nodeKind_iri_or_literal": (prop("sh:path cim:IdentifiedObject.name ; sh:nodeKind sh:IRIOrLiteral"), TRIO,
-                                "sh:nodeKind sh:IRIOrLiteral not evaluated"),
     # what only pyshacl evaluates, also below a logical operator (which would fire on every node)
     "expression": (f"{B} sh:expression [ sh:path cim:Switch.normalOpen ] .", TRIO, "sh:expression not evaluated"),
     "expression_in_not": (f"{B} sh:not [ sh:expression [ sh:path cim:Switch.normalOpen ] ] .", TRIO,
@@ -1114,6 +1164,14 @@ SKIPPED = {
     "sparql_below_type": (sparql_below("rdf:type"), TRIO, "sh:sparql on value nodes"),
     "sparql_below_via_type": (sparql_below("( cim:Equipment.EquipmentContainer rdf:type )"), TRIO,
                               "sh:sparql on value nodes"),
+    # a text under a KEY the schema lacks, and one that a SPARQL target gives: only the data tells
+    "sparql_below_undefined_text": (sparql_below("cim:Custom.note"), breaker("b1", ("Custom.note", "a note")), "sh:sparql on value nodes"),
+    "sparql_below_undefined_text_not": (sparql_below("cim:Custom.note", f"sh:not [ {NOT_URN} ]"),
+                                        breaker("b1", ("Custom.note", "a note")), "sh:sparql on value nodes"),
+    "sparql_target_objects_of_undefined_text": (f"cim:B a sh:NodeShape ; sh:targetObjectsOf cim:Custom.note ; {URN} .",
+                                                breaker("b1", ("Custom.note", "a note")), "sh:sparql on value nodes"),
+    "sparql_target_of_texts": (sparql_target("SELECT DISTINCT ?this WHERE { ?s cim:IdentifiedObject.name ?this }", f"{URN} ."),
+                               TRIO, "sh:sparql on value nodes"),
     "sparql_target_node_literal": (f'cim:B a sh:NodeShape ; sh:targetNode "B1" ; {URN} .', TRIO,
                                    "sh:sparql on value nodes"),
     "sparql_target_objects_of_literal": (f"cim:B a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; {URN} .",
@@ -1127,8 +1185,10 @@ def known(reason, *cases):
 
 
 XFAIL = {
-    **known("#179 sh:closed on a property shape reported on the value node", "closed_on_property_shape"),
-    **known("#181 accepted: sh:in compares lexical forms, not typed literals", "in_numeric"),
+    **known("accepted: the datatype of a sh:in member is ignored, a decimal member is the number of an xsd:float value "
+            "(pyshacl: two datatypes are never equal)", "in_numeric"),
+    **known("accepted: numbers are compared as floats, 1.0 on an xsd:integer KEY too (pyshacl: no xsd:integer)",
+            "in_integer_other_forms", "in_integer_above_float"),
     **known("accepted: a class member matches by its local name, also in another namespace than the schema's "
             "(pyshacl compares the IRIs)", "path_via_type_in_other_namespace", "has_value_class_other_namespace"),
     **known("open: a literal sh:in member matches an IRI by its local id, as on a reference path (pyshacl: no match)",
@@ -1422,9 +1482,8 @@ def test_sparql_values_keep_their_term_kind(engine, sparql_engine, monkeypatch):
             assert sorted(zip(violations["ID"], violations["VALUE"], violations["VALUE_KIND"])) == rows
 
 
-def test_sparql_targets_stay_lexical(monkeypatch):
-    """Only the sh:sparql constraint results are read as terms; a SPARQL target query
-    (?this is always a node) takes the lexical path."""
+def test_sparql_results_are_read_as_terms(monkeypatch):
+    """The results of a sh:sparql constraint and of a SPARQL target query tell a node from a text."""
     query, calls = triplets.sparql.query, []
     monkeypatch.setattr(triplets.sparql, "query", lambda data, text, **kwargs: (
         calls.append(("VALUES ?this" in text, kwargs.get("terms", False))) or query(data, text, **kwargs)))
@@ -1433,7 +1492,30 @@ def test_sparql_targets_stay_lexical(monkeypatch):
     import rdflib
     triplets.validation.shacl.validate(frame(TRIO), rdflib.Graph().parse(data=PREFIX + shape, format="turtle"),
                                        engine="pandas", **DEFAULTS)
-    assert sorted(set(calls)) == [(False, False), (True, True)]   # (constraint query, terms)
+    assert sorted(set(calls)) == [(False, True), (True, True)]   # (constraint query, terms)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_sparql_on_texts_without_a_schema(engine):
+    """Without an rdf_map the data tells which VALUEs are texts: the sh:sparql on them is left out and named
+    once, the one on objects (an ID of the data, a UUID) and the other rules of the shape run."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    fails = "sh:sparql [ sh:select 'SELECT $this WHERE { }' ]"
+    shapes = parsed(f"cim:T a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; {fails} ; sh:in ( 'B1' ) . "
+                    f"cim:O a sh:NodeShape ; sh:targetObjectsOf cim:Equipment.EquipmentContainer ; {fails} . "
+                    + prop(f"sh:path cim:IdentifiedObject.name ; sh:node [ {fails} ] ; sh:minCount 1"))
+    rows = breaker("b1", (NAME, "B1"), (CONT, "bay1")) + breaker("b2", (NAME, "B2"), (CONT, A1)) + obj("bay1", "Bay")
+    found = triplets.validation.shacl.validate(frame(rows), shapes, engine=engine, **NO_SCHEMA)
+    assert sorted(zip(found["ID"], found["VIOLATION_TYPE"])) == [(A1, "sh:sparql"), ("B2", "sh:in"), ("bay1", "sh:sparql")]
+    skipped = found.attrs["validation"]["skipped_shapes"]
+    assert sum("sh:sparql on value nodes" in entry for entry in skipped) == 2   # cim:T and the sh:node shape
+    # a reference to an object that is missing, with an ID that is no UUID, reads as a text: the whole KEY is left out
+    found = triplets.validation.shacl.validate(frame(rows + breaker("b3", (CONT, "ghost"))), shapes, engine=engine, **NO_SCHEMA)
+    assert "sh:sparql" not in set(found["VIOLATION_TYPE"])
+    assert any(entry.startswith(f"{CIM}O: sh:sparql on value nodes") for entry in found.attrs["validation"]["skipped_shapes"])
+    assert not triplets.validation.shacl.validate(frame(rows), shapes, engine=engine, **NO_SCHEMA,
+                                                  components=["sh:sparql"], abort_on_first=True).empty
 
 
 @pytest.mark.parametrize("engine", ["pyshacl", *ENGINES])
@@ -1571,9 +1653,10 @@ def test_rows_with_a_null_id_or_value_change_no_finding(engine):
     shapes = parsed(f'''{B} sh:property [ sh:path cim:Local.kind ; sh:nodeKind sh:IRI ] ,
         [ sh:path cim:IdentifiedObject.aliasName ; sh:hasValue "x" ] ,
         [ sh:path cim:IdentifiedObject.name ; sh:equals cim:IdentifiedObject.description ] ,
-        [ sh:path cim:Conductor.length ; sh:lessThan cim:Switch.ratedCurrent ] .''')
+        [ sh:path cim:Conductor.length ; sh:lessThan cim:Switch.ratedCurrent ] ,
+        [ sh:path cim:Equipment.EquipmentContainer ; sh:closed true ] .''')
     rows = breaker("b1", ("Local.kind", "plain"), (NAME, "a"), (DESC, "b"), (LEN, "3"), (CUR, "2"))
-    nulls = [(None, "Type", "Breaker", "eq"), (None, NAME, "n", "eq")] + breaker("b2", (ALIAS, "x"), (NAME, None), (LEN, None), (CUR, "1"))
+    nulls = [(None, "Type", "Breaker", "eq"), (None, NAME, "n", "eq")] + breaker("b2", (ALIAS, "x"), (NAME, None), (LEN, None), (CUR, "1"), (CONT, None))
     for data in (rows, rows + nulls):
         found = triplets.validation.shacl.validate(frame(data), shapes, engine=engine, **NO_SCHEMA)
         assert {(row.ID, row.VIOLATION_TYPE) for row in found.itertuples()} == {
@@ -1633,9 +1716,12 @@ def test_default_messages(engine):
                     [ sh:path cim:Equipment.EquipmentContainer ; sh:class cim:Bay ] ,
                     [ sh:path ( cim:Bay.VoltageLevel [ sh:alternativePath ( rdf:type cim:IdentifiedObject.name ) ] ) ; sh:minCount 1 ] ,
                     [ {length} ; sh:datatype xsd:float ; sh:nodeKind sh:IRI ] ,
-                    [ sh:path cim:Switch.ratedCurrent ; sh:minInclusive 5 ; sh:lessThan cim:Conductor.length ] .''')
+                    [ sh:path cim:Switch.ratedCurrent ; sh:minInclusive 5 ; sh:lessThan cim:Conductor.length ] .
+        cim:P a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:closed true ; sh:ignoredProperties ( rdf:type {" ".join(
+            "cim:" + key for key in (NAME, CONT, LEN, CUR, ALIAS))} ) ;
+            sh:property [ sh:path cim:Equipment.EquipmentContainer ; sh:closed true ] .''')
     data = frame(breaker("b1", (NAME, "abc"), (CONT, "sub1"), (LEN, "abc"), (CUR, "4")) + breaker("b2", (LEN, "3"), (CUR, "4"), (NAME, "z"), (ALIAS, "a"))
-                 + obj("sub1", "Substation"))
+                 + obj("sub1", "Substation", ("Bay.kind", "k")) + [("b1", "Switch.open", "o", "eq")])
     found = triplets.validation.shacl.validate(data, shapes, engine=engine)
     found = found[found["ID"] == "b1"].drop_duplicates(["KEY", "VIOLATION_TYPE"])
     texts = {(row.KEY, row.VIOLATION_TYPE): row.MESSAGE for row in found.itertuples()}
@@ -1649,4 +1735,6 @@ def test_default_messages(engine):
         (CUR, "sh:minInclusive"): "value is less than the minimum 5.0", (CUR, "sh:lessThan"): f"{CUR} is not less than {LEN}",
         ("Bay.VoltageLevel", "sh:minCount"):
             f"Bay.VoltageLevel/Type|Bay.VoltageLevel/{NAME} occurs fewer than 1 time(s)",   # the whole path
+        ("Switch.open", "sh:closed"): "property is not allowed on a closed shape",
+        ("Bay.kind", "sh:closed"): f"property of an object at {CONT} is not allowed on a closed shape",
         (None, "sh:hasValue"): "node is not 'http://iec.ch/TC57/CIM100#other'"}
