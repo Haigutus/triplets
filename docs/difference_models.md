@@ -1,6 +1,12 @@
-# Differences Between Two Versions
+# Differences and CIM Difference Models
 
-`triplets.tools` compares and changes any triplets. It does not look at headers.
+Two layers:
+
+- `triplets.tools` compares and changes any triplets. It does not look at headers.
+- `triplets.cgmes_tools` works with CIM difference models (`dm:DifferenceModel` of CGMES, `dcatcim:DifferenceSet` of the
+  network codes). It finds the model of each difference model by its header.
+
+## Any triplets
 
 ```python
 import pandas
@@ -34,3 +40,71 @@ A changed value is one triplet of each kind.
 - A missing VALUE is `""` in the diff, so it is `""` after a rollback.
 - On DuckDB the table changes in place, and `diff_triplets` gives a relation that reads the table again each time. Get its
   rows before you change the table: `diff = connection.diff_triplets(new_data).df()`.
+
+## CIM difference models
+
+```python
+import pandas
+import triplets
+from triplets import cgmes_tools
+from triplets.export_schema import schemas
+
+data = pandas.read_RDF("EQ.xml")
+difference = pandas.read_RDF("EQ_diff.xml")
+
+# apply, and take it back
+new_version = cgmes_tools.apply_difference_model(data, difference)
+old_version = cgmes_tools.rollback_difference_model(new_version, difference)
+
+# make a difference model of two versions, and write it
+difference = cgmes_tools.generate_difference_model(data, new_version)
+difference.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
+```
+
+A difference model is two instances: one with the removed and one with the added statements, both with the header. See
+[parsers.md](parsers.md#cim-difference-models).
+
+### Which model changes
+
+The header ID and the profile decide. Files of different profiles can have the same header ID.
+
+| Function | The model has the profile of the difference model and |
+|---|---|
+| `apply_difference_model` | the header ID that the difference model supersedes (`Model.Supersedes`, `previousVersion`) |
+| `rollback_difference_model` | the header ID of the difference model |
+
+`generate_difference_model` compares each model of the new data with the old model that has the same `INSTANCE_ID`, else
+with the one that has the same profile, and the same header ID or the one that the new header supersedes.
+
+If there is no such model, or more than one, the difference model is left out, and the log has a warning. To choose the
+model yourself, use `apply_triplets_diff` with `instance_id`.
+
+`difference` can hold a chain of difference models, in any order: a difference model is applied after those that it
+supersedes.
+
+### The header
+
+- After `apply_difference_model` the header has the ID and the values of the difference model. A KEY that the difference
+  model does not have keeps its old value.
+- After `rollback_difference_model` the header has the ID of the superseded model again, and no `Model.Supersedes` or
+  `previousVersion`. The other header values of the superseded model, such as its version, are not in a difference model.
+  The header keeps those of the difference model.
+- `generate_difference_model` takes the header of the new version and sets the ID of the old header as the superseded one.
+  If both versions have the same header ID, the difference model gets a new ID. Give other values, such as `Model.version`
+  and `Model.created`, as `metadata`: `{"Model.version": "2"}`. A new header without other changes gives a difference
+  model with two empty instances.
+- The headers of other models do not change. After a new version of EQ, an SSH file still has the old ID of EQ in
+  `Model.DependentOn`, so `get_loaded_models` does not put them together.
+
+### Limits
+
+- `dm:preconditions` are read and exported. `apply_difference_model` does not check them.
+- `rollback_difference_model` leaves out a difference model that supersedes several models: it does not say which one of
+  them was changed.
+- `rdf:Description` in a file says nothing about the class of an object. The object keeps the `Type` it has in the model.
+- An object without a class has the `Type` `Description`, as long as it has other statements.
+- A statement in both properties changes nothing. The objects next to the header are such statements.
+- `generate_difference_model` gives nothing for a model that only the old data has.
+- The data needs `INSTANCE_ID`: each full model is one instance, as the parsers give it.
+- A difference model has parts of objects, so `validate_by_header` reports the KEYs that are not in it as missing, and in
+  each instance the header KEY of the other one. Validate the new version of the model.

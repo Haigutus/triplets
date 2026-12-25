@@ -1,4 +1,4 @@
-"""CIM difference models: read as two named graphs, export."""
+"""CIM difference models: read as two named graphs, generate, apply, roll back, export."""
 import io
 import logging
 
@@ -6,7 +6,7 @@ import pandas
 import pytest
 
 import triplets  # noqa: F401
-from triplets import export_schema
+from triplets import cgmes_tools, export_schema
 from triplets.parser import parse, read_nquads
 
 HEAD = ('<?xml version="1.0" encoding="UTF-8"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
@@ -32,6 +32,8 @@ RESISTANCE = '<rdf:Description rdf:about="#_line"><cim:ACLineSegment.r>{}</cim:A
 BREAKER = '<cim:Breaker rdf:ID="_{0}"><cim:IdentifiedObject.name>{1}</cim:IdentifiedObject.name></cim:Breaker>'
 SECOND = DIFFERENCE.format(old=1, new=2, reverse=RESISTANCE.format(1) + BREAKER.format("old", "Old"),
                            forward=RESISTANCE.format(2) + BREAKER.format("new", "New"))
+THIRD = DIFFERENCE.format(old=2, new=3, reverse=RESISTANCE.format(2), forward=RESISTANCE.format(3))
+FLAVORS = ["pandas", "polars", "pyarrow", "duckdb"]
 
 
 def file(content, name="model.xml"):
@@ -44,9 +46,29 @@ def read(*contents, **options):
     return parse([file(content, f"{number}.xml") for number, content in enumerate(contents)], **options)
 
 
+def as_flavor(data, flavor):
+    if flavor == "duckdb":
+        duckdb = pytest.importorskip("duckdb")
+        connection = duckdb.connect()
+        connection.register("_data", data.astype(object))
+        connection.execute("CREATE TABLE triplets AS SELECT * FROM _data")
+        return connection
+    if flavor == "polars":
+        return pytest.importorskip("polars").from_pandas(data)
+    if flavor == "pyarrow":
+        return pytest.importorskip("pyarrow").Table.from_pandas(data, preserve_index=False).replace_schema_metadata(None)
+    return data
+
+
+def as_pandas(data):
+    if isinstance(data, pandas.DataFrame):
+        return data
+    return data.sql("FROM triplets").df() if hasattr(data, "sql") and hasattr(data, "cursor") else data.to_pandas()
+
+
 def statements(data):
     """The triplets without the parser metadata and INSTANCE_ID; those of a named graph with its KEY."""
-    data = (data if isinstance(data, pandas.DataFrame) else data.to_pandas()).astype(str)
+    data = as_pandas(data).astype(str)
     metadata = data.loc[(data.KEY == "Type") & data.VALUE.isin(["Distribution", "NamespaceMap"]), "ID"]
     data = data[~data.ID.isin(metadata)]
     graphs = data[data.KEY.str.endswith(("Differences", "Difference"))]
@@ -60,6 +82,10 @@ def objects(data):
     rows = statements(data)
     headers = {ID for ID, KEY, VALUE, _ in rows if KEY == "Type" and VALUE in ("FullModel", "Dataset", "DifferenceModel", "DifferenceSet")}
     return [row for row in rows if row[0] not in headers]
+
+
+def header(data):
+    return {KEY: VALUE for ID, KEY, VALUE, _ in statements(data) if KEY.startswith("Model.")}
 
 
 # ── read ──────────────────────────────────────────────────────────────────────
@@ -95,6 +121,9 @@ def test_preconditions(parser_engine):
     exported = difference.export_to_cimxml(rdf_map=export_schema.schemas.ENTSOE_CGMES_3_0_0_552_ED1, export_type="xml_per_instance",
                                            export_to_memory=True)
     assert len(exported) == 1 and statements(parse(exported)) == statements(difference)
+    full = read(FULL)
+    assert statements(cgmes_tools.apply_difference_model(full, difference)) == \
+        statements(cgmes_tools.apply_difference_model(full, read(SECOND)))
 
 
 def test_distribution_object_of_the_file(parser_engine):
@@ -117,6 +146,237 @@ def test_other_files_next_to_a_difference_model(parser_engine):
     assert both.INSTANCE_ID.nunique() == 4
     assert statements(both) == sorted(2 * statements(parse(file(FULL), engine=parser_engine)) +
                                       statements(parse(file(SECOND), engine=parser_engine)))
+
+
+# ── apply, roll back ──────────────────────────────────────────────────────────
+@pytest.mark.parametrize("flavor", FLAVORS)
+def test_apply_and_rollback(flavor, caplog):
+    full = read(FULL)
+    difference = as_flavor(read(SECOND), "pandas" if flavor == "duckdb" else flavor)
+    data = cgmes_tools.apply_difference_model(as_flavor(full, flavor), difference)
+    assert objects(data) == [("line", "ACLineSegment.r", "2", ""), ("line", "IdentifiedObject.name", "L", ""),
+                             ("line", "Type", "ACLineSegment", ""), ("new", "IdentifiedObject.name", "New", ""),
+                             ("new", "Type", "Breaker", "")]
+    assert header(data) == {"Model.version": "2", "Model.profile": PROFILE, "Model.Supersedes": "model-1"}
+    assert set(as_pandas(data).INSTANCE_ID) == set(full.INSTANCE_ID)
+    assert ("model-2", "Type", "FullModel", "") in statements(data)
+
+    data = cgmes_tools.rollback_difference_model(data, difference)
+    assert objects(data) == objects(full)
+    assert ("model-1", "Type", "FullModel", "") in statements(data)
+    assert "Model.Supersedes" not in header(data)
+    assert not caplog.records
+
+
+@pytest.mark.parametrize("files", [(SECOND, THIRD), (THIRD, SECOND)])
+def test_chain(files):
+    """Each difference model goes to the version that it supersedes, whatever the order of the files."""
+    full, chain = read(FULL), read(*files)
+    data = cgmes_tools.apply_difference_model(full, chain)
+    assert ("line", "ACLineSegment.r", "3", "") in statements(data)
+    assert header(data)["Model.version"] == "3"
+    assert objects(cgmes_tools.rollback_difference_model(data, chain)) == objects(full)
+
+
+@pytest.mark.parametrize("files", [(SECOND, THIRD), (THIRD, SECOND)])
+def test_chain_that_names_every_version(files, caplog):
+    """The third version supersedes the first and the second one: it still comes after the second one."""
+    all_versions = '<md:Model.Supersedes rdf:resource="urn:uuid:model-1"/><md:Model.Supersedes rdf:resource="urn:uuid:model-2"/>'
+    chain = read(*(content.replace('<md:Model.Supersedes rdf:resource="urn:uuid:model-2"/>', all_versions) for content in files))
+    data = cgmes_tools.apply_difference_model(read(FULL), chain)
+    assert [row for row in statements(data) if row[1] == "ACLineSegment.r"] == [("line", "ACLineSegment.r", "3", "")]
+    assert not caplog.records
+    cgmes_tools.rollback_difference_model(data, chain)
+    assert "Difference model model-3 is left out: it supersedes 2 models, not one" in caplog.text
+
+
+def test_no_difference_model(caplog):
+    full = read(FULL)
+    assert statements(cgmes_tools.apply_difference_model(full, full)) == statements(full)
+    assert "The difference data has no difference model" in caplog.text
+    assert cgmes_tools.generate_difference_model(full, full[full.ID == "line"]).empty
+    assert "the new data has no full model header" in caplog.text
+
+
+def test_difference_model_without_its_model(caplog):
+    full = read(FULL)
+    assert statements(cgmes_tools.apply_difference_model(full, read(THIRD))) == statements(full)
+    assert "Difference model model-3 is left out" in caplog.text and "the data has 0 models with its profile and the header ID model-2" in caplog.text
+
+
+def test_header_id_of_two_models(caplog):
+    """Files of different profiles can have the same header ID: only the one with the profile of the difference changes."""
+    other = FULL.replace("CoreEquipment", "Operation")
+    data = cgmes_tools.apply_difference_model(read(FULL, other), read(SECOND))
+    assert sorted(VALUE for _, KEY, VALUE, _ in statements(data) if KEY == "ACLineSegment.r") == ["1", "2"]
+    assert not caplog.records
+    data = read(FULL, FULL)
+    assert statements(cgmes_tools.apply_difference_model(data, read(SECOND))) == statements(data)
+    assert "the data has 2 models with its profile and the header ID model-1" in caplog.text
+
+
+@pytest.mark.parametrize("change", [cgmes_tools.apply_difference_model, cgmes_tools.rollback_difference_model])
+def test_header_id_of_a_model_with_another_profile(change, caplog):
+    """The header ID alone does not make it the model of the difference model."""
+    for header_id in ("model-1", "model-2"):
+        data = read(FULL.replace("model-1", header_id).replace("CoreEquipment", "Operation"))
+        assert statements(change(data, read(SECOND))) == statements(data)
+    assert caplog.text.count("Difference model model-2 is left out") == 2
+
+
+def test_value_of_an_object_that_the_model_does_not_have():
+    """rdf:Description is the Type only of an object without a class, and goes with the difference model."""
+    forward = RESISTANCE.replace("#_line", "#_unknown").format(2)
+    full, difference = read(FULL), read(DIFFERENCE.format(old=1, new=2, reverse="", forward=forward))
+    data = cgmes_tools.apply_difference_model(full, difference)
+    assert [row for row in objects(data) if row not in objects(full)] == [("unknown", "ACLineSegment.r", "2", ""),
+                                                                          ("unknown", "Type", "Description", "")]
+    assert objects(cgmes_tools.rollback_difference_model(data, difference)) == objects(full)
+
+
+@pytest.mark.parametrize("flavor", FLAVORS)
+def test_object_without_a_class(flavor):
+    """An object that is an rdf:Description in the model has this Type as long as it has another statement."""
+    old = FULL.replace("cim:ACLineSegment ", "rdf:Description ").replace("/cim:ACLineSegment>", "/rdf:Description>")
+    removed = read(DIFFERENCE.format(old=1, new=2, reverse=RESISTANCE.format(1), forward=""))
+    data = cgmes_tools.apply_difference_model(as_flavor(read(old), flavor), removed)
+    assert [row[1:3] for row in objects(data) if row[0] == "line"] == [("IdentifiedObject.name", "L"), ("Type", "Description")]
+    assert objects(cgmes_tools.rollback_difference_model(data, removed)) == objects(read(old))
+
+
+# ── generate ──────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("flavor", FLAVORS)
+def test_generate(flavor):
+    """The generated difference model has the statements of the file, and gives the new data when it is applied."""
+    old = read(FULL)
+    new = cgmes_tools.apply_difference_model(old, read(SECOND))
+    difference = cgmes_tools.generate_difference_model(as_flavor(old, flavor), as_flavor(new, flavor), {"Model.version": "5"})
+    assert type(difference) is type(as_flavor(old, "pandas" if flavor == "duckdb" else flavor))
+    generated = as_pandas(difference)
+    assert objects(generated) == objects(read(SECOND))
+    assert header(generated) == {"Model.version": "5", "Model.profile": PROFILE, "Model.Supersedes": "model-1"}
+    assert objects(cgmes_tools.apply_difference_model(old, difference)) == objects(new)
+
+
+def test_generate_from_a_changed_copy():
+    """A copy with changes has the header of the old data: the difference model supersedes it. No change, no difference model."""
+    data = read(FULL)
+    difference = cgmes_tools.generate_difference_model(data, data.copy().set_value_at_key("ACLineSegment.r", "7"))
+    assert header(difference)["Model.Supersedes"] == "model-1"
+    assert [row[1:] for row in objects(difference)] == [
+        ("ACLineSegment.r", "1", "reverseDifferences"), ("ACLineSegment.r", "7", "forwardDifferences"),
+        ("Type", "Description", "forwardDifferences"), ("Type", "Description", "reverseDifferences")]
+    assert cgmes_tools.generate_difference_model(data, data).empty
+
+
+def test_generated_difference_models_are_a_chain():
+    """Each has the header ID of its new version, so the next one finds it. The last version comes back with its header."""
+    first = read(FULL)
+    second = cgmes_tools.apply_difference_model(first, read(SECOND))
+    third = cgmes_tools.apply_difference_model(second, read(THIRD))
+    chain = pandas.concat([cgmes_tools.generate_difference_model(second, third), cgmes_tools.generate_difference_model(first, second)])
+    assert statements(cgmes_tools.apply_difference_model(first, chain)) == statements(third)
+    assert objects(cgmes_tools.rollback_difference_model(third, chain)) == objects(first)
+
+
+def test_generate_compares_a_model_only_with_its_own_old_version(caplog):
+    """A new model with the profile of another one gives nothing. Files that were read again are found by the header ID."""
+    other = FULL.replace("model-1", "model-9").replace(">Old<", ">Other<")
+    difference = cgmes_tools.generate_difference_model(read(FULL), read(other, FULL.replace(">Old<", ">New<")))
+    assert header(difference)["Model.Supersedes"] == "model-1"
+    assert [row[2:] for row in objects(difference) if row[1] == "IdentifiedObject.name"] == [("New", "forwardDifferences"),
+                                                                                            ("Old", "reverseDifferences")]
+    assert "No difference model for the header model-9: the old data has 0 models" in caplog.text
+
+
+@pytest.mark.parametrize("old_flavor, new_flavor", [("pandas", "polars"), ("polars", "pandas"), ("duckdb", "polars"), ("polars", "pyarrow")])
+def test_generate_from_two_flavors(old_flavor, new_flavor):
+    old = read(FULL)
+    new = cgmes_tools.apply_difference_model(old, read(SECOND))
+    difference = cgmes_tools.generate_difference_model(as_flavor(old, old_flavor), as_flavor(new, new_flavor))
+    assert objects(difference) == objects(read(SECOND))
+
+
+@pytest.mark.parametrize("flavor", FLAVORS)
+def test_apply_a_difference_without_changes(flavor):
+    data = read(FULL)
+    difference = cgmes_tools.generate_difference_model(as_flavor(data, flavor), as_flavor(data, flavor))
+    assert statements(cgmes_tools.apply_difference_model(as_flavor(data, flavor), difference)) == statements(data)
+
+
+def test_generate_without_the_old_version(caplog):
+    other = read(FULL.replace("model-1", "model-9").replace("CoreEquipment", "Operation"))
+    assert cgmes_tools.generate_difference_model(read(FULL), other).empty
+    assert "No difference model for the header model-9" in caplog.text
+
+
+OPEN = '<{0} rdf:about="#_x"><cim:Switch.open>true</cim:Switch.open></{0}>'
+
+
+@pytest.mark.parametrize("flavor", FLAVORS)
+def test_class_and_description_of_one_object(flavor):
+    """The class of an object can come from another element of the file than its other statements."""
+    data = as_flavor(read(FULL), flavor)
+    difference = read(DIFFERENCE.format(old=1, new=2, reverse="", forward=BREAKER.format("x", "X") + OPEN.format("rdf:Description")))
+    applied = cgmes_tools.apply_difference_model(data, difference)
+    assert [row[1:3] for row in objects(applied) if row[0] == "x"] == [("IdentifiedObject.name", "X"), ("Switch.open", "true"), ("Type", "Breaker")]
+    assert objects(cgmes_tools.rollback_difference_model(applied, difference)) == objects(read(FULL))
+
+
+@pytest.mark.parametrize("flavor", FLAVORS)
+@pytest.mark.parametrize("old_class, new_class", [("rdf:Description", "cim:Breaker"), ("cim:Breaker", "rdf:Description")])
+def test_object_gets_or_loses_its_class(flavor, old_class, new_class):
+    old, new = (read(FULL.replace("</rdf:RDF>", OPEN.format(name) + "</rdf:RDF>")) for name in (old_class, new_class))
+    difference = cgmes_tools.generate_difference_model(old, new)
+    applied = cgmes_tools.apply_difference_model(as_flavor(old, flavor), difference)
+    assert objects(applied) == objects(new)
+    assert objects(cgmes_tools.rollback_difference_model(applied, difference)) == objects(old)
+
+
+def test_removed_description_with_a_missing_value():
+    data = read(FULL.replace("</rdf:RDF>", OPEN.format("rdf:Description") + "</rdf:RDF>"))
+    data.loc[data.KEY == "Switch.open", "VALUE"] = None
+    removed = read(DIFFERENCE.format(old=1, new=2, reverse=OPEN.format("rdf:Description").replace("true", ""), forward=""))
+    assert not (cgmes_tools.apply_difference_model(data, removed).ID == "x").any()
+
+
+def test_object_next_to_the_header_is_not_for_the_model(caplog):
+    difference = read(SECOND.replace("</dm:DifferenceModel>", "</dm:DifferenceModel>" + BREAKER.format("next", "Next")))
+    applied = cgmes_tools.apply_difference_model(read(FULL), difference)
+    assert objects(applied) == objects(cgmes_tools.apply_difference_model(read(FULL), read(SECOND)))
+    assert not caplog.records
+
+
+def test_header_with_a_second_type():
+    old = read(FULL.replace("<md:FullModel", '<rdf:Description rdf:about="urn:uuid:model-1"/><md:FullModel'))
+    difference = cgmes_tools.generate_difference_model(old, old.assign(VALUE=old.VALUE.replace({"L": "M"})))
+    assert {row[2] for row in statements(difference) if row[1] == "Type" and row[0] != "line"} == {"DifferenceModel"}
+
+
+@pytest.mark.parametrize("flavor", FLAVORS)
+def test_new_header_without_other_changes_is_a_version(flavor):
+    """The next difference model supersedes its header ID."""
+    first = read(FULL)
+    second = first.assign(ID=first.ID.replace({"model-1": "model-2"}))
+    third = second.assign(ID=second.ID.replace({"model-2": "model-3"}), VALUE=second.VALUE.replace({"L": "M"}))
+    empty, last = (cgmes_tools.generate_difference_model(*versions) for versions in ((first, second), (second, third)))
+    assert objects(empty) == []
+    exported, = empty.export_to_cimxml(export_type="xml_per_instance", export_to_memory=True)
+    assert statements(parse(exported)) == statements(empty)
+    chain = pandas.concat([last, empty], ignore_index=True)
+    applied = cgmes_tools.apply_difference_model(as_flavor(first, flavor), chain)
+    assert objects(applied) == objects(third)
+    assert header(applied) == header(third) | {"Model.Supersedes": "model-2"}
+
+
+def test_generated_files_with_the_same_header_id(tmp_path):
+    """Files of different profiles can have the same header ID: each difference model is its own file."""
+    old = read(FULL, FULL.replace("CoreEquipment", "Operation"))
+    new = old.assign(ID=old.ID.replace({"model-1": "model-2"}), VALUE=old.VALUE.replace({"L": "M"}))
+    difference = cgmes_tools.generate_difference_model(old, new, {"Model.version": 2})
+    assert header(difference)["Model.version"] == "2"
+    difference.export_to_cimxml(export_type="xml_per_instance", export_base_path=str(tmp_path))
+    assert len(list(tmp_path.iterdir())) == 2
 
 
 # ── export ────────────────────────────────────────────────────────────────────
@@ -187,3 +447,20 @@ def test_export_a_header_that_the_schema_does_not_have(caplog):
     data = read(SECOND.replace("dm:DifferenceModel ", "dm:OtherModel ").replace("/dm:DifferenceModel", "/dm:OtherModel"))
     data.export_to_cimxml(rdf_map=export_schema.schemas.ENTSOE_CGMES_3_0_0_552_ED1, export_type="xml_per_instance", export_to_memory=True)
     assert "2 objects of forwardDifferences are not exported" in caplog.text
+
+
+def test_network_code_difference_set():
+    """The header of the network codes: a DifferenceSet is the next version of a Dataset."""
+    dataset = FULL.replace("</md:FullModel>", "<cim:identifier>model-1</cim:identifier><cim:replaces>model-0</cim:replaces></md:FullModel>")
+    old = read(dataset).replace({"VALUE": {"FullModel": "Dataset"}, "KEY": {"Model.profile": "conformsTo", "Model.version": "version"}})
+    difference = cgmes_tools.generate_difference_model(old, old.copy().set_value_at_key("ACLineSegment.r", "7"))
+    keys = {(KEY, VALUE) for _, KEY, VALUE, _ in statements(difference)}
+    assert {("Type", "DifferenceSet"), ("previousVersion", "model-1"), ("forwardDifference", ""), ("reverseDifference", "")} <= keys
+    ID, = {ID for ID, _, VALUE, _ in statements(difference) if VALUE == "DifferenceSet"}
+    assert {VALUE for _, KEY, VALUE, _ in statements(difference) if KEY == "identifier"} == {ID}      # its own ID, not the old one
+    data = cgmes_tools.apply_difference_model(old, difference)
+    assert ("line", "ACLineSegment.r", "7", "") in statements(data)
+    assert objects(cgmes_tools.rollback_difference_model(data, difference)) == objects(old)
+    exported = difference.export_to_cimxml(rdf_map=export_schema.schemas.ENTSOE_NC_2_5_0_552_ED2, export_type="xml_per_instance",
+                                           export_to_memory=True, export_undefined=True)
+    assert len(exported) == 1 and statements(parse(exported)) == statements(difference)
