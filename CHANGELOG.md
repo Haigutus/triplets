@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **`sh:path` with several steps and with `sh:alternativePath` on the pandas, polars and duckdb engines**
+  ([#370](https://github.com/Haigutus/triplets/issues/370), [#372](https://github.com/Haigutus/triplets/issues/372)):
+  `( KEY1 KEY2 … )`, the inverse of such a path, alternatives of different KEYs, and any mix of them. Shapes of
+  the CGMES 3.0 and NC profiles that were in `skipped_shapes` for their path now run. A finding has the first KEY of the
+  path, the default message the whole path (`Terminal.ConductingEquipment/IdentifiedObject.name`). On alternatives
+  of different KEYs `sh:minCount`, `sh:maxCount` and `sh:sparql` run; other rules are listed in `skipped_shapes`.
+  See [Paths](docs/validation.md#paths).
+
 ### Changed
 - **The CGMES schemas have the file header of CGMES as published** ([#367](https://github.com/Haigutus/triplets/issues/367)):
   the File Header profile of IEC 61970-600-2, `FileHeader.rdf` for 2.4.15 and
@@ -16,6 +25,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     query with an `rdf_map` gives `1` for `001`, and does not find it as the text `"001"`.
   - `Model.created`, `Model.description`, `Model.modelingAuthoritySet`, `Model.profile`, `Model.scenarioTime` and
     `Model.version` are required. `schema.validate` reports a header without them.
+- **The rule table (`compiled.ir`) has one column `steps` instead of `inverse` and `via_type`**, and `focus_path`
+  of a nested row is `(path, steps)`.
+- **A path with a step that does not fit the value before it, by the `rdf_map`, is listed in `skipped_shapes`** with
+  this step:
+  - from an Attribute, as `( Location.mainAddress rdf:type )`: triplets does not read nested content.
+  - `[ sh:inversePath KEY ]` from an object when KEY is an Attribute. An ID with the same text was a finding.
+  - from a class or an enumeration value.
+
+  Without an `rdf_map` the first two run.
+- The default message of a rule on `sh:inversePath` or `( KEY rdf:type )` has the whole path: `^KEY`, `KEY/Type`.
+
+### Fixed
+- `sh:closed` does not allow a KEY that only a property shape on `( KEY rdf:type )` names, as in pyshacl.
+- The `INSTANCE_ID` and the `enrich` columns of a finding on a path are the same for a property shape at the top level and
+  for one in another property shape.
+- After a run that stopped with an error, a DuckDB connection of the caller has no `_shacl_…` views.
+
+### Performance
+- Each distinct path is followed once in a run, for all rules that read it. The CGMES 3.0 shapes without their
+  `sh:sparql` rules on a model of 95,000 rows: duckdb 6.7 s → 3.0 s, pandas 4.8 s → 4.5 s, polars 1.3 s as before.
 
 ## [0.3.0] - 2026-12-24
 

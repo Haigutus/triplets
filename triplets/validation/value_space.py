@@ -190,6 +190,7 @@ def pair_space(rule, entries, prefixes):
     *entries* and *prefixes*), the other operand. Two unknown operands compare as numbers,
     as do two in no space (``xsd:string``)."""
     other, shaped = pair_operands(rule.params)
-    path = key_space(rule.path, entries, prefixes) if shaped is None else shaped
+    key = rule.steps[0][-1][0] if rule.steps else rule.path   # the KEY of the last step
+    path = key_space(key, entries, prefixes) if shaped is None else shaped
     known = {space for space in (path, key_space(other, entries, prefixes)) if space is not None}
     return other, None if len(known) > 1 else next(iter(known), "") or "number"

@@ -121,11 +121,11 @@ def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefine
 
     Nested ``sh:detail`` results (the cause of a ``sh:node`` result) are not
     listed: the parent result is the finding. A blank-node ``sh:resultPath``
-    (inverse / sequence / alternative path) is the KEY it resolves to in the
-    report graph itself (pyshacl and :func:`violations_to_report_graph` write the
-    path's triples there), else in the ``shapes_graph`` the report was made from;
-    a path neither graph describes, or one that spans more than one KEY, keeps
-    the blank-node label as KEY.
+    (inverse / sequence / alternative path) is the KEY that the engines' findings have
+    (``shacl_ir._resolve_path``), read in the ``shapes_graph`` the report was made from, else in the
+    report graph itself (pyshacl and :func:`violations_to_report_graph` write the path's triples
+    there; pyshacl leaves out the inner parts of a deeply nested one). A path neither graph
+    describes, or one that repeats a step (``sh:zeroOrMorePath``), keeps the blank-node label as KEY.
 
     An IRI ``sh:value`` becomes the VALUE the data holds. With the *rdf_map* (and
     *undefined_namespace*) the report was written with, exactly: the local name when
@@ -137,7 +137,7 @@ def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefine
     ``sh:sparql`` result keeps the term kind (:data:`~triplets.iri.TERM_KINDS`) of its
     ``sh:value`` in VALUE_KIND, as the engines write it; a report with a literal
     ``sh:focusNode`` has ID_KIND (``literal``, ``reference`` on the other rows)."""
-    from .shacl_ir import _resolve_path
+    from .shacl_ir import _resolve_path, last_step
 
     rdflib = require("rdflib", "validation")
     sh = rdflib.Namespace(SH_NS)
@@ -150,11 +150,12 @@ def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefine
         if result in details:
             continue
         path = report_graph.value(result, sh.resultPath)
-        key, inverse, via_type = local_key(decode_iri(path)), False, False
+        key, steps = local_key(decode_iri(path)), ()
         if path is not None and not isinstance(path, rdflib.URIRef):
-            described = shapes_graph is None or (path, None, None) in report_graph
-            resolved, inverse, via_type = _resolve_path(report_graph if described else shapes_graph, sh, path)
+            described = shapes_graph is not None and (path, None, None) in shapes_graph
+            resolved, steps = _resolve_path(shapes_graph if described else report_graph, sh, path)
             key = resolved or key
+        value_key, inverse = last_step(key, steps) or (key, False)
         focus = report_graph.value(result, sh.focusNode)
         value = report_graph.value(result, sh.value)
         if path is None and value == focus:     # pyshacl echoes the focus node on path-less results; ID holds it
@@ -169,7 +170,7 @@ def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefine
         columns["KEY"].append(key)
         columns["VALUE"].append(local_value(decode_iri(value), REFERENCE)   # an inverse path's value is a subject
                                 if inverse and isinstance(value, rdflib.URIRef)
-                                else _term_value(value, TYPE_KEY if path == rdflib.RDF.type or via_type else key, names))
+                                else _term_value(value, value_key, names))
         columns["VIOLATION_TYPE"].append(_component(component))
         columns["VALUE_KIND"].append(_term_kind(value, columns["VALUE"][-1])
                                      if columns["VIOLATION_TYPE"][-1] == "sh:sparql" else None)
@@ -306,7 +307,7 @@ def violations_to_report_graph(violations, report_source=None, report_references
     """
     import triplets
     rdflib = require("rdflib", "validation")
-    from .shacl_ir import _resolve_path, _term as _shape_term
+    from .shacl_ir import _resolve_path, _term as _shape_term, last_step
 
     meta = violations.attrs.get("validation", {})
     if report_source is None:
@@ -330,14 +331,15 @@ def violations_to_report_graph(violations, report_source=None, report_references
         of the VALUE and the KEY whose ``value_prefix`` spells it. The shape's own path decides
         when the KEY is that path (``sh:closed`` reports another property), else the schema entry."""
         path = None if shape is None else graph.value(_shape_term(str(shape)), sh.path)
-        own_key, inverse, via_type = _resolve_path(graph, sh, path)
+        own_key, steps = _resolve_path(graph, sh, path)
         name = local_key(key)                         # a KEY given as an IRI has the entry of its name
         if path is None or own_key not in (None, name):
-            path, inverse, via_type = key and rdflib.URIRef(expand(key)), False, False
-        kind = (REFERENCE if inverse                  # the values of an inverse path are subjects: nodes
-                else CLASS if via_type or name == TYPE_KEY   # ( association rdf:type ): the object's class
-                else schema_value_types.get(name, LITERAL))
-        return path, kind, None if inverse or via_type else name
+            path, steps = key and rdflib.URIRef(expand(key)), ()
+        value_key, inverse = last_step(name, steps) or (name, False)   # alternatives of different KEYs: the first
+        kind = (REFERENCE if inverse                  # the values of an inverse step are subjects: nodes
+                else CLASS if value_key == TYPE_KEY   # ( association rdf:type ): the object's class
+                else schema_value_types.get(value_key, LITERAL))
+        return path, kind, None if inverse or value_key == TYPE_KEY else value_key
 
     def term(value, kind, key=None):
         if value is None:

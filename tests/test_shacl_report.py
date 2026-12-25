@@ -440,7 +440,7 @@ SKIPPED_TTL = """
 ex:CustomTarget a sh:NodeShape ; sh:target ex:NotSparql ;
     sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] .
 ex:DeepPath a sh:NodeShape ; sh:targetClass cim:Breaker ;
-    sh:property [ sh:path ( cim:a cim:b cim:c ) ; sh:minCount 1 ] .
+    sh:property [ sh:path [ sh:zeroOrMorePath cim:a ] ; sh:minCount 1 ] .
 """
 
 
@@ -618,6 +618,52 @@ def test_report_paths_and_sparql_values_round_trip(tmp_path, fmt):
     report = pyshacl.validate(dataset, shacl_graph=rdflib.Graph().parse(shapes), advanced=True)[1]
     assert ({row[:5] for row in rows(report_to_violations(report, rdf_map=rdf_map))}
             == {row[:5] for row in rows(violations)})
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb", "pyshacl"])
+def test_sequence_and_alternative_paths_round_trip(tmp_path, engine):
+    """A finding over several steps or an alternative has the first KEY and the EXPECTED text of its
+    rule; its VALUE is written by the last step (a literal, a node, a class) and reads back as it was."""
+    import rdflib
+    pytest.importorskip(engine)
+    shapes = tmp_path / "steps.ttl"
+    shapes.write_text("""
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix cim: <http://iec.ch/TC57/CIM100#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property
+    [ sh:path ( cim:Equipment.EquipmentContainer cim:IdentifiedObject.name ) ; sh:minLength 4 ] ,
+    [ sh:path ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel ) ; sh:class cim:Bay ] ,
+    [ sh:path ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel rdf:type ) ; sh:in ( cim:Bay ) ] ,
+    [ sh:path [ sh:alternativePath ( [ sh:inversePath cim:Equipment.EquipmentContainer ] cim:Bay.VoltageLevel ) ] ; sh:minCount 1 ] ,
+    [ sh:path [ sh:alternativePath ( cim:IdentifiedObject.name cim:IdentifiedObject.description ) ] ; sh:maxCount 1 ] .
+""")
+    cim = "http://iec.ch/TC57/CIM100#"
+    rdf_map = {**{name: {"type": "Class", "namespace": cim} for name in ("Breaker", "Bay", "VoltageLevel")},
+               **{key: {"type": "Attribute", "namespace": cim} for key in ("IdentifiedObject.name", "IdentifiedObject.description")},
+               **{key: {"type": "Association", "namespace": cim} for key in ("Equipment.EquipmentContainer", "Bay.VoltageLevel")}}
+    data = pandas.DataFrame([("b1", "Type", "Breaker", "i1"), ("b1", "IdentifiedObject.name", "B1", "i1"),
+                             ("b1", "IdentifiedObject.description", "breaker", "i1"),
+                             ("b1", "Equipment.EquipmentContainer", "bay1", "i1"), ("bay1", "Type", "Bay", "i1"),
+                             ("bay1", "IdentifiedObject.name", "Bay", "i1"), ("bay1", "Bay.VoltageLevel", "v1", "i1"),
+                             ("v1", "Type", "VoltageLevel", "i1")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    violations = triplets.validation.shacl.validate(data, shapes, engine=engine, rdf_map={"EQ": rdf_map}, rdf_map_scope="*")
+    container = "Equipment.EquipmentContainer"
+    columns = ["ID", "KEY", "VALUE", "VIOLATION_TYPE"]
+
+    def rows(frame):
+        frame = frame[columns].astype(object)
+        return set(frame.where(frame.notna(), None).itertuples(index=False, name=None))
+
+    assert rows(violations) == {("b1", container, "Bay", "sh:minLength"), ("b1", container, "v1", "sh:class"),
+                                ("b1", container, "VoltageLevel", "sh:in"), ("b1", "Bay.VoltageLevel", None, "sh:minCount"),
+                                ("b1", "IdentifiedObject.name", None, "sh:maxCount")}
+    assert violations["EXPECTED"].notna().all()
+    payload = to_shacl_report(violations, export_to_memory=True, rdf_map=rdf_map)
+    graph = rdflib.Graph().parse(data=payload.getvalue(), format="turtle")
+    assert rows(report_to_violations(graph, rdf_map=rdf_map)) == rows(violations)
+    values = set(graph.objects(None, rdflib.URIRef("http://www.w3.org/ns/shacl#value")))
+    assert values == {rdflib.Literal("Bay"), rdflib.URIRef("urn:uuid:v1"), rdflib.URIRef(cim + "VoltageLevel")}
 
 
 @pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb", "pyshacl"])

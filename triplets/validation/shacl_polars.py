@@ -2,8 +2,9 @@
 
 The rules become LazyFrame plans on a shared base: one or a few plans for all rules of a component in
 ``BATCH_BUILDERS``, one plan per rule for the others. One ``polars.collect_all`` runs them all in
-parallel. The IDs of each class and the set of all IDs are made once and used by all plans. Keep it
-so: no Python function per value, no collect per constraint.
+parallel. The IDs of each class, the set of all IDs and the values of the paths with steps
+(``_Context.add_paths``) are made once and used by all plans. Keep it so: no Python function per
+value, no collect per constraint.
 
 The findings are the same as with the pandas engine. sh:or, sh:and, sh:xone, sh:not, sh:node, sh:property
 and sh:sparql (``FALLBACK_COMPONENTS``) run in the pandas engine. The IDs of a SPARQL target come from
@@ -24,8 +25,8 @@ import polars
 from .._header import of_instances, without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
-from .shacl_ir import (datatype_spec, holds_names, message, regex_error, rule_members, split_rules, value_node_kind,
-                       value_text, FALLBACK_COMPONENTS)
+from .shacl_ir import (datatype_spec, holds_names, message, path_key, path_steps, regex_error, rule_members, split_rules,
+                       value_node_kind, value_text, FALLBACK_COMPONENTS)
 from ..iri import (CIM_NS, CLASS, ENUM, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_polars, namespaces, prefixes,
                    rdf_map_entries, value_prefixes, value_types)
 from . import shacl_pandas, value_space
@@ -39,6 +40,7 @@ class _Context:
     def __init__(self, frame, rdf_map=None, ancestors=(), targets=None, lexical=True, undefined_namespace=CIM_NS,
                  count_elements=False, known_classes=frozenset()):
         self.base = frame.lazy()
+        self.paths = _NO_ROWS        # the values of the paths with steps, as rows under the path's KEY (add_paths)
         self.rdf_map = rdf_map
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
         self.count_elements = count_elements   # cardinality: every element (XSD), else distinct value nodes
@@ -49,9 +51,9 @@ class _Context:
         self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self.undefined_namespace = undefined_namespace
         # a set: an ID typed in several instances repeats its Type row, and every
-        # join on these rows (batch path rows, via_type) would count its values again
+        # join on these rows (batch path rows, triplets:range) would count its values again
         type_rows = frame.filter(polars.col("KEY") == TYPE_KEY).select("VALUE", "ID").unique()
-        # the objects' own Type rows — what a ( assoc rdf:type ) path yields
+        # the objects' own Type rows — what triplets:range judges
         self.types = type_rows.rename({"VALUE": "CLASS"}).lazy()
         # every ID with a Type row — the objects a reference can resolve to
         self.typed_ids = type_rows["ID"].unique().implode()
@@ -138,25 +140,37 @@ class _Context:
         """Imploded focus IDs for is_in membership tests."""
         return self._focus(rule)[1]
 
+    def add_paths(self, rules):
+        """Find the values of every path with steps among the *rules*, once for all of them (``shacl_ir.path_steps``):
+        one join per step, from the VALUEs of the step before; a VALUE without a row for the next step ends
+        there. They become rows (ID, KEY, VALUE) under the path's KEY, each once."""
+        steps = polars.DataFrame(path_steps(rules), orient="row", schema={
+            "PATH": polars.Utf8, "WAY": polars.Int64, "STEP": polars.Int64, "LAST": polars.Boolean,
+            "KEY": polars.Utf8, "INVERSE": polars.Boolean})
+        rows = (self._frame.lazy().filter(polars.col("KEY").is_in(steps["KEY"].unique().implode()) & polars.col("VALUE").is_not_null())
+                .select("ID", "KEY", "VALUE").unique().collect())   # a row stated in several instances: once
+        # an inverse step goes from the VALUE (a name: the IRI it stands for) to the ID
+        names = [polars.when(polars.col("KEY") == key).then(self.nodes(key))
+                 for key in steps.filter("INVERSE")["KEY"].unique() if holds_names(key, self.value_types)]
+        links = polars.concat([
+            rows.select("KEY", INVERSE=polars.lit(False), FROM="ID", TO="VALUE"),
+            rows.select("KEY", INVERSE=polars.lit(True), FROM=polars.coalesce(*names, "VALUE"), TO="ID")]).lazy()
+        found, ends = None, []
+        for step in steps.partition_by("STEP", maintain_order=True):   # the first step first
+            onward = links.join(step.lazy(), on=["KEY", "INVERSE"])
+            found = (onward.with_columns(ID="FROM") if found is None
+                     else found.select("ID", "WAY", FROM="TO").join(onward, on=["WAY", "FROM"]))
+            ends.append(found.filter("LAST").select("ID", KEY="PATH", VALUE="TO"))
+        self.paths = polars.concat(ends).unique().collect().lazy()
+
     def path_rows(self, rule):
         """The rule's path as a lazy (FOCUS, PATH_VALUE) plan, restricted to the rule's focus;
         without a path the value node is the focus node; a row without a VALUE is no value node."""
         if rule.path is None:
             return self.focus_frame(rule).with_columns(polars.col("FOCUS").alias("PATH_VALUE"))
-        rows = self.base.filter(polars.col("KEY") == rule.path)
-        ids = self.focus_ids_in(rule)
-        if rule.inverse:
-            plan = rows.select(self.nodes(rule.path).alias("FOCUS"), polars.col("ID").alias("PATH_VALUE")).filter(
-                polars.col("FOCUS").is_in(ids))
-        else:
-            plan = rows.filter(polars.col("ID").is_in(ids) & polars.col("VALUE").is_not_null()).select(
-                polars.col("ID").alias("FOCUS"), polars.col("VALUE").alias("PATH_VALUE"))
-        if rule.via_type:
-            # ( assoc rdf:type ) sequence path: PATH_VALUE = referenced object's
-            # type; a target without a Type row yields no value node (inner join)
-            plan = (plan.join(self.types, left_on="PATH_VALUE", right_on="ID")
-                    .select("FOCUS", polars.col("CLASS").alias("PATH_VALUE")))
-        return plan
+        rows = (self.paths if rule.steps else self.base).filter(polars.col("KEY") == path_key(rule))
+        return (rows.filter(polars.col("ID").is_in(self.focus_ids_in(rule)) & polars.col("VALUE").is_not_null())
+                .select(polars.col("ID").alias("FOCUS"), polars.col("VALUE").alias("PATH_VALUE")))
 
     def focus_frame(self, rule):
         return polars.LazyFrame({"FOCUS": self.focus_ids(rule)},
@@ -165,6 +179,7 @@ class _Context:
 
 _NO_IDS = polars.Series("ID", [], dtype=polars.Utf8)
 _NO_IDS_IMPLODED = _NO_IDS.implode()
+_NO_ROWS = polars.LazyFrame(schema=dict.fromkeys(("ID", "KEY", "VALUE"), polars.Utf8))
 
 
 def _emit(plan, rule, value=True, **words):
@@ -369,22 +384,22 @@ def _target(rule):
     return rule.target_on if rule.target_by == "Type" else f"{rule.target_by} {rule.target_on}"
 
 
-_RULE_COLUMNS = ["KEY", "CLASS", "INVERSE", "VIA_TYPE", "MESSAGE", "SEVERITY", "SOURCE_SHAPE"]
+_RULE_COLUMNS = ["KEY", "PATH", "CLASS", "MESSAGE", "SEVERITY", "SOURCE_SHAPE"]
 
 
 def _rules_frame(rules, text=message, **extra):
-    """The rules of one component as plan data (*text*: a rule's message); KEY is null without a path."""
+    """The rules of one component as plan data (*text*: a rule's message). KEY: where the values of the path
+    are (``path_key``), PATH: the KEY of the findings; both null without a path."""
     columns = {
-        "KEY": [rule.path for rule in rules],
+        "KEY": [path_key(rule) for rule in rules],
+        "PATH": [rule.path for rule in rules],
         "CLASS": [_target(rule) for rule in rules],
-        "INVERSE": [bool(rule.inverse) for rule in rules],
-        "VIA_TYPE": [bool(rule.via_type) for rule in rules],
         "MESSAGE": [text(rule) for rule in rules],
         "SEVERITY": [rule.severity for rule in rules],
         "SOURCE_SHAPE": [rule.shape_id for rule in rules],
     }
     columns |= {name: [fn(rule) for rule in rules] for name, fn in extra.items()}
-    return polars.DataFrame(columns, schema_overrides={"KEY": polars.Utf8})
+    return polars.DataFrame(columns, schema_overrides={"KEY": polars.Utf8, "PATH": polars.Utf8})
 
 
 def _batch_path_rows(context, rules_frame):
@@ -393,32 +408,21 @@ def _batch_path_rows(context, rules_frame):
 
     Class membership joins first: a KEY join first would pair each row with
     every rule on that KEY, whatever the class, before the class filter drops
-    most of them. One branch per path form present (forward, INVERSE,
-    VIA_TYPE), so the forward-only plan stays a pair of joins. A row without a
-    VALUE is no value node."""
+    most of them. A row without a VALUE is no value node."""
     # without a path the value node is the focus node
     own = rules_frame.filter(polars.col("KEY").is_null())
     parts = [context.membership.join(own.lazy(), on="CLASS")
              .select("ID", polars.col("ID").alias("VALUE"), *own.columns)] if own.height else []
-    values = context.base.filter(polars.col("VALUE").is_not_null())
-    for (inverse, via_type), rules in rules_frame.drop_nulls("KEY").partition_by("INVERSE", "VIA_TYPE", as_dict=True).items():
-        rows = values
-        if inverse:   # the focus is the VALUE (a name: the IRI it stands for), the value node the ID
-            names = [polars.when(polars.col("KEY") == key).then(context.nodes(key))
-                     for key in rules["KEY"].unique() if holds_names(key, context.value_types)]
-            rows = values.select(polars.coalesce(*names, "VALUE").alias("ID"), "KEY", polars.col("ID").alias("VALUE"))
-        plan = rows.join(context.membership, on="ID").join(rules.lazy(), on=["KEY", "CLASS"])
-        if via_type:  # the referenced object's types (no Type row, no value node)
-            types = context.types.select(polars.col("ID").alias("VALUE"), polars.col("CLASS").alias("_TYPE"))
-            plan = plan.join(types, on="VALUE").with_columns(polars.col("_TYPE").alias("VALUE"))
-        parts.append(plan.select("ID", "VALUE", *rules.columns))
+    rows = polars.concat([context.base.filter(polars.col("VALUE").is_not_null()).select("ID", "KEY", "VALUE"), context.paths])
+    parts.append(rows.join(context.membership, on="ID").join(rules_frame.lazy(), on=["KEY", "CLASS"])
+                 .select("ID", "VALUE", *rules_frame.columns))
     return polars.concat(parts)
 
 
 def _batch_emit(plan, violation_type, value=True):
     return plan.select(
         polars.col("ID"),
-        polars.col("KEY"),
+        polars.col("PATH").alias("KEY"),
         (polars.col("VALUE") if value else polars.lit(None, dtype=polars.Utf8)).alias("VALUE"),
         polars.lit(violation_type, dtype=polars.Utf8).alias("VIOLATION_TYPE"),
         polars.col("MESSAGE"), polars.col("SEVERITY"), polars.col("SOURCE_SHAPE"))
@@ -462,7 +466,7 @@ def _batch_datatype(context, rules):
             .with_columns(invalid.alias("_invalid"), warned.alias("_warned"))
             .filter(polars.col("_invalid") | polars.col("_warned"))
             .select(
-                polars.col("ID"), polars.col("KEY"), polars.col("VALUE"),
+                polars.col("ID"), polars.col("PATH").alias("KEY"), polars.col("VALUE"),
                 polars.when(polars.col("_invalid")).then(polars.lit("sh:datatype"))
                       .otherwise(polars.lit("triplets:lexicalForm")).alias("VIOLATION_TYPE"),
                 polars.when(polars.col("_invalid")).then(polars.col("MESSAGE"))
@@ -509,7 +513,7 @@ def _batch_in(context, rules):
     rules_frame = _rules_frame(rules, lambda r: message(r, params=sorted(members[id(r)][1])),
                                LOCAL=lambda r: members[id(r)][0] is None)
     allowed = polars.LazyFrame({
-        "KEY": [rule.path for rule in rules for _ in rule.params],
+        "KEY": [path_key(rule) for rule in rules for _ in rule.params],
         "CLASS": [_target(rule) for rule in rules for _ in rule.params],
         "SOURCE_SHAPE": [rule.shape_id for rule in rules for _ in rule.params],
         "_FORM": [value for rule in rules for value in members[id(rule)][1]],
@@ -593,6 +597,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                       if sparql_rules else ({}, pandas.DataFrame(columns=VIOLATION_COLUMNS)))
     context = _Context(frame, rdf_map, ancestor_pairs(ancestors), targets, lexical, undefined_namespace,
                        compiled.count_elements, compiled.known_classes)
+    if any(rule.steps for rule in vectorized):
+        context.add_paths(vectorized)
     batched, plans = {}, []
     context.add_targets([rule for rule in vectorized if rule.component in BATCH_BUILDERS])
     for rule in vectorized:

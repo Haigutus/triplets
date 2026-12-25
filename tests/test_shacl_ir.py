@@ -117,10 +117,10 @@ def test_ir_shape_metadata(shape_file):
 
 def test_ir_inverse_path_and_severity(shape_file):
     ir = compile_shapes(shape_file).ir
-    inverse = ir[ir["inverse"]]
-    assert list(inverse["path"]) == ["Terminal.ConductingEquipment"]
-    assert list(inverse["severity"]) == ["Warning"]
-    assert (ir.loc[~ir["inverse"], "severity"] == "Violation").all()  # declared or default
+    stepped = ir["steps"].astype(bool)
+    assert ir.loc[stepped, ["path", "steps", "severity"]].values.tolist() == [
+        ["Terminal.ConductingEquipment", ((("Terminal.ConductingEquipment", True),),), "Warning"]]
+    assert (ir.loc[~stepped, "severity"] == "Violation").all()  # declared or default
 
 
 def test_ir_logical_operator_nesting(shape_file):
@@ -542,7 +542,7 @@ cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ;
     first, second = rows.loc["sh:or", "params"]
     assert [(row["component"], row["path"]) for row in first] == [("sh:minCount", "IdentifiedObject.name")]
     assert [(row["component"], row["path"], row["focus_path"]) for row in second] == [
-        ("sh:hasValue", None, ("Equipment.EquipmentContainer", False, False))]
+        ("sh:hasValue", None, ("Equipment.EquipmentContainer", ()))]
 
 
 def test_unknown_components_are_rows_and_reported():
@@ -633,7 +633,7 @@ cim:T a sh:NodeShape ; sh:class cim:VoltageLevel ."""))
     assert "focus_path" not in by_component.loc["sh:or", "params"][0][0]
     [target] = by_component.loc["sh:node", "params"]["rows"]
     assert (target["component"], target["path"], target["focus_path"]) == (
-        "sh:class", None, ("Equipment.EquipmentContainer", False, False))
+        "sh:class", None, ("Equipment.EquipmentContainer", ()))
     assert compiled.stats["skipped_shapes"] == [CIM + "N: node-level sh:equals not evaluated"]
 
 
@@ -644,7 +644,7 @@ def test_skipped_shapes_follow_the_switch_off():
     compiled = compile_shapes(_graph("""
 cim:A a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:Deep .
 cim:B a sh:NodeShape ; sh:targetClass cim:Disconnector ; sh:property cim:Deep .
-cim:Deep sh:path ( cim:a cim:b cim:c ) ; sh:minCount 1 .
+cim:Deep sh:path [ sh:zeroOrMorePath cim:a ] ; sh:minCount 1 .
 cim:C a sh:NodeShape ; sh:targetClass cim:Switch ; sh:or ( md:FullModel ) ."""))
     deep = CIM + "Deep: unsupported sh:path form"
     bare = CIM + "C: sh:or member http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel has no shape — not evaluated"
@@ -857,18 +857,18 @@ def test_dynamics_shapes_compile_xone():
 CGMES24_SHACL_DIR = Path("test_data/application-profiles-library-cgmes-v2-4/CGMES/Enhanced/SHACL")
 # DifferenceModel.forwardDifferences / reverseDifferences → Statements.* sequence paths; the
 # DifferenceModel statements are blank nodes (sh:nodeKind sh:BlankNode)
-FILE_HEADER_SEQUENCE_PATHS = {f"http://iec.ch/TC57/61970-552/ModelDescription/Constraints#Statements.{name}: "
-                              "unsupported sh:path form"
-                              for name in ("subject-cardinality", "subject-datatype", "predicate-cardinality",
-                                           "predicate-datatype", "object-cardinality", "object-datatype")} | {
-    f"http://iec.ch/TC57/61970-552/ModelDescription/Constraints#DifferenceModel.{name}-datatype: "
-    "sh:nodeKind sh:BlankNode not evaluated" for name in ("preconditions", "forwardDifferences", "reverseDifferences")}
+CONTAINER = "Equipment.EquipmentContainer"
+RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+FILE_HEADER_BLANK_NODES = {
+    f"http://iec.ch/TC57/61970-552/ModelDescription/Constraints#{name}-datatype: sh:nodeKind sh:BlankNode not evaluated"
+    for name in ("DifferenceModel.preconditions", "DifferenceModel.forwardDifferences", "DifferenceModel.reverseDifferences",
+                 "Statements.subject", "Statements.predicate", "Statements.object")}
 
 
 @pytest.mark.skipif(not CGMES24_SHACL_DIR.exists(), reason="application-profiles-library-cgmes-v2-4 submodule not checked out")
 def test_cgmes24_enhanced_shapes_compile():
     """CGMES 2.4 Enhanced SHACL: every file compiles without unknown components and
-    loads in pyshacl; only the FileHeader sequence paths and blank-node kinds are skipped."""
+    loads in pyshacl; only the FileHeader blank-node kinds are skipped."""
     pyshacl = pytest.importorskip("pyshacl")
     import rdflib
     files = sorted(CGMES24_SHACL_DIR.glob("*.ttl"))
@@ -877,26 +877,112 @@ def test_cgmes24_enhanced_shapes_compile():
         compiled = compile_shapes(str(path))
         assert compiled.stats["unknown_components"] == [], path.name
         assert set(compiled.stats["skipped_shapes"]) == (
-            FILE_HEADER_SEQUENCE_PATHS if path.name == "FileHeaderProfile.ttl" else set()), path.name
+            FILE_HEADER_BLANK_NODES if path.name == "FileHeaderProfile.ttl" else set()), path.name
         conforms, _, _ = pyshacl.validate(rdflib.Graph(), shacl_graph=compiled.graph)
         assert conforms, path.name
 
 
-@pytest.mark.parametrize("path, inverse, via_type, kind", [
-    ("Type", False, False, "class"),                          # rdf:type: classes
-    ("Equipment.EquipmentContainer", False, True, "class"),   # ( assoc rdf:type ): the object's classes
-    ("Equipment.EquipmentContainer", True, False, "reference"),   # inverse: the subjects
-    ("Type", True, False, "reference"),                       # inverse rdf:type: the instances
-    ("Equipment.EquipmentContainer", False, False, "reference"),  # the KEY's schema entry
-    ("Switch.kind", False, False, "enum"),
-    ("IdentifiedObject.name", False, False, "literal"),
-    ("Foo.bar", False, False, None),                          # a KEY the schema lacks
+@pytest.mark.parametrize("path, key, steps, text", [
+    ("cim:A.b", "A.b", (), "A.b"),
+    (f"<{RDF_TYPE}>", "Type", (), "Type"),
+    ("[ sh:inversePath cim:A.b ]", "A.b", ((("A.b", True),),), "^A.b"),
+    (f"( cim:A.b <{RDF_TYPE}> )", "A.b", ((("A.b", False), ("Type", False)),), "A.b/Type"),
+    ("( cim:A.b cim:C.d cim:E.f )", "A.b", ((("A.b", False), ("C.d", False), ("E.f", False)),), "A.b/C.d/E.f"),
+    ("( ( cim:A.b cim:C.d ) cim:E.f )", "A.b", ((("A.b", False), ("C.d", False), ("E.f", False)),), "A.b/C.d/E.f"),
+    ("[ sh:inversePath ( cim:A.b [ sh:inversePath cim:C.d ] ) ]", "C.d", ((("C.d", False), ("A.b", True)),), "C.d/^A.b"),
+    # alternatives: the KEY of the first that is not inverse; one KEY in two namespaces is one
+    ("[ sh:alternativePath ( cim:A.b cim:C.d ) ]", "A.b", ((("A.b", False),), (("C.d", False),)), "A.b|C.d"),
+    ("[ sh:alternativePath ( [ sh:inversePath cim:A.b ] cim:C.d ) ]", "C.d", ((("A.b", True),), (("C.d", False),)), "^A.b|C.d"),
+    ("[ sh:alternativePath ( cim:A.b md:A.b ) ]", "A.b", (), "A.b"),
+    ("( [ sh:alternativePath ( cim:A.b cim:C.d ) ] cim:E.f )", "A.b",
+     ((("A.b", False), ("E.f", False)), (("C.d", False), ("E.f", False))), "A.b/E.f|C.d/E.f"),
 ])
-def test_path_kind(path, inverse, via_type, kind):
+def test_path_steps(path, key, steps, text):
+    """A sh:path as the KEY its findings name, its steps (none when it is this KEY) and its text."""
+    from triplets.validation.shacl_ir import path_key
+    (rule,) = compile_shapes(_graph(f"cim:N a sh:NodeShape ; sh:targetClass cim:A ; "
+                                    f"sh:property [ sh:path {path} ; sh:minCount 1 ] .")).ir.itertuples()
+    assert (rule.path, rule.steps, path_key(rule)) == (key, steps, text)
+
+
+@pytest.mark.parametrize("path", ["[ sh:zeroOrMorePath cim:A.b ]", "[ sh:oneOrMorePath cim:A.b ]", "[ sh:zeroOrOnePath cim:A.b ]",
+                                  "( cim:A.b [ sh:zeroOrMorePath cim:C.d ] )", "[ sh:inversePath [ sh:oneOrMorePath cim:A.b ] ]",
+                                  "[ sh:alternativePath ( cim:A.b [ sh:zeroOrOnePath cim:C.d ] ) ]",
+                                  "( cim:A.b )", "_:p . _:p sh:inversePath _:p", "_:p . _:p sh:alternativePath ( cim:A.b _:p )"])
+def test_repeating_path_is_skipped(path, caplog):
+    """A path without a fixed number of steps, a sequence of one and a path that holds itself stay out of
+    the IR: warned about and named."""
+    compiled = compile_shapes(_graph(f"cim:N a sh:NodeShape ; sh:targetClass cim:A ; sh:property cim:P . "
+                                     f"cim:P sh:minCount 1 ; sh:path {path} ."))
+    assert compiled.ir.empty
+    assert compiled.stats["skipped_shapes"] == [CIM + "P: unsupported sh:path form"]
+    assert "no fixed number of steps" in caplog.text
+
+
+def test_alternatives_of_different_keys_run_the_counts():
+    """A rule that reads the VALUEs of alternatives with different last KEYs is left out and named; the counts and
+    sh:sparql beside it are not, nor any rule on ways that end in one KEY."""
+    compiled = compile_shapes(_graph("""
+cim:A a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:Either, cim:One .
+cim:Either sh:path [ sh:alternativePath ( cim:A.b cim:C.d ) ] ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "x" ;
+    sh:node cim:Named ; sh:sparql [ sh:select "SELECT $this WHERE { $this $PATH ?value }" ] .
+cim:One sh:path ( [ sh:alternativePath ( cim:A.b cim:C.d ) ] cim:E.f ) ; sh:pattern "x" .
+cim:Named a sh:NodeShape ; sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] ."""))
+    assert sorted(zip(compiled.ir["shape_id"].str.removeprefix(CIM), compiled.ir["component"])) == [
+        ("Either", "sh:maxCount"), ("Either", "sh:minCount"), ("Either", "sh:sparql"), ("One", "sh:pattern")]
+    assert compiled.stats["skipped_shapes"] == [
+        f"{CIM}Either: {component} on alternatives of different KEYs not evaluated" for component in ("sh:node", "sh:pattern")]
+
+
+def test_evaluable_leaves_out_steps_that_do_not_fit():
+    """A path that goes on from the VALUE of an Attribute, or from an object to one, is left out where the schema
+    says so, in a logical operator with the operator; an inverse step from a text to its Attribute stays."""
+    from triplets.validation.shacl_ir import evaluable
+    compiled = compile_shapes(_graph("""
+cim:A a sh:NodeShape ; sh:targetClass cim:Location ; sh:property cim:Deep, cim:Name, cim:Same, cim:Whose ; sh:or ( cim:Deep cim:Name ) .
+cim:Deep sh:path ( cim:Location.mainAddress cim:StreetAddress.town ) ; sh:minCount 1 .
+cim:Name sh:path cim:IdentifiedObject.name ; sh:minCount 1 .
+cim:Same sh:path ( cim:IdentifiedObject.name [ sh:inversePath cim:IdentifiedObject.name ] ) ; sh:maxCount 1 .
+cim:Whose sh:path [ sh:inversePath cim:IdentifiedObject.name ] ; sh:maxCount 1 ."""))
+    assert evaluable(compiled, {}, {}) is compiled                    # no schema: the KEYs are unknown, each path is followed
+    types = {"Location.mainAddress": "literal", "IdentifiedObject.name": "literal"}
+    left = evaluable(compiled, types, {})
+    assert sorted(left.ir["shape_id"].str.rsplit("#").str[-1]) == ["Name", "Same"]
+    assert f"{CIM}Deep: sh:path step StreetAddress.town from a VALUE (literal) not evaluated" in left.stats["skipped_shapes"]
+    assert f"{CIM}Whose: sh:path step ^IdentifiedObject.name from a VALUE (reference) not evaluated" in left.stats["skipped_shapes"]
+    assert evaluable(compiled, types, {}) is left                     # and its plans are kept
+
+
+def test_evaluable_reads_the_schema_of_each_run():
+    """One compile, two schemas: each run leaves out the sh:sparql on the VALUEs that its schema says are text."""
+    from triplets.validation.shacl_ir import evaluable
+    compiled = compile_shapes(_graph("""
+cim:S a sh:NodeShape ; sh:targetObjectsOf cim:K.one, cim:K.two ; sh:sparql [ sh:select "SELECT $this WHERE { $this ?p ?o }" ] ."""))
+    kinds = {"K.one": "literal", "K.two": "reference"}
+    for types in (kinds, {"K.one": "reference", "K.two": "literal"}, kinds):
+        kept = evaluable(compiled, types, {})
+        assert kept.ir["target_on"].tolist() == [key for key, kind in types.items() if kind == "reference"]
+        assert evaluable(compiled, dict(types), {}) is kept
+
+
+@pytest.mark.parametrize("path, steps, kind", [
+    ("Type", (), "class"),                                                    # rdf:type: classes
+    (CONTAINER, (((CONTAINER, False), ("Type", False)),), "class"),           # ( assoc rdf:type ): the object's classes
+    (CONTAINER, (((CONTAINER, True),),), "reference"),                        # inverse: the subjects
+    ("Type", ((("Type", True),),), "reference"),                              # inverse rdf:type: the instances
+    (CONTAINER, (), "reference"),                                             # the KEY's schema entry
+    ("Switch.kind", (), "enum"),
+    ("IdentifiedObject.name", (), "literal"),
+    ("Foo.bar", (), None),                                                    # a KEY the schema lacks
+    (CONTAINER, (((CONTAINER, False), ("IdentifiedObject.name", False)),), "literal"),   # the last step decides
+    (CONTAINER, (((CONTAINER, False), ("Switch.kind", False)), (("Switch.kind", False),)), "enum"),
+])
+def test_path_kind(path, steps, kind):
+    """The kind of a path's VALUEs, by its last step."""
     from types import SimpleNamespace
     from triplets.validation.shacl_ir import path_kind
-    value_types = {"Equipment.EquipmentContainer": "reference", "Switch.kind": "enum", "IdentifiedObject.name": "literal"}
-    assert path_kind(SimpleNamespace(path=path, inverse=inverse, via_type=via_type), value_types) == kind
+    value_types = {CONTAINER: "reference", "Switch.kind": "enum", "IdentifiedObject.name": "literal"}
+    assert path_kind(SimpleNamespace(path=path, steps=steps), value_types) == kind
 
 
 def test_member_values():

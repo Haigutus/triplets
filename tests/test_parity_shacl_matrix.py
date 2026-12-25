@@ -139,6 +139,8 @@ MULTI_PAIRS = (breaker("b0", (DATE, "2020-01-01"), (DATE, "2020-03-01"), (DATE2,
                + breaker("b1", (DATE, "2020-01-01"), (DATE2, "2020-02-01"), (DATE2, "2019-01-01")))
 NO_SCHEMA = {"rdf_map": None, "rdf_map_scope": None}
 
+CONTAINER_NAME = "( cim:Equipment.EquipmentContainer cim:IdentifiedObject.name )"
+NAME_OR_DESC = "[ sh:alternativePath ( cim:IdentifiedObject.name cim:IdentifiedObject.description ) ]"
 NAMED = "cim:Named a sh:NodeShape ; sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] ."
 DESCRIBED = "cim:Desc a sh:NodeShape ; sh:property [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ."
 BOTH = """cim:Both a sh:NodeShape ;
@@ -191,6 +193,11 @@ NOT_URN = "sh:sparql [ sh:select 'SELECT $this WHERE { FILTER (!STRSTARTS(STR($t
 # an Association whose values are IRIs in a namespace of their own
 EX_BAY1 = "sh:sparql [ sh:select 'SELECT $this WHERE { FILTER (STR($this) = \"http://ex.org/bay1\") }' ]"
 EX_PREFIXED = {"EQ": {**SCHEMA["EQ"], CONT: {"type": "Association", "attrib": {"value_prefix": "http://ex.org/"}}}}
+
+
+NAME_PREFIXED = {"EQ": {**SCHEMA["EQ"], "Ref.property": {"type": "Association", "attrib": {"value_prefix": ""}}}}
+ID_PREFIXED = {"EQ": {**EX_PREFIXED["EQ"], **{name: {**SCHEMA["EQ"][name], "attrib": {
+    "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about", "value_prefix": "http://ex.org/"}} for name in ("Bay", "Substation")}}}
 
 
 def sparql_below(path, constraint=f"sh:node [ {URN} ]"):
@@ -592,6 +599,86 @@ CASES = {
                                   "[ sh:alternativePath ( [ sh:inversePath cim:Equipment.EquipmentContainer ] [ sh:inversePath "
                                   "<http://iec.ch/TC57/2013/CIM-schema-cim16#Equipment.EquipmentContainer> ] ) ] ; "
                                   "sh:minCount 2 ] .", TRIO),
+    # several steps: from VALUE to ID, one KEY after the other
+    "path_sequence": (prop(f"sh:path {CONTAINER_NAME} ; sh:minCount 1"), TRIO),
+    "path_sequence_three_steps": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel rdf:type ) ; "
+                                       "sh:in ( cim:VoltageLevel )"), TRIO + [("bay1", "Bay.VoltageLevel", "sub1", "eq")]),
+    "path_sequence_pattern": (prop(f'sh:path {CONTAINER_NAME} ; sh:pattern "^Sub" ; sh:nodeKind sh:IRI'), TRIO),
+    "path_sequence_datatype": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:Conductor.length ) ; sh:datatype xsd:float"),
+                               TRIO + [("bay1", LEN, "long", "eq"), ("sub1", LEN, "1.5", "eq")]),
+    "path_sequence_minInclusive": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:Conductor.length ) ; sh:minInclusive 2"),
+                                   TRIO + [("bay1", LEN, "2.5", "eq"), ("sub1", LEN, "1.5", "eq")]),
+    "path_sequence_class": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:Equipment.EquipmentContainer ) ; "
+                                 "sh:class cim:Bay ; sh:nodeKind sh:Literal"), RING + breaker("b4", (CONT, "b5")) + breaker("b5", (CONT, "bay1")) + CONTAINERS),
+    "path_sequence_equals": (prop(f"sh:path {CONTAINER_NAME} ; sh:equals cim:IdentifiedObject.name"),
+                             TRIO + breaker("b4", (NAME, "Bay 1"), (CONT, "bay1"))),
+    # a value found on two ways is one value node, two values are two
+    "path_sequence_maxCount": (prop(f"sh:path {CONTAINER_NAME} ; sh:maxCount 1"),
+                               CONTAINERS + obj("bay2", "Bay", (NAME, "Bay 1")) + obj("bay3", "Bay", (NAME, "Bay 3"))
+                               + breaker("b1", (CONT, "bay1"), (CONT, "bay2")) + breaker("b2", (CONT, "bay1"), (CONT, "bay3"))),
+    "path_sequence_stated_in_two_instances": (prop(f"sh:path {CONTAINER_NAME} ; sh:maxCount 1 ; sh:pattern '^Sub'"),
+                                              TRIO + [(*row[:3], "ssh") for row in TRIO]),
+    "path_sequence_sh_node": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel ) ; sh:node cim:Named")
+                              + " " + NAMED, TRIO + [("bay1", "Bay.VoltageLevel", "sub1", "eq")]),
+    "path_sequence_in_sh_or": (f"{B} sh:or ( [ sh:path {CONTAINER_NAME} ; sh:minCount 1 ] "
+                               "[ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] ) .", TRIO),
+    "path_sequence_sparql": (prop(f"sh:path {CONTAINER_NAME} ; sh:sparql [ sh:select "
+                                  "'SELECT $this ?value WHERE { $this $PATH ?value }' ]"), TRIO),
+    "path_sequence_from_nested_property": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:property [ "
+                                                f"sh:path ( [ sh:inversePath cim:Equipment.EquipmentContainer ] cim:IdentifiedObject.name ) ; "
+                                                "sh:minCount 1 ]"), TRIO),
+    # an Attribute's VALUE is no object: without a schema the step is followed and finds nothing
+    "path_sequence_from_literal": (prop("sh:path ( cim:IdentifiedObject.name cim:IdentifiedObject.description ) ; sh:minCount 1"),
+                                   TRIO, NO_SCHEMA),
+    # the breakers of a container by name, and the other breakers of a breaker's container
+    "path_inverse_then_name": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay, cim:Substation ; sh:property [ sh:path "
+                               "( [ sh:inversePath cim:Equipment.EquipmentContainer ] cim:IdentifiedObject.name ) ; "
+                               "sh:minCount 1 ; sh:pattern '^C' ] .", TRIO),
+    "path_sequence_then_inverse": (prop("sh:path ( cim:Equipment.EquipmentContainer [ sh:inversePath cim:Equipment.EquipmentContainer ] ) ; "
+                                        "sh:maxCount 1"), TRIO + breaker("b4", (CONT, "bay1"))),
+    # the inverse of a sequence is its steps backwards: from the class to the breakers in its instances
+    "path_inverse_of_sequence": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:targetNode cim:Substation ; sh:property [ "
+                                 "sh:path [ sh:inversePath ( cim:Equipment.EquipmentContainer rdf:type ) ] ; sh:minCount 1 ; "
+                                 "sh:maxCount 1 ] .", TRIO + breaker("b4", (CONT, "sub1"))),
+    "path_sequence_of_inverses": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:targetNode cim:Substation ; sh:property [ "
+                                  "sh:path ( [ sh:inversePath rdf:type ] [ sh:inversePath cim:Equipment.EquipmentContainer ] ) ; "
+                                  "sh:minCount 1 ; sh:maxCount 1 ] .", TRIO + breaker("b4", (CONT, "sub1"))),
+    # alternatives: the values of every one, a value of both once (b4 has two values, b5 one)
+    "path_alternative_minCount": (prop(f"sh:path {NAME_OR_DESC} ; sh:minCount 1"), TRIO),
+    "path_alternative_maxCount": (prop(f"sh:path {NAME_OR_DESC} ; sh:maxCount 1"),
+                                  TRIO + breaker("b4", (NAME, "x"), (DESC, "y")) + breaker("b5", (NAME, "x"), (DESC, "x"))),
+    "path_alternative_inverse": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:property [ sh:path [ sh:alternativePath "
+                                 "( [ sh:inversePath cim:Equipment.EquipmentContainer ] cim:Bay.VoltageLevel ) ] ; sh:minCount 3 ] .",
+                                 TRIO + [("bay1", "Bay.VoltageLevel", "sub1", "eq")]),
+    # two ways that end in one KEY: every rule runs
+    "path_alternative_one_end": (prop("sh:path ( [ sh:alternativePath ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel ) ] "
+                                      "cim:IdentifiedObject.name ) ; sh:pattern '^Sub' ; sh:minCount 1 ; sh:nodeKind sh:IRI"),
+                                 TRIO + [("b2", "Bay.VoltageLevel", "bay1", "eq")]),
+    # the alternatives end in a class and in an object
+    "path_alternative_different_ends": (prop("sh:path [ sh:alternativePath ( ( cim:Equipment.EquipmentContainer rdf:type ) "
+                                             "cim:Equipment.EquipmentContainer ) ] ; sh:minCount 3"), TRIO),
+    "path_alternative_in_sequence": (prop(f"sh:path ( cim:Equipment.EquipmentContainer {NAME_OR_DESC} ) ; sh:minCount 1"),
+                                     TRIO + breaker("b4", (CONT, "sub2")) + obj("sub2", "Substation", (DESC, "d"))),
+    "path_alternative_sh_not": (f"{B} sh:not [ sh:path {NAME_OR_DESC} ; sh:minCount 1 ] .", TRIO),
+    "path_alternative_sparql": (prop(f"sh:path {NAME_OR_DESC} ; sh:sparql [ sh:select "
+                                     "'SELECT $this ?value WHERE { $this $PATH ?value }' ]"), TRIO),
+    # sh:closed allows the KEY of a property shape whose path is this KEY alone
+    "path_sequence_in_closed": (f"{B} sh:closed true ; sh:ignoredProperties ( rdf:type cim:IdentifiedObject.name ) ; sh:property "
+                                "[ sh:path ( cim:Equipment.EquipmentContainer rdf:type ) ; sh:minCount 1 ] , "
+                                "[ sh:path cim:IdentifiedObject.description ; sh:maxCount 1 ] .", TRIO),
+    # a name that only one object has: over the name and back
+    "path_unique_name": (prop("sh:path ( cim:IdentifiedObject.name [ sh:inversePath cim:IdentifiedObject.name ] ) ; sh:maxCount 1"),
+                         breaker("b1", (NAME, "x")) + breaker("b2", (NAME, "x")) + breaker("b3", (NAME, "y"))),
+    "path_unique_name_of_targets": ("cim:C a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:property [ "
+                                    "sh:path [ sh:inversePath cim:IdentifiedObject.name ] ; sh:maxCount 1 ] .",
+                                    breaker("b1", (NAME, "x")) + breaker("b2", (NAME, "x")) + breaker("b3", (NAME, "y"))),
+    # the last KEY's schema type decides how a pair compares: dates, not numbers
+    "path_sequence_lessThan": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:Switch.installationDate ) ; "
+                                    "sh:lessThan cim:Switch.retiredDate"),
+                               breaker("b1", (CONT, "b2"), (DATE2, "2020-02-01")) + breaker("b2", (DATE, "2020-01-01"))
+                               + breaker("b3", (CONT, "b2"), (DATE2, "2019-02-01"))),
+    # the class has an ID prefix: the steps meet at the IRIs of the export
+    "path_sequence_id_prefix": (prop(f"sh:path {CONTAINER_NAME} ; sh:minCount 1 ; sh:pattern '^Sub'"), TRIO, {"rdf_map": ID_PREFIXED}),
     # a sh:sparql literal ?value with the text of the focus ID is a value of its own
     "sparql_value_is_focus_text": (f"{B} sh:sparql [ sh:prefixes cim: ; sh:select "
                                    "'SELECT $this ?value WHERE { $this cim:IdentifiedObject.name ?value }' ] .",
@@ -922,17 +1009,51 @@ CASES = {
 # the engines evaluate nothing of these shapes; the note is the run metadata's
 # skipped_shapes / skipped_components entry naming it
 SKIPPED = {
-    "path_sequence_unsupported": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:IdentifiedObject.name ) ; sh:minCount 1"),
-                                  TRIO, "unsupported sh:path form"),
-    # members on different KEYs: a union the IR cannot express
-    "path_alternative_inverse": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:property [ sh:path [ sh:alternativePath "
-                                 "( cim:Bay.VoltageLevel [ sh:inversePath cim:Equipment.EquipmentContainer ] ) ] ; sh:minCount 2 ] .",
-                                 TRIO + [("bay1", "Bay.VoltageLevel", "sub1", "eq")], "unsupported sh:path form"),
-    # the inverse of a path that is no property
-    "path_inverse_of_sequence": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay ; sh:property [ "
-                                 "sh:path [ sh:inversePath ( cim:Equipment.EquipmentContainer rdf:type ) ] ; sh:minCount 1 ; "
-                                 "sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value }' ] ] .",
-                                 TRIO, "unsupported sh:path form"),
+    # no fixed number of steps
+    "path_zero_or_more": (prop("sh:path [ sh:zeroOrMorePath cim:Equipment.EquipmentContainer ] ; sh:minCount 3"),
+                          TRIO, "unsupported sh:path form"),
+    "path_zero_or_more_in_sequence": (
+        prop("sh:path ( cim:Equipment.EquipmentContainer [ sh:oneOrMorePath cim:Bay.VoltageLevel ] ) ; sh:minCount 1"),
+        TRIO, "unsupported sh:path form"),
+    # a step on from the VALUE of an Attribute: nested content, which the parsers do not read
+    "path_into_nested_content": (prop("sh:path ( cim:IdentifiedObject.name cim:IdentifiedObject.description ) ; sh:minCount 1"),
+                                 TRIO, "step IdentifiedObject.description from a VALUE (literal)"),
+    "path_alternative_into_nested_content": (
+        prop("sh:path [ sh:alternativePath ( cim:IdentifiedObject.description "
+             "( cim:IdentifiedObject.name cim:IdentifiedObject.description ) ) ] ; sh:minCount 1"),
+        TRIO, "step IdentifiedObject.description from a VALUE (literal)"),
+    # alternatives of different KEYs: the counts run, a rule that reads the VALUEs does not
+    "path_alternative_in": (prop(f'sh:path {NAME_OR_DESC} ; sh:in ( "B1" "x" )'),
+                            TRIO + breaker("b4", (NAME, "x"), (DESC, "y")), "on alternatives of different KEYs"),
+    "path_alternative_pattern": (prop(f"sh:path {NAME_OR_DESC} ; sh:pattern '^B' ; sh:minLength 2 ; sh:nodeKind sh:IRI"),
+                                 TRIO + breaker("b4", (NAME, "x"), (DESC, "y")), "on alternatives of different KEYs"),
+    "path_alternative_hasValue": (prop(f'sh:path {NAME_OR_DESC} ; sh:hasValue "d"'), TRIO, "on alternatives of different KEYs"),
+    "path_alternative_datatype": (prop("sh:path [ sh:alternativePath ( cim:Conductor.length cim:Switch.ratedCurrent ) ] ; "
+                                       "sh:datatype xsd:float"),
+                                  breaker("b1", (LEN, "long"), (CUR, "1.5")) + breaker("b2", (CUR, "high")), "on alternatives of different KEYs"),
+    "path_alternative_class": (prop("sh:path [ sh:alternativePath ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel ) ] ; "
+                                    "sh:class cim:Bay ; sh:nodeKind sh:Literal"),
+                               TRIO + [("b1", "Bay.VoltageLevel", "sub1", "eq")], "on alternatives of different KEYs"),
+    "path_alternative_in_sh_or": (f"{B} sh:or ( [ sh:path {NAME_OR_DESC} ; sh:minLength 9 ] "
+                                  "[ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] ) .", TRIO, "holds a part that was not evaluated"),
+    # an ID with the text of a name is not that name
+    "path_inverse_of_attribute": (prop("sh:path [ sh:inversePath cim:IdentifiedObject.name ] ; sh:maxCount 0"),
+                                  breaker("b1", (NAME, "b1")), "step ^IdentifiedObject.name from a VALUE (reference)"),
+    "path_sequence_to_inverse_of_attribute": (prop("sh:path ( cim:Equipment.EquipmentContainer [ sh:inversePath cim:IdentifiedObject.name ] ) ; "
+                                                   "sh:maxCount 0"), breaker("b1", (CONT, "b2")) + breaker("b2", (NAME, "b2")),
+                                              "step ^IdentifiedObject.name from a VALUE (reference)"),
+    # the same in a shape below a path
+    "path_below_nested_content": (prop("sh:path cim:IdentifiedObject.name ; sh:node [ sh:property [ sh:path "
+                                       "cim:IdentifiedObject.description ; sh:minCount 1 ] ]"), TRIO,
+                                  "step IdentifiedObject.description from a VALUE (literal)"),
+    "path_below_enumeration": (prop("sh:path cim:Switch.kind ; sh:node [ sh:property [ sh:path "
+                                    "[ sh:inversePath cim:Switch.kind ] ; sh:maxCount 1 ] ]"),
+                               TRIO + [(b, "Switch.kind", "SwitchKind.breaker", "eq") for b in ("b1", "b2")],
+                               "step ^Switch.kind from a VALUE (enum)"),
+    # a step on from a class or an enumeration value: the VALUE is no reference
+    "path_on_from_class": (prop("sh:path ( rdf:type [ sh:inversePath rdf:type ] ) ; sh:maxCount 1"), TRIO, "step ^Type from a VALUE (class)"),
+    "path_on_from_enumeration": (prop("sh:path ( cim:Switch.kind [ sh:inversePath cim:Switch.kind ] ) ; sh:maxCount 1"),
+                                 TRIO + [(b, "Switch.kind", "SwitchKind.breaker", "eq") for b in ("b1", "b2")], "step ^Switch.kind from a VALUE (enum)"),
     # an xsd:time bound is valid SHACL in no value space the engines compare: pyshacl compares the times (#215)
     "range_time_bound": (prop('sh:path cim:Switch.switchOnTime ; sh:minInclusive "12:00:00"^^xsd:time'),
                          valued("Switch.switchOnTime", "11:00:00", "13:00:00"),
@@ -984,7 +1105,7 @@ SKIPPED = {
     "sparql_below_literal_not": (sparql_below("cim:IdentifiedObject.name", f"sh:not [ {NOT_URN} ]"), TRIO,
                                  "sh:sparql on value nodes"),
     "sparql_below_literal_property": (sparql_below("cim:IdentifiedObject.name", f"sh:node [ sh:property [ sh:path rdf:type ; "
-                                                   f"{URN} ] ]"), TRIO, "sh:sparql on value nodes"),
+                                                   f"{URN} ] ]"), TRIO, "step Type from a VALUE (literal)"),
     "sparql_below_enum": (sparql_below("cim:Switch.kind"), TRIO + [("b1", "Switch.kind", "SwitchKind.breaker", "eq")],
                           "sh:sparql on value nodes"),
     "sparql_below_type": (sparql_below("rdf:type"), TRIO, "sh:sparql on value nodes"),
@@ -1017,6 +1138,7 @@ XFAIL = {
     **known("accepted: pyshacl types the values from the schema, an xsd:string never compares with a date",
             "range_date_on_string"),
     **known("pyshacl (rdflib) reads no xsd:dateTimeStamp value: every value violates", "range_dateTimeStamp_bound"),
+    **known("spec: the inverse of A/B is ^B/^A (pyshacl follows ^A/^B)", "path_inverse_of_sequence"),
     # SHACL: a pair whose comparison is not true violates — pyshacl reports none of these
     **known("spec: an unzoned dateTime does not compare with a zoned one (pyshacl: nothing; zoned vs unzoned: violation)",
             "pair_dateTime_unzoned_zoned"),
@@ -1099,6 +1221,36 @@ def test_matrix(case, engine):
     if engine != "pandas":
         pytest.importorskip(engine)
     assert run(case, engine) == reference(case)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_inverse_path_beside_a_pattern_on_names(engine):
+    """VALUEs that are KEY names (value_prefix ""): the pattern reads each as the IRI of the KEY, the inverse
+    path beside it goes from the VALUE as it is."""
+    pytest.importorskip(engine)
+    shapes = parsed("cim:C a sh:NodeShape ; sh:targetObjectsOf cim:Ref.property ; sh:property [ "
+                    "sh:path [ sh:inversePath cim:Ref.property ] ; sh:minCount 2 ] . "
+                    + prop("sh:path cim:Ref.property ; sh:pattern '^http.*name$'"))
+    rows = [row for name, key in (("b1", NAME), ("b2", NAME), ("b3", LEN)) for row in breaker(name, ("Ref.property", key))]
+    found = triplets.validation.shacl.validate(frame(rows), shapes, engine=engine, rdf_map=NAME_PREFIXED, rdf_map_scope="*")
+    assert set(zip(found["ID"], found["VIOLATION_TYPE"])) == {(LEN, "sh:minCount"), ("b3", "sh:pattern")}
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "duckdb"])
+@pytest.mark.parametrize("engine", ENGINES)
+def test_paths_over_category_columns(engine, flavor):
+    """IDs and VALUEs in a pandas category or DuckDB ENUM column: every step meets the same texts."""
+    pytest.importorskip(engine)
+    duckdb = pytest.importorskip("duckdb")
+    for case in ("path_inverse", "path_sequence", "path_via_type", "path_sequence_then_inverse", "path_alternative_inverse"):
+        data = frame(CASES[case][1]).astype("category")
+        if flavor == "duckdb":
+            connection = duckdb.connect()
+            connection.register("_rows", data)
+            connection.execute("CREATE TABLE triplets AS SELECT * FROM _rows")   # the categories are ENUM columns
+            data = connection
+        found = triplets.validation.shacl.validate(data, compiled(case), engine=engine, **DEFAULTS)
+        assert canon_violations(found) == reference(case)
 
 
 @pytest.mark.parametrize("engine", ENGINES)
@@ -1476,6 +1628,7 @@ def test_default_messages(engine):
                       sh:equals cim:IdentifiedObject.description ; sh:maxCount 0 ; sh:not [ sh:minLength 1 ] ] ,
                     [ sh:path cim:IdentifiedObject.aliasName ; sh:minCount 1 ] ,
                     [ sh:path cim:Equipment.EquipmentContainer ; sh:class cim:Bay ] ,
+                    [ sh:path ( cim:Bay.VoltageLevel [ sh:alternativePath ( rdf:type cim:IdentifiedObject.name ) ] ) ; sh:minCount 1 ] ,
                     [ {length} ; sh:datatype xsd:float ; sh:nodeKind sh:IRI ] ,
                     [ sh:path cim:Switch.ratedCurrent ; sh:minInclusive 5 ; sh:lessThan cim:Conductor.length ] .''')
     data = frame(breaker("b1", (NAME, "abc"), (CONT, "sub1"), (LEN, "abc"), (CUR, "4")) + breaker("b2", (LEN, "3"), (CUR, "4"), (NAME, "z"), (ALIAS, "a"))
@@ -1491,4 +1644,6 @@ def test_default_messages(engine):
         (ALIAS, "sh:minCount"): f"{ALIAS} occurs fewer than 1 time(s)", (CONT, "sh:class"): "referenced object is not of class Bay",
         (LEN, "sh:datatype"): "value is not a valid xsd:float", (LEN, "sh:nodeKind"): "value is not of node kind sh:IRI",
         (CUR, "sh:minInclusive"): "value is less than the minimum 5.0", (CUR, "sh:lessThan"): f"{CUR} is not less than {LEN}",
+        ("Bay.VoltageLevel", "sh:minCount"):
+            f"Bay.VoltageLevel/Type|Bay.VoltageLevel/{NAME} occurs fewer than 1 time(s)",   # the whole path
         (None, "sh:hasValue"): "node is not 'http://iec.ch/TC57/CIM100#other'"}

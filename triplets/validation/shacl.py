@@ -14,7 +14,7 @@ from ..iri import CIM_NS, load_rdf_map, value_prefixes, value_types
 from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _per_instance, _present, _report_metadata, _rows, _run,
                     _scope, _table_ref, get_engine)
 from .schema_scope import SCOPE_KEY, _class_ancestors, require_entries, scoped_rdf_map
-from .shacl_ir import CompiledShapes, compile, without_value_sparql  # noqa: A001 — public API name
+from .shacl_ir import CompiledShapes, compile, evaluable  # noqa: A001 — public API name
 from .shacl_report import VALIDATION_FAILURE, has_violation
 
 __all__ = ["validate", "compile", "CompiledShapes"]
@@ -95,7 +95,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     of them state is one. The frame has a row for each instance to fix: a finding
     whose triple (ID, KEY, VALUE) is in two files is two rows, INSTANCE_ID naming
     the file's instance. A finding of no stated triple (an absent property, a
-    count, a value found over an inverse or sequence path) is one row, its
+    count, a value found over an inverse, sequence or alternative path) is one row, its
     INSTANCE_ID null (``enrich`` attributes it). With one instance in
     ``data_scope`` every finding about the data has its INSTANCE_ID.
     The rows are sorted by KEY, VIOLATION_TYPE, ID and VALUE, the same on every
@@ -124,7 +124,7 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     ancestors = _class_ancestors(scoped[SCOPE_KEY]) if rdf_map and inheritance else None
     types = value_types(scoped[SCOPE_KEY]) if rdf_map else {}
     if engine_name != "pyshacl":   # pyshacl binds $this to the value node itself
-        compiled = without_value_sparql(compiled, types, value_prefixes(scoped[SCOPE_KEY]) if rdf_map else {})
+        compiled = evaluable(compiled, types, value_prefixes(scoped[SCOPE_KEY]) if rdf_map else {})
     table_ref = _table_ref(data, **kwargs)
     if data_scope is not None:   # None: one graph of every row, with or without an INSTANCE_ID
         data_scope = _scope(data, data_scope, table_ref)
