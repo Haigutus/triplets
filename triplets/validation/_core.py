@@ -19,7 +19,7 @@ from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_a
 from .shacl_ir import (KNOWN_COMPONENTS, MESSAGE_VARIABLE, _mark_switched_off, _term, every_row, is_literal,
                        rows_with_steps)
 from .schema_ir import PRESENTED as _PRESENTED, schema_name
-from .shacl_report import SHAPE_NOTES, VIOLATION_COLUMNS, has_violation
+from .shacl_report import NOT_EVALUATED, SHAPE_NOTES, VIOLATION_COLUMNS, has_violation
 from .context import _numbered, _rows, file_names as _file_names
 from .value_space import pair_operands, range_bound
 
@@ -99,8 +99,8 @@ def _run(data, compiled, engine_name, engine_mod, rdf_map, data_scope, lexical=T
     # (_per_instance names them), the lexical supplement repeats pyshacl (in its own words). The solutions of a
     # sh:sparql constraint are told apart by their message too: two that differ in
     # another variable than ?value are two findings, and by the term kind of ?value
-    # (the class Breaker and the literal "Breaker")
-    solution = violations["MESSAGE"].where(violations["VIOLATION_TYPE"] == "sh:sparql")
+    # (the class Breaker and the literal "Breaker"); a note by its reason
+    solution = violations["MESSAGE"].where(violations["VIOLATION_TYPE"].isin(["sh:sparql", NOT_EVALUATED]))
     kinds = ["VALUE_KIND"] if "VALUE_KIND" in violations.columns else []
     repeated = violations.assign(MESSAGE=solution).duplicated(subset=["ID", "KEY", "VALUE", "VIOLATION_TYPE",
                                                                       "SOURCE_SHAPE", "SEVERITY", "MESSAGE", *kinds])
