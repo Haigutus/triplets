@@ -28,6 +28,7 @@ DATA = frame(
     ("b1", "Type", "Breaker", "i2"), ("b1", "IdentifiedObject.name", "B2", "i2"))
 UPDATE = frame(("b1", "IdentifiedObject.name", "NEW", "i1"), ("v1", "Type", "VoltageLevel", "i1"))
 VIEW = tools.type_tableview(DATA, "Breaker")
+DIFF = tools.diff_triplets(DATA, UPDATE)
 
 # tool → its first frame and other arguments
 CALLS = {
@@ -43,6 +44,7 @@ CALLS = {
     "triplets_to_tableviews": (DATA,), "tableview_to_triplets": (VIEW,), "tableviews_to_triplets": ({"Breaker": VIEW},),
     "update_triplets_from_triplets": (DATA, UPDATE), "update_triplets_from_tableview": (DATA, VIEW),
     "remove_triplets_from_triplets": (DATA, UPDATE), "diff_triplets": (DATA, UPDATE),
+    "apply_triplets_diff": (DATA, DIFF), "rollback_triplets_diff": (DATA, DIFF),
     "diff_triplets_by_instance": (DATA, "i1", "i2"), "print_triplets_diff": (DATA, UPDATE), "content_hash": (DATA,),
 }
 
