@@ -1,6 +1,8 @@
 """CIM difference models: read as two named graphs, generate, apply, roll back, export."""
 import io
 import logging
+import zipfile
+from pathlib import Path
 
 import pandas
 import pytest
@@ -464,3 +466,76 @@ def test_network_code_difference_set():
     exported = difference.export_to_cimxml(rdf_map=export_schema.schemas.ENTSOE_NC_2_5_0_552_ED2, export_type="xml_per_instance",
                                            export_to_memory=True, export_undefined=True)
     assert len(exported) == 1 and statements(parse(exported)) == statements(difference)
+
+
+# ── cim-diff --output ─────────────────────────────────────────────────────────
+SCHEMA = "ENTSOE_CGMES_3.0.0_552_ED1"
+CHANGED = FULL.replace("ACLineSegment.r>1<", "ACLineSegment.r>2<").replace("_old", "_new")
+SSH = FULL.replace("CoreEquipment", "SteadyStateHypothesis").replace("IdentifiedObject.name>Old</cim:IdentifiedObject.name", "Switch.open>true</cim:Switch.open")
+
+
+@pytest.fixture
+def cim_diff(tmp_path, monkeypatch, capsys):
+    """Run cim-diff in an empty directory on the files *old* and *new* (XML text, or a list for a ZIP archive); gives the
+    exit code and stderr."""
+    from triplets.cli import cim_diff
+
+    def run(old, new, *options):
+        monkeypatch.chdir(tmp_path)
+        paths = []
+        for name, content in (("old", old), ("new", new)):
+            paths.append(f"{name}.xml" if isinstance(content, str) else f"{name}.zip")
+            if isinstance(content, str):
+                Path(paths[-1]).write_text(content)
+            else:
+                with zipfile.ZipFile(paths[-1], "w") as archive:
+                    for number, xml in enumerate(content):
+                        archive.writestr(f"{number}.xml", xml)
+        monkeypatch.setattr("sys.argv", ["cim-diff", *paths, *options])
+        with pytest.raises(SystemExit) as stop:
+            cim_diff.main()
+        return stop.value.code, capsys.readouterr().err
+    return run
+
+
+@pytest.mark.parametrize("new_ID", ["model-1", "model-2"])
+def test_cim_diff_writes_a_difference_model(cim_diff, new_ID):
+    """One model in each file: compared whatever the headers refer to."""
+    changed = CHANGED.replace("model-1", new_ID)
+    assert cim_diff(FULL, changed, "-o", "diff.xml", "-r", SCHEMA)[0] == 1
+    difference = parse("diff.xml")
+    assert header(difference)["Model.Supersedes"] == "model-1"
+    assert objects(cgmes_tools.apply_difference_model(read(FULL), difference)) == objects(read(changed))
+
+
+def test_cim_diff_of_several_models(cim_diff):
+    """A .zip archive has a file for each difference model, one XML file has no place for them."""
+    old, new = [FULL, SSH], [CHANGED, SSH.replace("true", "false")]
+    assert cim_diff(old, new, "-o", "diff.zip", "-r", SCHEMA)[0] == 1
+    assert len(zipfile.ZipFile("diff.zip").namelist()) == 2
+    assert objects(cgmes_tools.apply_difference_model(read(*old), parse("diff.zip"))) == objects(read(*new))
+    code, error = cim_diff(old, new, "-o", "diff.xml", "-r", SCHEMA)
+    assert code == 2 and "2 difference models" in error and not Path("diff.xml").exists()
+
+
+def test_cim_diff_names_what_the_schema_does_not_have(cim_diff, caplog):
+    assert cim_diff(FULL, CHANGED.replace("IdentifiedObject.name>Old</cim:IdentifiedObject.name", "Own.key>1</cim:Own.key"),
+                    "-o", "diff.xml", "-r", SCHEMA)[0] == 1
+    assert "1 triplets are not in diff.xml" in caplog.text
+
+
+def test_cim_diff_without_changes_writes_nothing(cim_diff):
+    assert cim_diff(FULL, FULL, "-o", "diff.xml", "-r", SCHEMA)[0] == 0
+    assert not Path("diff.xml").exists()
+
+
+@pytest.mark.parametrize("old, new, options, message", [
+    (FULL, CHANGED, [], "--output needs --rdf-map"),
+    (FULL, CHANGED, ["-r", SCHEMA, "-ex", "Breaker"], "do not go with --output"),
+    (FULL, CHANGED, ["-r", "missing.json"], "missing.json"),
+    (FULL, FULL.replace("version>1<", "version>2<"), ["-r", SCHEMA], "only header values differ"),
+    ([FULL, SSH], [CHANGED.replace("model-1", "model-2"), SSH], ["-r", SCHEMA], "no changed model is a version"),
+], ids=["no_schema", "filtered", "schema_not_found", "only_header_values", "no_old_version"])
+def test_cim_diff_output_errors(cim_diff, old, new, options, message):
+    code, error = cim_diff(old, new, "-o", "diff.xml", *options)
+    assert code == 2 and message in error and not Path("diff.xml").exists()
