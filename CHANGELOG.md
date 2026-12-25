@@ -37,7 +37,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The default message of a rule on `sh:inversePath` or `( KEY rdf:type )` has the whole path: `^KEY`, `KEY/Type`.
 
 ### Fixed
-- `sh:closed` does not allow a KEY that only a property shape on `( KEY rdf:type )` names, as in pyshacl.
+- `sh:closed` does not allow a KEY that is only in a `( KEY rdf:type )` or a `sh:alternativePath`, as in pyshacl.
+- `EXPECTED` and `MESSAGE_SOURCE` are right for a finding of a property shape in another property shape. `EXPECTED` was
+  empty, and its own `sh:message` counted as the text of the engine.
+- A text of the engine that starts with the `sh:message` of another shape has the `MESSAGE_SOURCE` `engine`, not `shacl`.
 - The `INSTANCE_ID` and the `enrich` columns of a finding on a path are the same for a property shape at the top level and
   for one in another property shape.
 - After a run that stopped with an error, a DuckDB connection of the caller has no `_shacl_…` views.
