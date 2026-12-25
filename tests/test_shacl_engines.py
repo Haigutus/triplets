@@ -910,6 +910,36 @@ def test_sequence_path_via_type(engine):
     assert flagged["EXPECTED"] == "one of: Bay, VoltageLevel"
 
 
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb", "pyshacl"])
+def test_expected_and_message_source_of_a_nested_property_shape(engine):
+    """A property shape in another one: its findings name the requirement and the source of the message, too."""
+    import rdflib
+    data = pandas.DataFrame(breaker("b1", ("Equipment.EquipmentContainer", "bay1")) + [("bay1", "Type", "Bay", "eq")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    shapes = rdflib.Graph().parse(format="turtle", data=PREFIX + """
+        cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property [ sh:path cim:Equipment.EquipmentContainer ;
+            sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ; sh:message "a bay needs a name" ] ] .""")
+    violations = triplets.validation.shacl.validate(data, shapes, engine=engine)
+    assert violations[["ID", "KEY", "EXPECTED", "MESSAGE", "MESSAGE_SOURCE"]].values.tolist() == [
+        ["bay1", "IdentifiedObject.name", "at least 1 value(s)", "a bay needs a name", "shacl"]]
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_message_source_reads_the_messages_of_its_own_shape(engine):
+    """An engine text that starts with the sh:message of another shape is still the text of the engine."""
+    import rdflib
+    data = pandas.DataFrame(breaker("b1", ("IdentifiedObject.name", "abc")), columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    shapes = rdflib.Graph().parse(format="turtle", data=PREFIX + """
+        cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:Long , cim:Other .
+        cim:Long a sh:PropertyShape ; sh:path cim:IdentifiedObject.name ; sh:minLength 9 .
+        cim:Other a sh:PropertyShape ; sh:path cim:IdentifiedObject.name ; sh:message "value" ; sh:maxLength 2 ;
+            sh:or ( [ sh:message "value is" ; sh:minLength 9 ] [ sh:minLength 1 ] ) .""")
+    violations = triplets.validation.shacl.validate(data, shapes, engine=engine)
+    assert dict(zip(violations["VIOLATION_TYPE"], violations["MESSAGE_SOURCE"])) == {
+        "sh:minLength": "engine", "sh:maxLength": "shacl"}
+    assert violations.loc[violations["VIOLATION_TYPE"] == "sh:minLength", "MESSAGE"].item().startswith("value")
+
+
 def test_defective_sparql_reports_not_evaluated():
     """A query no engine can run yields ONE Violation row that names the
     shape and says plainly the constraint went unchecked (a shapes bug)."""
