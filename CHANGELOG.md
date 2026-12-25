@@ -8,7 +8,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - **CIM XML export of difference models** ([#379](https://github.com/Haigutus/triplets/issues/379)): the instances of a
-  difference model go to one file, their objects inside `dm:forwardDifferences` and `dm:reverseDifferences`.
+  difference model go to one file, their objects inside `dm:forwardDifferences` and `dm:reverseDifferences`. In Excel and
+  CSV each instance has its own files, with the KEY in the name.
 - **`tools.apply_triplets_diff` and `tools.rollback_triplets_diff`** on pandas, polars and DuckDB
   ([#380](https://github.com/Haigutus/triplets/issues/380)): they change triplets by the result of `diff_triplets`, and
   take it back. See [docs/difference_models.md](docs/difference_models.md).

@@ -23,7 +23,8 @@ RDF_NODEID = f"{{{RDF_NS}}}nodeID"
 RDF_RESOURCE = f"{{{RDF_NS}}}resource"
 XML_BASE = "{http://www.w3.org/XML/1998/namespace}base"
 # the properties of the objects whose value is a set of statements: a named graph
-_find_statements = etree.XPath("*/*[@rdf:parseType='Statements']", namespaces={"rdf": RDF_NS})
+_find_statements = etree.XPath("*/*/@rdf:parseType[.='Statements']/parent::*[not(string(@rdf:resource) or string(@rdf:nodeID))]",
+                               namespaces={"rdf": RDF_NS})
 # file name suffixes of an RDF/XML file; ``.owl`` is read as RDF/XML only (no Turtle, no OWL/XML)
 RDF_XML_SUFFIXES = (".xml", ".rdf", ".owl")
 

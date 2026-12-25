@@ -97,8 +97,8 @@ Limits:
 The instances of a [difference model](parsers.md#cim-difference-models) go to one file. The header is written once. The
 objects of each instance are inside the header, in `<dm:forwardDifferences rdf:parseType="Statements">` or
 `<dm:reverseDifferences …>`. An object with the `Type` `Description` is written as `rdf:Description` with `rdf:about`:
-`"#_<ID>"` with an `ED1` schema, `"urn:uuid:<ID>"` with an `ED2` schema. These files are always written by
-`python_lxml`.
+`"#_<ID>"` with an `ED1` schema, `"urn:uuid:<ID>"` with an `ED2` schema. An object without a `Type` row, as `read_nquads`
+gives it, is an `rdf:Description` too. These files are always written by `python_lxml`.
 
 ### Datatypes and languages
 
@@ -124,7 +124,8 @@ which gives `{"filename": str, "file": bytes}` for one instance. `export_to_cimx
 
 `<label>` is the source file name without its extension: the `label` of the first `Distribution` object of the instance,
 else of the first object without a `Type` row. CIM XML files get their name from it too. An instance without such a
-`label` gets a new UUID as its name.
+`label` gets a new UUID as its name. In Excel and CSV each instance of a [difference model](parsers.md#cim-difference-models)
+has its own files, with the KEY in the name: `EQ_diff_forwardDifferences.xlsx`.
 
 The files go to `path` (`export_base_path` for CIM XML), and a directory in the `label` is kept under it. Missing
 directories are created. **An absolute `label` ignores `path`.** A file parsed as `/data/x.xml` is exported to `/data/`, and

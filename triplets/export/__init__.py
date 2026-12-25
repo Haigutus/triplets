@@ -250,7 +250,7 @@ def export_to_cimxml(data,
         ``triplets`` xmlns prefix is kept for a custom URI.
     export_type : ExportType or str, default ExportType.XML_PER_INSTANCE_ZIP_PER_XML
         Export format:
-        - ``XML_PER_INSTANCE``: One XML file per instance.
+        - ``XML_PER_INSTANCE``: One XML file per instance. The instances of a CIM difference model are one file.
         - ``XML_PER_INSTANCE_ZIP_PER_ALL``: All XMLs in a single ZIP.
         - ``XML_PER_INSTANCE_ZIP_PER_XML``: Each XML in its own ZIP.
         Any other value raises ``ValueError``.
@@ -270,6 +270,7 @@ def export_to_cimxml(data,
         XML generation engine. "auto" picks best available.
         Options: "python_lxml" (lxml, always available), "cython_pugixml" (compiled, fastest).
         Aliases: "performance"/"pugixml" → cython_pugixml, "lxml"/"pandas" → python_lxml.
+        A CIM difference model is always written by python_lxml.
     datatypes : bool, default False
         If True, annotate literal elements with rdf:datatype from the schema's
         xsd:type, like the N-Quads export ("44.84" → rdf:datatype xsd#float;
@@ -316,11 +317,13 @@ def export_to_cimxml(data,
         logger.debug("format=cimxml: polars input → pandas (python_lxml engine)")
         data = data.to_pandas(use_pyarrow_extension_array=True)
 
-    # the named graphs of a difference model go to one file, each other instance to its own
-    differences = [(ID, {KEY: _to_pandas(of_instances(data, [INSTANCE_ID])) for KEY, INSTANCE_ID in graphs.items()})
-                   for ID, graphs in difference_models(data)]
-    named_graphs = {instance["INSTANCE_ID"].iloc[0] for _, graphs in differences for instance in graphs.values()}
+    # the instances of a difference model go to one file, each other instance to its own
+    differences = difference_models(data)
+    named_graphs = {INSTANCE_ID for _, graphs in differences for _, INSTANCE_ID in graphs}
     instances = (instance for instance in split_instances(data) if next(iter(instance["INSTANCE_ID"])) not in named_graphs)
+    if named_graphs:
+        named_graphs = {next(iter(instance["INSTANCE_ID"])): _to_pandas(instance)
+                        for instance in split_instances(of_instances(data, named_graphs))}
     start_time = _log_duration(logger, "All file instance ID-s identified", start_time)
 
     # the schema and its KEY maps serve every instance; the header config stays per instance
@@ -356,8 +359,9 @@ def export_to_cimxml(data,
     else:
         files = [export_instance(instance) for instance in instances]
     # a difference model is small: the lxml engine writes it, whatever the engine of the other files is
-    files += [export_document(next(iter(graphs.values())), generate_difference_xml(ID, graphs, *schema_args, **options))
-              for ID, graphs in differences]
+    for ID, graphs in differences:
+        graphs = [(KEY, named_graphs[INSTANCE_ID]) for KEY, INSTANCE_ID in graphs]
+        files.append(export_document(graphs[0][1], generate_difference_xml(ID, graphs, *schema_args, **options)))
     if export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_ALL:
         files = [(None, zip_file(global_zip_filename, files))]
     start_time = _log_duration(logger, "All XML created in memory", start_time)

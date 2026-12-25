@@ -7,6 +7,8 @@ import time
 
 from functools import lru_cache
 
+import pandas
+
 from lxml import etree
 from lxml.etree import QName
 
@@ -149,18 +151,24 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
 
 
 def generate_difference_xml(ID, graphs, *args, **kwargs):
-    """The file of a CIM difference model with the header *ID*: *graphs* has the instance of each KEY that is a named graph
+    """The file of a CIM difference model with the header *ID*: *graphs* has ``(KEY, instance)`` of each named graph
     (``reverseDifferences``, ``forwardDifferences``). The other parameters are those of :func:`_generate_xml`.
 
-    Every instance has the header, it is written once. The objects of an instance are written inside the header, in
+    Every instance has the header, it is written once. The other objects of an instance are written inside the header, in
     ``<KEY rdf:parseType="Statements">`` with the namespace of the header class."""
     file_name = RDF = header = None
-    for KEY, instance_data in graphs.items():
-        name, tree, objects = _generate_tree(instance_data[instance_data["KEY"] != KEY], *args, **kwargs, describe=True)
+    for KEY, instance_data in graphs:
+        instance_data = instance_data[instance_data["KEY"] != KEY]
+        # an object without a Type, as N-Quads leave it, is an rdf:Description too
+        untyped = instance_data[~instance_data["ID"].isin(instance_data.loc[instance_data["KEY"] == TYPE_KEY, "ID"])]
+        if not untyped.empty:
+            instance_data = pandas.concat([instance_data, untyped.drop_duplicates("ID").assign(KEY=TYPE_KEY, VALUE=DESCRIPTION_TYPE)])
+        name, tree, objects = _generate_tree(instance_data, *args, **kwargs, describe=True)
         if RDF is None:
             file_name, RDF, header = name, tree, objects.get(ID)
-        around = {ID, *parser_metadata_ids(instance_data)}        # the objects of the file, not of the named graph
-        statements = [rdf_object for object_ID, rdf_object in objects.items() if object_ID not in around]
+        # the objects of the named graph, not those of the file; an ID can have more than one element
+        around = [objects.get(object_ID) for object_ID in (ID, *parser_metadata_ids(instance_data))]
+        statements = [rdf_object for rdf_object in tree if rdf_object not in around]
         if header is None:
             logger.warning("%s: the schema does not have the class of the difference model header %s, %d objects of %s are "
                            "not exported", file_name, ID, len(statements), KEY)
@@ -185,7 +193,7 @@ def _generate_file(file_name, RDF):
 def _generate_tree(instance_data, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages,
                    class_KEY=TYPE_KEY, export_undefined=False, comment=None, undefined_namespace=TRIPLETS_NS, describe=False):
     """``(file name, rdf:RDF element, {ID: element})`` of one instance. *describe*: also write the objects with the Type
-    ``Description``, that state no class, when the schema does not define it: the objects of a named graph."""
+    ``Description``, as ``rdf:Description``: they state no class. The objects of a named graph can have it."""
     start_time = time.perf_counter()
 
     file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)

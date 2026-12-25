@@ -7,7 +7,7 @@ import pytest
 
 import triplets  # noqa: F401
 from triplets import export_schema
-from triplets.parser import parse
+from triplets.parser import parse, read_nquads
 
 HEAD = ('<?xml version="1.0" encoding="UTF-8"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
         'xmlns:cim="http://iec.ch/TC57/CIM100#" xmlns:md="http://iec.ch/TC57/61970-552/ModelDescription/1#" '
@@ -97,6 +97,20 @@ def test_preconditions(parser_engine):
     assert len(exported) == 1 and statements(parse(exported)) == statements(difference)
 
 
+def test_distribution_object_of_the_file(parser_engine):
+    """A dcat:Distribution in a named graph is an object of the model: the two graphs are still one file."""
+    distribution = '<cim:Distribution rdf:about="#_own"><cim:Distribution.title>T</cim:Distribution.title></cim:Distribution>'
+    difference = read(SECOND.replace("</dm:forward", distribution + "</dm:forward"), engine=parser_engine)
+    assert len(difference.export_to_cimxml(export_type="xml_per_instance", export_to_memory=True)) == 1
+
+
+def test_statements_property_with_a_reference(parser_engine):
+    """rdf:resource makes the property a reference, not a named graph."""
+    data = parse(file(SECOND.replace("<dm:forwardDifferences ", '<dm:forwardDifferences rdf:resource="urn:uuid:other" ')), engine=parser_engine)
+    assert set(data.VALUE[data.KEY == "forwardDifferences"]) == {"other"}
+    assert data.INSTANCE_ID.nunique() == 1
+
+
 def test_other_files_next_to_a_difference_model(parser_engine):
     """The rows of a full model do not change by a difference model that is read with it."""
     both = read(FULL, SECOND, FULL, engine=parser_engine)
@@ -127,6 +141,46 @@ def test_exported_xml(schema, about):
     assert text.count("<dm:DifferenceModel ") == text.count('<dm:forwardDifferences rdf:parseType="Statements">') == 1
     assert text.count(f'<rdf:Description rdf:about="{about}line">') == 2
     assert text.index("<dm:reverseDifferences") < text.index(">Old<") < text.index("<dm:forwardDifferences") < text.index(">New<")
+
+
+def exported_text(data, schema="ENTSOE_CGMES_3_0_0_552_ED1"):
+    exported, = data.export_to_cimxml(rdf_map=getattr(export_schema.schemas, schema), export_type="xml_per_instance", export_to_memory=True)
+    return exported.getvalue().decode()
+
+
+def test_export_an_object_with_two_elements():
+    """One rdf:Description for each changed value: all of them go inside the property, nothing stays next to the header."""
+    two = RESISTANCE.format(2) + RESISTANCE.format(5).replace("ACLineSegment.r>", "ACLineSegment.x>")
+    typed = BREAKER.format("b", "B") + '<rdf:Description rdf:about="#_b"><cim:Switch.normalOpen>true</cim:Switch.normalOpen></rdf:Description>'
+    for reverse, forward in ((two, ""), (RESISTANCE.format(1), typed)):
+        data = read(DIFFERENCE.format(old=1, new=2, reverse=reverse, forward=forward))
+        text = exported_text(data)
+        assert text.index("</dm:DifferenceModel>") > text.rindex("<cim:") and text.count("<dm:DifferenceModel ") == 1
+        assert statements(read(text)) == statements(data)
+
+
+def test_export_a_property_that_occurs_twice():
+    graph = '<dm:forwardDifferences rdf:parseType="Statements">' + BREAKER.format("more", "More") + "</dm:forwardDifferences>"
+    data = read(SECOND.replace("<dm:reverse", graph + "<dm:reverse"))
+    assert data.INSTANCE_ID.nunique() == 3
+    assert statements(read(exported_text(data))) == statements(data)
+
+
+def test_export_what_nquads_gives():
+    """N-Quads state no type for an rdf:Description."""
+    pytest.importorskip("polars")
+    data = read(SECOND)
+    nquads = data.export_to_nquads(rdf_map=export_schema.schemas.ENTSOE_CGMES_3_0_0_552_ED1, export_to_memory=True)
+    assert statements(read(exported_text(read_nquads(nquads)))) == statements(data)
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars"])
+def test_csv_and_excel_files_of_each_named_graph(flavor):
+    pytest.importorskip(flavor)
+    data = read(SECOND, return_type=flavor)
+    names = {item.name for item in data.export_to_csv(export_to_memory=True)}
+    assert {"0_forwardDifferences_Breaker.csv", "0_reverseDifferences_Breaker.csv"} <= names
+    assert sorted(item.name for item in data.export_to_excel(export_to_memory=True)) == ["0_forwardDifferences.xlsx", "0_reverseDifferences.xlsx"]
 
 
 def test_export_a_header_that_the_schema_does_not_have(caplog):

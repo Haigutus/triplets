@@ -17,6 +17,7 @@ validation's rdf_map_scope use it.
 
 At import it needs only the standard library, ``triplets.iri`` and ``triplets._engine_detect``.
 """
+import os
 import uuid
 
 from .iri import _root_entries, _sections, absolute_datatype, prefixes
@@ -256,7 +257,7 @@ def distribution_labels(data, label_key="label"):
 
 
 def difference_models(data):
-    """The difference models in *data* (pandas or polars): ``(header ID, {KEY of DIFFERENCE_KEYS: INSTANCE_ID})`` for
+    """The difference models in *data* (pandas or polars): ``(header ID, [(KEY of DIFFERENCE_KEYS, INSTANCE_ID), …])`` for
     each file. The named graphs of one file have the header and the ``Distribution`` object in common."""
     if flavor(data) == "polars":
         import polars
@@ -270,11 +271,12 @@ def difference_models(data):
         if graphs.empty:
             return []
         data = data.loc[(data["KEY"] == TYPE_KEY) & (data["VALUE"] == "Distribution")]
+    data = data.drop_duplicates("INSTANCE_ID")          # the first one is of the parser, others are objects of the file
     files = dict(zip(data["INSTANCE_ID"], data["ID"]))
     models = {}
     for ID, KEY, INSTANCE_ID in graphs[["ID", "KEY", "INSTANCE_ID"]].itertuples(index=False, name=None):
-        models.setdefault((ID, files.get(INSTANCE_ID)), {})[KEY] = INSTANCE_ID
-    return [(ID, instances) for (ID, _), instances in models.items()]
+        models.setdefault((ID, files.get(INSTANCE_ID)), []).append((KEY, INSTANCE_ID))
+    return [(ID, graphs) for (ID, _), graphs in models.items()]
 
 
 def split_instances(data):
@@ -306,10 +308,13 @@ def instances_sql(instances):
 def named_instances(data):
     """``(INSTANCE_ID, file name, frame)`` per instance, as CIM XML names its files: the ``label`` of the
     instance's first ``Distribution`` object (:func:`distribution_labels`), else a new ``<uuid>.xml``.
-    Excel and CSV replace the extension."""
+    Excel and CSV replace the extension. A named graph of a difference model has its KEY in the name:
+    ``EQ_diff_forwardDifferences.xml``."""
     if "INSTANCE_ID" not in data.columns:
         raise ValueError(f"One file per instance needs the column INSTANCE_ID, got {list(data.columns)}. "
                          "With single_file=True it is not needed.")
     for frame in split_instances(data):
-        labels = distribution_labels(frame)["VALUE"]
-        yield next(iter(frame["INSTANCE_ID"])), next(iter(labels), None) or f"{uuid.uuid4()}.xml", frame
+        name = next(iter(distribution_labels(frame)["VALUE"]), None) or f"{uuid.uuid4()}.xml"
+        for _, graphs in difference_models(frame):
+            name = f"_{graphs[0][0]}".join(os.path.splitext(name))
+        yield next(iter(frame["INSTANCE_ID"])), name, frame
