@@ -59,6 +59,7 @@ Features
 - Only some object types with ``--include``, more left out with ``-ex``
 - Unchanged values shown for orientation with ``--context KEY``
 - Counts per type only with ``--stat``
+- CIM difference models of the changes with ``--output``
 - Exit code 0 when equal, 1 when different, 2 on error (as ``diff``)
 - Handles large CIM files efficiently
 
@@ -86,6 +87,11 @@ Diff between ZIP archives::
 
     $ cim-diff original.zip modified.zip
 
+Also write the changes as a CIM difference model, or those of all models to one ZIP archive::
+
+    $ cim-diff original.xml modified.xml --output diff.xml --rdf-map ENTSOE_CGMES_3.0.0_552_ED1
+    $ cim-diff original.zip modified.zip --output diff.zip --rdf-map ENTSOE_CGMES_3.0.0_552_ED1
+
 Output Format
 -------------
 Counts of removed, added and changed objects per type, then one hunk per
@@ -110,6 +116,12 @@ object (sorted by type and ID), keys sorted, ``-`` before ``+``::
 ``-`` lines are only in the original, ``+`` lines only in the modified file,
 `` `` lines are unchanged values asked for with ``--context``.
 
+With ``--output`` the changes are also written as CIM difference models (``dm:DifferenceModel``, for a ``dcat:Dataset``
+header ``dcatcim:DifferenceSet``). When both inputs have one model, the difference model is between these two. With more
+models, each one is compared with the model that its header refers to: the same profile, and the same header ID or the one
+that it supersedes. A model without its old version is left out, with a warning. So is a class or KEY that the schema does
+not have.
+
 Default Exclusions
 ------------------
 By default, the following object types are excluded from comparison as they
@@ -124,15 +136,57 @@ See Also
 --------
 cim-spreadsheet : Tool for converting between CIM XML and spreadsheet formats
 triplets.tools.print_triplets_diff : Core diff function
+triplets.cgmes_tools.generate_difference_model : Makes the difference models
 """
 
 import argparse
 import logging
 import sys
+from pathlib import Path
 
+from .._header import without_metadata
+from ..cgmes_tools import generate_difference_model
+from ..export import export_to_cimxml
 from ..parser import parse
 from ..tools import print_triplets_diff
-from . import add_common_arguments, excluded_types, names
+from . import add_common_arguments, excluded_types, names, schema_path
+
+logger = logging.getLogger(__name__)
+
+
+def write_difference_models(original_data, changed_data, path, rdf_map):
+    """Write the CIM difference models between two versions to *path*.
+
+    Parameters
+    ----------
+    original_data, changed_data : pandas.DataFrame
+        Triplets of the two versions. When each has one model, these two are compared, else each model with the one that
+        its header refers to (:func:`triplets.cgmes_tools.generate_difference_model`).
+    path : str
+        A ``.zip`` archive with one XML file for each difference model, any other name is the XML file of the only one.
+    rdf_map : str
+        Path of the export schema.
+
+    Raises
+    ------
+    ValueError
+        If there is no difference model, or if there are several and *path* is not a ``.zip`` archive.
+    """
+    if original_data["INSTANCE_ID"].nunique() == changed_data["INSTANCE_ID"].nunique() == 1:
+        changed_data = changed_data.assign(INSTANCE_ID=original_data["INSTANCE_ID"].iloc[0])
+    difference = generate_difference_model(original_data, changed_data)
+    if difference.empty:
+        raise ValueError("no difference model: only header values differ, or no changed model is a version of an original "
+                         "one (the same profile, and the same header ID or the one that it supersedes)")
+    export_type = "xml_per_instance_zip_per_all" if path.lower().endswith(".zip") else "xml_per_instance"
+    files = export_to_cimxml(difference, rdf_map=rdf_map, export_type=export_type, export_to_memory=True)
+    if len(files) > 1:
+        raise ValueError(f"{len(files)} difference models do not fit in one XML file: give --output a .zip name")
+    Path(path).write_bytes(files[0].getvalue())
+    if left_out := len(without_metadata(difference)) - len(without_metadata(parse(files))):
+        logger.warning("%d triplets are not in %s: the schema does not have their class or KEY in the profile of the model",
+                       left_out, path)
+
 
 def main():
     """
@@ -155,6 +209,10 @@ def main():
 
         cim-diff original.xml modified.xml --keep-metadata
 
+    Also write a CIM difference model::
+
+        cim-diff original.xml modified.xml -o diff.xml -r ENTSOE_CGMES_3.0.0_552_ED1
+
     Parameters
     ----------
     original_file : str (positional)
@@ -172,12 +230,17 @@ def main():
         Keys whose unchanged values are shown in each changed object.
     --stat : flag
         Only the Removed / Added / Changed counts per type.
+    -o, --output : str
+        Also write the changes as a CIM difference model to this XML file, or to a ``.zip`` archive when there are more.
+        Not with ``--include``, ``-ex`` and ``--keep-metadata``: a difference model has every change.
+    -r, --rdf-map : str
+        Export schema for ``--output``: path of a JSON file or name of a bundled one.
 
     Exit Codes
     ----------
     0 : No differences
     1 : Differences (shown on stdout)
-    2 : Error (bad arguments, unreadable file)
+    2 : Error (bad arguments, unreadable file, no difference model to write)
 
     Notes
     -----
@@ -207,8 +270,18 @@ def main():
                         help='Also show the unchanged values of these keys in each changed object, '
                              'e.g. --context IdentifiedObject.name. Repeat or comma-separate for more')
     parser.add_argument('--stat', action='store_true', help='Only the removed / added / changed counts per type')
+    parser.add_argument('-o', '--output', metavar='FILE',
+                        help='Also write the changes as a CIM difference model to this XML file, or those of several '
+                             'models to a .zip archive. Needs --rdf-map')
+    parser.add_argument('-r', '--rdf-map', type=schema_path, metavar='SCHEMA',
+                        help='Export schema for --output: path of a JSON file or name of a bundled one, '
+                             'such as ENTSOE_CGMES_3.0.0_552_ED1')
 
     args = parser.parse_args()
+    if args.output and not args.rdf_map:
+        parser.error("--output needs --rdf-map")
+    if args.output and (args.include or args.exclude_objects or args.keep_metadata):
+        parser.error("--include, -ex and --keep-metadata do not go with --output: a difference model has every change")
     logging.basicConfig(level=logging.WARNING)
 
     try:
@@ -226,6 +299,12 @@ def main():
     differences = print_triplets_diff(original_data, changed_data, file_id_object=None,
                                       exclude_objects=excluded_types(args), include_objects=args.include,
                                       context_keys=args.context, stat=args.stat)
+    if args.output and differences:
+        try:
+            write_difference_models(original_data, changed_data, args.output, args.rdf_map)
+        except (ValueError, OSError) as error:
+            print(f"Error: {error}", file=sys.stderr)
+            sys.exit(2)
     sys.exit(1 if differences else 0)
 
 if __name__ == "__main__":
