@@ -35,6 +35,9 @@ SCHEMA_SHAPE_STARTS = (SCHEMA_SHAPES + ":", SCHEMA_SHAPES + "#")   # with a scop
 VALIDATION_FAILURE = "triplets:validationFailure"   # the run stopped: the pyshacl engine's ValidationFailure
 # VIOLATION_TYPEs of rows about a shape the run could not evaluate, never about the data
 SHAPE_NOTES = ("triplets:invalidSparql", VALIDATION_FAILURE)
+# a rule the pandas engine left out because of the data (shacl_ir.evaluable_rows): shacl.validate moves
+# these rows to skipped_shapes, no frame that it returns has them
+NOT_EVALUATED = "triplets:notEvaluated"
 
 
 def run_language(violations):
@@ -296,7 +299,10 @@ def violations_to_report_graph(violations, report_source=None, report_references
     Report-level metadata (always): ``prov:generatedAtTime``,
     ``dcterms:creator`` (tool + version). Optional: ``dcterms:source`` /
     ``dcterms:references`` from ``report_source`` / ``report_references``
-    (str or sequence — validated file name(s) / shape file name(s)).
+    (str or sequence — validated file name(s) / shape file name(s)), and an
+    ``rdfs:comment`` for each entry of ``skipped_shapes`` / ``skipped_components``
+    (``[skipped_shapes] …``): ``sh:conforms`` is true when there is no finding, also
+    when a shape was not evaluated.
 
     Defaults come from ``violations.attrs["validation"]`` — the metadata
     the validation functions stamp on the frame (timestamp of the validation run, tool
@@ -377,6 +383,9 @@ def violations_to_report_graph(violations, report_source=None, report_references
         graph.add((report, dcterms.source, rdflib.Literal(value)))
     for value in names["references"]:
         graph.add((report, dcterms.references, rdflib.Literal(value)))
+    for name in ("skipped_shapes", "skipped_components"):
+        for text in meta.get(name, ()):
+            graph.add((report, rdflib.RDFS.comment, rdflib.Literal(f"[{name}] {text}")))
 
     def add(subject, predicate, value):
         if value is not None:

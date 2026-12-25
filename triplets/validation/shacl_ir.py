@@ -32,6 +32,7 @@ import re
 
 from dataclasses import dataclass, field, replace
 from itertools import product
+from math import isfinite
 from types import SimpleNamespace
 
 import pandas
@@ -40,7 +41,7 @@ from .._caches import register_cache
 from .._registry import require
 from ..iri import (CLASS, ENUM, LITERAL, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value, decode_iri,
                    is_absolute, is_iri, local_id, local_key, local_value, split_iri, value_kind)
-from .value_space import bound_space, datatype_patterns, pair_operands, pair_params, range_bound
+from .value_space import bound_space, datatype_patterns, key_space, pair_operands, pair_params, range_bound
 
 logger = logging.getLogger(__name__)
 
@@ -212,6 +213,14 @@ def rows_with_steps(ir):
     return [row for row in every_row(walked.to_dict("records")) if row["steps"]]
 
 
+def closed_on_a_path(ir):
+    """The ids of the shapes in *ir* with sh:closed on the value nodes of a path, the nested ones
+    included: KEY and VALUE of their findings are not of the object in ID."""
+    walked = ir.loc[ir["component"].isin({"sh:closed", *_NESTED})]
+    return {row["shape_id"] for row in every_row(walked.to_dict("records"))
+            if row["component"] == "sh:closed" and row["path"] is not None}
+
+
 def _components_in(rows):
     """Every component in *rows*, the nested ones included."""
     return {row["component"] for row in every_row(rows)}
@@ -310,26 +319,36 @@ def evaluable(compiled, value_types, value_prefixes):
     - a path with a step that does not fit the values it starts from (``_unfit_step``).
 
     A logical operator over a member holding one and a sh:node target with nothing left go too, as
-    at compile time (``_logical_rows``). The same object when there is none."""
+    at compile time (``_logical_rows``). The same object when there is none. What only the data can
+    tell is left out in the run (``evaluable_rows`` in the pandas engine, which runs every sh:sparql)."""
     schema = (frozenset(value_types.items()), frozenset(value_prefixes.items()))
     if schema not in compiled._evaluable:
-        skipped = set()
-        walked = compiled.ir.loc[compiled.ir["component"].isin({"sh:sparql", *_NESTED}) | compiled.ir["steps"].astype(bool)]
-        rows = {index: _evaluable(row, None, value_types, value_prefixes, skipped)
-                for index, row in zip(walked.index, walked.to_dict("records"))}
-        compiled._evaluable[schema] = _with_rows(compiled, rows, skipped) if skipped else compiled
+        ir, skipped = evaluable_rows(compiled.ir, value_types, value_prefixes)
+        if skipped:
+            skipped |= compiled._skipped
+            compiled._evaluable[schema] = replace(
+                compiled, ir=ir, stats=_shape_stats(compiled.graph, ir, skipped, compiled.deactivated),
+                plans={}, _skipped=frozenset(skipped), _evaluable={})
+        else:
+            compiled._evaluable[schema] = compiled
     return compiled._evaluable[schema]
 
 
-def _with_rows(compiled, rows, skipped):
-    """*compiled* with the *rows* ({index: row, or None for one that goes}) in place of its own."""
-    ir = compiled.ir.drop(index=[index for index, row in rows.items() if row is None])
+def evaluable_rows(ir, value_types, value_prefixes, gives_texts=lambda target_by, target_on: False):
+    """The rows of *ir* without what ``evaluable`` leaves out, and the skipped entries that name it.
+    *gives_texts*: whether the focus nodes of a sh:sparql hold a text where the schema does not tell:
+    those of a SPARQL target (``"SPARQL"``, its query) and the VALUEs of a KEY that the schema lacks
+    (``"VALUE"``, the KEY). By the schema alone they count as objects."""
+    skipped = set()
+    walked = ir.loc[ir["component"].isin({"sh:sparql", *_NESTED}) | ir["steps"].astype(bool)]
+    rows = {index: _evaluable(row, None, value_types, value_prefixes, gives_texts, skipped)
+            for index, row in zip(walked.index, walked.to_dict("records"))}
+    if not skipped:
+        return ir, skipped
+    ir = ir.drop(index=[index for index, row in rows.items() if row is None])
     ir["params"] = pandas.Series([rows[index]["params"] if index in rows else params
                                   for index, params in zip(ir.index, ir["params"])], index=ir.index, dtype=object)
-    ir = ir.reset_index(drop=True)
-    skipped = skipped | compiled._skipped
-    return replace(compiled, ir=ir, stats=_shape_stats(compiled.graph, ir, skipped, compiled.deactivated),
-                   plans={}, _skipped=frozenset(skipped), _evaluable={})
+    return ir.reset_index(drop=True), skipped
 
 
 def _unfit_step(row, focus, value_types, value_prefixes):
@@ -351,15 +370,16 @@ def _unfit_step(row, focus, value_types, value_prefixes):
     return None
 
 
-def _evaluable(row, focus, value_types, value_prefixes, skipped):
+def _evaluable(row, focus, value_types, value_prefixes, gives_texts, skipped):
     """*row* without what ``evaluable`` leaves out, None when it goes itself. *focus*: the
-    (path, steps) whose value nodes are *row*'s focus nodes, None for the target's."""
+    (path, steps) whose value nodes are *row*'s focus nodes, None for the target's.
+    *gives_texts*: as for ``evaluable_rows``."""
     component = row["component"]
     if row["path"] is not None and (step := _unfit_step(row, focus, value_types, value_prefixes)):
         _skip(skipped, row["shapes"], f"{row['shape_id']}: sh:path step {step} not evaluated")
         return None
     if component == "sh:sparql":
-        if not _on_values(row, focus, value_types, value_prefixes):
+        if not _on_values(row, focus, value_types, value_prefixes, gives_texts):
             return row
         _skip(skipped, row["shapes"], f"{row['shape_id']}: {SPARQL_ON_VALUES}")
         return None
@@ -372,7 +392,7 @@ def _evaluable(row, focus, value_types, value_prefixes, skipped):
     for rows in lists(row["params"]):
         found = set()
         kept.append([new for nested in rows
-                     if (new := _evaluable(nested, inner, value_types, value_prefixes, found)) is not None])
+                     if (new := _evaluable(nested, inner, value_types, value_prefixes, gives_texts, found)) is not None])
         skipped |= found
         if not found:
             continue
@@ -387,20 +407,22 @@ def _evaluable(row, focus, value_types, value_prefixes, skipped):
     return None if reasons else {**row, "params": rebuild(row["params"], kept)}
 
 
-def _on_values(row, focus, value_types, value_prefixes):
+def _on_values(row, focus, value_types, value_prefixes, gives_texts):
     """Whether a sh:sparql *row*'s focus nodes — on a *focus* path, or the VALUEs of a
     ``sh:targetObjectsOf`` KEY — are values of a literal, enumeration or class kind
     (``value_text``): an Attribute or Enumeration KEY, ``rdf:type`` and ``( assoc rdf:type )``
     (with or without a schema), an Association whose values are names (value prefix ``""``).
-    A KEY the schema does not type holds objects. A target's class and enumeration names are
-    the IRIs they stand for (``holds_names``), bound as such."""
+    *gives_texts* decides for a KEY the schema lacks and for a SPARQL target. A target's class and
+    enumeration names are the IRIs they stand for (``holds_names``), bound as such."""
     if focus is None:
+        if row["target_by"] == "SPARQL":
+            return gives_texts("SPARQL", row["target_on"])
         if row["target_by"] != "VALUE" or holds_names(row["target_on"], value_types):
-            return False   # objects (a class's instances, subjects, a sh:targetNode, a SPARQL target) or name IRIs
+            return False   # objects (a class's instances, subjects, a sh:targetNode) or name IRIs
         focus = (row["target_on"], ())
     path, steps = focus
     kind, _ = value_text(SimpleNamespace(path=path, steps=steps), value_types, value_prefixes)
-    return kind in (LITERAL, ENUM, CLASS)
+    return gives_texts("VALUE", last_step(path, steps)[0]) if kind is None else kind in (LITERAL, ENUM, CLASS)
 
 
 def _prune(component, params, off):
@@ -610,16 +632,20 @@ def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
     # split_rules hands the engines one of them.
     signature = ir.assign(params=ir["params"].astype(str))
     ir = ir.loc[~signature.duplicated()].reset_index(drop=True)
-    # DataFrame construction turns None into NaN — which is TRUTHY, so the
-    # engines' `rule.message or default` would emit NaN instead of the default
-    # and `rule.path is None` (a focus-level operator) would never hold
-    # (object dtype: the str dtype would coerce the None straight back to NaN)
-    for column in ("message", "path"):
-        ir[column] = ir[column].astype(object).where(ir[column].notna(), None)
+    nulls_as_none(ir)
     unknown = _unknown_components(ir)
     if unknown:
         logger.info("IR contains components no vectorized engine implements yet: %s", ", ".join(unknown))
     return ir
+
+
+def nulls_as_none(ir):
+    """Write None for a rule without a message or a path. DataFrame construction turns None into NaN —
+    which is TRUTHY, so the engines' ``rule.message or default`` would emit NaN instead of the default
+    and ``rule.path is None`` would never hold (object dtype: the str dtype would coerce the None
+    straight back to NaN)."""
+    for column in ("message", "path"):
+        ir[column] = ir[column].astype(object).where(ir[column].notna(), None)
 
 
 def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=None,
@@ -688,14 +714,15 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
             "focus_path": (path, steps) if path is not None else focus_path,
             "literal_focus": literal_focus and path is None, "unusable": unusable}
     rows = [*_component_rows(graph, SH, shape_uri, meta, unknown_focus and focus_path is None, skipped, unusable),
+            *_closed_rows(graph, SH, shape_uri, meta),
             *_sparql_rows(graph, SH, shape_uri, meta, literal_focus, skipped),
             *_logical_rows(graph, SH, shape_uri, meta, **walk),
             *_node_rows(graph, SH, shape_uri, meta, **walk)]
 
-    # the shape's own property shapes (and sh:closed over them): a NodeShape —
-    # targeted, referenced or a logical member — judges its focus with them; a
-    # shape with a path runs them on its value nodes (see *judged*)
-    own = _closed_rows(graph, SH, shape_uri, meta)
+    # the shape's own property shapes: a NodeShape — targeted, referenced or a logical
+    # member — judges its focus with them; a shape with a path runs them on its value
+    # nodes (see *judged*)
+    own = []
     for property_shape in graph.objects(shape_uri, SH.property):
         if (shape_uri, SH.property, property_shape) in unusable:
             continue
@@ -713,7 +740,7 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
 
 
 # the components that run on alternatives of different KEYs: they do not compare a VALUE
-_OF_ANY_KEYS = {"sh:minCount", "sh:maxCount", "sh:sparql"}
+_OF_ANY_KEYS = {"sh:minCount", "sh:maxCount", "sh:sparql", "sh:closed"}
 
 
 def _component_rows(graph, SH, shape, meta, unknown_focus, skipped, unusable):
@@ -728,7 +755,7 @@ def _component_rows(graph, SH, shape, meta, unknown_focus, skipped, unusable):
             _skip(skipped, meta["shapes"], unusable[triple], triple)
     for term, component, transform in _components(SH, shape):
         for value in sorted(graph.objects(shape, term), key=str) if term in stated else ():
-            if (shape, term, value) in unusable:
+            if (shape, term, value) in unusable or _always_conforms(SH, term, value):
                 continue
             if meta["path"] is None and (component not in NODE_LEVEL or unknown_focus):
                 skipped.add((meta["shapes"], f"{shape}: node-level {component} not evaluated", None))
@@ -777,7 +804,9 @@ def _node_rows(graph, SH, shape, meta, **walk):
 
 
 def _closed_rows(graph, SH, shape, meta):
-    """sh:closed — params = the complete allowed list, resolved at compile time:
+    """sh:closed on the value nodes of the shape (the focus node without a path): the ID of a finding
+    is the focus node, KEY and VALUE are those of the value node's property that is not allowed.
+    params = the complete allowed list, resolved at compile time:
     every sh:ignoredProperties list (pyshacl unions them) + every sh:path value
     of THIS shape's sh:property shapes that is an IRI: a property shape skipped
     for two sh:path values keeps both declared."""
@@ -1014,8 +1043,7 @@ def _components(SH, shape):
         (SH.pattern, "sh:pattern", lambda g, v: _regex(v, g.value(shape, SH.flags))),
         (SH.minLength, "sh:minLength", lambda g, v: int(v)),
         (SH.maxLength, "sh:maxLength", lambda g, v: int(v)),
-        # triplets hold no blank nodes: sh:BlankNode and the *Or* kinds are not evaluated
-        (SH.nodeKind, "sh:nodeKind", lambda g, v: split_iri(v)[1] if split_iri(v)[1] in ("IRI", "Literal") else None),
+        (SH.nodeKind, "sh:nodeKind", lambda g, v: _NODE_KINDS.get(split_iri(v)[1])),
         (SH.hasValue, "sh:hasValue", lambda g, v: v),
         (SH["in"], "sh:in", lambda g, v: _rdf_list(g, v)),
         (SH.equals, "sh:equals", lambda g, v: local_key(v)),
@@ -1026,6 +1054,16 @@ def _components(SH, shape):
     ]
 
 
+# sh:nodeKind → the kind of VALUE that has it. No VALUE is a blank node (the N-Quads parser reads one as
+# an ID), so sh:BlankNode is not evaluated
+_NODE_KINDS = {"IRI": "IRI", "BlankNodeOrIRI": "IRI", "Literal": "Literal", "BlankNodeOrLiteral": "Literal"}
+
+
+def _always_conforms(SH, term, value):
+    """sh:nodeKind sh:IRIOrLiteral: every VALUE is one of the two, so the constraint gives no row."""
+    return (term, value) == (SH.nodeKind, SH.IRIOrLiteral)
+
+
 # components that judge each value node on its own: on a shape without a path the value
 # node is the focus node; the counts and the property pairs need a path
 NODE_LEVEL = {"sh:datatype", "sh:class", "sh:minInclusive", "sh:maxInclusive", "sh:minExclusive", "sh:maxExclusive",
@@ -1033,11 +1071,11 @@ NODE_LEVEL = {"sh:datatype", "sh:class", "sh:minInclusive", "sh:maxInclusive", "
 
 
 def _bound(value):
-    """A range bound as the engines compare it: the float of a number, the (space,
+    """A range bound as the engines compare it: the float of a number (INF beyond its range), the (space,
     lexical form) pair of a date or dateTime, else None — a string, an xsd:time or
     a bound value_space.bound_space rejects."""
     typed = bound_space(value)
-    return None if typed is None else float(value.value) if typed[0] == "number" else typed
+    return float(typed[1]) if typed and typed[0] == "number" else typed
 
 
 def _regex(pattern, flags):
@@ -1188,7 +1226,7 @@ MESSAGES = {
     "sh:disjoint": "{path} shares a value with {params}",
     "sh:lessThan": "{path} is not less than {other}",
     "sh:lessThanOrEquals": "{path} is not less than or equal to {other}",
-    "sh:closed": "property is not allowed on a closed shape",
+    "sh:closed": "property of an object at {path} is not allowed on a closed shape",
     "sh:or": "no sh:or alternative is satisfied",
     "sh:and": "not every sh:and member is satisfied",
     "sh:xone": "not exactly one sh:xone alternative is satisfied",
@@ -1200,6 +1238,7 @@ MESSAGES = {
 }
 # … of a rule without a path, where it judges the focus node itself
 _NODE_MESSAGES = {
+    "sh:closed": "property is not allowed on a closed shape",
     "sh:hasValue": "node is not '{params}'",
     "sh:not": "node conforms to the negated shape",
     "sh:node": "node does not conform to shape {params[shape]}",
@@ -1229,10 +1268,15 @@ def _on_focus_path(rule):
     return SimpleNamespace(**{**vars(rule), "path": path, "steps": steps})
 
 
+def _last_steps(path, steps):
+    """The (KEY, inverse) of each step that gives value nodes of a path (``_resolve_path``)."""
+    return {alternative[-1] for alternative in steps} or {(path, False)}
+
+
 def last_step(path, steps):
     """The (KEY, inverse) of the step that gives the value nodes of a path (``_resolve_path``),
     None when its alternatives end in different ones."""
-    last = {alternative[-1] for alternative in steps} or {(path, False)}
+    last = _last_steps(path, steps)
     return last.pop() if len(last) == 1 else None
 
 
@@ -1247,6 +1291,16 @@ def path_kind(rule, value_types):
         return focus_kind(rule, value_types)
     key, inverse = last_step(rule.path, rule.steps)
     return REFERENCE if inverse else CLASS if key == TYPE_KEY else value_types.get(key)
+
+
+def judges_texts(rule, value_types):
+    """Whether the schema makes every value node of *rule* a text (the VALUE of an Attribute KEY, for
+    each alternative of its path). A text has no properties: it conforms to sh:closed, also when it
+    is equal to the ID of an object."""
+    rule = _on_focus_path(rule)
+    if rule.path is None:
+        return focus_kind(rule, value_types) == LITERAL
+    return all(not inverse and value_types.get(key) == LITERAL for key, inverse in _last_steps(rule.path, rule.steps))
 
 
 def path_prefix(rule, value_prefixes):
@@ -1276,7 +1330,7 @@ def value_text(rule, value_types, value_prefixes):
 
 
 def name_key(rule):
-    """The KEY whose VALUEs *rule*'s ``class`` / ``enum`` value nodes (``value_text``) are:
+    """The KEY whose VALUEs *rule*'s value nodes are, when they are no objects:
     that of the ``last_step`` of the path, without a path the ``sh:targetObjectsOf`` KEY; below a
     property shape, that of its path (``focus_path``)."""
     rule = _on_focus_path(rule)
@@ -1346,3 +1400,15 @@ def rule_members(rule, context, members):
     kind = path_kind(rule, context.value_types)
     return kind, member_values(members, kind, context.namespaces, context.undefined_namespace,
                                path_prefix(rule, context.value_prefixes))
+
+
+def number_members(rule, context, members):
+    """The numbers among the sh:in / sh:hasValue *members*, as floats, when the schema gives the KEY
+    of *rule*'s value nodes a number type (``value_space.key_space``), else []. A VALUE conforms when
+    its text is a member (``rule_members``) or its number is one of these. NaN equals no number, and a member beyond the
+    range of a float is not INF: only its own text is equal to it."""
+    if (path_kind(rule, context.value_types) != LITERAL
+            or key_space(name_key(rule), context.entries, context.prefixes) != "number"):
+        return []
+    bounds = [(_bound(member), member.value) for member in members if is_literal(member)]
+    return [bound for bound, number in bounds if isinstance(bound, float) and (isfinite(bound) or bound == number)]

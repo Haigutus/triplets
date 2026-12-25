@@ -15,7 +15,7 @@ from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _per_instance, _pre
                     _scope, _table_ref, get_engine)
 from .schema_scope import SCOPE_KEY, _class_ancestors, require_entries, scoped_rdf_map
 from .shacl_ir import CompiledShapes, compile, evaluable  # noqa: A001 — public API name
-from .shacl_report import VALIDATION_FAILURE, has_violation
+from .shacl_report import NOT_EVALUATED, VALIDATION_FAILURE, has_violation
 
 __all__ = ["validate", "compile", "CompiledShapes"]
 
@@ -134,6 +134,8 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         violations = _run(stepped, compiled, engine_name, engine_mod, scoped, data_scope, lexical,
                           undefined_namespace=undefined_namespace, ancestors=ancestors,
                           abort_on_first=abort_on_first, **kwargs)
+        noted = violations["VIOLATION_TYPE"] == NOT_EVALUATED   # what the data showed that the engine cannot evaluate
+        left_out, violations = sorted(set(violations.loc[noted, "MESSAGE"])), violations.loc[~noted].reset_index(drop=True)
         violations = _focus_kinds(violations, compiled.ir, types,
                                   lambda ids: set(_rows(stepped, None, ids, data_scope, _table_ref(stepped, **kwargs))["ID"]))
         violations = _per_instance(violations, compiled.ir, stepped, data_scope, _table_ref(stepped, **kwargs))
@@ -141,8 +143,8 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     violations.attrs["validation"] = _report_metadata(
         violations, data, compiled, engine_name, started, data_scope, table_ref, notes)
     # a run the engine gave up on (pyshacl's ValidationFailure) is partial: said where the coverage is read
-    violations.attrs["validation"]["skipped_shapes"] += list(
-        violations.loc[violations["VIOLATION_TYPE"] == VALIDATION_FAILURE, "MESSAGE"])
+    violations.attrs["validation"]["skipped_shapes"] += [
+        *left_out, *violations.loc[violations["VIOLATION_TYPE"] == VALIDATION_FAILURE, "MESSAGE"]]
     violations.attrs["validation"]["aborted"] = abort_on_first and has_violation(violations)
     violations.attrs["validation"]["inheritance"] = bool(ancestors)   # applied: an rdf_map with classes, the flag on
     violations.attrs["validation"]["profiles"] = (scoped[SCOPE_KEY].get("ProfileMetadata", {}).get("sections")

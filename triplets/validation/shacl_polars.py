@@ -25,8 +25,8 @@ import polars
 from .._header import of_instances, without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
-from .shacl_ir import (datatype_spec, holds_names, message, path_key, path_steps, regex_error, rule_members, split_rules,
-                       value_node_kind, value_text, FALLBACK_COMPONENTS)
+from .shacl_ir import (datatype_spec, holds_names, judges_texts, message, number_members, path_key, path_steps, regex_error,
+                       rule_members, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
 from ..iri import (CIM_NS, CLASS, ENUM, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_polars, namespaces, prefixes,
                    rdf_map_entries, value_prefixes, value_types)
 from . import shacl_pandas, value_space
@@ -272,9 +272,11 @@ def _in_form(column):
 
 
 def _has_value(context, rule):
-    having = (context.path_rows(rule)
-              .filter(polars.col("PATH_VALUE") == rule_members(rule, context, [rule.params])[1][0])
-              .select("FOCUS"))
+    value = polars.col("PATH_VALUE")
+    is_value = value == rule_members(rule, context, [rule.params])[1][0]
+    if numbers := number_members(rule, context, [rule.params]):
+        is_value |= _PARSE["number"](value).is_in(numbers)
+    having = context.path_rows(rule).filter(is_value).select("FOCUS")
     plan = context.focus_frame(rule).join(having, on="FOCUS", how="anti")
     return _emit(plan, rule, value=False)
 
@@ -338,20 +340,25 @@ def _pair_compare(operator):
 
 
 def _closed(context, rule):
+    """The rows of the value nodes (the focus nodes without a path) with a KEY that is not allowed, each
+    reported on the focus node; None for texts, which have no rows (``shacl_ir.judges_texts``)."""
+    if judges_texts(rule, context.value_types):
+        return None
     allowed = list(set(rule.params) | {TYPE_KEY})
-    plan = (context.base
-            .filter(polars.col("ID").is_in(context.focus_ids_in(rule))
-                    & ~polars.col("KEY").is_in(allowed))
-            .select(
-                polars.col("ID"),
-                polars.col("KEY"),
-                polars.col("VALUE"),
-                polars.lit(rule.component).alias("VIOLATION_TYPE"),
-                polars.lit(message(rule)).alias("MESSAGE"),
-                polars.lit(rule.severity).alias("SEVERITY"),
-                polars.lit(rule.shape_id).alias("SOURCE_SHAPE"),
-            ))
-    return plan
+    not_allowed = ~polars.col("KEY").is_in(allowed)
+    if rule.path is None:   # the IDs of the rows are the focus nodes: a filter, no join
+        focus, rows = "ID", context.base.filter(polars.col("ID").is_in(context.focus_ids_in(rule)) & not_allowed)
+    else:
+        focus, rows = "FOCUS", context.path_rows(rule).join(context.base.filter(not_allowed), left_on="PATH_VALUE", right_on="ID")
+    return rows.select(
+        polars.col(focus).alias("ID"),
+        polars.col("KEY"),
+        polars.col("VALUE"),
+        polars.lit(rule.component).alias("VIOLATION_TYPE"),
+        polars.lit(message(rule)).alias("MESSAGE"),
+        polars.lit(rule.severity).alias("SEVERITY"),
+        polars.lit(rule.shape_id).alias("SOURCE_SHAPE"),
+    )
 
 
 # component → lazy plan builder (FALLBACK_COMPONENTS run via shacl_pandas)
@@ -508,7 +515,8 @@ def _batch_node_kind(context, rules):
 
 def _batch_in(context, rules):
     """Anti-join against the exploded allowed values: a path row with no
-    (rule, allowed-value) match is a violation."""
+    (rule, allowed-value) match is a violation. A second one against the numbers
+    (``shacl_ir.number_members``), when a rule has some."""
     members = {id(rule): rule_members(rule, context, rule.params) for rule in rules}
     rules_frame = _rules_frame(rules, lambda r: message(r, params=sorted(members[id(r)][1])),
                                LOCAL=lambda r: members[id(r)][0] is None)
@@ -522,6 +530,12 @@ def _batch_in(context, rules):
     plan = (_batch_path_rows(context, rules_frame)
             .with_columns(form.alias("_FORM"))
             .join(allowed, on=["KEY", "CLASS", "SOURCE_SHAPE", "_FORM"], how="anti", nulls_equal=True))
+    if numbers := [(path_key(rule), _target(rule), rule.shape_id, number)
+                   for rule in rules for number in number_members(rule, context, rule.params)]:
+        numbers = polars.LazyFrame(numbers, orient="row", schema={
+            **dict.fromkeys(("KEY", "CLASS", "SOURCE_SHAPE"), polars.Utf8), "_NUMBER": polars.Float64})
+        plan = (plan.with_columns(_PARSE["number"](polars.col("VALUE")).alias("_NUMBER"))
+                .join(numbers, on=["KEY", "CLASS", "SOURCE_SHAPE", "_NUMBER"], how="anti", nulls_equal=True))
     return [_batch_emit(plan, "sh:in")]
 
 
@@ -604,8 +618,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     for rule in vectorized:
         if rule.component in BATCH_BUILDERS:
             batched.setdefault(rule.component, []).append(rule)
-        else:
-            plans.append(PLAN_BUILDERS[rule.component](context, rule))
+        elif (plan := PLAN_BUILDERS[rule.component](context, rule)) is not None:
+            plans.append(plan)
     for component, rules in batched.items():
         plans.extend(BATCH_BUILDERS[component](context, rules))
     results = polars.collect_all(plans)

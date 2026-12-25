@@ -39,7 +39,7 @@ from .._header import _PROPERTY_TYPES
 from ..iri import _PLAIN_DATATYPES, CLASS, TYPE_KEY, XSD_NS, language_tag, load_rdf_map, local_value, prefixes, xsd_base
 from .schema_scope import (SCOPE_KEY, _merged_entries, class_ancestors, require_entries,
                            scope_sections, scoped_rdf_map)
-from .shacl_ir import CompiledShapes, IR_COLUMNS, _COMPILE_CACHE
+from .shacl_ir import CompiledShapes, IR_COLUMNS, _COMPILE_CACHE, nulls_as_none
 from .shacl_report import SCHEMA_SHAPES
 
 logger = logging.getLogger(__name__)
@@ -78,7 +78,7 @@ def compile(rdf_map, rdf_map_scope=None, report_undefined_keys=False, severity="
     require_entries(entries, rdf_map_scope, classes=True)
     bases = _xsd_bases(entries, prefixes(scoped), notes["skipped_shapes"])
     ir = pandas.DataFrame(_class_rows(sections, entries, bases, report_undefined_keys), columns=IR_COLUMNS)
-    ir["message"] = ir["message"].astype(object).where(ir["message"].notna(), None)
+    nulls_as_none(ir)
     ir["severity"] = severity
     compiled = CompiledShapes(
         graph=None, ir=ir, hash=content, sources=(source,), language="rdfs", count_elements=True,
@@ -147,7 +147,7 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
         if report_missing_targets:
             rows.append({**meta, "component": "triplets:missing", "params": sorted(classes)})
     ir = pandas.DataFrame(rows, columns=IR_COLUMNS)
-    ir["message"] = ir["message"].astype(object).where(ir["message"].notna(), None)
+    nulls_as_none(ir)
     ir["severity"] = severity
     compiled = CompiledShapes(
         graph=None, ir=ir, hash=content, sources=(source,), language="rdfs", known_classes=frozenset(ancestors),
