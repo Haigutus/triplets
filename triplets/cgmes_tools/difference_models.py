@@ -28,7 +28,8 @@ def generate_difference_model(old_data, new_data, metadata=None):
 
     A model of *new_data* is compared with the model of *old_data* that has the same INSTANCE_ID (a changed copy), else
     with the one that its header refers to: the same profile, and the same header ID or the superseded one. A model
-    without a difference gives no difference model, one without its old version is logged as a warning.
+    with the same objects and header ID gives no difference model, one without its old version is logged as a warning. A
+    model that only *old_data* has gives none.
 
     Parameters
     ----------
@@ -68,7 +69,7 @@ def generate_difference_model(old_data, new_data, metadata=None):
         diff = _pandas(tools.diff_triplets(without_metadata(of_instances(old, [old_INSTANCE_ID])),
                                            without_metadata(of_instances(new, [INSTANCE_ID]))))
         diff = diff[~diff["ID"].isin([old_ID, ID])]
-        if not diff.empty:
+        if not diff.empty or ID != old_ID:                # a new header is a version, the next one can refer to it
             graphs += _named_graphs(diff, old_ID, header, metadata or {})
     difference = pandas.concat(graphs, ignore_index=True) if graphs else pandas.DataFrame(columns=COLUMNS, dtype="str")
     return match_flavor(difference, new_data)
@@ -191,7 +192,9 @@ def _read_difference_models(difference):
                   for KEY, INSTANCE_ID in named_graphs]
         header = graphs[0][graphs[0]["ID"] == ID]
         diff = pandas.concat(graphs, ignore_index=True)
-        waiting.append((ID, header[~header["KEY"].isin(DIFFERENCE_KEYS)], diff[diff["ID"] != ID]))
+        # a statement in both graphs is no difference: the objects next to the header are in each graph
+        in_both = diff.duplicated(COLUMNS[:3], keep=False) & ~diff.duplicated([*COLUMNS[:3], "_merge"], keep=False)
+        waiting.append((ID, header[~header["KEY"].isin(DIFFERENCE_KEYS)], diff[(diff["ID"] != ID) & ~in_both]))
     if not waiting:
         logger.warning("The difference data has no difference model")
     models = []
@@ -207,13 +210,14 @@ def _read_difference_models(difference):
 
 def _named_graphs(diff, superseded, header, metadata):
     """The two instances of a new difference model: *diff* with the *header* of the new version."""
-    new_ID, header_type = header["ID"].iloc[0], header.loc[header["KEY"] == TYPE_KEY, "VALUE"].iloc[0]
+    new_ID, header_type = header["ID"].iloc[0], (_values(header, [TYPE_KEY]) & set(HEADER_TYPES)).pop()
     difference_type, supersedes_key, *graph_keys = DIFFERENCE_HEADERS[header_type]
     ID = str(uuid.uuid4()) if new_ID == superseded else new_ID
     metadata = {TYPE_KEY: difference_type, **metadata, supersedes_key: superseded}
     distribution = str(uuid.uuid4())
-    file_rows = [(distribution, TYPE_KEY, "Distribution"), (distribution, "label", f"{ID}.xml"),
-                 *((ID, KEY, VALUE) for KEY, VALUE in metadata.items()),
+    # not the header ID as the file name: files of different profiles can have the same one
+    file_rows = [(distribution, TYPE_KEY, "Distribution"), (distribution, "label", f"{distribution}.xml"),
+                 *((ID, KEY, str(VALUE)) for KEY, VALUE in metadata.items()),
                  # the identifier of a Dataset is its own ID
                  *((ID, KEY, ID if VALUE == new_ID else VALUE) for KEY, VALUE in zip(header["KEY"], header["VALUE"])
                    if KEY not in metadata)]
@@ -228,14 +232,25 @@ def _named_graphs(diff, superseded, header, metadata):
 
 def _change_model(data, INSTANCE_ID, diff, header, new_header):
     """*data* with one model changed by *diff*, and its *header* replaced."""
-    # rdf:Description states no class. The Type Description is removed only with the last statement of the object, and
-    # added only to an object without a Type.
+    # rdf:Description states no class. The Type Description is for an object with statements and without a class, so it
+    # comes from the changed object and not from the diff.
     described = (diff["KEY"] == TYPE_KEY) & (diff["VALUE"] == DESCRIPTION_TYPE)
-    removed = diff["_merge"] == "left_only"
-    objects = _pandas(tools.filter_triplets(data, ID=diff.loc[described, "ID"].unique().tolist(), INSTANCE_ID=INSTANCE_ID))
-    kept = tools.remove_triplets_from_triplets(objects, diff[removed], ["ID", "KEY", "VALUE"])
-    has_type = diff["ID"].isin(kept.loc[kept["KEY"] == TYPE_KEY, "ID"])
-    unchanged = described & (has_type | removed & diff["ID"].isin(kept["ID"]))
+    IDs, diff = diff.loc[described, "ID"].unique().tolist(), diff[~described]
+    objects = _pandas(tools.filter_triplets(data, ID=IDs, INSTANCE_ID=INSTANCE_ID)).fillna({"VALUE": ""})
+    described = (objects["KEY"] == TYPE_KEY) & (objects["VALUE"] == DESCRIPTION_TYPE)
+    changed = pandas.concat([
+        tools.remove_triplets_from_triplets(objects[~described], diff[diff["_merge"] == "left_only"], COLUMNS[:3]),
+        diff[(diff["_merge"] == "right_only") & diff["ID"].isin(IDs)]])
+    before, after = set(objects.loc[described, "ID"]), set(changed["ID"]) - _with_type(changed)
+    without_type = set(objects["ID"]) - _with_type(objects)             # as read_nquads gives them
+    types = [(ID, TYPE_KEY, DESCRIPTION_TYPE, "left_only") for ID in sorted(before - after)]
+    types += [(ID, TYPE_KEY, DESCRIPTION_TYPE, "right_only") for ID in sorted(after - before - without_type)]
 
-    changes = pandas.concat([diff[~unchanged], header.assign(_merge="left_only"), new_header.assign(_merge="right_only")])
+    changes = pandas.concat([diff, pandas.DataFrame(types, columns=[*COLUMNS[:3], "_merge"], dtype=object),
+                             header.assign(_merge="left_only"), new_header.assign(_merge="right_only")])
     return tools.apply_triplets_diff(data, match_flavor(changes.reset_index(drop=True), data), INSTANCE_ID)
+
+
+def _with_type(rows):
+    """The IDs that have a Type in *rows*."""
+    return set(rows.loc[rows["KEY"] == TYPE_KEY, "ID"])
