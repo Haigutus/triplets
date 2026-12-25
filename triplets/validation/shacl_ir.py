@@ -779,17 +779,16 @@ def _node_rows(graph, SH, shape, meta, **walk):
 def _closed_rows(graph, SH, shape, meta):
     """sh:closed — params = the complete allowed list, resolved at compile time:
     every sh:ignoredProperties list (pyshacl unions them) + every sh:path value
-    that is one KEY of THIS shape's sh:property shapes: a property shape skipped
+    of THIS shape's sh:property shapes that is an IRI: a property shape skipped
     for two sh:path values keeps both declared."""
+    import rdflib
+
     closed = graph.value(shape, SH.closed)
     if closed is None or closed.toPython() is not True:
         return []
     allowed = [key for ignored in graph.objects(shape, SH.ignoredProperties) for key in _rdf_list(graph, ignored, local_key)]
-    for property_shape in graph.objects(shape, SH.property):
-        for path_node in graph.objects(property_shape, SH.path):
-            path, steps = _resolve_path(graph, SH, path_node)
-            if path is not None and not steps:
-                allowed.append(path)
+    allowed += [local_key(path) for property_shape in graph.objects(shape, SH.property)
+                for path in graph.objects(property_shape, SH.path) if isinstance(path, rdflib.URIRef)]
     return [{**meta, "component": "sh:closed", "params": allowed}]
 
 
