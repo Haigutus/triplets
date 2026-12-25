@@ -23,6 +23,11 @@ from .._engine_detect import collected, flavor, instance_text, instances, match_
 from .._keywords import forwards, pick
 from .._header import PROFILE_KEYS, REFERENCE_KEYS, HEADER_TYPES  # noqa: F401 — header vocabulary, re-exported
 from ..tools import _engine_functions, _deprecated_alias
+from .difference_models import (  # noqa: F401 — one implementation for every input
+    generate_difference_model,
+    apply_difference_model,
+    rollback_difference_model,
+)
 from .pandas_engine import (  # noqa: F401 — no triplet-data argument, re-exported as-is
     dependencies,
     default_filename_mask,
@@ -249,4 +254,5 @@ __all__ = [
     "get_metadata_from_xml",
     "PROFILE_KEYS", "REFERENCE_KEYS", "HEADER_TYPES",
     "declared_profiles", "validate_by_header",
+    "generate_difference_model", "apply_difference_model", "rollback_difference_model",
 ] + DATA_FUNCTIONS + list(DEPRECATED_ALIASES)
