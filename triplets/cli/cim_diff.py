@@ -120,7 +120,7 @@ With ``--output`` the changes are also written as CIM difference models (``dm:Di
 header ``dcatcim:DifferenceSet``). When both inputs have one model, the difference model is between these two. With more
 models, each one is compared with the model that its header refers to: the same profile, and the same header ID or the one
 that it supersedes. A model without its old version is left out, with a warning. So is a class or KEY that the schema does
-not have.
+not have. A model that is only in the original is left out: a difference model cannot say that a model is removed.
 
 Default Exclusions
 ------------------
@@ -144,9 +144,10 @@ import logging
 import sys
 from pathlib import Path
 
-from .._header import without_metadata
+from .._header import difference_models, without_metadata
 from ..cgmes_tools import generate_difference_model
 from ..export import export_to_cimxml
+from ..iri import load_rdf_map
 from ..parser import parse
 from ..tools import print_triplets_diff
 from . import add_common_arguments, excluded_types, names, schema_path
@@ -164,28 +165,40 @@ def write_difference_models(original_data, changed_data, path, rdf_map):
         its header refers to (:func:`triplets.cgmes_tools.generate_difference_model`).
     path : str
         A ``.zip`` archive with one XML file for each difference model, any other name is the XML file of the only one.
-    rdf_map : str
-        Path of the export schema.
+    rdf_map : dict
+        Export schema.
+
+    Returns
+    -------
+    bool
+        False when there is no difference model. Then no file is written.
 
     Raises
     ------
     ValueError
-        If there is no difference model, or if there are several and *path* is not a ``.zip`` archive.
+        If there are several difference models and *path* is not a ``.zip`` archive, or if the schema does not have the
+        class of a header.
     """
     if original_data["INSTANCE_ID"].nunique() == changed_data["INSTANCE_ID"].nunique() == 1:
         changed_data = changed_data.assign(INSTANCE_ID=original_data["INSTANCE_ID"].iloc[0])
     difference = generate_difference_model(original_data, changed_data)
     if difference.empty:
-        raise ValueError("no difference model: only header values differ, or no changed model is a version of an original "
-                         "one (the same profile, and the same header ID or the one that it supersedes)")
+        return False
     export_type = "xml_per_instance_zip_per_all" if path.lower().endswith(".zip") else "xml_per_instance"
     files = export_to_cimxml(difference, rdf_map=rdf_map, export_type=export_type, export_to_memory=True)
     if len(files) > 1:
         raise ValueError(f"{len(files)} difference models do not fit in one XML file: give --output a .zip name")
+
+    # the export leaves out what the schema does not have
+    written = parse(files)
+    if len(difference_models(written)) < len(difference_models(difference)):
+        raise ValueError("the schema does not have the class of the difference model header")
+    left_out = without_metadata(difference).remove_triplets_from_triplets(written).drop_duplicates(["ID", "KEY", "VALUE"])
+    if not left_out.empty:
+        logger.warning("%d triplets are not in %s, the schema does not have their class, KEY or enumeration value: %s",
+                       len(left_out), path, ", ".join(sorted(set(left_out["KEY"]))))
     Path(path).write_bytes(files[0].getvalue())
-    if left_out := len(without_metadata(difference)) - len(without_metadata(parse(files))):
-        logger.warning("%d triplets are not in %s: the schema does not have their class or KEY in the profile of the model",
-                       left_out, path)
+    return True
 
 
 def main():
@@ -287,6 +300,7 @@ def main():
     try:
         original_data = parse([args.original_file])
         changed_data = parse([args.changed_file])
+        rdf_map = load_rdf_map(args.rdf_map)
     except Exception as error:
         print(f"Error: {error}", file=sys.stderr)
         sys.exit(2)
@@ -299,10 +313,15 @@ def main():
     differences = print_triplets_diff(original_data, changed_data, file_id_object=None,
                                       exclude_objects=excluded_types(args), include_objects=args.include,
                                       context_keys=args.context, stat=args.stat)
-    if args.output and differences:
+    if args.output:
         try:
-            write_difference_models(original_data, changed_data, args.output, args.rdf_map)
-        except (ValueError, OSError) as error:
+            if write_difference_models(original_data, changed_data, args.output, rdf_map):
+                differences = True             # also when the changes of several models cancel out in the report
+            elif differences:
+                raise ValueError("no difference model: only header values differ, a file has no full model header, or no "
+                                 "changed model is a version of an original one (the same profile, and the same header ID "
+                                 "or the one that it supersedes)")
+        except Exception as error:
             print(f"Error: {error}", file=sys.stderr)
             sys.exit(2)
     sys.exit(1 if differences else 0)
