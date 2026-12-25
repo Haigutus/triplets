@@ -24,7 +24,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   an `rdf_map`, and with a SPARQL target. The pandas, polars and duckdb engines read the texts as IDs and found nothing.
 - **`sh:closed` on a property shape** ([#179](https://github.com/Haigutus/triplets/issues/179)): the `ID` of a finding is
   the object with the reference, as with pyshacl. It was the referenced object. `INSTANCE_ID` is now empty, and the default
-  message names the path. `sh:closed` on a node shape does not change.
+  message names the path. On an Attribute it gives no finding, because a text has no properties: `sh:not [ sh:closed true ]`
+  then reports each VALUE, and the shape is no longer listed in `skipped_shapes`. `sh:closed` on a node shape changes only
+  with `sh:targetObjectsOf` an Attribute, where a text that is equal to an ID was a finding.
+- **A range limit beyond the range of a float** (an integer of more than 308 digits) stopped the run, as did
+  `"sNaN"^^xsd:decimal`. The first is now compared as `INF`, the second is listed in `skipped_shapes`.
 
 ## [0.3.0] - 2026-12-25
 

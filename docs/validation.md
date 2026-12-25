@@ -221,6 +221,7 @@ A KEY has no datatype when the run has no `rdf_map`, when the schema does not ha
 | the same on another KEY, or on a KEY without a datatype | compare the VALUE with the text that rdflib writes for the member: `1.0` for `"1"^^xsd:float` | no VALUE is equal to a number |
 | `VALUE` of a finding | the text in the data | can be rewritten (`5` to `5.0`). `INSTANCE_ID` is then empty, and the lexical check can add the VALUE as written |
 | `sh:closed` | always allows `Type` | reports `Type`, unless `sh:ignoredProperties` has `rdf:type` |
+| `sh:closed` on `sh:alternativePath` of an Attribute and an Association | a text that is equal to an ID is read as this object | a text is no object |
 | a class in `sh:targetClass`, `sh:class`, `sh:in`, `sh:hasValue`, or a KEY in `sh:path` | matches by local name: `cim16:ACLineSegment` is every `ACLineSegment` | matches with the namespace. The data has the namespace from the schema, else `undefined_namespace` |
 | `sh:nodeKind` on a KEY that the schema does not have | IRI: a UUID, `urn:…`, `scheme://…`, `Name.attr`, an ID in the data | IRI: `http://…`, `https://…`, `urn:…`, a UUID in lower case |
 | `$` in a `sh:pattern`, without the `m` flag | the end of the text | also before a last line break |
@@ -245,6 +246,7 @@ is checked.
 | KEYs of two other kinds in `sh:lessThan`: a number and a date, an `xsd:string` and a number | a finding | the same, but a date and then a number is no finding |
 | texts in `sh:lessThan` | compared as numbers: `9` is less than `10`, `a` is a finding | compared as texts: `9` is not less than `10` |
 | a limit with the type `xsd:dateTimeStamp` | read as a dateTime | every VALUE is a finding |
+| an integer of more than 308 digits, as VALUE or limit | read as `INF`: two of them are equal, and equal to `INF` | compared with all digits |
 
 A limit in the wrong form is read as rdflib reads it: `"2020-06-01T12:00:00Z"^^xsd:date` is `2020-06-01`. `MESSAGE` and
 `EXPECTED` show the text that was used.
@@ -362,7 +364,7 @@ rule. It judges each VALUE of that path.
 | `sh:or`, `sh:and`, `sh:xone`, `sh:not`, `sh:node` on a node shape | object that fails | empty |
 | the same on a property shape | VALUE that fails | the KEY and the VALUE |
 | `sh:in`, `sh:class`, `sh:pattern`, … on a node shape: they judge the object itself | object that fails | empty |
-| `sh:closed` | KEY that is not allowed | that KEY and its VALUE. On a property shape they are of the referenced object, and `ID` is the object with the reference |
+| `sh:closed` | KEY that is not allowed | that KEY and its VALUE. On a property shape they are of the referenced object, and `ID` is the object with the reference. A text (the VALUE of an Attribute) has no properties, so it gives no finding |
 | `sh:property` inside a property shape | finding of the inner shape | those of the inner shape. `ID` is the referenced object |
 
 On a node shape, `sh:pattern` and the lengths read the IRI of the object, and `sh:datatype` reports every object.
@@ -562,7 +564,8 @@ the `ID`, `KEY` and `VALUE` of the finding, unless `data_scope` is one instance:
 - a `sh:closed` finding of a property shape
 - a number that `pyshacl` rewrites (`1.50` to `1.5`). This is one row, also when two files have the value
 
-[`enrich`](#context-enrichment-validationcontextpy) fills it.
+[`enrich`](#context-enrichment-validationcontextpy) fills it. For a `sh:closed` finding of a property shape, `enrich` and
+`locate` show the row of the object with the reference when it has the same `KEY` and `VALUE`.
 
 ### Exports
 
