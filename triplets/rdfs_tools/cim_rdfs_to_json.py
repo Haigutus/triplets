@@ -466,7 +466,7 @@ def index_largest_per_keyword(merged_profiles):
 
 
 # header: the RDFS files of the file header, in the order they decide (``load_header``). The CGMES one is the
-# published File Header; the document header adds the dcterms, dcat, prov and eumd KEYs of a FullModel.
+# published File Header; the document header adds the other KEYs of a FullModel (dcterms, dcat, …).
 BUNDLES = {
     "ENTSOE_CGMES_2.4.15": dict(rdfs_dir="ENTSOE_CGMES_2.4.15",
                                 header=["ENTSOE_CGMES_2.4.15/FileHeader.rdf",
