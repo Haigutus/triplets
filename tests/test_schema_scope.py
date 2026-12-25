@@ -198,16 +198,21 @@ def test_shipped_bundles_merge_without_a_datatype_conflict(bundle):
 
 @pytest.mark.parametrize("bundle", ["ENTSOE_CGMES_2_4_15_552_ED1", "ENTSOE_CGMES_2_4_15_552_ED2",
                                     "ENTSOE_CGMES_3_0_0_552_ED1", "ENTSOE_CGMES_3_0_0_552_ED2"])
-def test_cgmes_sections_have_the_cgmes_file_header(bundle):
-    """Every section has the FullModel of the CGMES File Header profile (IEC 61970-600-2): its eight
-    KEYs, of which only the references are optional, and Model.version an integer."""
+def test_cgmes_sections_have_the_file_header_and_the_document_header(bundle):
+    """Every section, FH too, has the FullModel of the CGMES File Header profile (IEC 61970-600-2) as published:
+    its eight KEYs, of which only the references are optional, and Model.version an integer. The KEYs that only
+    the ENTSO-E document header has come after them, all optional."""
     optional = {"Model.DependentOn", "Model.Supersedes"}
     required = {"Model.created", "Model.description", "Model.modelingAuthoritySet", "Model.profile",
                 "Model.scenarioTime", "Model.version"}
     for section in load_rdf_map(getattr(schemas, bundle)).values():
-        assert set(section["FullModel"]["parameters"]) == optional | required
-        assert {key for key in optional | required if section[key]["xsd:minOccours"] == "1"} == required
+        parameters = section["FullModel"]["parameters"]
+        assert set(parameters[:8]) == optional | required
+        assert len(set(parameters)) == len(parameters) == 42
+        assert {key for key in parameters if section[key]["xsd:minOccours"] == "1"} == required
         assert section["Model.version"]["xsd:type"] == "xsd:integer"
+        assert {section[key]["namespace"] for key in ("title", "issued", "identifier")} == {"http://purl.org/dc/terms/"}
+        assert {section[key]["namespace"] for key in parameters} <= set(section["ProfileNamespaceMap"].values())
         assert section["ProfileMetadata"]["header"]["keyword"] == "FH"
 
 
