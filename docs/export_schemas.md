@@ -30,7 +30,8 @@ The two editions write IDs and references in different forms:
 | object whose class another profile defines | `rdf:about="#_<ID>"` | `rdf:about="urn:uuid:<ID>"` |
 | reference | `rdf:resource="#_<ID>"` | `rdf:resource="urn:uuid:<ID>"` |
 
-The file header (`md:FullModel` or `dcat:Dataset`) has the `ED2` form in both.
+The file header (`md:FullModel` or `dcat:Dataset`) has the `ED2` form in both. Only the section `FH` of CGMES 2.4.15 `ED1`
+has it in the `ED1` form.
 
 Only the CIM XML export depends on the edition. N-Quads, SPARQL and the validation give the same result with both.
 
@@ -47,8 +48,8 @@ A CGMES `FullModel` has two groups of KEYs:
 
 - The eight `Model.` KEYs of the File Header, as published. All but `Model.DependentOn` and `Model.Supersedes` are
   required.
-- 34 more KEYs of the document header, all optional: the `dcterms`, `dcat`, `prov` and `eumd` KEYs, such as `title`,
-  `issued` and `Model.applicationSoftware`. In the NC profiles 2.4 and newer 32 of them are KEYs of the class `Dataset`.
+- 34 more KEYs of the document header, all optional, most of them `dcterms` and `dcat` KEYs, such as `title`, `issued`
+  and `keyword`. In the NC profiles 2.4 and newer the class `Dataset` has 32 KEYs with these names.
 
 ## Anatomy of a Bundle
 
@@ -239,7 +240,7 @@ are copied by hand.
 | Key | Meaning |
 |---|---|
 | `rdfs_dir`, `exclude` | directory of the RDFS files, and files to leave out |
-| `header` | RDFS file of the header profile. Its entries are added to every section that does not have them |
+| `header` | RDFS files of the file header. The first one decides, the next ones add what it does not have. Every section gets the entries, and the KEYs of a class, that it does not have |
 | `external_values` | list of CIM properties for the `ExternalValue` entries |
 | `index` | how the sections are named. `index_by_keyword`: by `keyword`. `index_largest_per_keyword`: the same without `_`, and only the largest of several files with one keyword |
 
