@@ -82,6 +82,8 @@ TRIO = (breaker("b1", (NAME, "B1"), (CONT, "bay1")) + breaker("b2", (DESC, "d"),
         + breaker("b3") + CONTAINERS)
 # breakers referencing each other (the #163 / #166 data)
 RING = breaker("b1", (NAME, "n"), (CONT, "b2")) + breaker("b2", (CONT, "b1")) + breaker("b3", (DESC, "d"))
+# names equal to the ID of an object: of the breaker itself, of its bay
+NAMED_AS_IDS = breaker("b1", (NAME, "b1")) + breaker("b2", (NAME, "bay1"), (CONT, "bay1")) + CONTAINERS
 # valid, narrower ("1" — the lexicalForm Warning) and invalid xsd:float lengths
 LENGTHS = breaker("b1", (LEN, "10.5")) + breaker("b2", (LEN, "1")) + breaker("b3", (LEN, "abc"))
 FLOAT = "[ sh:datatype xsd:float ]"
@@ -174,6 +176,7 @@ def sparql_target(select, body):
 # the CGMES 3.0 export schema and UUID ids, as real data is validated
 ENTSOE = {"rdf_map": schemas.ENTSOE_CGMES_3_0_0_552_ED1, "rdf_map_scope": "*"}
 A1, A2, VL, SUB = (f"{n:08d}-0000-0000-0000-000000000000" for n in (1, 2, 71, 72))
+WITH_MRID = breaker(A1, ("IdentifiedObject.mRID", A1), (NAME, "x"))
 SEGMENTS = (obj(A1, "ACLineSegment", (CONT, VL), (NAME, "L1")) + obj(A2, "ACLineSegment", (CONT, SUB))
             + obj(VL, "VoltageLevel") + obj(SUB, "Substation"))
 # breakers in two containers, one in one
@@ -401,6 +404,9 @@ CASES = {
     **{f"range_date_{term}": (prop(f"sh:path cim:{DATE} ; sh:{term} {ON}"), DATES) for term in RANGES},
     **{f"range_dateTime_zoned_{term}": (prop(f"sh:path cim:{WHEN} ; sh:{term} {AT_Z}"), ZONED) for term in RANGES},
     **{f"range_dateTime_local_{term}": (prop(f"sh:path cim:{WHEN} ; sh:{term} {AT}"), LOCAL) for term in RANGES},
+    # a number beyond the range of a float
+    **{f"range_beyond_float_{term}": (prop(f"sh:path cim:{END} ; sh:{term} {'9' * 400}"), valued(END, "1", "2")) for term in RANGES},
+    "in_integer_beyond_float": (prop(f"sh:path cim:{END} ; sh:in ( 1 {'9' * 400} )"), valued(END, "1", "2", "9" * 400, "INF")),
     "range_date_zoned_bound": (prop(f'sh:path cim:{DATE} ; sh:minInclusive "2020-06-01+02:00"^^xsd:date'), DATES),
     "range_dateTime_offset_bound": (prop(f'sh:path cim:{WHEN} ; sh:minInclusive "2020-06-01T14:00:00+02:00"^^xsd:dateTime'),
                                     ZONED),
@@ -907,12 +913,20 @@ CASES = {
     # each focus node that refers to it has the finding
     "closed_on_property_shape_two_refs": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:closed true ; sh:ignoredProperties ( rdf:type )"),
                                           TRIO + breaker("b4", (CONT, "bay1"), (CONT, "sub1"))),
-    "closed_on_property_shape_of_literals": (prop("sh:path cim:IdentifiedObject.name ; sh:closed true"), TRIO),
+    # a text has no properties, also when it is equal to the ID of an object
+    "closed_on_texts": (prop("sh:path cim:IdentifiedObject.name ; sh:closed true"), NAMED_AS_IDS),
+    "closed_on_texts_not": (prop("sh:path cim:IdentifiedObject.name ; sh:not [ sh:closed true ]"), NAMED_AS_IDS),
+    "closed_on_texts_alternatives": (prop("sh:path [ sh:alternativePath ( cim:IdentifiedObject.name cim:IdentifiedObject.description ) ] ; "
+                                          "sh:closed true"), NAMED_AS_IDS),
+    "closed_on_texts_target_objects": ("cim:C a sh:NodeShape ; sh:targetObjectsOf cim:IdentifiedObject.name ; sh:closed true .", NAMED_AS_IDS),
+    "closed_on_texts_mRID": (prop("sh:path cim:IdentifiedObject.mRID ; sh:closed true"), WITH_MRID, ENTSOE),
+    "closed_on_texts_mRID_not": (prop("sh:path cim:IdentifiedObject.mRID ; sh:not [ sh:closed true ]"), WITH_MRID, ENTSOE),
     "closed_on_inverse_path": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay, cim:Substation ; sh:property [ "
                                "sh:path [ sh:inversePath cim:Equipment.EquipmentContainer ] ; sh:closed true ; "
                                "sh:ignoredProperties ( rdf:type cim:Equipment.EquipmentContainer ) ] .", TRIO),
     "closed_on_path_sequence": (prop("sh:path ( cim:Equipment.EquipmentContainer cim:Equipment.EquipmentContainer ) ; sh:closed true ; "
-                                     "sh:ignoredProperties ( rdf:type cim:Equipment.EquipmentContainer )"), RING),
+                                     "sh:ignoredProperties ( rdf:type cim:Equipment.EquipmentContainer )"),
+                                breaker("b1", (NAME, "n"), (CONT, "b2")) + breaker("b2", (CONT, "bay1")) + CONTAINERS),
     "closed_on_alternative_path": (prop("sh:path [ sh:alternativePath ( cim:Equipment.EquipmentContainer cim:Bay.VoltageLevel ) ] ; "
                                         "sh:closed true ; sh:ignoredProperties ( rdf:type )"), TRIO + [("b1", "Bay.VoltageLevel", "sub1", "eq")]),
     "closed_on_property_shape_not": (prop("sh:path cim:Equipment.EquipmentContainer ; sh:not [ sh:closed true ; sh:ignoredProperties ( rdf:type ) ]"),
@@ -1287,6 +1301,30 @@ def test_matrix(case, engine):
 
 
 @pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("case", [case for case in CASES if "nodeKind_blank_or_" in case or "nodeKind_iri_or_" in case
+                                  or case.startswith(("closed_on_texts", "range_beyond_float"))])
+def test_no_shape_is_skipped(case, engine):
+    """The rows of these cases are the same without the rule: skipped_shapes shows that it ran."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    _, rows, *rest = CASES[case]
+    found = triplets.validation.shacl.validate(frame(rows), compiled(case), engine=engine, **{**DEFAULTS, **(rest[0] if rest else {})})
+    assert found.attrs["validation"]["skipped_shapes"] == []
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_bound_no_float_reads(engine):
+    """rdflib reads sNaN as a decimal: the rule is left out and named, the others of the shape run."""
+    if engine != "pandas":
+        pytest.importorskip(engine)
+    shapes = parsed(prop(f'sh:path cim:{END} ; sh:minInclusive "sNaN"^^xsd:decimal ; sh:maxInclusive 1'))
+    found = triplets.validation.shacl.validate(frame(valued(END, "1", "2")), shapes, engine=engine, **DEFAULTS)
+    assert list(zip(found["ID"], found["VIOLATION_TYPE"])) == [("b1", "sh:maxInclusive")]
+    (skipped,) = found.attrs["validation"]["skipped_shapes"]
+    assert 'sh:minInclusive "sNaN"^^xsd:decimal not evaluated' in skipped
+
+
+@pytest.mark.parametrize("engine", ENGINES)
 def test_inverse_path_beside_a_pattern_on_names(engine):
     """VALUEs that are KEY names (value_prefix ""): the pattern reads each as the IRI of the KEY, the inverse
     path beside it goes from the VALUE as it is."""
@@ -1332,6 +1370,28 @@ def test_finding_per_instance(engine):
         ("sub1", CONT, "sh:class"): {None}}
 
 
+@pytest.mark.parametrize("engine", ["pyshacl", *ENGINES])
+@pytest.mark.parametrize("shape, found", [
+    # the bay in i2 has the name, the breaker in ID has the same one in i1
+    (prop("sh:path cim:Equipment.EquipmentContainer ; sh:closed true ; sh:ignoredProperties ( rdf:type cim:Bay.VoltageLevel )"), ("b1", None)),
+    (prop("sh:path cim:Equipment.EquipmentContainer ; sh:property [ sh:path cim:Bay.VoltageLevel ; sh:closed true ; "
+          "sh:ignoredProperties ( rdf:type ) ]"), ("bay1", None)),
+    # on a node shape the name is of the object in ID
+    (f"{B} sh:closed true ; sh:ignoredProperties ( rdf:type cim:Equipment.EquipmentContainer ) .", ("b1", "i1"))],
+    ids=["path", "path_below_a_path", "node_shape"])
+def test_instance_of_a_closed_finding(engine, shape, found):
+    """KEY and VALUE of a sh:closed finding on a path are of the value node: INSTANCE_ID stays empty, also when the
+    object in ID has the same KEY and VALUE."""
+    pytest.importorskip(engine)
+    rows = (breaker("b1", (NAME, "same"), (CONT, "bay1"), instance="i1")
+            + obj("bay1", "Bay", (NAME, "same"), ("Bay.VoltageLevel", "vl1"), instance="i2")
+            + obj("vl1", "Substation", (NAME, "same"), instance="i2"))
+    violations = triplets.validation.shacl.validate(frame(rows), parsed(shape), engine=engine, **DEFAULTS)
+    row = violations.astype(object).where(violations.notna(), None)
+    assert list(zip(row["ID"], row["KEY"], row["VALUE"], row["VIOLATION_TYPE"], row["INSTANCE_ID"])) == [
+        (found[0], NAME, "same", "sh:closed", found[1])]
+
+
 def test_xfail_entries_name_cases():
     assert {case for case, _ in XFAIL} <= set(CASES)
 
@@ -1372,6 +1432,15 @@ def test_pyshacl_lexical_supplement_node_level():
                                                     engine="pyshacl",
                                                     rdf_map=SCHEMA, rdf_map_scope="*")
     assert list(violations["VIOLATION_TYPE"]) == ["sh:nodeKind"]
+
+
+def test_pyshacl_lexical_supplement_names_no_skipped_shape():
+    """The supplement runs on the pandas engine. What that engine leaves out, pyshacl evaluates: nothing is skipped."""
+    shapes = parsed(prop(f"sh:path ( cim:{NAME} cim:{LEN} ) ; sh:datatype xsd:float"))
+    skipped = {engine: triplets.validation.shacl.validate(frame(TRIO), shapes, engine=engine, **DEFAULTS)
+               .attrs["validation"]["skipped_shapes"] for engine in ("pyshacl", "pandas")}
+    assert skipped["pyshacl"] == []
+    assert [f"sh:path step {LEN} from a VALUE (literal) not evaluated" in entry for entry in skipped["pandas"]] == [True]
 
 
 @pytest.mark.parametrize("engine", ENGINES)
