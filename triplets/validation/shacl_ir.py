@@ -32,6 +32,7 @@ import re
 
 from dataclasses import dataclass, field, replace
 from itertools import product
+from math import isfinite
 from types import SimpleNamespace
 
 import pandas
@@ -210,6 +211,14 @@ def rows_with_steps(ir):
     """The rows of *ir* whose path is more than one KEY, the nested ones included, as dicts."""
     walked = ir.loc[ir["steps"].astype(bool) | ir["component"].isin(_NESTED)]
     return [row for row in every_row(walked.to_dict("records")) if row["steps"]]
+
+
+def closed_on_a_path(ir):
+    """The ids of the shapes in *ir* with sh:closed on the value nodes of a path, the nested ones
+    included: KEY and VALUE of their findings are not of the object in ID."""
+    walked = ir.loc[ir["component"].isin({"sh:closed", *_NESTED})]
+    return {row["shape_id"] for row in every_row(walked.to_dict("records"))
+            if row["component"] == "sh:closed" and row["path"] is not None}
 
 
 def _components_in(rows):
@@ -746,7 +755,7 @@ def _component_rows(graph, SH, shape, meta, unknown_focus, skipped, unusable):
             _skip(skipped, meta["shapes"], unusable[triple], triple)
     for term, component, transform in _components(SH, shape):
         for value in sorted(graph.objects(shape, term), key=str) if term in stated else ():
-            if (shape, term, value) in unusable or (term, value) == (SH.nodeKind, SH.IRIOrLiteral):   # _NODE_KINDS
+            if (shape, term, value) in unusable or _always_conforms(SH, term, value):
                 continue
             if meta["path"] is None and (component not in NODE_LEVEL or unknown_focus):
                 skipped.add((meta["shapes"], f"{shape}: node-level {component} not evaluated", None))
@@ -1046,8 +1055,13 @@ def _components(SH, shape):
 
 
 # sh:nodeKind → the kind of VALUE that has it. No VALUE is a blank node (the N-Quads parser reads one as
-# an ID), so sh:BlankNode is not evaluated; every VALUE is a sh:IRIOrLiteral, which gives no row
+# an ID), so sh:BlankNode is not evaluated
 _NODE_KINDS = {"IRI": "IRI", "BlankNodeOrIRI": "IRI", "Literal": "Literal", "BlankNodeOrLiteral": "Literal"}
+
+
+def _always_conforms(SH, term, value):
+    """sh:nodeKind sh:IRIOrLiteral: every VALUE is one of the two, so the constraint gives no row."""
+    return (term, value) == (SH.nodeKind, SH.IRIOrLiteral)
 
 
 # components that judge each value node on its own: on a shape without a path the value
@@ -1057,11 +1071,11 @@ NODE_LEVEL = {"sh:datatype", "sh:class", "sh:minInclusive", "sh:maxInclusive", "
 
 
 def _bound(value):
-    """A range bound as the engines compare it: the float of a number, the (space,
+    """A range bound as the engines compare it: the float of a number (INF beyond its range), the (space,
     lexical form) pair of a date or dateTime, else None — a string, an xsd:time or
     a bound value_space.bound_space rejects."""
     typed = bound_space(value)
-    return None if typed is None else float(value.value) if typed[0] == "number" else typed
+    return float(typed[1]) if typed and typed[0] == "number" else typed
 
 
 def _regex(pattern, flags):
@@ -1254,10 +1268,15 @@ def _on_focus_path(rule):
     return SimpleNamespace(**{**vars(rule), "path": path, "steps": steps})
 
 
+def _last_steps(path, steps):
+    """The (KEY, inverse) of each step that gives value nodes of a path (``_resolve_path``)."""
+    return {alternative[-1] for alternative in steps} or {(path, False)}
+
+
 def last_step(path, steps):
     """The (KEY, inverse) of the step that gives the value nodes of a path (``_resolve_path``),
     None when its alternatives end in different ones."""
-    last = {alternative[-1] for alternative in steps} or {(path, False)}
+    last = _last_steps(path, steps)
     return last.pop() if len(last) == 1 else None
 
 
@@ -1272,6 +1291,16 @@ def path_kind(rule, value_types):
         return focus_kind(rule, value_types)
     key, inverse = last_step(rule.path, rule.steps)
     return REFERENCE if inverse else CLASS if key == TYPE_KEY else value_types.get(key)
+
+
+def judges_texts(rule, value_types):
+    """Whether the schema makes every value node of *rule* a text (the VALUE of an Attribute KEY, for
+    each alternative of its path). A text has no properties: it conforms to sh:closed, also when it
+    is equal to the ID of an object."""
+    rule = _on_focus_path(rule)
+    if rule.path is None:
+        return focus_kind(rule, value_types) == LITERAL
+    return all(not inverse and value_types.get(key) == LITERAL for key, inverse in _last_steps(rule.path, rule.steps))
 
 
 def path_prefix(rule, value_prefixes):
@@ -1376,9 +1405,10 @@ def rule_members(rule, context, members):
 def number_members(rule, context, members):
     """The numbers among the sh:in / sh:hasValue *members*, as floats, when the schema gives the KEY
     of *rule*'s value nodes a number type (``value_space.key_space``), else []. A VALUE conforms when
-    its text is a member (``rule_members``) or its number is one of these. NaN equals no number."""
+    its text is a member (``rule_members``) or its number is one of these. NaN equals no number, and a member beyond the
+    range of a float is not INF: only its own text is equal to it."""
     if (path_kind(rule, context.value_types) != LITERAL
             or key_space(name_key(rule), context.entries, context.prefixes) != "number"):
         return []
-    bounds = [_bound(member) for member in members if is_literal(member)]
-    return [bound for bound in bounds if isinstance(bound, float) and bound == bound]
+    bounds = [(_bound(member), member.value) for member in members if is_literal(member)]
+    return [bound for bound, number in bounds if isinstance(bound, float) and (isfinite(bound) or bound == number)]

@@ -25,8 +25,8 @@ import polars
 from .._header import of_instances, without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
-from .shacl_ir import (datatype_spec, holds_names, message, number_members, path_key, path_steps, regex_error, rule_members,
-                       split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
+from .shacl_ir import (datatype_spec, holds_names, judges_texts, message, number_members, path_key, path_steps, regex_error,
+                       rule_members, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
 from ..iri import (CIM_NS, CLASS, ENUM, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_polars, namespaces, prefixes,
                    rdf_map_entries, value_prefixes, value_types)
 from . import shacl_pandas, value_space
@@ -274,8 +274,8 @@ def _in_form(column):
 def _has_value(context, rule):
     value = polars.col("PATH_VALUE")
     is_value = value == rule_members(rule, context, [rule.params])[1][0]
-    for number in number_members(rule, context, [rule.params]):   # at most one
-        is_value |= _PARSE["number"](value) == number
+    if numbers := number_members(rule, context, [rule.params]):
+        is_value |= _PARSE["number"](value).is_in(numbers)
     having = context.path_rows(rule).filter(is_value).select("FOCUS")
     plan = context.focus_frame(rule).join(having, on="FOCUS", how="anti")
     return _emit(plan, rule, value=False)
@@ -341,10 +341,12 @@ def _pair_compare(operator):
 
 def _closed(context, rule):
     """The rows of the value nodes (the focus nodes without a path) with a KEY that is not allowed, each
-    reported on the focus node."""
+    reported on the focus node; None for texts, which have no rows (``shacl_ir.judges_texts``)."""
+    if judges_texts(rule, context.value_types):
+        return None
     allowed = list(set(rule.params) | {TYPE_KEY})
     not_allowed = ~polars.col("KEY").is_in(allowed)
-    if rule.path is None:   # a filter costs a third of the join
+    if rule.path is None:   # the IDs of the rows are the focus nodes: a filter, no join
         focus, rows = "ID", context.base.filter(polars.col("ID").is_in(context.focus_ids_in(rule)) & not_allowed)
     else:
         focus, rows = "FOCUS", context.path_rows(rule).join(context.base.filter(not_allowed), left_on="PATH_VALUE", right_on="ID")
@@ -616,8 +618,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     for rule in vectorized:
         if rule.component in BATCH_BUILDERS:
             batched.setdefault(rule.component, []).append(rule)
-        else:
-            plans.append(PLAN_BUILDERS[rule.component](context, rule))
+        elif (plan := PLAN_BUILDERS[rule.component](context, rule)) is not None:
+            plans.append(plan)
     for component, rules in batched.items():
         plans.extend(BATCH_BUILDERS[component](context, rules))
     results = polars.collect_all(plans)

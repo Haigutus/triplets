@@ -24,8 +24,8 @@ import pandas
 
 from .._engine_detect import flavor
 from .._header import instances_sql
-from .shacl_ir import (MESSAGES, datatype_spec, holds_names, message, name_key, number_members, path_key, path_steps,
-                       regex_error, rule_members, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
+from .shacl_ir import (MESSAGES, datatype_spec, holds_names, judges_texts, message, name_key, number_members, path_key,
+                       path_steps, regex_error, rule_members, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from ..iri import (CIM_NS, CLASS, DISTRIBUTION_KEYS, ENUM, METADATA_TYPES, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE,
@@ -457,7 +457,9 @@ def _pair_compare(operator):
 
 def _closed(rule, table, context):
     """The rows of the value nodes (the focus nodes without a path) with a KEY that is not allowed, each
-    reported on the focus node."""
+    reported on the focus node; None for texts, which have no rows (``shacl_ir.judges_texts``)."""
+    if judges_texts(rule, context.value_types):
+        return None
     allowed = list(set(rule.params) | {TYPE_KEY})
     rows, rows_params = _rows_sql(rule, table, context)
     sql = (f"SELECT n.FOCUS AS ID, t.KEY, t.VALUE, ? AS VIOLATION_TYPE, ? AS MESSAGE, ? AS SEVERITY, ? AS SOURCE_SHAPE "

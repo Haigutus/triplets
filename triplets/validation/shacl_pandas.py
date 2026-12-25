@@ -48,8 +48,8 @@ from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_pandas, name_kind,
                    namespaces, prefixes, rdf_map_entries, split_iri, value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
-from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, evaluable_rows, holds_names, message, number_members, path_key,
-                       regex_error, rule_members, value_node_kind, value_text)
+from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, evaluable_rows, holds_names, judges_texts, message, number_members,
+                       path_key, regex_error, rule_members, value_node_kind, value_text)
 from .shacl_report import NOT_EVALUATED, VIOLATION_COLUMNS, has_violation
 from . import value_space
 
@@ -109,6 +109,7 @@ class _Context:
         self.sparql_engine_error = None
         self.targets = {}   # SPARQL target query → focus IDs (_sparql_targets)
         self.text_targets = set()   # the SPARQL target queries that give a text
+        self.text_keys = {}   # KEY → whether one of its VALUEs is a text (gives_texts)
         self.nested_notes = []   # triplets:invalidSparql rows of nested sh:sparql (_run_nested)
 
     def dataset(self):
@@ -178,7 +179,9 @@ class _Context:
         """Whether a SPARQL target or a KEY that the schema lacks gives a text (``shacl_ir.evaluable_rows``)."""
         if target_by == "SPARQL":
             return target_on in self.text_targets
-        return not self.objects(self.key_rows(target_on)["VALUE"].dropna().astype(str)).all()
+        if target_on not in self.text_keys:
+            self.text_keys[target_on] = not self.objects(self.key_rows(target_on)["VALUE"].dropna().astype(str)).all()
+        return self.text_keys[target_on]
 
     def focus(self, rule):
         """The rule's focus nodes: an explicit ``focus_ids`` (set by sh:node — the
@@ -521,14 +524,18 @@ def _closed(context, rule):
     """sh:closed — params is the compile-time allowed list (this shape's property
     paths + ignoredProperties). 'Type' (rdf:type) is always allowed: every
     object has it. On a property shape the rows of its value nodes are judged, each
-    reported on the focus node.
+    reported on the focus node; a text has no rows (``shacl_ir.judges_texts``).
     """
+    if judges_texts(rule, context.value_types):
+        return _empty()
     allowed = set(rule.params) | {TYPE_KEY}
     nodes = context.path_rows(rule)
     rows = context.data[_isin(context.data["ID"], nodes["PATH_VALUE"]) & ~context.data["KEY"].isin(allowed)]
-    if rule.path is not None:
+    focus = rows["ID"]
+    if rule.path is not None:   # a row for each focus node of the value node
         rows = rows.astype(object).merge(nodes.astype(object), left_on="ID", right_on="PATH_VALUE")
-    frame = _frame(rule, rows["ID" if rule.path is None else "FOCUS"], rows["VALUE"])
+        focus = rows["FOCUS"]
+    frame = _frame(rule, focus, rows["VALUE"])
     frame["KEY"] = rows["KEY"].to_numpy()
     return frame
 
@@ -726,9 +733,10 @@ def _sparql_targets(context, rules):
             notes.append(_unchecked_target(shape_ids, NO_FOCUS))
             continue
         terms = result["this"].dropna()
-        this = _shorten(term_text(terms), iri_pandas.local_id, is_node(terms))
+        nodes = is_node(terms)
+        this = _shorten(term_text(terms), iri_pandas.local_id, nodes)
         targets[query_text] = this.unique()
-        if not (is_node(terms) | context.objects(this)).all():
+        if not nodes.all() and not context.objects(this[~nodes]).all():
             context.text_targets.add(query_text)
         if rejection is not None:
             notes.append(_rejected(context, shape_ids, None, "SPARQL target", rejection))

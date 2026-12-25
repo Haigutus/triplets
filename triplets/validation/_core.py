@@ -16,8 +16,8 @@ from .._engine_detect import flavor, instance_text, instances, to_pandas
 from .._keywords import forwards
 from .._registry import EngineRegistry
 from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_absolute, is_iri, local_value, split_iri
-from .shacl_ir import (KNOWN_COMPONENTS, MESSAGE_VARIABLE, _mark_switched_off, _term, every_row, is_literal,
-                       rows_with_steps)
+from .shacl_ir import (KNOWN_COMPONENTS, MESSAGE_VARIABLE, _mark_switched_off, _term, closed_on_a_path, every_row,
+                       is_literal, rows_with_steps)
 from .schema_ir import PRESENTED as _PRESENTED, schema_name
 from .shacl_report import NOT_EVALUATED, SHAPE_NOTES, VIOLATION_COLUMNS, has_violation
 from .context import _numbered, _rows, file_names as _file_names
@@ -85,6 +85,7 @@ def _run(data, compiled, engine_name, engine_mod, rdf_map, data_scope, lexical=T
         supplement = shacl_pandas.validate(data, compiled, rdf_map=rdf_map, data_scope=data_scope,
                                            components=("sh:datatype",), undefined_namespace=undefined_namespace,
                                            ancestors=ancestors, **tables)
+        supplement = supplement[supplement["VIOLATION_TYPE"] != NOT_EVALUATED]   # the engine evaluates these itself
         violations = pandas.concat([violations, supplement], ignore_index=True)
     # a value node without a path that is the focus node is held in ID alone, as the
     # report reader takes pyshacl's echo of it (shacl_report); a sh:sparql literal or name
@@ -307,14 +308,15 @@ def _per_instance(violations, ir, data, data_scope=None, table_name="triplets"):
     """The findings of a merged-graph run, one row per instance to fix: a finding whose triple
     (ID, KEY, VALUE) several of the run's instances state is a row for each, INSTANCE_ID naming
     it, in data order. A finding of no stated triple (an absent property, a count, a value
-    found over an inverse, sequence or alternative path) stays one row without an INSTANCE_ID. In a run of
-    one instance every finding is that instance's."""
+    found over an inverse, sequence or alternative path, a sh:closed finding on the value node of a
+    path) stays one row without an INSTANCE_ID. In a run of one instance every finding is that instance's."""
     if data_scope is not None and len(data_scope) == 1:
         instance = pandas.Series(data_scope[0], index=violations.index, dtype=object)
         return violations.assign(INSTANCE_ID=instance.mask(violations["VIOLATION_TYPE"].isin(SHAPE_NOTES), None))
     triple = ["ID", "KEY", "VALUE"]
-    stepped = {row["shape_id"] for row in rows_with_steps(ir)}   # VALUE is not the KEY's
-    stated = violations[triple].notna().all(axis=1) & ~violations["SOURCE_SHAPE"].isin(stepped)
+    stepped = violations["SOURCE_SHAPE"].isin({row["shape_id"] for row in rows_with_steps(ir)})   # VALUE is not the KEY's
+    closed = (violations["VIOLATION_TYPE"] == "sh:closed") & violations["SOURCE_SHAPE"].isin(closed_on_a_path(ir))
+    stated = violations[triple].notna().all(axis=1) & ~stepped & ~closed
     if not stated.any():
         return violations.assign(INSTANCE_ID=pandas.Series(None, index=violations.index, dtype=object))
     found = violations.loc[stated, triple].astype(str)
