@@ -501,13 +501,15 @@ def _replace_triplets(data, diff, removed, added, added_instance, instance_id):
     scope = pl.lit(True) if instance_id is None else pl.col("INSTANCE_ID").cast(pl.String) == instance_id
     instance = pl.col(added_instance) if instance_id is None else pl.lit(instance_id)
     removed, added = [diff.filter(pl.col("_merge") == side) for side in (removed, added)]
+    removed = removed.select(keys).unique()
 
-    rows, removed = data.with_row_index("_row").filter(scope), removed.unique(["ID", "KEY", "VALUE"])
-    found = rows.join(removed, on=keys, how="semi")
+    rows = data.with_row_index("_row")
+    found = rows.filter(scope).join(removed, on=keys, how="semi")
     warn_not_in_data(len(removed) - found.select(keys).n_unique(), len(removed))
-    added = added.join(rows.join(found, on="_row", how="anti"), on=keys, how="anti", maintain_order="left")
-    return pl.concat([data.with_row_index("_row").join(found, on="_row", how="anti", maintain_order="left").drop("_row"),
-                      added.select("ID", "KEY", "VALUE", instance.alias("INSTANCE_ID"))], how="diagonal_relaxed")
+    rows = rows.join(found, on="_row", how="anti", maintain_order="left")
+    added = added.join(rows.filter(scope), on=keys, how="anti", maintain_order="left")
+    return pl.concat([rows.drop("_row"), added.select("ID", "KEY", "VALUE", instance.alias("INSTANCE_ID"))],
+                     how="diagonal_relaxed")
 
 
 def diff_triplets_by_instance(data, INSTANCE_ID_1, INSTANCE_ID_2):

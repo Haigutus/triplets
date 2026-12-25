@@ -964,7 +964,8 @@ def apply_triplets_diff(data, diff, instance_id=None):
         Triplet dataset to change.
     diff : pandas.DataFrame
         The result of :func:`diff_triplets`: columns ID, KEY, VALUE and ``_merge``, ``left_only`` for the triplets to
-        remove and ``right_only`` for the triplets to add.
+        remove and ``right_only`` for the triplets to add. INSTANCE_ID_OLD and INSTANCE_ID_NEW are read only when *data*
+        has several instances and *instance_id* is None.
     instance_id : str, optional
         The instance to change. With None it is the only instance of *data*. When *data* has several, the triplets are
         removed from each of them, and the added ones keep the INSTANCE_ID that the diff has for them
@@ -999,22 +1000,26 @@ def rollback_triplets_diff(data, diff, instance_id=None):
 
 
 def _replace_triplets(data, removed, added, added_instance, instance_id):
-    """*data* without the triplets *removed* and with the triplets *added*, a missing VALUE is "" as in the diff."""
-    if instance_id is None and data["INSTANCE_ID"].nunique() == 1:
+    """*data* without the triplets *removed* and with the triplets *added*. A missing VALUE is "", as in the diff."""
+    if instance_id is None and data["INSTANCE_ID"].notna().all() and data["INSTANCE_ID"].nunique() == 1:
         instance_id = data["INSTANCE_ID"].iloc[0]
     if instance_id is None:
         columns = ["ID", "KEY", "VALUE"]
-        added = added.rename(columns={added_instance: "INSTANCE_ID"})
+        added = added.drop(columns="INSTANCE_ID", errors="ignore").rename(columns={added_instance: "INSTANCE_ID"})
     else:
         columns = ["ID", "KEY", "VALUE", "INSTANCE_ID"]
         removed, added = removed.assign(INSTANCE_ID=instance_id), added.assign(INSTANCE_ID=instance_id)
 
-    rows, removed = data.assign(VALUE=data["VALUE"].fillna("")), removed.drop_duplicates(columns)
+    rows, removed, new = [side.assign(VALUE=side["VALUE"].fillna("")) for side in (data, removed, added)]
+    removed = removed.drop_duplicates(columns)
     found = _in_triplets(rows, removed, columns)
     warn_not_in_data(len(removed) - len(rows[found].drop_duplicates(columns)), len(removed))
-    rows = rows[~found]
-    added = added[~_in_triplets(added, rows[_id_in(rows, added["ID"])], columns)]
-    return pandas.concat([data[~found], added[["ID", "KEY", "VALUE", "INSTANCE_ID"]]], ignore_index=True)
+    added = added[~_in_triplets(new, rows[~found & _id_in(rows, new["ID"])], columns)]
+
+    # the string and dictionary columns of the data stay what they are; a category cannot take new values
+    dtypes = {column: dtype for column, dtype in data.dtypes[["ID", "KEY", "VALUE", "INSTANCE_ID"]].items()
+              if isinstance(dtype, pandas.api.extensions.ExtensionDtype) and not isinstance(dtype, pandas.CategoricalDtype)}
+    return pandas.concat([data[~found], added[["ID", "KEY", "VALUE", "INSTANCE_ID"]].astype(dtypes)], ignore_index=True)
 
 
 def diff_triplets_by_instance(data, INSTANCE_ID_1, INSTANCE_ID_2):

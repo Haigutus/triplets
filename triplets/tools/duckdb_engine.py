@@ -671,36 +671,43 @@ def diff_triplets(self, new_data, table=None, schema=None, table_name=None):
 
 def apply_triplets_diff(self, diff, instance_id=None, table=None, schema=None, table_name=None):
     """Remove the ``left_only`` triplets of a diff and add the ``right_only`` ones, as on the pandas engine. Mutates
-    the table; returns self."""
+    the table; returns self.
+
+    The relation of :func:`diff_triplets` reads the table again each time. To use a diff after the table has changed,
+    get its rows first: ``diff = con.diff_triplets(new_data).df()`` (or ``.pl()``)."""
     return _replace_triplets(self, diff, "left_only", "right_only", "INSTANCE_ID_NEW", instance_id,
                              _resolve_table(self, table=table, schema=schema, table_name=table_name))
 
 
 def rollback_triplets_diff(self, diff, instance_id=None, table=None, schema=None, table_name=None):
-    """The opposite of :func:`apply_triplets_diff`. Mutates the table; returns self."""
+    """The opposite of :func:`apply_triplets_diff`, for the rows of a diff. Mutates the table; returns self."""
     return _replace_triplets(self, diff, "right_only", "left_only", "INSTANCE_ID_OLD", instance_id,
                              _resolve_table(self, table=table, schema=schema, table_name=table_name))
 
 
 def _replace_triplets(self, diff, removed, added, added_instance, instance_id, table_name):
-    """Delete the triplets *removed* of a diff and insert the triplets *added*, a missing VALUE is "" as in the diff."""
-    _materialize(self, diff, "_diff")
+    """Delete the triplets *removed* of a diff and insert the triplets *added*. A missing VALUE is "", as in the diff."""
     if instance_id is None:
         instances = self.execute(f"SELECT DISTINCT INSTANCE_ID FROM {table_name} LIMIT 2").fetchall()
         instance_id = instances[0][0] if len(instances) == 1 else None
     scope, instance = (("TRUE", added_instance) if instance_id is None
                        else (f"t.INSTANCE_ID = {_lit(instance_id)}", _lit(instance_id)))
-    same = f"t.ID = d.ID AND t.KEY = d.KEY AND COALESCE(t.VALUE, '') = COALESCE(d.VALUE, '') AND {scope}"
+    _materialize(self, diff, "_diff")
+    for name, side in (("_removed", removed), ("_added", added)):       # before the table changes
+        self.execute(f"""CREATE OR REPLACE TEMP TABLE {name} AS
+            SELECT ID, KEY, VALUE, {instance if side == added else 'NULL'} AS INSTANCE_ID FROM _diff WHERE _merge = '{side}'""")
+
+    same = f"""t.ID IS NOT DISTINCT FROM d.ID AND t.KEY IS NOT DISTINCT FROM d.KEY
+               AND COALESCE(t.VALUE, '') = COALESCE(d.VALUE, '') AND {scope}"""
     count, missing = self.execute(f"""
         SELECT COUNT(*), COUNT(*) FILTER (NOT EXISTS (SELECT 1 FROM {table_name} t WHERE {same}))
-        FROM _diff d WHERE _merge = '{removed}'
+        FROM (SELECT DISTINCT ID, KEY, COALESCE(VALUE, '') AS VALUE FROM _removed) d
     """).fetchone()
     warn_not_in_data(missing, count)
-    self.execute(f"DELETE FROM {table_name} t WHERE EXISTS (SELECT 1 FROM _diff d WHERE _merge = '{removed}' AND {same})")
+    self.execute(f"DELETE FROM {table_name} t WHERE EXISTS (SELECT 1 FROM _removed d WHERE {same})")
     self.execute(f"""
         INSERT INTO {table_name} (ID, KEY, VALUE, INSTANCE_ID)
-        SELECT ID, KEY, VALUE, {instance} FROM _diff d
-        WHERE _merge = '{added}' AND NOT EXISTS (SELECT 1 FROM {table_name} t WHERE {same})
+        SELECT * FROM _added d WHERE NOT EXISTS (SELECT 1 FROM {table_name} t WHERE {same})
     """)
     return self
 

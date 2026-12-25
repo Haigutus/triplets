@@ -728,3 +728,50 @@ def test_remove_triplets_of_a_repeated_index():
     """The frame of a plain pandas.concat has each index value twice: only the given triplets are removed."""
     data = pandas.concat([SMALL, SMALL.assign(ID="x" + SMALL.ID)])
     assert _rows(data.remove_triplets_from_triplets(SMALL.iloc[:1])) == _rows(data.iloc[1:])
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_apply_the_diff_of_the_engine(engine):
+    """Each engine applies and rolls back its own diff; on duckdb the rows of the relation, not the relation."""
+    pytest.importorskip(engine)
+    old, new = [pandas.DataFrame(rows, columns=SMALL.columns) for rows in (OLD, NEW)]
+    data = build_engine(engine, old)
+    diff = data.diff_triplets(_to_engine(engine, new))
+    diff = diff.df() if engine == "duckdb" else diff
+    data = data.apply_triplets_diff(diff)
+    assert _rows(_result(engine, data, data)) == _rows(new)
+    data = data.rollback_triplets_diff(diff)
+    assert _rows(_result(engine, data, data)) == _rows(old)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_apply_diff_with_missing_values(engine, caplog):
+    """A row without INSTANCE_ID makes the data more than one instance; a missing ID, KEY or VALUE is the same in the diff."""
+    pytest.importorskip(engine)
+    rows = [(None, "Type", "Line", None), ("b1", "Type", "Breaker", "i1"), ("b1", "IdentifiedObject.name", None, "i1")]
+    diff = pandas.DataFrame([(None, "Type", "Line", "left_only", None), ("b1", "IdentifiedObject.name", None, "left_only", None),
+                             ("b1", "IdentifiedObject.name", "", "left_only", None), ("b1", "Type", "Breaker", "right_only", "i1"),
+                             ("b2", "Type", "Breaker", "right_only", "i2")],
+                            columns=["ID", "KEY", "VALUE", "_merge", "INSTANCE_ID_NEW"])
+    data = build_engine(engine, pandas.DataFrame(rows, columns=SMALL.columns))
+    data = data.apply_triplets_diff(_to_engine(engine, diff))
+    assert _rows(_result(engine, data, data)) == [("b1", "Type", "Breaker", "i1"), ("b2", "Type", "Breaker", "i2")]
+    assert not caplog.records
+
+
+def test_duckdb_diff_without_the_instance_of_the_added_triplets():
+    """An error before the table changes, not after the triplets are removed."""
+    duckdb = pytest.importorskip("duckdb")
+    data = build_engine("duckdb", pandas.concat([SMALL, SMALL.assign(INSTANCE_ID="i2")], ignore_index=True))
+    diff = SMALL[["ID", "KEY", "VALUE"]].assign(_merge="left_only")
+    with pytest.raises(duckdb.BinderException, match="INSTANCE_ID_NEW"):
+        data.apply_triplets_diff(diff)
+    assert len(data.sql("FROM triplets").df()) == 2 * len(SMALL)
+
+
+def test_apply_diff_keeps_the_dtypes(minimal_cim):
+    data = pandas.read_RDF(minimal_cim)
+    diff = pandas_engine.diff_triplets(data, data.iloc[1:].astype(object))
+    changed = data.apply_triplets_diff(diff).rollback_triplets_diff(diff)
+    assert len(changed) == len(data)
+    assert changed.dtypes.astype(str).tolist() == data.dtypes.astype(str).tolist()
