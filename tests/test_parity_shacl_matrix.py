@@ -989,6 +989,9 @@ CASES = {
     # a KEY the schema lacks: a UUID reads as urn:uuid:, any other text as it is
     "pattern_on_undefined_key": (prop('sh:path cim:Custom.ref ; sh:pattern "^urn:uuid:"'),
                                  breaker("b1", ("Custom.ref", A1)) + breaker("b2", ("Custom.ref", "abc"))),
+    # one KEY in two namespaces: sh:closed reads a sh:path that is an IRI only
+    "closed_beside_alternatives": (f"{B} sh:closed true ; sh:ignoredProperties ( rdf:type ) ; sh:property [ sh:path "
+                                   "[ sh:alternativePath ( cim:IdentifiedObject.name <http://iec.ch/TC57/CIM17#IdentifiedObject.name> ) ] ] .", TRIO),
     "closed_shared_property_shape": ("cim:P a sh:PropertyShape ; sh:path cim:IdentifiedObject.name . "
                                      f"{B} sh:closed true ; sh:ignoredProperties ( rdf:type ) ; sh:property cim:P .", TRIO),
     "sparql_inverse_path": ("cim:C a sh:NodeShape ; sh:targetClass cim:Bay, cim:Substation ; sh:property [ "

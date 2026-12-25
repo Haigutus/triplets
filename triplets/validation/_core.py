@@ -16,7 +16,8 @@ from .._engine_detect import flavor, instance_text, instances, to_pandas
 from .._keywords import forwards
 from .._registry import EngineRegistry
 from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_absolute, is_iri, local_value, split_iri
-from .shacl_ir import KNOWN_COMPONENTS, MESSAGE_VARIABLE, _mark_switched_off, _term, is_literal, rows_with_steps
+from .shacl_ir import (KNOWN_COMPONENTS, MESSAGE_VARIABLE, _mark_switched_off, _term, every_row, is_literal,
+                       rows_with_steps)
 from .schema_ir import PRESENTED as _PRESENTED, schema_name
 from .shacl_report import SHAPE_NOTES, VIOLATION_COLUMNS, has_violation
 from .context import _numbered, _rows, file_names as _file_names
@@ -152,8 +153,9 @@ def _present(violations, ir, language):
     MESSAGE_SOURCE, the vocabulary-accurate violation types for non-SHACL
     constraint languages, and the order of the rows (``_ORDER``). What was found
     in the data is ``enrich``'s TARGET."""
-    violations["EXPECTED"] = _expected(violations, ir)
-    violations["MESSAGE_SOURCE"] = _message_sources(violations, ir)
+    rules = list(every_row(ir[["shape_id", "path", "component", "params", "message"]].to_dict("records")))
+    violations["EXPECTED"] = _expected(violations, rules)
+    violations["MESSAGE_SOURCE"] = _message_sources(violations, rules)
     if language != "shacl":              # present vocabulary-accurate types, not fake SHACL
         violations["VIOLATION_TYPE"] = (violations["VIOLATION_TYPE"].map(_PRESENTED)
                                         .fillna(violations["VIOLATION_TYPE"]))
@@ -223,19 +225,19 @@ _EXPECTED = {
 }
 
 
-def _expected(violations, ir):
+def _expected(violations, rules):
     """EXPECTED column: the violated constraint's requirement in words."""
-    params = {(rule.shape_id, rule.path, rule.component): rule.params
-              for rule in ir.itertuples() if rule.component in _EXPECTED}
+    params = {(rule["shape_id"], rule["path"], rule["component"]): rule["params"]
+              for rule in rules if rule["component"] in _EXPECTED}
 
     def words(shape, key, violation_type):
         component = "sh:datatype" if violation_type == "triplets:lexicalForm" else violation_type
         value = params.get((shape, key, component))
         return None if value is None else _EXPECTED[component](value)
 
-    rules = list(zip(violations["SOURCE_SHAPE"], violations["KEY"], violations["VIOLATION_TYPE"]))
-    expected = {rule: words(*rule) for rule in set(rules)}   # worded once per rule, not per finding
-    return [expected[rule] for rule in rules]
+    found = list(zip(violations["SOURCE_SHAPE"], violations["KEY"], violations["VIOLATION_TYPE"]))
+    expected = {rule: words(*rule) for rule in set(found)}   # worded once per rule, not per finding
+    return [expected[rule] for rule in found]
 
 
 def _source_shapes(violations, compiled):
@@ -254,25 +256,18 @@ def _source_shapes(violations, compiled):
     return texts
 
 
-def _message_sources(violations, ir):
+def _message_sources(violations, rules):
     """Per row: "shacl" when the text is the shape's own sh:message (engines
     use it verbatim; post-pass suffixes append after it), else "engine"."""
-    authored = tuple(sorted({rule.message for rule in ir.itertuples()
-                             if isinstance(rule.message, str) and rule.message},
-                            key=len, reverse=True))
-    # the sh:sparql messages of a shape, their {?variable} placeholders filled with any values
-    filled = {}
-    for rule in ir.itertuples():
-        if rule.component == "sh:sparql" and isinstance(rule.message, str) and MESSAGE_VARIABLE.search(rule.message):
-            parts = MESSAGE_VARIABLE.sub("\0", rule.message).split("\0")
-            filled.setdefault(rule.shape_id, []).append(re.compile(".*".join(map(re.escape, parts)), re.DOTALL))
-
-    def is_authored(message, violation_type, shape):
-        return message.startswith(authored) or (violation_type == "sh:sparql"
-                                                and any(pattern.match(message) for pattern in filled.get(shape, ())))
-    return ["shacl" if isinstance(message, str) and is_authored(message, violation_type, shape) else "engine"
-            for message, violation_type, shape in zip(violations["MESSAGE"], violations["VIOLATION_TYPE"],
-                                                      violations["SOURCE_SHAPE"])]
+    found = set(violations["SOURCE_SHAPE"])
+    texts = {(rule["shape_id"], rule["message"]) for rule in rules
+             if rule["shape_id"] in found and isinstance(rule["message"], str) and rule["message"]}
+    authored = {}   # shape → its messages, a {?variable} placeholder (sh:sparql) filled with any value
+    for shape, text in texts:
+        parts = MESSAGE_VARIABLE.sub("\0", text).split("\0")
+        authored.setdefault(shape, []).append(re.compile(".*".join(map(re.escape, parts)), re.DOTALL))
+    return ["shacl" if isinstance(message, str) and any(text.match(message) for text in authored.get(shape, ())) else "engine"
+            for message, shape in zip(violations["MESSAGE"], violations["SOURCE_SHAPE"])]
 
 
 def _concat_instances(frames):

@@ -339,7 +339,7 @@ A shape with several `sh:targetClass` gives its rows once for each class.
 | `sh:equals`, `sh:disjoint` | str: the other KEY |
 | `sh:lessThan`, `sh:lessThanOrEquals` | str: the other KEY. With an XSD `sh:datatype` on the shape a pair: `("Switch.retiredDate", "date")` |
 | `sh:in` (a list), `sh:hasValue` (one) | rdflib terms. `shacl_ir.member_values` gives the VALUEs they stand for |
-| `sh:closed` | list[str]: the allowed KEYs, from `sh:ignoredProperties` and the `sh:property` shapes whose path is one KEY. The engines add `Type` |
+| `sh:closed` | list[str]: the allowed KEYs, from `sh:ignoredProperties` and the `sh:property` shapes whose `sh:path` is one IRI. The engines add `Type` |
 | `sh:or`, `sh:and`, `sh:xone` | a list of rows (dicts) for each alternative |
 | `sh:not` | a list of rows |
 | `sh:node`, `sh:property` | `{"shape": local name, "rows": [rows]}` |
