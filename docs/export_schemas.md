@@ -48,7 +48,7 @@ A CGMES `FullModel` has two groups of KEYs:
 - The eight `Model.` KEYs of the File Header, as published. All but `Model.DependentOn` and `Model.Supersedes` are
   required.
 - 34 more KEYs of the document header, all optional: the `dcterms`, `dcat`, `prov` and `eumd` KEYs, such as `title`,
-  `issued` and `Model.applicationSoftware`. In the NC profiles 2.4 and newer this metadata is in the class `Dataset`.
+  `issued` and `Model.applicationSoftware`. In the NC profiles 2.4 and newer 32 of them are KEYs of the class `Dataset`.
 
 ## Anatomy of a Bundle
 
