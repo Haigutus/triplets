@@ -1,4 +1,7 @@
 """Engine-independent helpers of the tools engines."""
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def as_list(value, column=None):
@@ -23,3 +26,9 @@ def types_containing(types, contains, case_insensitive):
         return types
     fold = str.casefold if case_insensitive else str
     return {name: count for name, count in types.items() if fold(contains) in fold(name)}
+
+
+def warn_not_in_data(missing, count):
+    """The warning of a diff that does not fit the data: *missing* of its *count* triplets to remove."""
+    if missing:
+        logger.warning("%d of the %d triplets to remove are not in the data", missing, count)

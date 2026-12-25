@@ -11,10 +11,11 @@
 
 import logging
 
+import numpy
 import pandas
 
 from ._diff_report import print_diff
-from ._shared import any_pattern, as_list, types_containing
+from ._shared import any_pattern, as_list, types_containing, warn_not_in_data
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,16 @@ def _id_in(data, ids):
     """Which rows of *data* have an ID of the column *ids*; a null ID matches nothing. The IDs go in as
     Python strings: Arrow does not look up a column of another type, such as a dictionary."""
     return data["ID"].isin(ids.dropna().to_numpy(dtype=object))
+
+
+def _in_triplets(data, triplets, columns):
+    """Which rows of *data* have the values of a row of *triplets* in *columns*; a null matches a null."""
+    rows = data[columns].reset_index(drop=True)
+    if "ID" in columns and triplets["ID"].notna().all():     # most rows have another ID: no join for them
+        rows = rows[_id_in(rows, triplets["ID"])]
+    found = numpy.zeros(len(data), dtype=bool)
+    found[rows.reset_index(names="_row").merge(triplets[columns].drop_duplicates(), on=columns)["_row"]] = True
+    return found
 
 
 def get_namespace_map(data: pandas.DataFrame):
@@ -786,7 +797,7 @@ def remove_triplets_from_triplets(from_triplet, what_triplet, columns=["ID", "KE
     --------
     >>> result = remove_triplets_from_triplets(data, to_remove)
     """
-    return from_triplet.drop(from_triplet.reset_index().merge(what_triplet[columns], on=columns, how="inner")["index"], axis=0)
+    return from_triplet[~_in_triplets(from_triplet, what_triplet, columns)]
 
 
 def filter_triplets_by_triplets(data, filter_triplet):
@@ -938,6 +949,73 @@ def diff_triplets(old_data, new_data):
     """
     old_data, new_data = [data.assign(VALUE=data["VALUE"].fillna("")) for data in (old_data, new_data)]  # missing VALUE is "", as in every engine
     return old_data.merge(new_data, on=["ID", "KEY", "VALUE"], how='outer', indicator=True, suffixes=("_OLD", "_NEW"), sort=False).query("_merge != 'both'")
+
+
+def apply_triplets_diff(data, diff, instance_id=None):
+    """Apply a diff of two triplet datasets: the triplets only in the old data are removed, those only in the new data are
+    added. ``old_data.apply_triplets_diff(diff_triplets(old_data, new_data))`` has the triplets of *new_data*.
+
+    A triplet to remove that *data* does not have is logged as a warning, a triplet to add that it has already is not
+    added again.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame
+        Triplet dataset to change.
+    diff : pandas.DataFrame
+        The result of :func:`diff_triplets`: columns ID, KEY, VALUE and ``_merge``, ``left_only`` for the triplets to
+        remove and ``right_only`` for the triplets to add.
+    instance_id : str, optional
+        The instance to change. With None it is the only instance of *data*. When *data* has several, the triplets are
+        removed from each of them, and the added ones keep the INSTANCE_ID that the diff has for them
+        (``INSTANCE_ID_NEW``).
+
+    Returns
+    -------
+    pandas.DataFrame
+        Changed triplet dataset.
+
+    Examples
+    --------
+    >>> diff = old_data.diff_triplets(new_data)
+    >>> updated_data = old_data.apply_triplets_diff(diff)
+    """
+    return _replace_triplets(data, diff[diff["_merge"] == "left_only"], diff[diff["_merge"] == "right_only"],
+                             "INSTANCE_ID_NEW", instance_id)
+
+
+def rollback_triplets_diff(data, diff, instance_id=None):
+    """Take a diff of two triplet datasets back: the opposite of :func:`apply_triplets_diff`, with the same parameters.
+    ``new_data.rollback_triplets_diff(diff_triplets(old_data, new_data))`` has the triplets of *old_data*. Added triplets
+    without an *instance_id* keep ``INSTANCE_ID_OLD``.
+
+    Examples
+    --------
+    >>> diff = old_data.diff_triplets(new_data)
+    >>> old_data = new_data.rollback_triplets_diff(diff)
+    """
+    return _replace_triplets(data, diff[diff["_merge"] == "right_only"], diff[diff["_merge"] == "left_only"],
+                             "INSTANCE_ID_OLD", instance_id)
+
+
+def _replace_triplets(data, removed, added, added_instance, instance_id):
+    """*data* without the triplets *removed* and with the triplets *added*, a missing VALUE is "" as in the diff."""
+    if instance_id is None and data["INSTANCE_ID"].nunique() == 1:
+        instance_id = data["INSTANCE_ID"].iloc[0]
+    if instance_id is None:
+        columns = ["ID", "KEY", "VALUE"]
+        added = added.rename(columns={added_instance: "INSTANCE_ID"})
+    else:
+        columns = ["ID", "KEY", "VALUE", "INSTANCE_ID"]
+        removed, added = removed.assign(INSTANCE_ID=instance_id), added.assign(INSTANCE_ID=instance_id)
+
+    rows, removed = data.assign(VALUE=data["VALUE"].fillna("")), removed.drop_duplicates(columns)
+    found = _in_triplets(rows, removed, columns)
+    warn_not_in_data(len(removed) - len(rows[found].drop_duplicates(columns)), len(removed))
+    rows = rows[~found]
+    added = added[~_in_triplets(added, rows[_id_in(rows, added["ID"])], columns)]
+    return pandas.concat([data[~found], added[["ID", "KEY", "VALUE", "INSTANCE_ID"]]], ignore_index=True)
+
 
 def diff_triplets_by_instance(data, INSTANCE_ID_1, INSTANCE_ID_2):
     """Identify differences between two loaded instances, by their INSTANCE_ID in the same triplet DataFrame.

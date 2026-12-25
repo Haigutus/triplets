@@ -10,7 +10,7 @@ import logging
 import polars as pl
 
 from ._diff_report import print_diff
-from ._shared import any_pattern, as_list, types_containing
+from ._shared import any_pattern, as_list, types_containing, warn_not_in_data
 
 logger = logging.getLogger(__name__)
 
@@ -481,6 +481,33 @@ def diff_triplets(old_data, new_data):
     ).filter(pl.col("_merge") != "both")
     merged = merged.rename({"INSTANCE_ID": "INSTANCE_ID_OLD"})
     return merged.select(["ID", "KEY", "VALUE", "INSTANCE_ID_OLD", "INSTANCE_ID_NEW", "_merge"])
+
+
+def apply_triplets_diff(data, diff, instance_id=None):
+    """Remove the ``left_only`` triplets of a diff and add the ``right_only`` ones, as on the pandas engine."""
+    return _replace_triplets(data, diff, "left_only", "right_only", "INSTANCE_ID_NEW", instance_id)
+
+
+def rollback_triplets_diff(data, diff, instance_id=None):
+    """The opposite of :func:`apply_triplets_diff`."""
+    return _replace_triplets(data, diff, "right_only", "left_only", "INSTANCE_ID_OLD", instance_id)
+
+
+def _replace_triplets(data, diff, removed, added, added_instance, instance_id):
+    """*data* without the triplets *removed* and with the triplets *added*, a missing VALUE is "" as in the diff."""
+    if instance_id is None and data["INSTANCE_ID"].n_unique() == 1:
+        instance_id = data["INSTANCE_ID"][0]
+    keys = [pl.col(column).cast(pl.String).fill_null("") for column in ("ID", "KEY", "VALUE")]
+    scope = pl.lit(True) if instance_id is None else pl.col("INSTANCE_ID").cast(pl.String) == instance_id
+    instance = pl.col(added_instance) if instance_id is None else pl.lit(instance_id)
+    removed, added = [diff.filter(pl.col("_merge") == side) for side in (removed, added)]
+
+    rows, removed = data.with_row_index("_row").filter(scope), removed.unique(["ID", "KEY", "VALUE"])
+    found = rows.join(removed, on=keys, how="semi")
+    warn_not_in_data(len(removed) - found.select(keys).n_unique(), len(removed))
+    added = added.join(rows.join(found, on="_row", how="anti"), on=keys, how="anti", maintain_order="left")
+    return pl.concat([data.with_row_index("_row").join(found, on="_row", how="anti", maintain_order="left").drop("_row"),
+                      added.select("ID", "KEY", "VALUE", instance.alias("INSTANCE_ID"))], how="diagonal_relaxed")
 
 
 def diff_triplets_by_instance(data, INSTANCE_ID_1, INSTANCE_ID_2):
