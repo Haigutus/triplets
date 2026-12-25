@@ -6,6 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **The CGMES schemas have the file header of CGMES as published** ([#367](https://github.com/Haigutus/triplets/issues/367)):
+  the File Header profile of IEC 61970-600-2, `FileHeader.rdf` for 2.4.15 and
+  `61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf` for 3.0.0. The ENTSO-E document header 2.3.5 no longer decides the
+  eight `Model.` KEYs of the File Header. It still gives a `FullModel` the 34 other KEYs (`dcterms`, `dcat`, …).
+  - `Model.version` is an integer, not a string. N-Quads writes it with `xsd:integer`, `schema.validate` reports a value
+    that is not an integer, and `engine="pyshacl"` no longer reports `Model.version-datatype` for each header. A SPARQL
+    query with an `rdf_map` gives `1` for `001`, and does not find it as the text `"001"`.
+  - `Model.created`, `Model.description`, `Model.modelingAuthoritySet`, `Model.profile`, `Model.scenarioTime` and
+    `Model.version` are required. `schema.validate` reports a header without them.
+
 ## [0.3.0] - 2026-12-24
 
 First stable release of the 0.3 line, the same code as 0.3.0rc2. Everything new since 0.2.0 is in the

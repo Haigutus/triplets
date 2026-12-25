@@ -10,7 +10,8 @@ needs no network, and a change of the source is visible in git.
 | `ENTSOE_NC_2.5.0/` | the same repository, branch `ncp-v2-5-0` | commit in `SOURCE.json` |
 | `ENTSOE_CGMES_3.0.0/PROF/` | the same repository, commit `f256fdb` | commit in `PROF/SOURCE.json` |
 | `ENTSOE_ERD/` | the PropertyReference list (CC BY 4.0). 5.0.0: `docs/PropertyReference.rdf` of [entsoe/EnergyReferenceData](https://github.com/entsoe/EnergyReferenceData). 5.1.0: `Instance/referenceData/NetworkCode/cimxml/PropertyReference-ReferenceData.xml` of [entsoe/ReliCapGrid](https://github.com/entsoe/ReliCapGrid) | in the file names. Commits: `3d8a1ffa31` and `fe9cd6c` |
-| `ENTSOE_CGMES_2.4.15/`, `ENTSOE_CGMES_3.0.0/`, `ENTSOE_FH/` | ENTSO-E RDFS files, copied by hand | in the file names |
+| `ENTSOE_CGMES_2.4.15/`, `ENTSOE_CGMES_3.0.0/` | ENTSO-E RDFS files, copied by hand. The header file of 3.0.0 is from [entsoe/CGMES-AP](https://github.com/entsoe/CGMES-AP), commit `e96dd4e` | in the file names |
+| `ENTSOE_FH/` | ENTSO-E header files, copied by hand: the document header 2.3.5, which adds more KEYs (`dcterms`, `dcat`, …) to the CGMES header ([docs/export_schemas.md](../docs/export_schemas.md#the-file-header)), and the dataset metadata 3.0.0, which no bundle uses | in the file names |
 
 - `SOURCE.json` has `repo`, `ref`, `commit` and `fetched` (the date), and the directories `path` and `prof_path`.
 - The RDFS files of the NC profiles have no version in their names. The branch gives the version of the release. The

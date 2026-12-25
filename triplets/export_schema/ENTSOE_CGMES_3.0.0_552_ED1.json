@@ -27,10 +27,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/DiagramLayout-EU/3.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -50,12 +51,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "dl": "http://iec.ch/TC57/ns/CIM/DiagramLayout-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -864,7 +865,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -884,7 +885,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -900,7 +901,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -916,7 +917,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -938,9 +939,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -958,9 +956,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -975,37 +970,35 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:dateTime",
-            "namespace": "https://cim.ucaiug.io/ns#"
+            "namespace": "http://iec.ch/TC57/CIM100#"
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -1022,20 +1015,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -1043,54 +1035,129 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -1764,71 +1831,6 @@
             "rdf:type": [
                 "rdf:Property"
             ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
-            ]
         }
     },
     "DY": {
@@ -1857,10 +1859,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/Dynamics-EU/1.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -1880,12 +1883,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "dy": "http://iec.ch/TC57/ns/CIM/Dynamics-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -56530,7 +56533,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -56550,7 +56553,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -56566,7 +56569,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -56582,7 +56585,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -56604,9 +56607,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -56624,9 +56624,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -56641,37 +56638,35 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:dateTime",
-            "namespace": "https://cim.ucaiug.io/ns#"
+            "namespace": "http://iec.ch/TC57/CIM100#"
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -56688,20 +56683,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -56709,54 +56703,129 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -57430,71 +57499,6 @@
             "rdf:type": [
                 "rdf:Property"
             ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
-            ]
         }
     },
     "EQ": {
@@ -57524,10 +57528,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/CoreEquipment-EU/3.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -57547,12 +57552,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "eq": "http://iec.ch/TC57/ns/CIM/CoreEquipment-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -70632,7 +70637,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -70652,7 +70657,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -70668,7 +70673,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -70684,7 +70689,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -70706,9 +70711,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -70726,42 +70728,37 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -70778,20 +70775,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -70799,54 +70795,129 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -71520,71 +71591,6 @@
             "rdf:type": [
                 "rdf:Property"
             ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
-            ]
         }
     },
     "EQBD": {
@@ -71614,10 +71620,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/EquipmentBoundary-EU/3.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -71637,12 +71644,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "eqbd": "http://iec.ch/TC57/ns/CIM/EquipmentBoundary-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -72574,7 +72581,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -72594,7 +72601,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -72610,7 +72617,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -72626,7 +72633,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -72648,9 +72655,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -72668,9 +72672,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -72685,37 +72686,35 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:dateTime",
-            "namespace": "https://cim.ucaiug.io/ns#"
+            "namespace": "http://iec.ch/TC57/CIM100#"
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -72732,20 +72731,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -72753,54 +72751,141 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
+        "Integer": {
+            "description": "An integer number. The range is unspecified and not limited.",
+            "type": "Primitive",
+            "stereotype": [
+                "Primitive"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "xsd:integer",
+            "namespace": "http://iec.ch/TC57/CIM100#"
+        },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -73474,71 +73559,6 @@
             "rdf:type": [
                 "rdf:Property"
             ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
-            ]
         }
     },
     "GL": {
@@ -73568,10 +73588,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/GeographicalLocation-EU/3.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -73591,12 +73612,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "gl": "http://iec.ch/TC57/ns/CIM/GeographicalLocation-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -73991,7 +74012,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -74011,7 +74032,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -74027,7 +74048,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -74043,7 +74064,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -74065,9 +74086,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -74085,9 +74103,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -74102,37 +74117,35 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:dateTime",
-            "namespace": "https://cim.ucaiug.io/ns#"
+            "namespace": "http://iec.ch/TC57/CIM100#"
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -74149,20 +74162,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -74170,54 +74182,129 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -74891,71 +74978,6 @@
             "rdf:type": [
                 "rdf:Property"
             ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
-            ]
         }
     },
     "OP": {
@@ -74985,10 +75007,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/Operation-EU/3.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -75008,12 +75031,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "op": "http://iec.ch/TC57/ns/CIM/Operation-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -79248,7 +79271,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -79268,7 +79291,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -79284,7 +79307,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -79300,7 +79323,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -79322,9 +79345,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -79342,42 +79362,37 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -79394,20 +79409,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -79415,54 +79429,129 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -80136,71 +80225,6 @@
             "rdf:type": [
                 "rdf:Property"
             ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
-            ]
         }
     },
     "SC": {
@@ -80230,10 +80254,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/ShortCircuit-EU/3.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -80253,12 +80278,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "sc": "http://iec.ch/TC57/ns/CIM/ShortCircuit-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -82845,7 +82870,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -82865,7 +82890,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -82881,7 +82906,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -82897,7 +82922,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -82919,9 +82944,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -82939,9 +82961,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -82956,37 +82975,35 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:dateTime",
-            "namespace": "https://cim.ucaiug.io/ns#"
+            "namespace": "http://iec.ch/TC57/CIM100#"
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -83003,20 +83020,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -83024,54 +83040,129 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -83745,71 +83836,6 @@
             "rdf:type": [
                 "rdf:Property"
             ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
-            ]
         }
     },
     "SV": {
@@ -83839,10 +83865,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/StateVariables-EU/3.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -83862,12 +83889,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "sv": "http://iec.ch/TC57/ns/CIM/StateVariables-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -84801,7 +84828,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -84821,7 +84848,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -84837,7 +84864,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -84853,7 +84880,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -84875,9 +84902,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -84895,9 +84919,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -84912,37 +84933,35 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:dateTime",
-            "namespace": "https://cim.ucaiug.io/ns#"
+            "namespace": "http://iec.ch/TC57/CIM100#"
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -84959,20 +84978,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -84980,54 +84998,141 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
+        "Integer": {
+            "description": "An integer number. The range is unspecified and not limited.",
+            "type": "Primitive",
+            "stereotype": [
+                "Primitive"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "xsd:integer",
+            "namespace": "http://iec.ch/TC57/CIM100#"
+        },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -85701,71 +85806,6 @@
             "rdf:type": [
                 "rdf:Property"
             ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
-            ]
         }
     },
     "SSH": {
@@ -85795,10 +85835,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/SteadyStateHypothesis-EU/3.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -85818,12 +85859,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "ssh": "http://iec.ch/TC57/ns/CIM/SteadyStateHypothesis-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -89156,7 +89197,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -89176,7 +89217,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -89192,7 +89233,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -89208,7 +89249,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -89230,9 +89271,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -89250,9 +89288,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -89267,37 +89302,35 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:dateTime",
-            "namespace": "https://cim.ucaiug.io/ns#"
+            "namespace": "http://iec.ch/TC57/CIM100#"
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -89314,20 +89347,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -89335,54 +89367,129 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -90056,71 +90163,6 @@
             "rdf:type": [
                 "rdf:Property"
             ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
-            ]
         }
     },
     "TP": {
@@ -90150,10 +90192,11 @@
             "serialization": "552_ED1",
             "profileVersionIRI": "http://iec.ch/TC57/ns/CIM/Topology-EU/3.0",
             "header": {
-                "identifier": "urn:uuid:0693858e-f49d-46c2-805d-1dbb9fd9d90f",
-                "title": "Header-AP-Voc-RDFS2020_v2-3-5.rdf",
-                "versionIRI": "https://ap-voc.cim4.eu/DocumentHeader/2.3",
-                "versionInfo": "2.3.5"
+                "keyword": "FH",
+                "versionIRI": "http://iec.ch/TC57/61970-552/ModelDescription/1",
+                "versionInfo": "3.0.0",
+                "identifier": "6f8a0699-7366-4cb2-9220-d9d44d586081",
+                "title": "61970-600-2_Header-AP-Voc-RDFS2020_v3-0-0.rdf"
             }
         },
         "ProfileNamespaceMap": {
@@ -90173,12 +90216,12 @@
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "tp": "http://iec.ch/TC57/ns/CIM/Topology-EU#",
             "md": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
+            "dcterms": "http://purl.org/dc/terms/",
             "eumd": "https://cim4.eu/ns/Metadata-European#",
             "dcat-cim": "https://cim4.eu/ns/dcat-cim#",
-            "dcterms": "http://purl.org/dc/terms/",
             "adms": "http://www.w3.org/ns/adms#",
             "euvoc": "http://publications.europa.eu/ontology/euvoc#",
-            "dm": "http://iec.ch/TC57/61970-552/DifferenceModel/1#",
             "prov": "http://www.w3.org/ns/prov#",
             "dh": "https://ap-voc.cim4.eu/DocumentHeader#"
         },
@@ -90685,7 +90728,7 @@
                 "preferredVersion"
             ]
         },
-        "Statement": {
+        "Statements": {
             "description": "It represent a set of Definition and/or Description elements.",
             "type": "Compound",
             "stereotype": [
@@ -90705,7 +90748,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -90721,7 +90764,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -90737,7 +90780,7 @@
             "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
-            "dataType": "Statement",
+            "dataType": "Statements",
             "xsd:type": "",
             "stereotype": [
                 "attribute"
@@ -90759,9 +90802,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -90779,9 +90819,6 @@
             "type": "Association",
             "xsd:type": "xsd:anyURI",
             "range": "http://iec.ch/TC57/61970-552/ModelDescription/1#Model",
-            "stereotype": [
-                "md"
-            ],
             "rdf:type": [
                 "rdf:Property"
             ]
@@ -90796,37 +90833,35 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:dateTime",
-            "namespace": "https://cim.ucaiug.io/ns#"
+            "namespace": "http://iec.ch/TC57/CIM100#"
         },
         "Model.created": {
-            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.created&gt;2014-05-15T17:48:31.474Z&lt;/md:Model.created&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time when the model was created. It is the time of the serialization. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.created>2014-05-15T17:48:31.474Z</md:Model.created>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.description": {
-            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF 8 characters is limited to 2000.",
-            "multiplicity": "0..1",
+            "description": "A description of the model, e.g. the name of person that created the model and for what purpose. The number of UTF-8 characters is limited to 2000.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "String",
             "xsd:type": "xsd:string",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -90843,20 +90878,19 @@
                 "rdfs:Class"
             ],
             "xsd:type": "xsd:anyURI",
-            "namespace": "https://cim.ucaiug.io/ns/eu#"
+            "namespace": "http://iec.ch/TC57/CIM100-European#"
         },
         "Model.modelingAuthoritySet": {
             "description": "A URN/URI referring to the organisation role / model authority set reference. The organization role is the source of the model. It is the same for all profiles part of a model exchange. ",
-            "multiplicity": "0..1",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
@@ -90864,54 +90898,141 @@
         },
         "Model.profile": {
             "description": "URN/URI describing the profiles that governs this model. It uniquely identifies the profiles and its version, e.g. http://iec.ch/TC57/61970-456/SteadyStateHypothesis/2/0. ",
-            "multiplicity": "0..n",
+            "multiplicity": "1..n",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "n",
             "type": "Attribute",
             "dataType": "URI",
             "xsd:type": "xsd:anyURI",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
         "Model.scenarioTime": {
-            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. &lt;md:Model.scenarioTime&gt;2030-01-15T17:00:00.000Z&lt;/md:Model.scenarioTime&gt;.",
-            "multiplicity": "0..1",
+            "description": "The date and time that this model represents, i.e. for which the model is valid. The format is an extended format according to the ISO 8601-2005. European exchanges shall refer to UTC, e.g. <md:Model.scenarioTime>2030-01-15T17:00:00.000Z</md:Model.scenarioTime>.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
             "dataType": "DateTime",
             "xsd:type": "xsd:dateTime",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
         },
+        "Integer": {
+            "description": "An integer number. The range is unspecified and not limited.",
+            "type": "Primitive",
+            "stereotype": [
+                "Primitive"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "xsd:integer",
+            "namespace": "http://iec.ch/TC57/CIM100#"
+        },
         "Model.version": {
-            "description": "The version of the model. If the instance file is imported and exported with no change, the version number is kept the same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id. [CIM context: It relates to the version of the document and not the version of the model which is serialized.].",
-            "multiplicity": "0..1",
+            "description": "The version of the model. If the instance file is imported and exported with no change the version number is the kept same. The version changes only if the content of the file changes. It is the same logic as for the header id. The version is the human readable id.",
+            "multiplicity": "1..1",
             "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "xsd:minOccours": "0",
+            "xsd:minOccours": "1",
             "xsd:maxOccours": "1",
             "type": "Attribute",
-            "dataType": "String",
-            "xsd:type": "xsd:string",
+            "dataType": "Integer",
+            "xsd:type": "xsd:integer",
             "stereotype": [
-                "attribute",
-                "md"
+                "attribute"
             ],
             "rdf:type": [
                 "rdf:Property"
             ]
+        },
+        "FullModel": {
+            "attrib": {
+                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
+                "value_prefix": "urn:uuid:"
+            },
+            "type": "Class",
+            "stereotype": [
+                "md",
+                "concrete"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "inheritance": [
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
+                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
+            ],
+            "stereotyped": false,
+            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
+            "description": "It represents the full model header and its contents is described by the Model class.",
+            "parameters": [
+                "Model.DependentOn",
+                "Model.Supersedes",
+                "Model.created",
+                "Model.description",
+                "Model.modelingAuthoritySet",
+                "Model.profile",
+                "Model.scenarioTime",
+                "Model.version",
+                "status",
+                "accessRights",
+                "accrualPeriodicity",
+                "conformsTo",
+                "description",
+                "identifier",
+                "issued",
+                "license",
+                "publisher",
+                "references",
+                "replaces",
+                "rights",
+                "rightsHolder",
+                "source",
+                "spatial",
+                "title",
+                "type",
+                "versionNotes",
+                "endDate",
+                "inSeries",
+                "isVersionOf",
+                "keyword",
+                "nextVersion",
+                "previousVersion",
+                "startDate",
+                "temporalResolution",
+                "version",
+                "generatedAtTime",
+                "wasGeneratedBy",
+                "Model.applicationSoftware",
+                "processType",
+                "usedSettings",
+                "alternativeVersionOf",
+                "preferredVersion"
+            ]
+        },
+        "Statement": {
+            "description": "It represent a set of Definition and/or Description elements.",
+            "type": "Compound",
+            "stereotype": [
+                "Compound",
+                "rdf"
+            ],
+            "rdf:type": [
+                "rdfs:Class"
+            ],
+            "xsd:type": "",
+            "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         },
         "IRI": {
             "description": "An IRI (Internationalized Resource Identifier) within an RDF graph is a Unicode string that conforms to the syntax defined in RFC 3987.\nThe primitive is serialized as rdf:resource in RDFXML.\nIRIs in the RDF abstract syntax must be absolute, and may contain a fragment identifier.\nIRI equality: Two IRIs are equal if and only if they are equivalent under Simple String Comparison according to section 5.1 of [RFC3987]. Further normalization must not be performed when comparing IRIs for equality.\nIRIs are a generalization of URIs [RFC3986] that permits a wider range of Unicode characters. Every absolute URI and URL is an IRI, but not every IRI is an URI. When IRIs are used in operations that are only defined for URIs, they must first be converted according to the mapping defined in section 3.1 of [RFC3987]. A notable example is retrieval over the HTTP protocol. The mapping involves UTF-8 encoding of non-ASCII characters, %-encoding of octets not allowed in URIs, and Punycode-encoding of domain names.",
@@ -91584,71 +91705,6 @@
             ],
             "rdf:type": [
                 "rdf:Property"
-            ]
-        },
-        "FullModel": {
-            "attrib": {
-                "attribute": "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about",
-                "value_prefix": "urn:uuid:"
-            },
-            "type": "Class",
-            "stereotype": [
-                "md",
-                "concrete"
-            ],
-            "rdf:type": [
-                "rdfs:Class"
-            ],
-            "inheritance": [
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#FullModel",
-                "http://iec.ch/TC57/61970-552/ModelDescription/1#Model"
-            ],
-            "stereotyped": false,
-            "namespace": "http://iec.ch/TC57/61970-552/ModelDescription/1#",
-            "description": "It represents the full model header and its contents is described by the Model class.",
-            "parameters": [
-                "Model.DependentOn",
-                "Model.Supersedes",
-                "Model.created",
-                "Model.description",
-                "Model.modelingAuthoritySet",
-                "Model.profile",
-                "Model.scenarioTime",
-                "Model.version",
-                "status",
-                "accessRights",
-                "accrualPeriodicity",
-                "conformsTo",
-                "description",
-                "identifier",
-                "issued",
-                "license",
-                "publisher",
-                "references",
-                "replaces",
-                "rights",
-                "rightsHolder",
-                "source",
-                "spatial",
-                "title",
-                "type",
-                "versionNotes",
-                "endDate",
-                "inSeries",
-                "isVersionOf",
-                "keyword",
-                "nextVersion",
-                "previousVersion",
-                "startDate",
-                "temporalResolution",
-                "version",
-                "generatedAtTime",
-                "wasGeneratedBy",
-                "Model.applicationSoftware",
-                "processType",
-                "usedSettings",
-                "alternativeVersionOf",
-                "preferredVersion"
             ]
         }
     }
