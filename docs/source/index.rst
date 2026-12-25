@@ -20,6 +20,7 @@ exports.
    guides/terminology
    guides/parsers
    guides/exports
+   guides/difference_models
    guides/export_schemas
    guides/sparql
    guides/validation

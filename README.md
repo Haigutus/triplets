@@ -182,6 +182,20 @@ There are three engines. The first one in this table that is installed is used:
 
 qlever is the fastest and rdflib the slowest. Details: [docs/sparql.md](https://github.com/Haigutus/triplets/blob/main/docs/sparql.md).
 
+## Differences between two versions
+
+```python
+import pandas
+import triplets
+
+# any triplets: which ones were removed and which ones were added
+diff = old_data.diff_triplets(new_data)
+new_data = old_data.apply_triplets_diff(diff)
+old_data = new_data.rollback_triplets_diff(diff)
+```
+
+Details: [docs/difference_models.md](https://github.com/Haigutus/triplets/blob/main/docs/difference_models.md).
+
 ## SHACL validation
 
 Check the data against SHACL shape files or against an export schema. The result is a DataFrame with one row per
