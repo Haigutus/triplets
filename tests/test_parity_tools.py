@@ -25,7 +25,8 @@ from _parity import (
 ENGINE_MODULES = {"pandas": pandas_engine, "polars": polars_engine, "duckdb": duckdb_engine}
 ALL_FUNCTIONS = set().union(*(implemented(m) for m in ENGINE_MODULES.values()))
 MUTATING = {"set_value_at_key", "set_value_at_key_and_id", "update_triplets_from_triplets",
-            "update_triplets_from_tableview", "remove_triplets_from_triplets"}
+            "update_triplets_from_tableview", "remove_triplets_from_triplets", "apply_triplets_diff",
+            "rollback_triplets_diff"}
 
 
 # ── dataset-derived call args (works on Svedala and RealGrid) ─────────────────
@@ -56,7 +57,7 @@ def make_context(df: pandas.DataFrame) -> dict:
     return {"type": type_name, "key": key, "name": name, "id": reference, "reference": reference,
             "instances": instances, "subset": subset, "update_data": update_data,
             "new_data": df.iloc[100:], "multi_data": multi_data, "multi_type": "MultiThing",
-            "diff_data": diff_data}
+            "diff_data": diff_data, "diff": pandas_engine.diff_triplets(df, diff_data)}
 
 
 # ── engine helpers ────────────────────────────────────────────────────────────
@@ -168,6 +169,8 @@ CALL_SPECS = {
     "update_triplets_from_triplets": lambda e, d, c: _result(e, d, d.update_triplets_from_triplets(_to_engine(e, c["update_data"]))),
     "update_triplets_from_tableview": lambda e, d, c: _result(e, d, d.update_triplets_from_tableview(_tableview_arg(e, d, c))),
     "remove_triplets_from_triplets": lambda e, d, c: _result(e, d, d.remove_triplets_from_triplets(_to_engine(e, c["subset"]))),
+    "apply_triplets_diff": lambda e, d, c: _result(e, d, d.apply_triplets_diff(_to_engine(e, c["diff"]))),
+    "rollback_triplets_diff": lambda e, d, c: _result(e, d, d.rollback_triplets_diff(_to_engine(e, c["diff"]))),
     "content_hash": _content_hash_spec,
 }
 
@@ -666,3 +669,109 @@ def test_reference_columns_in_the_asked_order(engine):
             found = to_pandas(getattr(data, name)("b", columns=asked)).columns
             assert [column for column in found if column in ("Type", "N", "no.such")] == [c for c in asked if c != "no.such"]
     assert to_pandas(data.references_simple("none", columns=["Type"])).empty
+
+
+def _rows(data):
+    return sorted(map(tuple, to_pandas(data)[["ID", "KEY", "VALUE", "INSTANCE_ID"]].astype(object).values.tolist()))
+
+
+OLD = [("b1", "Type", "Breaker", "i1"), ("b1", "IdentifiedObject.name", "B1", "i1"), ("b1", "IdentifiedObject.description", None, "i1"),
+       ("b2", "Type", "Breaker", "i1"), ("b2", "IdentifiedObject.name", "B1", "i1")]
+NEW = [("b1", "Type", "Breaker", "i1"), ("b1", "IdentifiedObject.name", "B1 new", "i1"), ("b1", "IdentifiedObject.description", None, "i1"),
+       ("l1", "Type", "Line", "i1")]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_apply_and_rollback_diff(engine, caplog):
+    """apply gives the new data and rollback the old data; a second time they change nothing."""
+    pytest.importorskip(engine)
+    old, new = [pandas.DataFrame(rows, columns=SMALL.columns) for rows in (OLD, NEW)]
+    diff = _to_engine(engine, pandas_engine.diff_triplets(old, new))
+    data = build_engine(engine, old)
+    data = _result(engine, data, data.apply_triplets_diff(diff))
+    assert _rows(data) == _rows(new)
+    assert not caplog.records
+    data = build_engine(engine, new)
+    assert _rows(_result(engine, data, data.apply_triplets_diff(diff))) == _rows(new)
+    assert "3 of the 3 triplets to remove are not in the data" in caplog.text
+    data = build_engine(engine, new)
+    assert _rows(_result(engine, data, data.rollback_triplets_diff(diff))) == _rows(old)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_apply_diff_to_an_instance(engine, caplog):
+    """With instance_id only that instance changes; without it every instance loses the removed triplets."""
+    pytest.importorskip(engine)
+    both = pandas.concat([SMALL, SMALL.assign(INSTANCE_ID="i2")], ignore_index=True)
+    diff = pandas.DataFrame([("l1", "Type", "Line", "i1", None, "left_only"), ("l2", "Type", "Line", None, "i3", "right_only")],
+                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID_OLD", "INSTANCE_ID_NEW", "_merge"])
+    lines = {}
+    for instance_id in (None, "i2"):
+        data = build_engine(engine, both)
+        rows = _rows(_result(engine, data, data.apply_triplets_diff(_to_engine(engine, diff), instance_id)))
+        lines[instance_id] = [(ID, INSTANCE_ID) for ID, _, VALUE, INSTANCE_ID in rows if VALUE == "Line"]
+    assert lines == {None: [("l2", "i3")], "i2": [("l1", "i1"), ("l2", "i2")]}
+    assert not caplog.records
+
+
+def test_diff_of_two_instances_is_one_triplet_to_remove(caplog):
+    """The same triplet in two instances is in the diff twice: all of it is in the data."""
+    both = pandas.concat([SMALL, SMALL.assign(INSTANCE_ID="i2")], ignore_index=True)
+    for engine in ENGINES:
+        data = build_engine(engine, both)
+        diff = _to_engine(engine, pandas_engine.diff_triplets(both, SMALL.iloc[:4]))
+        assert len(to_pandas(_result(engine, data, data.apply_triplets_diff(diff)))) == 8
+    assert not caplog.records
+
+
+def test_remove_triplets_of_a_repeated_index():
+    """The frame of a plain pandas.concat has each index value twice: only the given triplets are removed."""
+    data = pandas.concat([SMALL, SMALL.assign(ID="x" + SMALL.ID)])
+    assert _rows(data.remove_triplets_from_triplets(SMALL.iloc[:1])) == _rows(data.iloc[1:])
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_apply_the_diff_of_the_engine(engine):
+    """Each engine applies and rolls back its own diff; on duckdb the rows of the relation, not the relation."""
+    pytest.importorskip(engine)
+    old, new = [pandas.DataFrame(rows, columns=SMALL.columns) for rows in (OLD, NEW)]
+    data = build_engine(engine, old)
+    diff = data.diff_triplets(_to_engine(engine, new))
+    diff = diff.df() if engine == "duckdb" else diff
+    data = data.apply_triplets_diff(diff)
+    assert _rows(_result(engine, data, data)) == _rows(new)
+    data = data.rollback_triplets_diff(diff)
+    assert _rows(_result(engine, data, data)) == _rows(old)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_apply_diff_with_missing_values(engine, caplog):
+    """A row without INSTANCE_ID makes the data more than one instance; a missing ID, KEY or VALUE is the same in the diff."""
+    pytest.importorskip(engine)
+    rows = [(None, "Type", "Line", None), ("b1", "Type", "Breaker", "i1"), ("b1", "IdentifiedObject.name", None, "i1")]
+    diff = pandas.DataFrame([(None, "Type", "Line", "left_only", None), ("b1", "IdentifiedObject.name", None, "left_only", None),
+                             ("b1", "IdentifiedObject.name", "", "left_only", None), ("b1", "Type", "Breaker", "right_only", "i1"),
+                             ("b2", "Type", "Breaker", "right_only", "i2")],
+                            columns=["ID", "KEY", "VALUE", "_merge", "INSTANCE_ID_NEW"])
+    data = build_engine(engine, pandas.DataFrame(rows, columns=SMALL.columns))
+    data = data.apply_triplets_diff(_to_engine(engine, diff))
+    assert _rows(_result(engine, data, data)) == [("b1", "Type", "Breaker", "i1"), ("b2", "Type", "Breaker", "i2")]
+    assert not caplog.records
+
+
+def test_duckdb_diff_without_the_instance_of_the_added_triplets():
+    """An error before the table changes, not after the triplets are removed."""
+    duckdb = pytest.importorskip("duckdb")
+    data = build_engine("duckdb", pandas.concat([SMALL, SMALL.assign(INSTANCE_ID="i2")], ignore_index=True))
+    diff = SMALL[["ID", "KEY", "VALUE"]].assign(_merge="left_only")
+    with pytest.raises(duckdb.BinderException, match="INSTANCE_ID_NEW"):
+        data.apply_triplets_diff(diff)
+    assert len(data.sql("FROM triplets").df()) == 2 * len(SMALL)
+
+
+def test_apply_diff_keeps_the_dtypes(minimal_cim):
+    data = pandas.read_RDF(minimal_cim)
+    diff = pandas_engine.diff_triplets(data, data.iloc[1:].astype(object))
+    changed = data.apply_triplets_diff(diff).rollback_triplets_diff(diff)
+    assert len(changed) == len(data)
+    assert changed.dtypes.astype(str).tolist() == data.dtypes.astype(str).tolist()

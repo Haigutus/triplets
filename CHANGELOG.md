@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **`tools.apply_triplets_diff` and `tools.rollback_triplets_diff`** on pandas, polars and DuckDB
+  ([#380](https://github.com/Haigutus/triplets/issues/380)): they change triplets by the result of `diff_triplets`, and
+  take it back. See [docs/difference_models.md](docs/difference_models.md).
+
+### Fixed
+- **`remove_triplets_from_triplets` on a pandas table with repeated index values**, such as the result of a plain
+  `pandas.concat`, removed rows of other objects too ([#378](https://github.com/Haigutus/triplets/issues/378)).
+
 ## [0.3.0] - 2026-12-25
 
 First stable release of the 0.3 line, the same code as 0.3.0rc3. Everything new since 0.2.0 is in the
