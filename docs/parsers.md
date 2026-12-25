@@ -62,10 +62,22 @@ The two objects get new IDs in every parse. They are not part of the model:
 | `content_hash` | left out, and the `FullModel` header too, unless you change `ignore_types` |
 | N-Quads export, SPARQL | kept, with names in the `undefined_namespace`, such as `http://triplets#belongsToContainer` |
 
+## CIM difference models
+
+A property with `rdf:parseType="Statements"` has statements inside it, not a value. A CIM difference model has two of
+them in its header: `dm:reverseDifferences`, the statements that were removed, and `dm:forwardDifferences`, the
+statements that were added. `dm:preconditions` can be a third.
+
+Each of these properties becomes its own instance, a named graph with its own `INSTANCE_ID`. An instance has:
+
+- the metadata rows and the header, the same in each instance of the file
+- one row that says which graph it is: the header ID, the KEY (`forwardDifferences`), VALUE `""`
+- the objects inside the property. An `rdf:Description` has the `Type` `Description`
+
 ## Persistent instance IDs
 
-`INSTANCE_ID` names one parsed file. It is on every row of the file, on the validation findings, and it is the graph name
-in N-Quads and SPARQL.
+`INSTANCE_ID` names one parsed file, or one named graph of a [CIM difference model](#cim-difference-models). It is on
+every row of the file, on the validation findings, and it is the graph name in N-Quads and SPARQL.
 
 ### Why a parse gives random IDs
 
@@ -111,6 +123,9 @@ same way, with a dict from the random ID to the new one:
 | Graph per model version, also when header IDs are reused | hash of the header object | the header rows are the same (profile, version, scenario time, created) | any change in the header gives a new ID |
 | Compare the validation results of two runs | hash of the content (no header, no parser metadata) | the content is the same | any change gives a new ID; two copies of a file become one instance |
 | Follow one file while it is edited | file label | the path as given is the same | a moved file gets a new ID |
+
+The named graphs of a difference model have the same header and the same label. For them add the KEY of the graph to the
+new ID.
 
 With every rule, check that no two instances get the same ID:
 

@@ -35,7 +35,7 @@ The docstring at the top of each file says what it tests.
 | Area | Files | Data |
 |---|---|---|
 | Parser | `test_parser.py`, `test_parser_nquads.py`, `test_parser_text.py`, `test_path_handling.py`, `test_compiled_modules.py` | `tests/data`; RealGrid when present |
-| Tools, CGMES tools | `test_import.py`, `test_tools.py`, `test_cgmes_tools.py`, `test_duckdb_table.py`, `test_lazyframe.py`, `test_api_surface.py` | relicapgrid |
+| Tools, CGMES tools | `test_import.py`, `test_tools.py`, `test_cgmes_tools.py`, `test_difference_models.py`, `test_duckdb_table.py`, `test_lazyframe.py`, `test_api_surface.py` | relicapgrid |
 | Same result on every engine | `test_parity_parser.py`, `test_parity_tools.py`, `test_parity_export.py`, `test_parity_cgmes_tools.py`, `test_parity_validation.py`, `test_parity_shacl_matrix.py`, `test_parity_shacl_raw.py` | relicapgrid, CGMES-AP; RealGrid and the CGMES 2.4 shapes for the benchmarks |
 | Choice of engine, caches, extras | `test_engines_api.py`, `test_engine_state.py`, `test_engine_detect.py`, `test_missing_extra.py` | none |
 | `triplets.iri` | `test_iri.py` | none |

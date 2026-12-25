@@ -92,6 +92,14 @@ Limits:
 - `export_to_nquads` writes a `pyarrow.RecordBatchReader` without ID prefixes. A DuckDB connection does get them. A
   `RecordBatchReader` needs the polars engine.
 
+### CIM difference models
+
+The instances of a [difference model](parsers.md#cim-difference-models) go to one file. The header is written once. The
+objects of each instance are inside the header, in `<dm:forwardDifferences rdf:parseType="Statements">` or
+`<dm:reverseDifferences …>`. An object with the `Type` `Description` is written as `rdf:Description` with `rdf:about`:
+`"#_<ID>"` with an `ED1` schema, `"urn:uuid:<ID>"` with an `ED2` schema. These files are always written by
+`python_lxml`.
+
 ### Datatypes and languages
 
 - `datatypes=True` writes `rdf:datatype` on literals, from the `xsd:type` in the schema. `xsd:string` gets none. N-Quads
