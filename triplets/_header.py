@@ -35,6 +35,11 @@ REFERENCE_KEYS = ("Model.DependentOn", "requires")
 # Known header classes — only for selecting whole header objects.
 HEADER_TYPES = ("FullModel", "Dataset")
 
+# KEY of a named graph of a CIM difference model → its _merge value in a tools.diff_triplets frame. Files use both spellings with both header classes.
+# The statements of preconditions are in both versions of the model.
+DIFFERENCE_KEYS = {"reverseDifferences": "left_only", "reverseDifference": "left_only",
+                   "forwardDifferences": "right_only", "forwardDifference": "right_only", "preconditions": "both"}
+
 # Part of a CGMES 2.4.15 Model.profile URL → schema section. Used when the header matches no
 # ProfileMetadata of the schema (keyword / versionIRI / profileVersionIRI / conformsTo).
 PROFILE_URL_MAP = {
@@ -248,6 +253,28 @@ def distribution_labels(data, label_key="label"):
     types = types.loc[types["KEY"] == TYPE_KEY]
     named = labels.loc[labels["ID"].isin(types.loc[types["VALUE"] == "Distribution", "ID"].tolist())]
     return labels.loc[~labels["ID"].isin(types["ID"].tolist())] if named.empty else named
+
+
+def difference_models(data):
+    """The difference models in *data* (pandas or polars): ``(header ID, {KEY of DIFFERENCE_KEYS: INSTANCE_ID})`` for
+    each file. The named graphs of one file have the header and the ``Distribution`` object in common."""
+    if flavor(data) == "polars":
+        import polars
+        graphs = data.filter(polars.col("KEY").cast(polars.Utf8).is_in(list(DIFFERENCE_KEYS)))
+        if graphs.is_empty():
+            return []
+        data = data.filter((polars.col("KEY") == TYPE_KEY) & (polars.col("VALUE") == "Distribution"))
+        graphs, data = graphs.to_pandas(), data.to_pandas()
+    else:
+        graphs = data.loc[data["KEY"].isin(DIFFERENCE_KEYS)]
+        if graphs.empty:
+            return []
+        data = data.loc[(data["KEY"] == TYPE_KEY) & (data["VALUE"] == "Distribution")]
+    files = dict(zip(data["INSTANCE_ID"], data["ID"]))
+    models = {}
+    for ID, KEY, INSTANCE_ID in graphs[["ID", "KEY", "INSTANCE_ID"]].itertuples(index=False, name=None):
+        models.setdefault((ID, files.get(INSTANCE_ID)), {})[KEY] = INSTANCE_ID
+    return [(ID, instances) for (ID, _), instances in models.items()]
 
 
 def split_instances(data):
