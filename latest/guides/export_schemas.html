@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="SPARQL" href="sparql.html"><link rel="prev" title="Exports" href="exports.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Export Schemas - triplets 0.3.0rc2 documentation</title>
+        <title>Export Schemas - triplets 0.3.0rc3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -350,8 +350,40 @@ a dict.</p>
 </tbody>
 </table>
 </div>
-<p>The file header (<code class="docutils literal notranslate"><span class="pre">md:FullModel</span></code> or <code class="docutils literal notranslate"><span class="pre">dcat:Dataset</span></code>) has the <code class="docutils literal notranslate"><span class="pre">ED2</span></code> form in both.</p>
+<p>The file header (<code class="docutils literal notranslate"><span class="pre">md:FullModel</span></code> or <code class="docutils literal notranslate"><span class="pre">dcat:Dataset</span></code>) has the <code class="docutils literal notranslate"><span class="pre">ED2</span></code> form in both. Only the section <code class="docutils literal notranslate"><span class="pre">FH</span></code> of CGMES 2.4.15 <code class="docutils literal notranslate"><span class="pre">ED1</span></code>
+has it in the <code class="docutils literal notranslate"><span class="pre">ED1</span></code> form.</p>
 <p>Only the CIM XML export depends on the edition. N-Quads, SPARQL and the validation give the same result with both.</p>
+</section>
+<section id="the-file-header">
+<h2>The File Header<a class="headerlink" href="#the-file-header" title="Link to this heading">¶</a></h2>
+<p>Every section also has the classes and KEYs of the file header:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Bundles</p></th>
+<th class="head"><p>Header profile</p></th>
+<th class="head"><p>Class</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>CGMES 2.4.15, CGMES 3.0.0</p></td>
+<td><p>the CGMES File Header (<code class="docutils literal notranslate"><span class="pre">FH</span></code>) of IEC 61970-600-2, and the ENTSO-E document header 2.3.5 for the KEYs that <code class="docutils literal notranslate"><span class="pre">FH</span></code> does not have</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">FullModel</span></code>, <code class="docutils literal notranslate"><span class="pre">DifferenceModel</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>NC 2.4.1, NC 2.5.0</p></td>
+<td><p>Dataset Metadata (<code class="docutils literal notranslate"><span class="pre">DM</span></code>) 3.0</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Dataset</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A CGMES <code class="docutils literal notranslate"><span class="pre">FullModel</span></code> has two groups of KEYs:</p>
+<ul class="simple">
+<li><p>The eight <code class="docutils literal notranslate"><span class="pre">Model.</span></code> KEYs of the File Header, as published. All but <code class="docutils literal notranslate"><span class="pre">Model.DependentOn</span></code> and <code class="docutils literal notranslate"><span class="pre">Model.Supersedes</span></code> are
+required.</p></li>
+<li><p>34 more KEYs of the document header, all optional, most of them <code class="docutils literal notranslate"><span class="pre">dcterms</span></code> and <code class="docutils literal notranslate"><span class="pre">dcat</span></code> KEYs, such as <code class="docutils literal notranslate"><span class="pre">title</span></code>, <code class="docutils literal notranslate"><span class="pre">issued</span></code>
+and <code class="docutils literal notranslate"><span class="pre">keyword</span></code>. In the NC profiles 2.4 and newer the class <code class="docutils literal notranslate"><span class="pre">Dataset</span></code> has 32 KEYs with these names.</p></li>
+</ul>
 </section>
 <section id="anatomy-of-a-bundle">
 <h2>Anatomy of a Bundle<a class="headerlink" href="#anatomy-of-a-bundle" title="Link to this heading">¶</a></h2>
@@ -620,7 +652,7 @@ are copied by hand.</p>
 <td><p>directory of the RDFS files, and files to leave out</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">header</span></code></p></td>
-<td><p>RDFS file of the header profile. Its entries are added to every section that does not have them</p></td>
+<td><p>RDFS files of the file header. The first one decides, the next ones add what it does not have. Every section gets the entries, and the KEYs of a class, that it does not have</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">external_values</span></code></p></td>
 <td><p>list of CIM properties for the <code class="docutils literal notranslate"><span class="pre">ExternalValue</span></code> entries</p></td>
@@ -636,8 +668,7 @@ are copied by hand.</p>
 logged as a warning.</p></li>
 <li><p>An association that is not used (<code class="docutils literal notranslate"><span class="pre">AssociationUsed</span></code> is <code class="docutils literal notranslate"><span class="pre">No</span></code>) is left out.</p></li>
 <li><p>A CIM datatype gets the <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> of its <code class="docutils literal notranslate"><span class="pre">.value</span></code>, and a primitive the one in <code class="docutils literal notranslate"><span class="pre">cgmes_data_types_map</span></code>.</p></li>
-<li><p>An RDFS file without a <code class="docutils literal notranslate"><span class="pre">keyword</span></code> is left out and logged as an error. The header file in <code class="docutils literal notranslate"><span class="pre">rdfs/ENTSOE_CGMES_3.0.0/</span></code>
-always gives this error.</p></li>
+<li><p>An RDFS file without a <code class="docutils literal notranslate"><span class="pre">keyword</span></code> is left out and logged as an error.</p></li>
 </ul>
 <p>The same RDFS files always give the same JSON. This must show no difference:</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>triplets.rdfs_tools.cim_rdfs_to_json
@@ -766,6 +797,7 @@ Known differences are in <code class="docutils literal notranslate"><span class=
 <li><a class="reference internal" href="#">Export Schemas</a><ul>
 <li><a class="reference internal" href="#shipped-bundles">Shipped Bundles</a></li>
 <li><a class="reference internal" href="#ed1-vs-552-ed2">552_ED1 vs 552_ED2</a></li>
+<li><a class="reference internal" href="#the-file-header">The File Header</a></li>
 <li><a class="reference internal" href="#anatomy-of-a-bundle">Anatomy of a Bundle</a><ul>
 <li><a class="reference internal" href="#your-own-schema">Your own schema</a></li>
 <li><a class="reference internal" href="#datatypes-xsd-type">Datatypes (<code class="docutils literal notranslate"><span class="pre">xsd:type</span></code>)</a></li>
@@ -789,7 +821,7 @@ Known differences are in <code class="docutils literal notranslate"><span class=
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=3a655396"></script>
+</div><script src="../_static/documentation_options.js?v=932527f0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

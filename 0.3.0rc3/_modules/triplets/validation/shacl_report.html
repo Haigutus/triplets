@@ -1,0 +1,1008 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../../../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>triplets.validation.shacl_report - triplets 0.3.0rc3 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=17187ace" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
+  
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.html">Package (engines, parse, caches)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.parser.html">Parser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.iri.html">IRI contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.tools.html">Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.export.html">Export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.cli.html">CLI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.cgmes_tools.html">CGMES Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.rdfs_tools.html">RDFS Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.rdf_parser.html">rdf_parser (deprecated)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.export_schema.html">Export Schema</a></li>
+</ul>
+
+</div></div><div id="version-selector" style="padding: 0.5rem 1rem; border-top: 1px solid var(--color-sidebar-border);">
+  <label for="version-select" style="font-size: 0.85em; color: var(--color-sidebar-caption);">Version</label>
+  <select id="version-select" onchange="if(this.value) window.location.href=this.value"
+          style="width: 100%; padding: 0.3em; margin-top: 0.3em; border-radius: 4px;
+                 border: 1px solid var(--color-sidebar-border);
+                 background: var(--color-sidebar-background);
+                 color: var(--color-sidebar-text);">
+    <option value="">Loading...</option>
+  </select>
+</div>
+<script>
+  fetch('/triplets/versions.json')
+    .then(r => r.json())
+    .then(versions => {
+      const sel = document.getElementById('version-select');
+      const current = window.location.pathname.split('/')[2];  // /triplets/<version>/...
+      const stable = versions.find(v => /^\d+\.\d+\.\d+$/.test(v));  // newest final release
+      sel.innerHTML = '';
+      ['latest'].concat(versions).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = '/triplets/' + v + '/';
+        opt.textContent = v === 'latest' ? 'latest (dev)' : v === stable ? v + ' (stable)' : v;
+        opt.selected = v === current;
+        sel.appendChild(opt);
+      });
+    })
+    .catch(() => {
+      document.getElementById('version-select').innerHTML =
+        '<option value="">latest</option>';
+    });
+</script>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <h1>Source code for triplets.validation.shacl_report</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Map a pyshacl/SHACL ValidationReport graph to the canonical violations DataFrame,</span>
+<span class="sd">and the inverse: export a violations DataFrame as a standard sh:ValidationReport.</span>
+
+<span class="sd">Canonical violations schema (the same for every engine)::</span>
+
+<span class="sd">    [ID, KEY, VALUE, VIOLATION_TYPE, MESSAGE, SEVERITY, SOURCE_SHAPE]</span>
+<span class="sd">"""</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_pandas</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">require</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.locations</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_source_root</span><span class="p">,</span> <span class="n">locate_missing</span><span class="p">,</span> <span class="n">relative_sources</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">DCTERMS_NS</span><span class="p">,</span> <span class="n">PROV_NS</span><span class="p">,</span> <span class="n">RDFS_NS</span><span class="p">,</span> <span class="n">SCHEMA_ORG_NS</span><span class="p">,</span> <span class="n">SH_NS</span><span class="p">,</span> <span class="n">TRIPLETS_NS</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span>
+                   <span class="n">XSD_NS</span><span class="p">,</span> <span class="n">CIM_NS</span><span class="p">,</span> <span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="n">absolute_key</span><span class="p">,</span> <span class="n">absolute_name</span><span class="p">,</span> <span class="n">absolute_value</span><span class="p">,</span> <span class="n">decode_iri</span><span class="p">,</span>
+                   <span class="n">is_iri</span><span class="p">,</span> <span class="n">load_rdf_map</span><span class="p">,</span> <span class="n">local_id</span><span class="p">,</span> <span class="n">local_key</span><span class="p">,</span> <span class="n">local_value</span><span class="p">,</span> <span class="n">name_kind</span><span class="p">,</span> <span class="n">namespaces</span><span class="p">,</span> <span class="n">split_iri</span><span class="p">,</span> <span class="n">value_kind</span><span class="p">,</span>
+                   <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">value_types</span><span class="p">)</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="n">VIOLATION_COLUMNS</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"VIOLATION_TYPE"</span><span class="p">,</span> <span class="s2">"MESSAGE"</span><span class="p">,</span> <span class="s2">"SEVERITY"</span><span class="p">,</span> <span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span>
+<span class="c1"># SOURCE_SHAPE of a schema finding: ``urn:triplets:schema[:&lt;profile&gt;…]#&lt;Class&gt;[.&lt;KEY&gt;]`` —</span>
+<span class="c1"># ``:`` and ``#`` separate, so a profile name is percent-encoded (schema_ir._shape_prefix)</span>
+<span class="n">SCHEMA_SHAPES</span> <span class="o">=</span> <span class="s2">"urn:triplets:schema"</span>
+<span class="n">SCHEMA_SHAPE_STARTS</span> <span class="o">=</span> <span class="p">(</span><span class="n">SCHEMA_SHAPES</span> <span class="o">+</span> <span class="s2">":"</span><span class="p">,</span> <span class="n">SCHEMA_SHAPES</span> <span class="o">+</span> <span class="s2">"#"</span><span class="p">)</span>   <span class="c1"># with a scope, without one</span>
+
+
+<span class="n">VALIDATION_FAILURE</span> <span class="o">=</span> <span class="s2">"triplets:validationFailure"</span>   <span class="c1"># the run stopped: the pyshacl engine's ValidationFailure</span>
+<span class="c1"># VIOLATION_TYPEs of rows about a shape the run could not evaluate, never about the data</span>
+<span class="n">SHAPE_NOTES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"triplets:invalidSparql"</span><span class="p">,</span> <span class="n">VALIDATION_FAILURE</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="run_language">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.run_language">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">run_language</span><span class="p">(</span><span class="n">violations</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The constraint language of a violations frame (``"shacl"`` / ``"rdfs"``): the run</span>
+<span class="sd">    metadata's (``attrs["validation"]["language"]``); for a frame without it (``pandas.concat``</span>
+<span class="sd">    drops the attrs) ``"rdfs"`` when every SOURCE_SHAPE is a schema shape, else ``"shacl"``."""</span>
+    <span class="n">language</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validation"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"language"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">language</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">language</span>
+    <span class="k">if</span> <span class="s2">"SOURCE_SHAPE"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>     <span class="c1"># a hand-made frame: nothing says rdfs</span>
+        <span class="k">return</span> <span class="s2">"shacl"</span>
+    <span class="n">shapes</span> <span class="o">=</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"rdfs"</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">shapes</span><span class="p">)</span> <span class="ow">and</span> <span class="n">shapes</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">SCHEMA_SHAPE_STARTS</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"shacl"</span></div>
+
+
+
+<div class="viewcode-block" id="has_violation">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.has_violation">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">has_violation</span><span class="p">(</span><span class="n">violations</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Whether *violations* holds a data Violation — the ``abort_on_first`` stop.</span>
+<span class="sd">    A ``triplets:invalidSparql`` or ``triplets:validationFailure`` row flags a</span>
+<span class="sd">    defective shape, not the data."""</span>
+    <span class="n">violations</span> <span class="o">=</span> <span class="n">to_pandas</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">violations</span><span class="p">))</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(((</span><span class="n">violations</span><span class="p">[</span><span class="s2">"SEVERITY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Violation"</span><span class="p">)</span>
+                                           <span class="o">&amp;</span> <span class="o">~</span><span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">SHAPE_NOTES</span><span class="p">))</span><span class="o">.</span><span class="n">any</span><span class="p">())</span></div>
+
+
+
+<span class="c1"># path suffix → rdflib serialize format (traversed in order for the reverse,</span>
+<span class="c1"># so .xml — the suffix the docs push for RDF/XML — is the default before .rdf)</span>
+<span class="n">_EXT</span> <span class="o">=</span> <span class="p">{</span><span class="s2">".ttl"</span><span class="p">:</span> <span class="s2">"turtle"</span><span class="p">,</span> <span class="s2">".xml"</span><span class="p">:</span> <span class="s2">"xml"</span><span class="p">,</span> <span class="s2">".rdf"</span><span class="p">:</span> <span class="s2">"xml"</span><span class="p">,</span>
+        <span class="s2">".nt"</span><span class="p">:</span> <span class="s2">"nt"</span><span class="p">,</span> <span class="s2">".n3"</span><span class="p">:</span> <span class="s2">"n3"</span><span class="p">,</span> <span class="s2">".jsonld"</span><span class="p">:</span> <span class="s2">"json-ld"</span><span class="p">,</span> <span class="s2">".json-ld"</span><span class="p">:</span> <span class="s2">"json-ld"</span><span class="p">}</span>
+
+<span class="c1"># sh:sourceConstraintComponent URI suffix → short violation type</span>
+<span class="n">_COMPONENT_MAP</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"MinCountConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:minCount"</span><span class="p">,</span>
+    <span class="s2">"MaxCountConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:maxCount"</span><span class="p">,</span>
+    <span class="s2">"DatatypeConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:datatype"</span><span class="p">,</span>
+    <span class="s2">"MinLengthConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:minLength"</span><span class="p">,</span>
+    <span class="s2">"MaxLengthConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:maxLength"</span><span class="p">,</span>
+    <span class="s2">"PatternConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:pattern"</span><span class="p">,</span>
+    <span class="s2">"MinInclusiveConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:minInclusive"</span><span class="p">,</span>
+    <span class="s2">"MaxInclusiveConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:maxInclusive"</span><span class="p">,</span>
+    <span class="s2">"MinExclusiveConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:minExclusive"</span><span class="p">,</span>
+    <span class="s2">"MaxExclusiveConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:maxExclusive"</span><span class="p">,</span>
+    <span class="s2">"LessThanOrEqualsConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:lessThanOrEquals"</span><span class="p">,</span>
+    <span class="s2">"ClassConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:class"</span><span class="p">,</span>
+    <span class="s2">"NodeConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:node"</span><span class="p">,</span>
+    <span class="s2">"NodeKindConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:nodeKind"</span><span class="p">,</span>
+    <span class="s2">"InConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:in"</span><span class="p">,</span>
+    <span class="s2">"HasValueConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:hasValue"</span><span class="p">,</span>
+    <span class="s2">"EqualsConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:equals"</span><span class="p">,</span>
+    <span class="s2">"DisjointConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:disjoint"</span><span class="p">,</span>
+    <span class="s2">"LessThanConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:lessThan"</span><span class="p">,</span>
+    <span class="s2">"ClosedConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:closed"</span><span class="p">,</span>
+    <span class="s2">"OrConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:or"</span><span class="p">,</span>
+    <span class="s2">"AndConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:and"</span><span class="p">,</span>
+    <span class="s2">"XoneConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:xone"</span><span class="p">,</span>
+    <span class="s2">"NotConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:not"</span><span class="p">,</span>
+    <span class="s2">"SPARQLConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:sparql"</span><span class="p">,</span>
+    <span class="s2">"QualifiedMinCountConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:qualifiedMinCount"</span><span class="p">,</span>
+    <span class="s2">"QualifiedMaxCountConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:qualifiedMaxCount"</span><span class="p">,</span>
+    <span class="s2">"QualifiedValueShapeConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:qualifiedValueShape"</span><span class="p">,</span>
+    <span class="s2">"UniqueLangConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:uniqueLang"</span><span class="p">,</span>
+    <span class="s2">"LanguageInConstraintComponent"</span><span class="p">:</span> <span class="s2">"sh:languageIn"</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="c1"># a blank-node label in N-Triples text (rdflib's serializer: at the start of a line or after a space)</span>
+<span class="n">_BLANK_NODE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:^|\s)_:([A-Za-z0-9]+)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="shape_triples">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.shape_triples">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">shape_triples</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">graph</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A shape definition of the run metadata (``source_shapes``: N-Triples text) →</span>
+<span class="sd">    its triples in *graph* (a new one by default), the blank-node labels kept:</span>
+<span class="sd">    they are the ones SOURCE_SHAPE names."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">rdflib</span>
+
+    <span class="n">graph</span> <span class="o">=</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Graph</span><span class="p">()</span> <span class="k">if</span> <span class="n">graph</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">graph</span>
+    <span class="c1"># bnode_context (rdflib's N-Triples parser): label → the BNode it is read as; a label</span>
+    <span class="c1"># that is no node (inside a literal) is an entry nothing asks for</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="p">{</span><span class="n">label</span><span class="p">:</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">BNode</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">_BLANK_NODE</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="n">graph</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"nt"</span><span class="p">,</span> <span class="n">bnode_context</span><span class="o">=</span><span class="n">labels</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="report_to_violations">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.report_to_violations">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">report_to_violations</span><span class="p">(</span><span class="n">report_graph</span><span class="p">,</span> <span class="n">shapes_graph</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""ValidationReport rdflib graph → violations DataFrame (single columnar pass).</span>
+
+<span class="sd">    Nested ``sh:detail`` results (the cause of a ``sh:node`` result) are not</span>
+<span class="sd">    listed: the parent result is the finding. A blank-node ``sh:resultPath``</span>
+<span class="sd">    (inverse / sequence / alternative path) is the KEY that the engines' findings have</span>
+<span class="sd">    (``shacl_ir._resolve_path``), read in the ``shapes_graph`` the report was made from, else in the</span>
+<span class="sd">    report graph itself (pyshacl and :func:`violations_to_report_graph` write the path's triples</span>
+<span class="sd">    there; pyshacl leaves out the inner parts of a deeply nested one). A path neither graph</span>
+<span class="sd">    describes, or one that repeats a step (``sh:zeroOrMorePath``), keeps the blank-node label as KEY.</span>
+
+<span class="sd">    An IRI ``sh:value`` becomes the VALUE the data holds. With the *rdf_map* (and</span>
+<span class="sd">    *undefined_namespace*) the report was written with, exactly: the local name when</span>
+<span class="sd">    the IRI is the one that name stands for (a class under ``rdf:type``, an</span>
+<span class="sd">    enumeration value, a schema name), else :func:`~triplets.iri.local_id` — a</span>
+<span class="sd">    reference or a class in another namespace stays whole, with a ``#`` too.</span>
+<span class="sd">    Without *rdf_map* the form is guessed (:func:`~triplets.iri.local_value`): an</span>
+<span class="sd">    ``http`` IRI with a ``#`` is taken as a name and loses its namespace. A</span>
+<span class="sd">    ``sh:sparql`` result keeps the term kind (:data:`~triplets.iri.TERM_KINDS`) of its</span>
+<span class="sd">    ``sh:value`` in VALUE_KIND, as the engines write it; a report with a literal</span>
+<span class="sd">    ``sh:focusNode`` has ID_KIND (``literal``, ``reference`` on the other rows)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_path</span><span class="p">,</span> <span class="n">last_step</span>
+
+    <span class="n">rdflib</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="s2">"rdflib"</span><span class="p">,</span> <span class="s2">"validation"</span><span class="p">)</span>
+    <span class="n">sh</span> <span class="o">=</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Namespace</span><span class="p">(</span><span class="n">SH_NS</span><span class="p">)</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">(</span><span class="n">namespaces</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">value_types</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">value_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">undefined_namespace</span><span class="p">)</span> <span class="k">if</span> <span class="n">rdf_map</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">details</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">report_graph</span><span class="o">.</span><span class="n">objects</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">detail</span><span class="p">))</span>
+    <span class="c1"># collect into per-column lists, build the DataFrame once (no per-row concat)</span>
+    <span class="n">columns</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">VIOLATION_COLUMNS</span><span class="p">,</span> <span class="s2">"VALUE_KIND"</span><span class="p">,</span> <span class="s2">"ID_KIND"</span><span class="p">]}</span>
+
+    <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">subjects</span><span class="p">(</span><span class="n">rdflib</span><span class="o">.</span><span class="n">RDF</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">ValidationResult</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">details</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">resultPath</span><span class="p">)</span>
+        <span class="n">key</span><span class="p">,</span> <span class="n">steps</span> <span class="o">=</span> <span class="n">local_key</span><span class="p">(</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">path</span><span class="p">)),</span> <span class="p">()</span>
+        <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">):</span>
+            <span class="n">described</span> <span class="o">=</span> <span class="n">shapes_graph</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">in</span> <span class="n">shapes_graph</span>
+            <span class="n">resolved</span><span class="p">,</span> <span class="n">steps</span> <span class="o">=</span> <span class="n">_resolve_path</span><span class="p">(</span><span class="n">shapes_graph</span> <span class="k">if</span> <span class="n">described</span> <span class="k">else</span> <span class="n">report_graph</span><span class="p">,</span> <span class="n">sh</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="n">resolved</span> <span class="ow">or</span> <span class="n">key</span>
+        <span class="n">value_key</span><span class="p">,</span> <span class="n">inverse</span> <span class="o">=</span> <span class="n">last_step</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="n">focus</span> <span class="o">=</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">focusNode</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">value</span> <span class="o">==</span> <span class="n">focus</span><span class="p">:</span>     <span class="c1"># pyshacl echoes the focus node on path-less results; ID holds it</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">component</span> <span class="o">=</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">sourceConstraintComponent</span><span class="p">)</span>
+        <span class="n">severity</span> <span class="o">=</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">resultSeverity</span><span class="p">)</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">sourceShape</span><span class="p">)</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="n">_constraint_message</span><span class="p">(</span><span class="n">report_graph</span><span class="o">.</span><span class="n">objects</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">resultMessage</span><span class="p">))</span>
+
+        <span class="n">columns</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">local_id</span><span class="p">(</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">focus</span><span class="p">)))</span>
+        <span class="n">columns</span><span class="p">[</span><span class="s2">"ID_KIND"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_term_kind</span><span class="p">(</span><span class="n">focus</span><span class="p">,</span> <span class="n">columns</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+        <span class="n">columns</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="n">columns</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">local_value</span><span class="p">(</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">REFERENCE</span><span class="p">)</span>   <span class="c1"># an inverse path's value is a subject</span>
+                                <span class="k">if</span> <span class="n">inverse</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">)</span>
+                                <span class="k">else</span> <span class="n">_term_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">value_key</span><span class="p">,</span> <span class="n">names</span><span class="p">))</span>
+        <span class="n">columns</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_component</span><span class="p">(</span><span class="n">component</span><span class="p">))</span>
+        <span class="n">columns</span><span class="p">[</span><span class="s2">"VALUE_KIND"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_term_kind</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">columns</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+                                     <span class="k">if</span> <span class="n">columns</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"sh:sparql"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">columns</span><span class="p">[</span><span class="s2">"MESSAGE"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+        <span class="n">columns</span><span class="p">[</span><span class="s2">"SEVERITY"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">split_iri</span><span class="p">(</span><span class="n">severity</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">severity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"Violation"</span><span class="p">)</span>
+        <span class="n">columns</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="k">if</span> <span class="n">shape</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+
+    <span class="n">violations</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+    <span class="n">kinds</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">present</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"VALUE_KIND"</span><span class="p">,</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"VALUE_KIND"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">()),</span>
+                                        <span class="p">(</span><span class="s2">"ID_KIND"</span><span class="p">,</span> <span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"ID_KIND"</span><span class="p">]</span> <span class="o">==</span> <span class="n">LITERAL</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()))</span> <span class="k">if</span> <span class="n">present</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">violations</span><span class="p">[</span><span class="n">VIOLATION_COLUMNS</span> <span class="o">+</span> <span class="n">kinds</span><span class="p">]</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_term_kind</span><span class="p">(</span><span class="n">term</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The :data:`~triplets.iri.TERM_KINDS` kind of a report term read as *text*:</span>
+<span class="sd">    ``literal``, ``reference`` (the IRI's ``local_id``), else the kind of the local</span>
+<span class="sd">    name it was read as (:func:`~triplets.iri.name_kind`); None without a term."""</span>
+    <span class="k">if</span> <span class="n">term</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">term</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"Literal"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">LITERAL</span>
+    <span class="k">return</span> <span class="n">REFERENCE</span> <span class="k">if</span> <span class="n">text</span> <span class="o">==</span> <span class="n">local_value</span><span class="p">(</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">term</span><span class="p">),</span> <span class="n">REFERENCE</span><span class="p">)</span> <span class="k">else</span> <span class="n">name_kind</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_constraint_message</span><span class="p">(</span><span class="n">messages</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The constraint's own message among a result's prefixed set — the</span>
+<span class="sd">    [shacl_message]/[engine_message] entry with the prefix stripped (inverse of _messages);</span>
+<span class="sd">    for reports written by other tools, every message sorted and joined by a newline."""</span>
+    <span class="n">texts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">message</span><span class="p">)</span> <span class="k">for</span> <span class="n">message</span> <span class="ow">in</span> <span class="n">messages</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">prefix</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"[shacl_message] "</span><span class="p">,</span> <span class="s2">"[rdfs_message] "</span><span class="p">,</span> <span class="s2">"[engine_message] "</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">text</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">):]</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">texts</span><span class="p">)</span> <span class="k">if</span> <span class="n">texts</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_term_value</span><span class="p">(</span><span class="n">term</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">names</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""sh:value → triplet VALUE: literals verbatim, IRIs decoded. Without *names*</span>
+<span class="sd">    ``local_value`` guesses (a class on a type path). With the schema's</span>
+<span class="sd">    *names* (namespaces, value types, value prefixes, undefined namespace) the inverse</span>
+<span class="sd">    of the writer: the local name when the IRI is the one the name stands for under</span>
+<span class="sd">    *key* (a class, an enumeration value — in the KEY's own ``value_prefix`` namespace</span>
+<span class="sd">    when it has one — a schema name of an Association with ``value_prefix`` ``""``) or a</span>
+<span class="sd">    declared schema name (the class a ``( association rdf:type )`` path reports), else</span>
+<span class="sd">    ``local_id``."""</span>
+    <span class="k">if</span> <span class="n">term</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">term</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"Literal"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">term</span><span class="p">)</span>
+    <span class="n">iri</span> <span class="o">=</span> <span class="n">decode_iri</span><span class="p">(</span><span class="n">term</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">names</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">local_value</span><span class="p">(</span><span class="n">iri</span><span class="p">,</span> <span class="n">CLASS</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">schema_namespaces</span><span class="p">,</span> <span class="n">schema_value_types</span><span class="p">,</span> <span class="n">schema_value_prefixes</span><span class="p">,</span> <span class="n">undefined_namespace</span> <span class="o">=</span> <span class="n">names</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">split_iri</span><span class="p">(</span><span class="n">iri</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="n">schema_value_prefixes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="n">enum</span> <span class="o">=</span> <span class="n">value_kind</span><span class="p">(</span><span class="n">schema_value_types</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="n">prefix</span><span class="p">)</span> <span class="o">==</span> <span class="n">ENUM</span>
+    <span class="k">if</span> <span class="n">enum</span> <span class="ow">and</span> <span class="n">prefix</span><span class="p">:</span>              <span class="c1"># the enumeration's own value namespace: the rest is the name, "/" too</span>
+        <span class="n">own</span> <span class="o">=</span> <span class="n">iri</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">):]</span> <span class="k">if</span> <span class="n">iri</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">own</span> <span class="k">if</span> <span class="n">own</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">absolute_name</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">prefix</span><span class="p">)</span> <span class="o">==</span> <span class="nb">str</span><span class="p">(</span><span class="n">term</span><span class="p">)</span> <span class="k">else</span> <span class="n">local_id</span><span class="p">(</span><span class="n">iri</span><span class="p">)</span>
+    <span class="n">named</span> <span class="o">=</span> <span class="n">key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span> <span class="ow">or</span> <span class="n">enum</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">schema_namespaces</span>
+    <span class="k">return</span> <span class="n">name</span> <span class="k">if</span> <span class="n">named</span> <span class="ow">and</span> <span class="n">absolute_name</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">schema_namespaces</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">)</span> <span class="o">==</span> <span class="nb">str</span><span class="p">(</span><span class="n">term</span><span class="p">)</span> <span class="k">else</span> <span class="n">local_id</span><span class="p">(</span><span class="n">iri</span><span class="p">)</span>
+
+
+<span class="c1"># violation-type prefix → the vocabulary it stands for (sh: components: _COMPONENT_MAP)</span>
+<span class="n">_VOCABULARIES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"triplets"</span><span class="p">:</span> <span class="n">TRIPLETS_NS</span><span class="p">,</span> <span class="s2">"rdfs"</span><span class="p">:</span> <span class="n">RDFS_NS</span><span class="p">,</span> <span class="s2">"xsd"</span><span class="p">:</span> <span class="n">XSD_NS</span><span class="p">,</span> <span class="s2">"schema"</span><span class="p">:</span> <span class="n">SCHEMA_ORG_NS</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_component</span><span class="p">(</span><span class="n">term</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">term</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"sh:unknown"</span>
+    <span class="n">value</span><span class="p">,</span> <span class="n">suffix</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">term</span><span class="p">),</span> <span class="n">split_iri</span><span class="p">(</span><span class="n">term</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">short</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">value</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">namespace</span><span class="p">):]</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">prefix</span><span class="p">,</span> <span class="n">namespace</span> <span class="ow">in</span> <span class="n">_VOCABULARIES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">namespace</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">short</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">short</span> <span class="k">else</span> <span class="n">_COMPONENT_MAP</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">suffix</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"sh:</span><span class="si">{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="c1"># short violation type → sh:sourceConstraintComponent URI (inverse of _COMPONENT_MAP)</span>
+<span class="n">_COMPONENT_URI</span> <span class="o">=</span> <span class="p">{</span><span class="n">short</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">SH_NS</span><span class="si">}{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">suffix</span><span class="p">,</span> <span class="n">short</span> <span class="ow">in</span> <span class="n">_COMPONENT_MAP</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+
+
+
+<div class="viewcode-block" id="violations_to_report_graph">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.violations_to_report_graph">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">violations_to_report_graph</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">report_source</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">report_references</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                               <span class="n">rdf_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">source_root</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""Violations DataFrame → sh:ValidationReport rdflib graph (inverse of</span>
+<span class="sd">    report_to_violations).</span>
+
+<span class="sd">    ``sh:resultPath`` is the ``sh:path`` of the result's shape in the run metadata</span>
+<span class="sd">    (``source_shapes``, embedded in the report): an IRI, or the blank node of a</span>
+<span class="sd">    sequence, inverse, alternative, … path with its triples. Without that</span>
+<span class="sd">    definition (a node shape, a frame without the metadata), and when the KEY is</span>
+<span class="sd">    another property (``sh:closed`` on a property shape), it is the KEY,</span>
+<span class="sd">    expanded through the export schema namespaces — ``rdf_map`` —</span>
+<span class="sd">    ``undefined_namespace`` for names it lacks, unless already an IRI.</span>
+
+<span class="sd">    ``sh:focusNode`` and ``sh:value`` are the terms :func:`~triplets.iri.absolute_value`</span>
+<span class="sd">    gives for their kind. The ID_KIND column states the focus node's (a literal: an</span>
+<span class="sd">    object of a sh:targetObjectsOf KEY the export writes as a literal); without it a focus</span>
+<span class="sd">    node is a reference. ``sh:value`` of a ``sh:sparql`` result has the VALUE_KIND the engines</span>
+<span class="sd">    write, the term kind of the query's ``?value``. Any other</span>
+<span class="sd">    ``sh:value`` has the term kind the schema entry type of the KEY gives it</span>
+<span class="sd">    (:func:`~triplets.iri.absolute_value`): the IRI of the referenced object for</span>
+<span class="sd">    an Association, the enumeration value IRI for an Enumeration, the class IRI</span>
+<span class="sd">    for ``Type`` (the name's schema namespace; ``undefined_namespace`` — CIM100 by</span>
+<span class="sd">    default — for a class the schema lacks and for every class without ``rdf_map``,</span>
+<span class="sd">    whatever the data's CIM version), a plain literal with the VALUE text</span>
+<span class="sd">    for an Attribute and for a KEY the schema does not define — the same terms</span>
+<span class="sd">    ``export_to_nquads`` writes for the row: a VALUE of a KEY with a ``value_prefix``</span>
+<span class="sd">    (:func:`~triplets.iri.value_prefixes`) is in that namespace, any other reference VALUE</span>
+<span class="sd">    is :func:`~triplets.iri.absolute_id` of its text (``urn:uuid:…``, an absolute</span>
+<span class="sd">    IRI whole), whatever the text reads like. The shape's path decides first: the</span>
+<span class="sd">    VALUE of a ``( association rdf:type )`` path is the object's class, written as</span>
+<span class="sd">    the class IRI, and the VALUE of an inverse path is a node (the subject),</span>
+<span class="sd">    written as a reference. A KEY may be its IRI: the entry of its local name decides.</span>
+
+<span class="sd">    A result carries several plain-text ``sh:resultMessage``\ s when the frame</span>
+<span class="sd">    has the context/location columns: the engine message, the shape and</span>
+<span class="sd">    schema descriptions (context.enrich) and the source position</span>
+<span class="sd">    (locations.locate) — SHACL has no location vocabulary, so a</span>
+<span class="sd">    message is the interoperable carrier.</span>
+
+<span class="sd">    Every row is one result: the same triple wrong in two files is two, each with its</span>
+<span class="sd">    own location, where a SHACL processor gives one for the merged graph.</span>
+
+<span class="sd">    Report-level metadata (always): ``prov:generatedAtTime``,</span>
+<span class="sd">    ``dcterms:creator`` (tool + version). Optional: ``dcterms:source`` /</span>
+<span class="sd">    ``dcterms:references`` from ``report_source`` / ``report_references``</span>
+<span class="sd">    (str or sequence — validated file name(s) / shape file name(s)).</span>
+
+<span class="sd">    Defaults come from ``violations.attrs["validation"]`` — the metadata</span>
+<span class="sd">    the validation functions stamp on the frame (timestamp of the validation run, tool</span>
+<span class="sd">    version, data/shape file names). Explicit arguments override it. With</span>
+<span class="sd">    ``source_root``, a file name that is an absolute path under it is written</span>
+<span class="sd">    relative to it — SOURCE_URI, ``dcterms:source``, ``dcterms:references``</span>
+<span class="sd">    (locations.relative_sources).</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+    <span class="n">rdflib</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="s2">"rdflib"</span><span class="p">,</span> <span class="s2">"validation"</span><span class="p">)</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_path</span><span class="p">,</span> <span class="n">_term</span> <span class="k">as</span> <span class="n">_shape_term</span><span class="p">,</span> <span class="n">last_step</span>
+
+    <span class="n">meta</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validation"</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="k">if</span> <span class="n">report_source</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">report_source</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">report_references</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">report_references</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"references"</span><span class="p">)</span>
+    <span class="n">generated_at</span> <span class="o">=</span> <span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"generated_at"</span><span class="p">)</span>
+                    <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">))</span>
+    <span class="n">creator</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"creator"</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"triplets </span><span class="si">{</span><span class="n">triplets</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"engine"</span><span class="p">):</span>
+        <span class="n">creator</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">creator</span><span class="si">}</span><span class="s2"> (engine: </span><span class="si">{</span><span class="n">meta</span><span class="p">[</span><span class="s1">'engine'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+
+    <span class="n">schema_namespaces</span> <span class="o">=</span> <span class="n">namespaces</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+    <span class="n">schema_value_types</span> <span class="o">=</span> <span class="n">value_types</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+    <span class="n">schema_value_prefixes</span> <span class="o">=</span> <span class="n">value_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+    <span class="n">expand</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">value</span><span class="p">:</span> <span class="n">_expand</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">schema_namespaces</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">)</span>  <span class="c1"># noqa: E731</span>
+
+    <span class="nd">@functools</span><span class="o">.</span><span class="n">cache</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">rule</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""What the findings of one shape and KEY share: the ``sh:resultPath`` node, the term kind</span>
+<span class="sd">        of the VALUE and the KEY whose ``value_prefix`` spells it. The shape's own path decides</span>
+<span class="sd">        when the KEY is that path (``sh:closed`` reports another property), else the schema entry."""</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">shape</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">_shape_term</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">shape</span><span class="p">)),</span> <span class="n">sh</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+        <span class="n">own_key</span><span class="p">,</span> <span class="n">steps</span> <span class="o">=</span> <span class="n">_resolve_path</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">sh</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">local_key</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>                         <span class="c1"># a KEY given as an IRI has the entry of its name</span>
+        <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">own_key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+            <span class="n">path</span><span class="p">,</span> <span class="n">steps</span> <span class="o">=</span> <span class="n">key</span> <span class="ow">and</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">(</span><span class="n">expand</span><span class="p">(</span><span class="n">key</span><span class="p">)),</span> <span class="p">()</span>
+        <span class="n">value_key</span><span class="p">,</span> <span class="n">inverse</span> <span class="o">=</span> <span class="n">last_step</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>   <span class="c1"># alternatives of different KEYs: the first</span>
+        <span class="n">kind</span> <span class="o">=</span> <span class="p">(</span><span class="n">REFERENCE</span> <span class="k">if</span> <span class="n">inverse</span>                  <span class="c1"># the values of an inverse step are subjects: nodes</span>
+                <span class="k">else</span> <span class="n">CLASS</span> <span class="k">if</span> <span class="n">value_key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span>   <span class="c1"># ( association rdf:type ): the object's class</span>
+                <span class="k">else</span> <span class="n">schema_value_types</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">value_key</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">path</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">inverse</span> <span class="ow">or</span> <span class="n">value_key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span> <span class="k">else</span> <span class="n">value_key</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">term</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">form</span><span class="p">,</span> <span class="n">iri</span> <span class="o">=</span> <span class="n">absolute_value</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">schema_namespaces</span><span class="p">,</span> <span class="n">schema_value_types</span><span class="p">,</span>
+                                   <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">undefined_namespace</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span>
+                                   <span class="n">value_prefixes</span><span class="o">=</span><span class="n">schema_value_prefixes</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">(</span><span class="n">iri</span><span class="p">)</span> <span class="k">if</span> <span class="n">form</span> <span class="o">==</span> <span class="s2">"iri"</span> <span class="k">else</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+    <span class="n">sh</span> <span class="o">=</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Namespace</span><span class="p">(</span><span class="n">SH_NS</span><span class="p">)</span>
+    <span class="n">prov</span> <span class="o">=</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Namespace</span><span class="p">(</span><span class="n">PROV_NS</span><span class="p">)</span>
+    <span class="n">dcterms</span> <span class="o">=</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Namespace</span><span class="p">(</span><span class="n">DCTERMS_NS</span><span class="p">)</span>
+    <span class="n">graph</span> <span class="o">=</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Graph</span><span class="p">()</span>
+    <span class="n">graph</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"sh"</span><span class="p">,</span> <span class="n">sh</span><span class="p">)</span>
+    <span class="n">graph</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"prov"</span><span class="p">,</span> <span class="n">prov</span><span class="p">)</span>
+    <span class="n">graph</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"dcterms"</span><span class="p">,</span> <span class="n">dcterms</span><span class="p">)</span>
+
+    <span class="c1"># embed the violated shapes' definitions (CBD, stamped by shacl.validate())</span>
+    <span class="c1"># so sh:sourceShape is never an empty blank node — the constraint</span>
+    <span class="c1"># parameters (sh:in list, sh:minCount, ...) are IN the report</span>
+    <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source_shapes"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="n">shape_triples</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">graph</span><span class="p">)</span>
+
+    <span class="n">language</span> <span class="o">=</span> <span class="n">run_language</span><span class="p">(</span><span class="n">violations</span><span class="p">)</span>
+
+    <span class="n">report</span> <span class="o">=</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">BNode</span><span class="p">()</span>
+    <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">report</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">RDF</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">ValidationReport</span><span class="p">))</span>
+    <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">report</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">conforms</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="n">violations</span><span class="o">.</span><span class="n">empty</span><span class="p">)))</span>
+    <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">report</span><span class="p">,</span> <span class="n">prov</span><span class="o">.</span><span class="n">generatedAtTime</span><span class="p">,</span>
+               <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="n">generated_at</span><span class="p">,</span> <span class="n">datatype</span><span class="o">=</span><span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">XSD_NS</span><span class="si">}</span><span class="s2">dateTime"</span><span class="p">))))</span>
+    <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">report</span><span class="p">,</span> <span class="n">dcterms</span><span class="o">.</span><span class="n">creator</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="n">creator</span><span class="p">)))</span>
+    <span class="n">violations</span><span class="p">,</span> <span class="n">names</span> <span class="o">=</span> <span class="n">relative_sources</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="p">{</span><span class="s2">"source"</span><span class="p">:</span> <span class="n">_as_list</span><span class="p">(</span><span class="n">report_source</span><span class="p">),</span>
+                                                      <span class="s2">"references"</span><span class="p">:</span> <span class="n">_as_list</span><span class="p">(</span><span class="n">report_references</span><span class="p">)},</span> <span class="n">source_root</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">names</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]:</span>
+        <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">report</span><span class="p">,</span> <span class="n">dcterms</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="n">value</span><span class="p">)))</span>
+    <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">names</span><span class="p">[</span><span class="s2">"references"</span><span class="p">]:</span>
+        <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">report</span><span class="p">,</span> <span class="n">dcterms</span><span class="o">.</span><span class="n">references</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="n">value</span><span class="p">)))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">predicate</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">subject</span><span class="p">,</span> <span class="n">predicate</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span>
+
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">records</span><span class="p">(</span><span class="n">violations</span><span class="p">):</span>
+        <span class="n">path</span><span class="p">,</span> <span class="n">value_kind</span><span class="p">,</span> <span class="n">value_key</span> <span class="o">=</span> <span class="n">rule</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">])</span>
+        <span class="n">own_kind</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"VALUE_KIND"</span><span class="p">)</span>              <span class="c1"># a sh:sparql term</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">BNode</span><span class="p">()</span>
+        <span class="n">add</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">result</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+        <span class="n">add</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">RDF</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">ValidationResult</span><span class="p">)</span>
+        <span class="n">add</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">resultSeverity</span><span class="p">,</span> <span class="n">sh</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"SEVERITY"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"Violation"</span><span class="p">])</span>
+        <span class="n">add</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">focusNode</span><span class="p">,</span> <span class="n">term</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">],</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ID_KIND"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">REFERENCE</span><span class="p">))</span>
+        <span class="n">add</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">resultPath</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">path</span><span class="p">)</span>
+        <span class="n">add</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">term</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">],</span> <span class="n">own_kind</span> <span class="ow">or</span> <span class="n">value_kind</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">own_kind</span> <span class="k">else</span> <span class="n">value_key</span><span class="p">))</span>
+        <span class="n">add</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">sourceConstraintComponent</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">(</span><span class="n">expand</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">])))</span>
+        <span class="n">add</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">sourceShape</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">_shape_term</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">])))</span>
+        <span class="k">for</span> <span class="n">tag</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">message_lines</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">language</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">tag</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"_path"</span><span class="p">):</span>
+                <span class="n">add</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">resultMessage</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="n">graph</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_as_list</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""None / single name / sequence of names → tuple of str (paths/bytes coerced)."""</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">()</span>
+    <span class="n">single</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"__fspath__"</span><span class="p">)</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span><span class="p">,)</span> <span class="k">if</span> <span class="n">single</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">v</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="records">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.records">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">records</span><span class="p">(</span><span class="n">violations</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The rows as dicts, None for every missing cell."""</span>
+    <span class="k">return</span> <span class="n">violations</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">violations</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="s2">"records"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="message_lines">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.message_lines">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">message_lines</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">language</span><span class="o">=</span><span class="s2">"shacl"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""{tag: text} — a finding's facts in report order, the ones it has: the constraint message</span>
+<span class="sd">    verbatim ([shacl_message] when authored, [engine_message] when the engine worded it — exactly</span>
+<span class="sd">    one of the two), what the constraint requires ([shacl_expected]), the referenced object's state</span>
+<span class="sd">    ([context_message]), the validated object ([context_object] — context.enrich), the shape</span>
+<span class="sd">    and schema descriptions ([shacl_description]/[schema_property]), the source position</span>
+<span class="sd">    and line text ([context_location]/[context_snippet] — locations.locate)."""</span>
+    <span class="n">fact</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">joined</span><span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span> <span class="k">if</span> <span class="n">part</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span>
+
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">message_tag</span><span class="p">(</span><span class="n">fact</span><span class="p">(</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">),</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"MESSAGE_SOURCE"</span><span class="p">),</span> <span class="n">language</span><span class="p">):</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"MESSAGE"</span><span class="p">),</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">language</span><span class="si">}</span><span class="s2">_profile"</span><span class="p">:</span> <span class="n">profile_text</span><span class="p">(</span><span class="n">fact</span><span class="p">(</span><span class="s2">"PROFILE"</span><span class="p">)),</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">language</span><span class="si">}</span><span class="s2">_path"</span><span class="p">:</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"KEY"</span><span class="p">),</span>
+        <span class="s2">"context_value"</span><span class="p">:</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"VALUE"</span><span class="p">),</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">language</span><span class="si">}</span><span class="s2">_expected"</span><span class="p">:</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"EXPECTED"</span><span class="p">),</span>
+        <span class="s2">"context_message"</span><span class="p">:</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"TARGET"</span><span class="p">),</span>
+        <span class="s2">"context_object"</span><span class="p">:</span> <span class="n">joined</span><span class="p">(</span><span class="n">fact</span><span class="p">(</span><span class="s2">"OBJECT_TYPE"</span><span class="p">),</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"OBJECT_NAME"</span><span class="p">)),</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">language</span><span class="si">}</span><span class="s2">_description"</span><span class="p">:</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"SHAPE_DESCRIPTION"</span><span class="p">),</span>
+        <span class="s2">"schema_property"</span><span class="p">:</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"SCHEMA_DESCRIPTION"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">joined</span><span class="p">(</span>
+            <span class="n">fact</span><span class="p">(</span><span class="s2">"SCHEMA_DESCRIPTION"</span><span class="p">),</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"SCHEMA_MULTIPLICITY"</span><span class="p">)</span> <span class="ow">and</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">fact</span><span class="p">(</span><span class="s1">'SCHEMA_MULTIPLICITY'</span><span class="p">)</span><span class="si">}</span><span class="s2">]"</span><span class="p">),</span>
+        <span class="s2">"schema_class"</span><span class="p">:</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"CLASS_DESCRIPTION"</span><span class="p">),</span>
+        <span class="s2">"context_location"</span><span class="p">:</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"SOURCE_URI"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">joined</span><span class="p">(</span>
+            <span class="n">fact</span><span class="p">(</span><span class="s2">"SOURCE_URI"</span><span class="p">),</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"SOURCE_LINE"</span><span class="p">)</span> <span class="ow">and</span> <span class="sa">f</span><span class="s2">"line </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">fact</span><span class="p">(</span><span class="s1">'SOURCE_LINE'</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
+        <span class="s2">"context_snippet"</span><span class="p">:</span> <span class="n">fact</span><span class="p">(</span><span class="s2">"SOURCE_SNIPPET"</span><span class="p">),</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">tag</span><span class="p">:</span> <span class="n">text</span> <span class="k">for</span> <span class="n">tag</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">lines</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="message_tag">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.message_tag">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">message_tag</span><span class="p">(</span><span class="n">violation_type</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">language</span><span class="o">=</span><span class="s2">"shacl"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""[&lt;language&gt;_message] = the text is the shape's/schema's own message;</span>
+<span class="sd">    [engine_message] = the engine worded it. The validation functions stamp MESSAGE_SOURCE</span>
+<span class="sd">    on every row; frames without it fall back to the violation-type namespace</span>
+<span class="sd">    (triplets:* → engine). The constraint language ("shacl"; "rdfs" for</span>
+<span class="sd">    schema-compiled runs) names the whole tag family in both report formats."""</span>
+    <span class="n">engine</span> <span class="o">=</span> <span class="n">source</span> <span class="o">!=</span> <span class="s2">"shacl"</span> <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">violation_type</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"triplets:"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"engine_message"</span> <span class="k">if</span> <span class="n">engine</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">language</span><span class="si">}</span><span class="s2">_message"</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_expand</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">namespaces</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Short KEY / violation type → URI (inverse of local_key / _component).</span>
+
+<span class="sd">    Vocabulary prefixes (sh:, rdfs:, xsd:, schema:, triplets:) are report</span>
+<span class="sd">    terms; anything else is a data KEY and expands through the schema</span>
+<span class="sd">    namespaces (``undefined_namespace`` for a KEY they lack)."""</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">is_iri</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">value</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">_COMPONENT_URI</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_COMPONENT_URI</span><span class="p">[</span><span class="n">value</span><span class="p">]</span>
+    <span class="n">prefix</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">and</span> <span class="n">prefix</span> <span class="ow">in</span> <span class="p">{</span><span class="o">**</span><span class="n">_VOCABULARIES</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">:</span> <span class="n">SH_NS</span><span class="p">}:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">_VOCABULARIES</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">:</span> <span class="n">SH_NS</span><span class="p">}[</span><span class="n">prefix</span><span class="p">]</span> <span class="o">+</span> <span class="n">name</span>
+    <span class="k">return</span> <span class="n">absolute_key</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">namespaces</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_resolve_format</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="nb">format</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Explicit rdflib format wins; else path suffix via ``_EXT``; else turtle."""</span>
+    <span class="k">if</span> <span class="nb">format</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">format</span>
+    <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_EXT</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">path</span><span class="p">))[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="s2">"turtle"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"turtle"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_default_path</span><span class="p">(</span><span class="n">fmt</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""First suffix in ``_EXT`` that maps to ``fmt``, else ``.ttl``."""</span>
+    <span class="k">for</span> <span class="n">suffix</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_EXT</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="n">fmt</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"report</span><span class="si">{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="s2">"report.ttl"</span>
+
+
+<div class="viewcode-block" id="to_shacl_report">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.to_shacl_report">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">to_shacl_report</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                    <span class="nb">format</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">report_source</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">report_references</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                    <span class="o">*</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">source_root</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""Violations frame → standard sh:ValidationReport (any rdflib format).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    violations : DataFrame in VIOLATION_COLUMNS (any engine's output).</span>
+<span class="sd">        A polars or arrow frame is read as pandas; it has no run metadata (``attrs``).</span>
+<span class="sd">        Enrichment/location columns, when present, become additional</span>
+<span class="sd">        ``sh:resultMessage``\ s, each with its tag: ``[shacl_description]``,</span>
+<span class="sd">        ``[schema_property]``, ``[context_location]``, … (``message_lines``).</span>
+<span class="sd">    sources : optional</span>
+<span class="sd">        The original CIM/XML files — runs the locate pass so each result</span>
+<span class="sd">        carries a ``[context_location] &lt;file&gt; line N`` message. The sources are read only</span>
+<span class="sd">        when the frame lacks one of the three SOURCE_* columns; all three on</span>
+<span class="sd">        the frame are kept (see locations.locate_missing).</span>
+<span class="sd">    path : str or Path, optional</span>
+<span class="sd">        Output file. Default ``report.&lt;ext&gt;`` from the resolved format.</span>
+<span class="sd">        Suffix selects format when ``format`` is None (``.xml``/``.rdf`` →</span>
+<span class="sd">        RDF/XML, ``.ttl`` → turtle, …).</span>
+<span class="sd">    export_to_memory : bool, default False</span>
+<span class="sd">        Return a BytesIO (with .name) instead of writing to disk.</span>
+<span class="sd">    format : str or None, default None</span>
+<span class="sd">        rdflib serialize format. When None, derived from ``path`` suffix</span>
+<span class="sd">        (unknown/missing → turtle). Explicit value always wins.</span>
+<span class="sd">    report_source : str or sequence, optional</span>
+<span class="sd">        ``dcterms:source`` on the ValidationReport (validated file name(s)).</span>
+<span class="sd">        Metadata only — ``sources`` is the one that runs the locate pass.</span>
+<span class="sd">        Default: the data file names the validation functions stamped in</span>
+<span class="sd">        ``violations.attrs["validation"]``.</span>
+<span class="sd">    report_references : str or sequence, optional</span>
+<span class="sd">        ``dcterms:references`` on the ValidationReport (shape file name(s)).</span>
+<span class="sd">        Plain labels — not the shapes object ``to_sarif(shapes=)`` takes.</span>
+<span class="sd">        Default: the shape file names from ``violations.attrs["validation"]``.</span>
+<span class="sd">    rdf_map : dict or str, optional</span>
+<span class="sd">        Export schema — ``sh:resultPath`` KEYs expand to their profile namespace,</span>
+<span class="sd">        and ``sh:value`` of an Association / Enumeration KEY is an IRI (the</span>
+<span class="sd">        referenced object, the enumeration value); without it every value but</span>
+<span class="sd">        a ``Type`` is a plain literal (see violations_to_report_graph).</span>
+<span class="sd">    undefined_namespace : str, default CIM100</span>
+<span class="sd">        Namespace for KEYs the schema does not declare (every KEY without one).</span>
+<span class="sd">    source_root : str or Path, optional</span>
+<span class="sd">        A file name that is an absolute path under this directory is</span>
+<span class="sd">        written relative to it (forward slashes); every other name is</span>
+<span class="sd">        written as given. One rule for every name in the report: SOURCE_URI</span>
+<span class="sd">        (the "[context_location]" message; located by *sources* here or</span>
+<span class="sd">        already on the frame), ``dcterms:source`` and ``dcterms:references``.</span>
+<span class="sd">        ``references`` of a validation run are file names without</span>
+<span class="sd">        directories, so they stay as they are. Absolute names outside the</span>
+<span class="sd">        directory are named in one logged warning (see</span>
+<span class="sd">        locations.relative_sources).</span>
+<span class="sd">    """</span>
+    <span class="n">check_source_root</span><span class="p">(</span><span class="n">source_root</span><span class="p">)</span>
+    <span class="n">violations</span> <span class="o">=</span> <span class="n">to_pandas</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sources</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">violations</span> <span class="o">=</span> <span class="n">locate_missing</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="n">targets</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">fmt</span> <span class="o">=</span> <span class="n">_resolve_format</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="nb">format</span><span class="p">)</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">_default_path</span><span class="p">(</span><span class="n">fmt</span><span class="p">)</span> <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">payload</span> <span class="o">=</span> <span class="p">(</span><span class="n">violations_to_report_graph</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">report_source</span><span class="o">=</span><span class="n">report_source</span><span class="p">,</span>
+                                          <span class="n">report_references</span><span class="o">=</span><span class="n">report_references</span><span class="p">,</span>
+                                          <span class="n">rdf_map</span><span class="o">=</span><span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span>
+                                          <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">undefined_namespace</span><span class="p">,</span>
+                                          <span class="n">source_root</span><span class="o">=</span><span class="n">source_root</span><span class="p">)</span>
+               <span class="o">.</span><span class="n">serialize</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="n">fmt</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">save</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="p">)</span></div>
+
+
+
+<span class="c1"># ── tabular exports (csv / excel) — same metadata as the RDF/SARIF reports ───</span>
+
+<span class="c1"># run metadata the SARIF run properties and the csv / excel sidecars leave out:</span>
+<span class="c1"># the violated shapes' triples (the SHACL report embeds them), the per-rule-set</span>
+<span class="c1"># counts concat_violations keeps (the totals are node_shapes / constraints) and</span>
+<span class="c1"># the stable names of anonymous shapes the SARIF ruleIds are made of</span>
+<span class="n">UNEXPORTED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"source_shapes"</span><span class="p">,</span> <span class="s2">"rule_sets"</span><span class="p">,</span> <span class="s2">"anonymous_shapes"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_meta_rows</span><span class="p">(</span><span class="n">meta</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The attrs["validation"] dict as (KEY, VALUE) rows — lists fan out; an</span>
+<span class="sd">    empty list keeps one blank row so "none" is stated, not implied. Without</span>
+<span class="sd">    the UNEXPORTED keys."""</span>
+    <span class="k">return</span> <span class="p">[(</span><span class="n">key</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">meta</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">UNEXPORTED</span>
+            <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="p">((</span><span class="n">value</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">""</span><span class="p">,))</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="k">else</span> <span class="p">(</span><span class="n">value</span><span class="p">,))]</span>
+
+
+<div class="viewcode-block" id="save">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.save">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">save</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The one tail of every report export: a BytesIO with .name, or *path* after writing it."""</span>
+    <span class="k">if</span> <span class="n">export_to_memory</span><span class="p">:</span>
+        <span class="n">buffer</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+        <span class="n">buffer</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">buffer</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
+        <span class="n">file</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Saved </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">path</span></div>
+
+
+
+<div class="viewcode-block" id="profile_names">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.profile_names">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">profile_names</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The profiles of a PROFILE cell — a list, tuple or numpy array of</span>
+<span class="sd">    section keys, or text: the keys separated by commas, spaces around a key</span>
+<span class="sd">    left out (a cell read back from a csv / Excel export, where profile_text</span>
+<span class="sd">    wrote it); nulls and empty strings dropped."""</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">))</span>
+              <span class="k">else</span> <span class="p">[</span><span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="n">value</span><span class="p">,))</span>
+    <span class="k">return</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">values</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)]</span></div>
+
+
+
+<div class="viewcode-block" id="profile_text">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.profile_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">profile_text</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A PROFILE cell as text: the scoped section keys joined with ", " (display only)."""</span>
+    <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">profile_names</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="ow">or</span> <span class="kc">None</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_profile_text</span><span class="p">(</span><span class="n">violations</span><span class="p">):</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">violations</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">PROFILE</span><span class="o">=</span><span class="n">violations</span><span class="p">[</span><span class="s2">"PROFILE"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">profile_text</span><span class="p">))</span>
+            <span class="k">if</span> <span class="s2">"PROFILE"</span> <span class="ow">in</span> <span class="n">violations</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="n">violations</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_meta_frame</span><span class="p">(</span><span class="n">meta</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">_meta_rows</span><span class="p">(</span><span class="n">meta</span><span class="p">),</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">])</span>
+
+
+<div class="viewcode-block" id="to_csv">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.to_csv">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">to_csv</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="s2">"violations.csv"</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Violations frame → CSV, plus a ``&lt;name&gt;_meta.&lt;ext&gt;`` sidecar carrying</span>
+<span class="sd">    the validation metadata (``violations.attrs["validation"]``) as KEY,VALUE</span>
+<span class="sd">    rows (no sidecar when the frame carries none). ``export_to_memory=True``</span>
+<span class="sd">    returns the BytesIO objects (with .name) instead of writing to disk —</span>
+<span class="sd">    same convention as the other exports."""</span>
+    <span class="n">violations</span> <span class="o">=</span> <span class="n">to_pandas</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">stem</span><span class="p">,</span> <span class="n">suffix</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="p">{</span><span class="n">path</span><span class="p">:</span> <span class="n">_with_profile_text</span><span class="p">(</span><span class="n">violations</span><span class="p">)}</span>
+    <span class="k">if</span> <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validation"</span><span class="p">):</span>
+        <span class="n">files</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">_meta</span><span class="si">{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_meta_frame</span><span class="p">(</span><span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">])</span>
+    <span class="n">saved</span> <span class="o">=</span> <span class="p">[</span><span class="n">save</span><span class="p">(</span><span class="n">frame</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">),</span> <span class="n">target</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="p">)</span> <span class="k">for</span> <span class="n">target</span><span class="p">,</span> <span class="n">frame</span> <span class="ow">in</span> <span class="n">files</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span>
+    <span class="k">return</span> <span class="n">saved</span> <span class="k">if</span> <span class="n">export_to_memory</span> <span class="k">else</span> <span class="n">path</span></div>
+
+
+
+<div class="viewcode-block" id="to_excel">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.report.to_excel">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">to_excel</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="s2">"violations.xlsx"</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Violations frame → Excel; the validation metadata</span>
+<span class="sd">    (``violations.attrs["validation"]``) goes to a second "metadata" sheet.</span>
+<span class="sd">    ``export_to_memory=True`` returns a BytesIO (with .name)."""</span>
+    <span class="n">violations</span> <span class="o">=</span> <span class="n">to_pandas</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">meta</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validation"</span><span class="p">)</span>
+    <span class="n">require</span><span class="p">(</span><span class="s2">"openpyxl"</span><span class="p">,</span> <span class="s2">"excel"</span><span class="p">)</span>
+    <span class="n">buffer</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">()</span>
+    <span class="k">with</span> <span class="n">pandas</span><span class="o">.</span><span class="n">ExcelWriter</span><span class="p">(</span><span class="n">buffer</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="s2">"openpyxl"</span><span class="p">)</span> <span class="k">as</span> <span class="n">writer</span><span class="p">:</span>
+        <span class="n">_with_profile_text</span><span class="p">(</span><span class="n">violations</span><span class="p">)</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span><span class="n">writer</span><span class="p">,</span> <span class="n">sheet_name</span><span class="o">=</span><span class="s2">"violations"</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">meta</span><span class="p">:</span>
+            <span class="n">_meta_frame</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span><span class="n">writer</span><span class="p">,</span> <span class="n">sheet_name</span><span class="o">=</span><span class="s2">"metadata"</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">save</span><span class="p">(</span><span class="n">buffer</span><span class="o">.</span><span class="n">getvalue</span><span class="p">(),</span> <span class="n">path</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="p">)</span></div>
+
+</pre></div>
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          
+          
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025-2026, Kristjan Vilgo
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer no-toc">
+      
+      
+      
+    </aside>
+  </div>
+</div><script src="../../../_static/documentation_options.js?v=932527f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

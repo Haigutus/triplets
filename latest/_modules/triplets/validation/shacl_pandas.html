@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.shacl_pandas - triplets 0.3.0rc2 documentation</title>
+        <title>triplets.validation.shacl_pandas - triplets 0.3.0rc3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -297,9 +297,9 @@
 
 <span class="sd">Structure: one pure function per constraint component</span>
 <span class="sd">``(context, rule) → violations DataFrame``, registered in</span>
-<span class="sd">CONSTRAINT_VALIDATORS. Every validator sees the rule's path normalized to</span>
-<span class="sd">(FOCUS, PATH_VALUE) pairs — inverse paths (sh:inversePath) swap the columns,</span>
-<span class="sd">so direction is handled once in ``_Context.path_rows``.</span>
+<span class="sd">CONSTRAINT_VALIDATORS. Every validator sees the rule's path as (FOCUS, PATH_VALUE)</span>
+<span class="sd">pairs: ``_Context.path_rows``. The values of a path with steps are found once, for all</span>
+<span class="sd">its rules (``_Context._path``).</span>
 
 <span class="sd">sh:sparql constraints are delegated to triplets.sparql (auto engine — qlever</span>
 <span class="sd">when built, else oxigraph, else rdflib): the engine loads the data once</span>
@@ -333,7 +333,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="n">REFERENCE_LIKE</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">UUID_RE</span><span class="p">,</span> <span class="n">iri_pandas</span><span class="p">,</span> <span class="n">name_kind</span><span class="p">,</span>
                    <span class="n">namespaces</span><span class="p">,</span> <span class="n">prefixes</span><span class="p">,</span> <span class="n">rdf_map_entries</span><span class="p">,</span> <span class="n">split_iri</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">value_types</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.schema_scope</span><span class="w"> </span><span class="kn">import</span> <span class="n">ancestor_pairs</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">MESSAGE_VARIABLE</span><span class="p">,</span> <span class="n">datatype_spec</span><span class="p">,</span> <span class="n">holds_names</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">regex_error</span><span class="p">,</span> <span class="n">rule_members</span><span class="p">,</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">MESSAGE_VARIABLE</span><span class="p">,</span> <span class="n">datatype_spec</span><span class="p">,</span> <span class="n">holds_names</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">path_key</span><span class="p">,</span> <span class="n">regex_error</span><span class="p">,</span> <span class="n">rule_members</span><span class="p">,</span>
                        <span class="n">value_node_kind</span><span class="p">,</span> <span class="n">value_text</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">VIOLATION_COLUMNS</span><span class="p">,</span> <span class="n">has_violation</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">value_space</span>
@@ -372,6 +372,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">prefixes</span> <span class="o">=</span> <span class="n">prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">namespaces</span> <span class="o">=</span> <span class="n">namespaces</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>     <span class="c1"># sh:targetNode on a class / enum value: its local name</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_by_key</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_paths</span> <span class="o">=</span> <span class="p">{}</span>   <span class="c1"># path_key → the rows of a path with steps</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_class_ids</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_all_ids</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_typed_ids</span> <span class="o">=</span> <span class="kc">None</span>
@@ -468,45 +469,45 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">class_ids</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">target_on</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">path_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rule</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""The rule's path as (FOCUS, PATH_VALUE) pairs, restricted to the rule's focus.</span>
-
-<span class="sd">        Normal path:  FOCUS = row ID,   PATH_VALUE = row VALUE.</span>
-<span class="sd">        Inverse path: FOCUS = row VALUE (the referenced focus object),</span>
-<span class="sd">                      PATH_VALUE = row ID (the referencing object); a class</span>
-<span class="sd">                      or enum VALUE is the IRI node it stands for (``nodes``).</span>
-<span class="sd">        via_type:     PATH_VALUE = the referenced object's type (the</span>
-<span class="sd">                      ( assoc rdf:type ) sequence path; SHACL path semantics:</span>
-<span class="sd">                      a reference whose target has no Type row yields no</span>
-<span class="sd">                      value node, hence the inner join).</span>
-<span class="sd">        No path:      PATH_VALUE = FOCUS (the value node is the focus node).</span>
-<span class="sd">        A row without a VALUE is no value node.</span>
-<span class="sd">        """</span>
+<span class="w">        </span><span class="sd">"""The rule's path as (FOCUS, PATH_VALUE) pairs, restricted to the rule's focus: the ID and VALUE of</span>
+<span class="sd">        the KEY's rows; without a path the focus node twice (it is the value node). A row without a VALUE</span>
+<span class="sd">        is no value node."""</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">focus</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"FOCUS"</span><span class="p">:</span> <span class="n">ids</span><span class="p">,</span> <span class="s2">"PATH_VALUE"</span><span class="p">:</span> <span class="n">ids</span><span class="p">},</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
-        <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">key_rows</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">inverse</span><span class="p">:</span>
-            <span class="n">nodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">])</span>
-            <span class="n">found</span> <span class="o">=</span> <span class="n">_isin</span><span class="p">(</span><span class="n">nodes</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
-            <span class="n">frame</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"FOCUS"</span><span class="p">:</span> <span class="n">nodes</span><span class="p">[</span><span class="n">found</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span>
-                                      <span class="s2">"PATH_VALUE"</span><span class="p">:</span> <span class="n">rows</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">found</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()})</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="n">_isin</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">],</span> <span class="n">ids</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()]</span>
-            <span class="n">frame</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"FOCUS"</span><span class="p">:</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span>
-                                      <span class="s2">"PATH_VALUE"</span><span class="p">:</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()})</span>
-        <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">via_type</span><span class="p">:</span>
-            <span class="c1"># a set: an object typed in several instances yields each type once</span>
-            <span class="n">types</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">key_rows</span><span class="p">(</span><span class="n">TYPE_KEY</span><span class="p">)[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
-            <span class="n">frame</span> <span class="o">=</span> <span class="p">(</span><span class="n">frame</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">types</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"PATH_VALUE"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">)</span>
-                     <span class="p">[[</span><span class="s2">"FOCUS"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"PATH_VALUE"</span><span class="p">}))</span>
-        <span class="k">return</span> <span class="n">frame</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_path</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span> <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">steps</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_step</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="n">_isin</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">],</span> <span class="n">ids</span><span class="p">)]</span>
+        <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"FOCUS"</span><span class="p">:</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="s2">"PATH_VALUE"</span><span class="p">:</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()})</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_path</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rule</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The (ID, VALUE) rows of a path with steps: each step goes on from the VALUEs of the one before,</span>
+<span class="sd">        a VALUE without a row for it ends there. The values of the alternatives together, each once."""</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">path_key</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_paths</span><span class="p">:</span>
+            <span class="n">ways</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">first</span><span class="p">,</span> <span class="o">*</span><span class="n">others</span> <span class="ow">in</span> <span class="n">rule</span><span class="o">.</span><span class="n">steps</span><span class="p">:</span>
+                <span class="c1"># both sides object: merge raises on one side with pandas 3's arrow-backed str dtype</span>
+                <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_step</span><span class="p">(</span><span class="o">*</span><span class="n">first</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>   <span class="c1"># stated in several instances: once</span>
+                <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">others</span><span class="p">:</span>
+                    <span class="n">onward</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_step</span><span class="p">(</span><span class="o">*</span><span class="n">step</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">set_axis</span><span class="p">([</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"NEXT"</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                    <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">onward</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">)[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"NEXT"</span><span class="p">]]</span><span class="o">.</span><span class="n">set_axis</span><span class="p">([</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                <span class="n">ways</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_paths</span><span class="p">[</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">ways</span><span class="p">,</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_paths</span><span class="p">[</span><span class="n">path</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_step</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">inverse</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The (ID, VALUE) rows of the KEY; swapped for an inverse step, which goes from the VALUE — a class</span>
+<span class="sd">        or enumeration name as the IRI it stands for (``nodes``) — to the ID."""</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">key_rows</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span>
+        <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"ID"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]),</span> <span class="s2">"VALUE"</span><span class="p">:</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]})</span> <span class="k">if</span> <span class="n">inverse</span> <span class="k">else</span> <span class="n">rows</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">pair_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="n">other_path</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""FOCUS + both paths' values, for the pair constraints (equals/disjoint/lessThan)."""</span>
         <span class="n">left</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">path_rows</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
         <span class="n">other</span> <span class="o">=</span> <span class="n">SimpleNamespace</span><span class="p">(</span><span class="n">target_on</span><span class="o">=</span><span class="n">rule</span><span class="o">.</span><span class="n">target_on</span><span class="p">,</span>
                                 <span class="n">target_by</span><span class="o">=</span><span class="n">rule</span><span class="o">.</span><span class="n">target_by</span><span class="p">,</span>
-                                <span class="n">path</span><span class="o">=</span><span class="n">other_path</span><span class="p">,</span> <span class="n">inverse</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">via_type</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                                <span class="n">path</span><span class="o">=</span><span class="n">other_path</span><span class="p">,</span> <span class="n">steps</span><span class="o">=</span><span class="p">(),</span>
                                 <span class="n">focus_ids</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="s2">"focus_ids"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
         <span class="n">right</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">path_rows</span><span class="p">(</span><span class="n">other</span><span class="p">)</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"PATH_VALUE"</span><span class="p">:</span> <span class="s2">"OTHER_VALUE"</span><span class="p">})</span>
         <span class="k">return</span> <span class="n">left</span><span class="p">,</span> <span class="n">right</span>
@@ -931,7 +932,7 @@
 <span class="sd">    its target/path (anonymous property shapes only have a blank-node id),</span>
 <span class="sd">    say plainly that nothing was checked — a shapes bug, not a data finding."""</span>
     <span class="n">target</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">target_on</span> <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">target_by</span> <span class="o">!=</span> <span class="s2">"SPARQL"</span> <span class="k">else</span> <span class="s2">"sh:target"</span>
-    <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span> <span class="k">else</span> <span class="n">target</span>
+    <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">path_key</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span> <span class="k">else</span> <span class="n">target</span>
     <span class="k">return</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"sh:sparql constraint of shape </span><span class="si">{</span><span class="n">split_iri</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">shape_id</span><span class="p">))[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">) was "</span>
             <span class="sa">f</span><span class="s2">"NOT evaluated — </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">. "</span>
             <span class="sa">f</span><span class="s2">"A shapes bug, not a data finding; this constraint went unchecked."</span><span class="p">)</span>
@@ -1301,7 +1302,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=3a655396"></script>
+</div><script src="../../../_static/documentation_options.js?v=932527f0"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

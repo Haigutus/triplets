@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Migration: 0.0 → 0.1" href="migration_0.0_to_0.1.html"><link rel="prev" title="Development Notes" href="development.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Migration: 0.2 → 0.3 - triplets 0.3.0rc2 documentation</title>
+        <title>Migration: 0.2 → 0.3 - triplets 0.3.0rc3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -439,6 +439,18 @@ schema) and keeps their metadata. It raises <code class="docutils literal notran
 each file. A finding about something that is missing has no <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code>, except when you validate one instance
 (<code class="docutils literal notranslate"><span class="pre">data_scope=[instance_id]</span></code>). When you remove repeated findings of several runs, include <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> in the key.</p>
 </section>
+<section id="rules-and-header-keys-that-0-2-did-not-check">
+<span id="rules-and-header-keys-that-02-did-not-check"></span><h3>Rules and header KEYs that 0.2 did not check<a class="headerlink" href="#rules-and-header-keys-that-0-2-did-not-check" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>A <code class="docutils literal notranslate"><span class="pre">sh:path</span></code> with several steps or with <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> runs on pandas, polars and duckdb, so a run can have new
+findings. <code class="docutils literal notranslate"><span class="pre">KEY</span></code> is the first KEY of the path. See <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/validation.md#paths">Paths</a>.</p></li>
+<li><p>In the CGMES schemas <code class="docutils literal notranslate"><span class="pre">Model.version</span></code> is an integer (0.2: a string), and <code class="docutils literal notranslate"><span class="pre">Model.created</span></code>, <code class="docutils literal notranslate"><span class="pre">Model.description</span></code>,
+<code class="docutils literal notranslate"><span class="pre">Model.modelingAuthoritySet</span></code>, <code class="docutils literal notranslate"><span class="pre">Model.profile</span></code>, <code class="docutils literal notranslate"><span class="pre">Model.scenarioTime</span></code> and <code class="docutils literal notranslate"><span class="pre">Model.version</span></code> are required (0.2: optional).
+<code class="docutils literal notranslate"><span class="pre">schema.validate</span></code> and <code class="docutils literal notranslate"><span class="pre">cgmes_tools.validate_by_header</span></code> report a header without them. In a SPARQL query with an
+<code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> compare <code class="docutils literal notranslate"><span class="pre">Model.version</span></code> with a number: <code class="docutils literal notranslate"><span class="pre">1</span></code>, not <code class="docutils literal notranslate"><span class="pre">&quot;001&quot;</span></code>.</p></li>
+<li><p>The rule table <code class="docutils literal notranslate"><span class="pre">compiled.ir</span></code> has the column <code class="docutils literal notranslate"><span class="pre">steps</span></code>, not <code class="docutils literal notranslate"><span class="pre">inverse</span></code> and <code class="docutils literal notranslate"><span class="pre">via_type</span></code>.</p></li>
+</ul>
+</section>
 <section id="unknown-keywords-raise-typeerror">
 <h3>Unknown keywords raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code><a class="headerlink" href="#unknown-keywords-raise-typeerror" title="Link to this heading">¶</a></h3>
 <p>0.2 ignored a keyword that it did not know. 0.3 raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>, also for the 0.2 keywords <code class="docutils literal notranslate"><span class="pre">scope=</span></code>, <code class="docutils literal notranslate"><span class="pre">closed=</span></code>,
@@ -661,6 +673,7 @@ alerts do not match the new results: make the baseline again.</p>
 <li><a class="reference internal" href="#enrichment-is-its-own-call">Enrichment is its own call</a></li>
 <li><a class="reference internal" href="#schema-and-shacl-results-in-one-report">Schema and SHACL results in one report</a></li>
 <li><a class="reference internal" href="#shacl-findings-name-their-file">SHACL findings name their file</a></li>
+<li><a class="reference internal" href="#rules-and-header-keys-that-0-2-did-not-check">Rules and header KEYs that 0.2 did not check</a></li>
 <li><a class="reference internal" href="#unknown-keywords-raise-typeerror">Unknown keywords raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code></a></li>
 </ul>
 </li>
@@ -684,7 +697,7 @@ alerts do not match the new results: make the baseline again.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=3a655396"></script>
+</div><script src="../_static/documentation_options.js?v=932527f0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

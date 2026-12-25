@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.shacl_report - triplets 0.3.0rc2 documentation</title>
+        <title>triplets.validation.shacl_report - triplets 0.3.0rc3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -417,11 +417,11 @@
 
 <span class="sd">    Nested ``sh:detail`` results (the cause of a ``sh:node`` result) are not</span>
 <span class="sd">    listed: the parent result is the finding. A blank-node ``sh:resultPath``</span>
-<span class="sd">    (inverse / sequence / alternative path) is the KEY it resolves to in the</span>
-<span class="sd">    report graph itself (pyshacl and :func:`violations_to_report_graph` write the</span>
-<span class="sd">    path's triples there), else in the ``shapes_graph`` the report was made from;</span>
-<span class="sd">    a path neither graph describes, or one that spans more than one KEY, keeps</span>
-<span class="sd">    the blank-node label as KEY.</span>
+<span class="sd">    (inverse / sequence / alternative path) is the KEY that the engines' findings have</span>
+<span class="sd">    (``shacl_ir._resolve_path``), read in the ``shapes_graph`` the report was made from, else in the</span>
+<span class="sd">    report graph itself (pyshacl and :func:`violations_to_report_graph` write the path's triples</span>
+<span class="sd">    there; pyshacl leaves out the inner parts of a deeply nested one). A path neither graph</span>
+<span class="sd">    describes, or one that repeats a step (``sh:zeroOrMorePath``), keeps the blank-node label as KEY.</span>
 
 <span class="sd">    An IRI ``sh:value`` becomes the VALUE the data holds. With the *rdf_map* (and</span>
 <span class="sd">    *undefined_namespace*) the report was written with, exactly: the local name when</span>
@@ -433,7 +433,7 @@
 <span class="sd">    ``sh:sparql`` result keeps the term kind (:data:`~triplets.iri.TERM_KINDS`) of its</span>
 <span class="sd">    ``sh:value`` in VALUE_KIND, as the engines write it; a report with a literal</span>
 <span class="sd">    ``sh:focusNode`` has ID_KIND (``literal``, ``reference`` on the other rows)."""</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_path</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_path</span><span class="p">,</span> <span class="n">last_step</span>
 
     <span class="n">rdflib</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="s2">"rdflib"</span><span class="p">,</span> <span class="s2">"validation"</span><span class="p">)</span>
     <span class="n">sh</span> <span class="o">=</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Namespace</span><span class="p">(</span><span class="n">SH_NS</span><span class="p">)</span>
@@ -446,11 +446,12 @@
         <span class="k">if</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">details</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">path</span> <span class="o">=</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">resultPath</span><span class="p">)</span>
-        <span class="n">key</span><span class="p">,</span> <span class="n">inverse</span><span class="p">,</span> <span class="n">via_type</span> <span class="o">=</span> <span class="n">local_key</span><span class="p">(</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">path</span><span class="p">)),</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span>
+        <span class="n">key</span><span class="p">,</span> <span class="n">steps</span> <span class="o">=</span> <span class="n">local_key</span><span class="p">(</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">path</span><span class="p">)),</span> <span class="p">()</span>
         <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">):</span>
-            <span class="n">described</span> <span class="o">=</span> <span class="n">shapes_graph</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">in</span> <span class="n">report_graph</span>
-            <span class="n">resolved</span><span class="p">,</span> <span class="n">inverse</span><span class="p">,</span> <span class="n">via_type</span> <span class="o">=</span> <span class="n">_resolve_path</span><span class="p">(</span><span class="n">report_graph</span> <span class="k">if</span> <span class="n">described</span> <span class="k">else</span> <span class="n">shapes_graph</span><span class="p">,</span> <span class="n">sh</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+            <span class="n">described</span> <span class="o">=</span> <span class="n">shapes_graph</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">in</span> <span class="n">shapes_graph</span>
+            <span class="n">resolved</span><span class="p">,</span> <span class="n">steps</span> <span class="o">=</span> <span class="n">_resolve_path</span><span class="p">(</span><span class="n">shapes_graph</span> <span class="k">if</span> <span class="n">described</span> <span class="k">else</span> <span class="n">report_graph</span><span class="p">,</span> <span class="n">sh</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
             <span class="n">key</span> <span class="o">=</span> <span class="n">resolved</span> <span class="ow">or</span> <span class="n">key</span>
+        <span class="n">value_key</span><span class="p">,</span> <span class="n">inverse</span> <span class="o">=</span> <span class="n">last_step</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
         <span class="n">focus</span> <span class="o">=</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">focusNode</span><span class="p">)</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">report_graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">sh</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">value</span> <span class="o">==</span> <span class="n">focus</span><span class="p">:</span>     <span class="c1"># pyshacl echoes the focus node on path-less results; ID holds it</span>
@@ -465,7 +466,7 @@
         <span class="n">columns</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="n">columns</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">local_value</span><span class="p">(</span><span class="n">decode_iri</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">REFERENCE</span><span class="p">)</span>   <span class="c1"># an inverse path's value is a subject</span>
                                 <span class="k">if</span> <span class="n">inverse</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">)</span>
-                                <span class="k">else</span> <span class="n">_term_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">TYPE_KEY</span> <span class="k">if</span> <span class="n">path</span> <span class="o">==</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">RDF</span><span class="o">.</span><span class="n">type</span> <span class="ow">or</span> <span class="n">via_type</span> <span class="k">else</span> <span class="n">key</span><span class="p">,</span> <span class="n">names</span><span class="p">))</span>
+                                <span class="k">else</span> <span class="n">_term_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">value_key</span><span class="p">,</span> <span class="n">names</span><span class="p">))</span>
         <span class="n">columns</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_component</span><span class="p">(</span><span class="n">component</span><span class="p">))</span>
         <span class="n">columns</span><span class="p">[</span><span class="s2">"VALUE_KIND"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_term_kind</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">columns</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
                                      <span class="k">if</span> <span class="n">columns</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"sh:sparql"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
@@ -605,7 +606,7 @@
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
     <span class="n">rdflib</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="s2">"rdflib"</span><span class="p">,</span> <span class="s2">"validation"</span><span class="p">)</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_path</span><span class="p">,</span> <span class="n">_term</span> <span class="k">as</span> <span class="n">_shape_term</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">_resolve_path</span><span class="p">,</span> <span class="n">_term</span> <span class="k">as</span> <span class="n">_shape_term</span><span class="p">,</span> <span class="n">last_step</span>
 
     <span class="n">meta</span> <span class="o">=</span> <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validation"</span><span class="p">,</span> <span class="p">{})</span>
     <span class="k">if</span> <span class="n">report_source</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -629,14 +630,15 @@
 <span class="sd">        of the VALUE and the KEY whose ``value_prefix`` spells it. The shape's own path decides</span>
 <span class="sd">        when the KEY is that path (``sh:closed`` reports another property), else the schema entry."""</span>
         <span class="n">path</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">shape</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">graph</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">_shape_term</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">shape</span><span class="p">)),</span> <span class="n">sh</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
-        <span class="n">own_key</span><span class="p">,</span> <span class="n">inverse</span><span class="p">,</span> <span class="n">via_type</span> <span class="o">=</span> <span class="n">_resolve_path</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">sh</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+        <span class="n">own_key</span><span class="p">,</span> <span class="n">steps</span> <span class="o">=</span> <span class="n">_resolve_path</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">sh</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
         <span class="n">name</span> <span class="o">=</span> <span class="n">local_key</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>                         <span class="c1"># a KEY given as an IRI has the entry of its name</span>
         <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">own_key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
-            <span class="n">path</span><span class="p">,</span> <span class="n">inverse</span><span class="p">,</span> <span class="n">via_type</span> <span class="o">=</span> <span class="n">key</span> <span class="ow">and</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">(</span><span class="n">expand</span><span class="p">(</span><span class="n">key</span><span class="p">)),</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span>
-        <span class="n">kind</span> <span class="o">=</span> <span class="p">(</span><span class="n">REFERENCE</span> <span class="k">if</span> <span class="n">inverse</span>                  <span class="c1"># the values of an inverse path are subjects: nodes</span>
-                <span class="k">else</span> <span class="n">CLASS</span> <span class="k">if</span> <span class="n">via_type</span> <span class="ow">or</span> <span class="n">name</span> <span class="o">==</span> <span class="n">TYPE_KEY</span>   <span class="c1"># ( association rdf:type ): the object's class</span>
-                <span class="k">else</span> <span class="n">schema_value_types</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">))</span>
-        <span class="k">return</span> <span class="n">path</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">inverse</span> <span class="ow">or</span> <span class="n">via_type</span> <span class="k">else</span> <span class="n">name</span>
+            <span class="n">path</span><span class="p">,</span> <span class="n">steps</span> <span class="o">=</span> <span class="n">key</span> <span class="ow">and</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">URIRef</span><span class="p">(</span><span class="n">expand</span><span class="p">(</span><span class="n">key</span><span class="p">)),</span> <span class="p">()</span>
+        <span class="n">value_key</span><span class="p">,</span> <span class="n">inverse</span> <span class="o">=</span> <span class="n">last_step</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>   <span class="c1"># alternatives of different KEYs: the first</span>
+        <span class="n">kind</span> <span class="o">=</span> <span class="p">(</span><span class="n">REFERENCE</span> <span class="k">if</span> <span class="n">inverse</span>                  <span class="c1"># the values of an inverse step are subjects: nodes</span>
+                <span class="k">else</span> <span class="n">CLASS</span> <span class="k">if</span> <span class="n">value_key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span>   <span class="c1"># ( association rdf:type ): the object's class</span>
+                <span class="k">else</span> <span class="n">schema_value_types</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">value_key</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">path</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">inverse</span> <span class="ow">or</span> <span class="n">value_key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span> <span class="k">else</span> <span class="n">value_key</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">term</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -998,7 +1000,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=3a655396"></script>
+</div><script src="../../../_static/documentation_options.js?v=932527f0"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

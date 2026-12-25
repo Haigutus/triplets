@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.shacl_duckdb - triplets 0.3.0rc2 documentation</title>
+        <title>triplets.validation.shacl_duckdb - triplets 0.3.0rc3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -286,9 +286,10 @@
 <span></span><span class="sd">"""SHACL DuckDB engine — compiled-IR executor for larger-than-memory data.</span>
 
 <span class="sd">Every constraint compiles to one SQL query against the connection's configured triplets table</span>
-<span class="sd">(``[ID, KEY, VALUE, INSTANCE_ID]``); the rules of a class and one KEY of the ``_TABLE_COMPONENTS``</span>
+<span class="sd">(``[ID, KEY, VALUE, INSTANCE_ID]``); the rules of a class and a path of the ``_TABLE_COMPONENTS``</span>
 <span class="sd">(cardinality, datatype, sh:nodeKind, sh:in, the schema reference checks) compile together, to one query per</span>
-<span class="sd">component over a table of their rules.</span>
+<span class="sd">component over a table of their rules. The values of the paths with steps are found once, for all rules, and</span>
+<span class="sd">read as rows of one KEY (``_create_paths_table``).</span>
 <span class="sd">Validation streams through DuckDB's vectorized executor and spills to disk instead of</span>
 <span class="sd">requiring the dataset in RAM. Input is a DuckDB connection holding the table (``con.read_rdf(...)``);</span>
 <span class="sd">any other flavor (pandas/polars/arrow) is registered into an in-memory</span>
@@ -308,8 +309,8 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">flavor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._header</span><span class="w"> </span><span class="kn">import</span> <span class="n">instances_sql</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">MESSAGES</span><span class="p">,</span> <span class="n">datatype_spec</span><span class="p">,</span> <span class="n">holds_names</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">name_key</span><span class="p">,</span> <span class="n">regex_error</span><span class="p">,</span> <span class="n">rule_members</span><span class="p">,</span> <span class="n">split_rules</span><span class="p">,</span>
-                       <span class="n">value_node_kind</span><span class="p">,</span> <span class="n">value_text</span><span class="p">,</span> <span class="n">FALLBACK_COMPONENTS</span><span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">MESSAGES</span><span class="p">,</span> <span class="n">datatype_spec</span><span class="p">,</span> <span class="n">holds_names</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">name_key</span><span class="p">,</span> <span class="n">path_key</span><span class="p">,</span> <span class="n">path_steps</span><span class="p">,</span> <span class="n">regex_error</span><span class="p">,</span>
+                       <span class="n">rule_members</span><span class="p">,</span> <span class="n">split_rules</span><span class="p">,</span> <span class="n">value_node_kind</span><span class="p">,</span> <span class="n">value_text</span><span class="p">,</span> <span class="n">FALLBACK_COMPONENTS</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.schema_scope</span><span class="w"> </span><span class="kn">import</span> <span class="n">ancestor_pairs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">VIOLATION_COLUMNS</span><span class="p">,</span> <span class="n">has_violation</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">CLASS</span><span class="p">,</span> <span class="n">DISTRIBUTION_KEYS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">METADATA_TYPES</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="n">REFERENCE_LIKE</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">UUID_RE</span><span class="p">,</span>
@@ -345,26 +346,12 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_rows_sql</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""The rule's path as (FOCUS, PV) rows — inverse- and via_type-aware, like</span>
-<span class="sd">    the other engines (via_type: PV = the referenced object's type; a target</span>
-<span class="sd">    without a Type row yields no value node, hence the inner join; under an inverse</span>
-<span class="sd">    path a class or enumeration VALUE is the IRI it stands for, ``_shacl_names``); without</span>
-<span class="sd">    a path the value node is the focus node."""</span>
+<span class="w">    </span><span class="sd">"""The rule's path as (FOCUS, PV) rows, like the other engines: the ID and VALUE of the KEY's rows, those of a</span>
+<span class="sd">    path with steps from ``_shacl_paths``. Without a path the value node is the focus node."""</span>
     <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"SELECT ID AS FOCUS, ID AS PV FROM (</span><span class="si">{</span><span class="n">_focus_sql</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span><span class="w"> </span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span> <span class="p">[</span><span class="n">rule</span><span class="o">.</span><span class="n">target_on</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">inverse</span> <span class="ow">and</span> <span class="n">holds_names</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">value_types</span><span class="p">):</span>
-        <span class="n">sql</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT n.IRI AS FOCUS, t.ID AS PV FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> t JOIN _shacl_names n ON n.KEY = t.KEY AND n.VALUE = t.VALUE "</span>
-               <span class="sa">f</span><span class="s2">"WHERE t.KEY = ? AND n.IRI IN (</span><span class="si">{</span><span class="n">_focus_sql</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span><span class="w"> </span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="n">rule</span><span class="o">.</span><span class="n">inverse</span><span class="p">:</span>
-        <span class="n">sql</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT VALUE AS FOCUS, ID AS PV FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> "</span>
-               <span class="sa">f</span><span class="s2">"WHERE KEY = ? AND VALUE IN (</span><span class="si">{</span><span class="n">_focus_sql</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span><span class="w"> </span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">sql</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT ID AS FOCUS, VALUE AS PV FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> "</span>
-               <span class="sa">f</span><span class="s2">"WHERE KEY = ? AND VALUE IS NOT NULL AND ID IN (</span><span class="si">{</span><span class="n">_focus_sql</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span><span class="w"> </span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">via_type</span><span class="p">:</span>
-        <span class="n">sql</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT r.FOCUS AS FOCUS, t.VALUE AS PV FROM (</span><span class="si">{</span><span class="n">sql</span><span class="si">}</span><span class="s2">) r "</span>
-               <span class="sa">f</span><span class="s2">"JOIN (SELECT DISTINCT ID, VALUE FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> WHERE KEY = '</span><span class="si">{</span><span class="n">TYPE_KEY</span><span class="si">}</span><span class="s2">') t ON t.ID = r.PV"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">sql</span><span class="p">,</span> <span class="p">[</span><span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">target_on</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT ID AS FOCUS, VALUE AS PV FROM </span><span class="si">{</span><span class="s1">'_shacl_paths'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">rule</span><span class="o">.</span><span class="n">steps</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">table</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"WHERE KEY = ? AND VALUE IS NOT NULL AND ID IN (</span><span class="si">{</span><span class="n">_focus_sql</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span><span class="w"> </span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">),</span> <span class="p">[</span><span class="n">path_key</span><span class="p">(</span><span class="n">rule</span><span class="p">),</span> <span class="n">rule</span><span class="o">.</span><span class="n">target_on</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_wrap</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">from_sql</span><span class="p">,</span> <span class="n">from_params</span><span class="p">,</span> <span class="n">where_sql</span><span class="p">,</span> <span class="n">where_params</span><span class="p">,</span> <span class="n">value_expr</span><span class="o">=</span><span class="s2">"PV"</span><span class="p">,</span> <span class="o">**</span><span class="n">words</span><span class="p">):</span>
@@ -515,29 +502,29 @@
 
 <span class="c1"># ── rule-table components: the rules go into _shacl_rules, one query finds the findings of all ──</span>
 <span class="c1">#</span>
-<span class="c1"># A rule of these components with a class target and a one-KEY path (``_by_table``) is a row of</span>
+<span class="c1"># A rule of these components with a class target and a path (``_by_table``) is a row of</span>
 <span class="c1"># ``_shacl_rules``; one query per component (per datatype for sh:datatype) joins every row of</span>
-<span class="c1"># the KEYs to its object's types and rules once, instead of one subquery per rule.</span>
+<span class="c1"># the KEYs to its object's types and rules once, instead of one subquery per rule. KEY is where</span>
+<span class="c1"># the values of the path are (``path_key``), PATH the KEY of the findings.</span>
 
-<span class="n">_FINDING</span> <span class="o">=</span> <span class="s2">"r.KEY, </span><span class="si">{value}</span><span class="s2"> AS VALUE, r.VIOLATION_TYPE, r.MESSAGE, r.SEVERITY, r.SOURCE_SHAPE"</span>
+<span class="n">_FINDING</span> <span class="o">=</span> <span class="s2">"r.PATH AS KEY, </span><span class="si">{value}</span><span class="s2"> AS VALUE, r.VIOLATION_TYPE, r.MESSAGE, r.SEVERITY, r.SOURCE_SHAPE"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_by_table</span><span class="p">(</span><span class="n">rule</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""A rule ``_TABLE_COMPONENTS`` runs from ``_shacl_rules``: a class target and one KEY as path.</span>
+<span class="w">    </span><span class="sd">"""A rule ``_TABLE_COMPONENTS`` runs from ``_shacl_rules``: a class target and a path.</span>
 <span class="sd">    The reference components always have that form (``schema_ir.compile_associations``)."""</span>
-    <span class="k">return</span> <span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">component</span> <span class="ow">in</span> <span class="n">_TABLE_COMPONENTS</span> <span class="ow">and</span> <span class="n">rule</span><span class="o">.</span><span class="n">target_by</span> <span class="o">==</span> <span class="s2">"Type"</span> <span class="ow">and</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="ow">not</span> <span class="n">rule</span><span class="o">.</span><span class="n">inverse</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">rule</span><span class="o">.</span><span class="n">via_type</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">rule</span><span class="o">.</span><span class="n">component</span> <span class="ow">in</span> <span class="n">_TABLE_COMPONENTS</span> <span class="ow">and</span> <span class="n">rule</span><span class="o">.</span><span class="n">target_by</span> <span class="o">==</span> <span class="s2">"Type"</span> <span class="ow">and</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_rules_rows</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">component</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_rules_rows</span><span class="p">(</span><span class="n">component</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""The rows under a ``_shacl_rules`` KEY of *component*, each joined to the rules of its object's classes."""</span>
-    <span class="k">return</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> t JOIN _shacl_types f ON f.ID = t.ID "</span>
+    <span class="k">return</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"_shacl_values t JOIN _shacl_types f ON f.ID = t.ID "</span>
             <span class="sa">f</span><span class="s2">"JOIN _shacl_rules r ON r.KEY = t.KEY AND r.TARGET_ON = f.VALUE AND r.VIOLATION_TYPE = '</span><span class="si">{</span><span class="n">component</span><span class="si">}</span><span class="s2">'"</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_counts</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_counts</span><span class="p">(</span><span class="n">context</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Each object's count of each ``_shacl_rules`` KEY (``context.count``)."""</span>
-    <span class="k">return</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT ID, KEY, </span><span class="si">{</span><span class="n">context</span><span class="o">.</span><span class="n">count</span><span class="si">}</span><span class="s2"> AS n FROM (SELECT ID, KEY, VALUE AS PV FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> "</span>
+    <span class="k">return</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT ID, KEY, </span><span class="si">{</span><span class="n">context</span><span class="o">.</span><span class="n">count</span><span class="si">}</span><span class="s2"> AS n FROM (SELECT ID, KEY, VALUE AS PV FROM _shacl_values "</span>
             <span class="sa">f</span><span class="s2">"WHERE KEY IN (SELECT KEY FROM _shacl_rules)) GROUP BY ID, KEY"</span><span class="p">)</span>
 
 
@@ -545,13 +532,13 @@
 <span class="w">    </span><span class="sd">"""sh:minCount — an object of the class with fewer rows of the KEY (none counts 0)."""</span>
     <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"SELECT f.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">_NULL_VALUE</span><span class="p">)</span><span class="si">}</span><span class="s2"> FROM _shacl_types f "</span>
              <span class="sa">f</span><span class="s2">"JOIN _shacl_rules r ON r.TARGET_ON = f.VALUE AND r.VIOLATION_TYPE = 'sh:minCount' "</span>
-             <span class="sa">f</span><span class="s2">"LEFT JOIN (</span><span class="si">{</span><span class="n">_counts</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="si">}</span><span class="s2">) c ON c.ID = f.ID AND c.KEY = r.KEY "</span>
+             <span class="sa">f</span><span class="s2">"LEFT JOIN (</span><span class="si">{</span><span class="n">_counts</span><span class="p">(</span><span class="n">context</span><span class="p">)</span><span class="si">}</span><span class="s2">) c ON c.ID = f.ID AND c.KEY = r.KEY "</span>
              <span class="sa">f</span><span class="s2">"WHERE COALESCE(c.n, 0) &lt; CAST(r.PARAM AS BIGINT)"</span><span class="p">,</span> <span class="p">[])]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_max_count_table</span><span class="p">(</span><span class="n">rules</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""sh:maxCount — an object of the class with more rows of the KEY."""</span>
-    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"SELECT c.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">_NULL_VALUE</span><span class="p">)</span><span class="si">}</span><span class="s2"> FROM (</span><span class="si">{</span><span class="n">_counts</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="si">}</span><span class="s2">) c "</span>
+    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"SELECT c.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">_NULL_VALUE</span><span class="p">)</span><span class="si">}</span><span class="s2"> FROM (</span><span class="si">{</span><span class="n">_counts</span><span class="p">(</span><span class="n">context</span><span class="p">)</span><span class="si">}</span><span class="s2">) c "</span>
              <span class="sa">f</span><span class="s2">"JOIN _shacl_types f ON f.ID = c.ID "</span>
              <span class="sa">f</span><span class="s2">"JOIN _shacl_rules r ON r.KEY = c.KEY AND r.TARGET_ON = f.VALUE AND r.VIOLATION_TYPE = 'sh:maxCount' "</span>
              <span class="sa">f</span><span class="s2">"WHERE c.n &gt; CAST(r.PARAM AS BIGINT)"</span><span class="p">,</span> <span class="p">[])]</span>
@@ -570,7 +557,7 @@
             <span class="sa">f</span><span class="s2">"CASE WHEN inv THEN MESSAGE ELSE ? END AS MESSAGE, "</span>
             <span class="sa">f</span><span class="s2">"CASE WHEN inv THEN SEVERITY ELSE 'Warning' END AS SEVERITY, SOURCE_SHAPE "</span>
             <span class="sa">f</span><span class="s2">"FROM (SELECT t.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2">, NOT regexp_full_match(t.VALUE, ?) AS inv, "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">warn_sql</span><span class="si">}</span><span class="s2"> AS wrn FROM </span><span class="si">{</span><span class="n">_rules_rows</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s1">'sh:datatype'</span><span class="p">)</span><span class="si">}</span><span class="s2"> WHERE r.PARAM = ?) WHERE inv OR wrn"</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">warn_sql</span><span class="si">}</span><span class="s2"> AS wrn FROM </span><span class="si">{</span><span class="n">_rules_rows</span><span class="p">(</span><span class="s1">'sh:datatype'</span><span class="p">)</span><span class="si">}</span><span class="s2"> WHERE r.PARAM = ?) WHERE inv OR wrn"</span><span class="p">,</span>
             <span class="p">[</span><span class="n">MESSAGES</span><span class="p">[</span><span class="s2">"triplets:lexicalForm"</span><span class="p">]</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="n">datatype</span><span class="p">),</span>
              <span class="n">valid_pattern</span><span class="p">,</span> <span class="o">*</span><span class="p">([</span><span class="n">warn_pattern</span><span class="p">]</span> <span class="k">if</span> <span class="n">warn_pattern</span> <span class="k">else</span> <span class="p">[]),</span> <span class="n">datatype</span><span class="p">]))</span>
     <span class="k">return</span> <span class="n">statements</span>
@@ -581,7 +568,7 @@
 <span class="sd">    (PARAM ``local``) an IRI value is compared as its local form, as ``_in``."""</span>
     <span class="n">value</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"CASE WHEN r.PARAM = 'local' AND </span><span class="si">{</span><span class="n">iri_duckdb</span><span class="o">.</span><span class="n">is_iri</span><span class="p">(</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
              <span class="sa">f</span><span class="s2">"THEN </span><span class="si">{</span><span class="n">iri_duckdb</span><span class="o">.</span><span class="n">local_value</span><span class="p">(</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2"> ELSE t.VALUE END"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"SELECT t.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2"> FROM </span><span class="si">{</span><span class="n">_rules_rows</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s1">'sh:in'</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"SELECT t.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2"> FROM </span><span class="si">{</span><span class="n">_rules_rows</span><span class="p">(</span><span class="s1">'sh:in'</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
              <span class="sa">f</span><span class="s2">"WHERE t.VALUE IS NOT NULL AND NOT EXISTS "</span>
              <span class="sa">f</span><span class="s2">"(SELECT 1 FROM _shacl_rule_values m WHERE m.RULE = r.RULE AND m.VALUE = </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span> <span class="p">[])]</span>
 
@@ -590,7 +577,7 @@
 <span class="w">    </span><span class="sd">"""sh:nodeKind — every value of a KEY whose schema kind violates (PARAM ``always``), else the</span>
 <span class="sd">    values whose form is not the kind PARAM names, as ``_node_kind``."""</span>
     <span class="n">is_iri</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"(regexp_full_match(t.VALUE, ?) OR t.VALUE IN (SELECT ID FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2">))"</span>
-    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"SELECT t.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2"> FROM </span><span class="si">{</span><span class="n">_rules_rows</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s1">'sh:nodeKind'</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"SELECT t.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2"> FROM </span><span class="si">{</span><span class="n">_rules_rows</span><span class="p">(</span><span class="s1">'sh:nodeKind'</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
              <span class="sa">f</span><span class="s2">"WHERE t.VALUE IS NOT NULL AND (r.PARAM = 'always' OR </span><span class="si">{</span><span class="n">is_iri</span><span class="si">}</span><span class="s2"> = (r.PARAM = 'Literal'))"</span><span class="p">,</span>
              <span class="p">[</span><span class="n">REFERENCE_LIKE</span><span class="o">.</span><span class="n">pattern</span><span class="p">])]</span>
 
@@ -603,7 +590,7 @@
 <span class="sd">      (``_shacl_rule_values``) conforms; an object with no Type row is left to</span>
 <span class="sd">      triplets:missing, one typed with no known class (``_shacl_known_classes``) is not judged."""</span>
     <span class="n">types</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"SELECT ID, VALUE FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> WHERE KEY = '</span><span class="si">{</span><span class="n">TYPE_KEY</span><span class="si">}</span><span class="s2">'"</span>
-    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"SELECT t.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2"> FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> t "</span>
+    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"SELECT t.ID, </span><span class="si">{</span><span class="n">_FINDING</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s1">'t.VALUE'</span><span class="p">)</span><span class="si">}</span><span class="s2"> FROM _shacl_values t "</span>
              <span class="sa">f</span><span class="s2">"JOIN _shacl_rules r ON t.KEY = r.KEY AND r.VIOLATION_TYPE IN ('triplets:missing', 'triplets:range') "</span>
              <span class="sa">f</span><span class="s2">"JOIN _shacl_types f ON f.ID = t.ID AND f.VALUE = r.TARGET_ON "</span>
              <span class="sa">f</span><span class="s2">"WHERE CASE r.VIOLATION_TYPE "</span>
@@ -643,7 +630,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_table_statements</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">rules</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Temp ``_shacl_rules`` (RULE, KEY, TARGET_ON, VIOLATION_TYPE: the component, PARAM, and the</span>
+<span class="w">    </span><span class="sd">"""Temp ``_shacl_rules`` (RULE, KEY, PATH, TARGET_ON, VIOLATION_TYPE: the component, PARAM, and the</span>
 <span class="sd">    finding columns), ``_shacl_rule_values`` (RULE, VALUE: the classes a triplets:range rule</span>
 <span class="sd">    accepts, the members of a sh:in) and ``_shacl_known_classes`` (CLASS: ``known_classes``)</span>
 <span class="sd">    of *rules*, and the statements that find their findings."""</span>
@@ -651,11 +638,11 @@
     <span class="n">rows</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">number</span><span class="p">,</span> <span class="n">rule</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">rules</span><span class="p">):</span>
         <span class="n">param</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">members</span> <span class="o">=</span> <span class="n">_TABLE_COMPONENTS</span><span class="p">[</span><span class="n">rule</span><span class="o">.</span><span class="n">component</span><span class="p">][</span><span class="mi">0</span><span class="p">](</span><span class="n">rule</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span>
-        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">number</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">target_on</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="n">param</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">number</span><span class="p">,</span> <span class="n">path_key</span><span class="p">(</span><span class="n">rule</span><span class="p">),</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">target_on</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="n">param</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span>
                      <span class="n">rule</span><span class="o">.</span><span class="n">severity</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">shape_id</span><span class="p">))</span>
         <span class="n">values</span><span class="o">.</span><span class="n">extend</span><span class="p">((</span><span class="n">number</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">members</span><span class="p">)</span>
     <span class="n">tables</span> <span class="o">=</span> <span class="p">{</span>   <span class="c1"># name → (columns, rows); the schema is explicit because an empty frame types no column</span>
-        <span class="s2">"_shacl_rules"</span><span class="p">:</span> <span class="p">((</span><span class="s2">"RULE"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"TARGET_ON"</span><span class="p">,</span> <span class="s2">"VIOLATION_TYPE"</span><span class="p">,</span> <span class="s2">"PARAM"</span><span class="p">,</span> <span class="s2">"MESSAGE"</span><span class="p">,</span> <span class="s2">"SEVERITY"</span><span class="p">,</span>
+        <span class="s2">"_shacl_rules"</span><span class="p">:</span> <span class="p">((</span><span class="s2">"RULE"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"PATH"</span><span class="p">,</span> <span class="s2">"TARGET_ON"</span><span class="p">,</span> <span class="s2">"VIOLATION_TYPE"</span><span class="p">,</span> <span class="s2">"PARAM"</span><span class="p">,</span> <span class="s2">"MESSAGE"</span><span class="p">,</span> <span class="s2">"SEVERITY"</span><span class="p">,</span>
                           <span class="s2">"SOURCE_SHAPE"</span><span class="p">),</span> <span class="n">rows</span><span class="p">),</span>
         <span class="s2">"_shacl_rule_values"</span><span class="p">:</span> <span class="p">((</span><span class="s2">"RULE"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">),</span> <span class="n">values</span><span class="p">),</span>
         <span class="s2">"_shacl_known_classes"</span><span class="p">:</span> <span class="p">((</span><span class="s2">"CLASS"</span><span class="p">,),</span> <span class="p">[(</span><span class="n">name</span><span class="p">,)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">context</span><span class="o">.</span><span class="n">known_classes</span><span class="p">]),</span>
@@ -666,7 +653,6 @@
         <span class="k">if</span> <span class="n">rows</span><span class="p">:</span>
             <span class="n">connection</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"_shacl_rows"</span><span class="p">,</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">columns</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">))</span>
             <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"INSERT INTO </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> SELECT * FROM _shacl_rows"</span><span class="p">)</span>
-            <span class="n">connection</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="s2">"_shacl_rows"</span><span class="p">)</span>
     <span class="n">queries</span> <span class="o">=</span> <span class="p">{}</span>   <span class="c1"># one entry per query function: the two reference components share theirs</span>
     <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">rules</span><span class="p">:</span>
         <span class="n">queries</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">_TABLE_COMPONENTS</span><span class="p">[</span><span class="n">rule</span><span class="o">.</span><span class="n">component</span><span class="p">][</span><span class="mi">1</span><span class="p">],</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
@@ -820,8 +806,6 @@
         <span class="n">types</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"WITH types AS (</span><span class="si">{</span><span class="n">types</span><span class="si">}</span><span class="s2">) SELECT ID, VALUE FROM types UNION ALL "</span>
                  <span class="sa">f</span><span class="s2">"SELECT types.ID, pairs.ANCESTOR FROM types JOIN _shacl_type_ancestors pairs USING (VALUE)"</span><span class="p">)</span>
     <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CREATE OR REPLACE TEMP TABLE _shacl_types AS SELECT DISTINCT ID, VALUE FROM (</span><span class="si">{</span><span class="n">types</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">ancestors</span><span class="p">:</span>
-        <span class="n">connection</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="s2">"_shacl_type_ancestors"</span><span class="p">)</span>
 
 
 <span class="n">_TEXT_COMPONENTS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sh:pattern"</span><span class="p">,</span> <span class="s2">"sh:minLength"</span><span class="p">,</span> <span class="s2">"sh:maxLength"</span><span class="p">}</span>
@@ -829,10 +813,10 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_create_names_table</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">rules</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Temp ``_shacl_names`` (KEY, VALUE, IRI): the class and enumeration VALUEs the</span>
-<span class="sd">    *rules* meet as focus nodes — a ``sh:targetObjectsOf`` KEY, an inverse path —</span>
+<span class="sd">    *rules* meet as focus nodes — a ``sh:targetObjectsOf`` KEY, an inverse step —</span>
 <span class="sd">    with the IRI each stands for (``iri.absolute_name``)."""</span>
     <span class="n">keys</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">key</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">rules</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">((</span><span class="n">rule</span><span class="o">.</span><span class="n">target_on</span><span class="p">,)</span> <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">target_by</span> <span class="o">==</span> <span class="s2">"VALUE"</span> <span class="k">else</span> <span class="p">())</span>
-                   <span class="o">+</span> <span class="p">((</span><span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,)</span> <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">inverse</span> <span class="k">else</span> <span class="p">())</span> <span class="k">if</span> <span class="n">holds_names</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">value_types</span><span class="p">)}</span>
+                   <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">key</span> <span class="k">for</span> <span class="n">steps</span> <span class="ow">in</span> <span class="n">rule</span><span class="o">.</span><span class="n">steps</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">inverse</span> <span class="ow">in</span> <span class="n">steps</span> <span class="k">if</span> <span class="n">inverse</span><span class="p">)</span> <span class="k">if</span> <span class="n">holds_names</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">value_types</span><span class="p">)}</span>
                   <span class="o">|</span> <span class="p">{</span><span class="n">name_key</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">rules</span> <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">component</span> <span class="ow">in</span> <span class="n">_TEXT_COMPONENTS</span>
                      <span class="ow">and</span> <span class="n">value_text</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">value_types</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">value_prefixes</span><span class="p">)</span> <span class="ow">in</span> <span class="p">((</span><span class="n">CLASS</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="p">(</span><span class="n">ENUM</span><span class="p">,</span> <span class="kc">None</span><span class="p">))})</span>
     <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE OR REPLACE TEMP TABLE _shacl_names (KEY VARCHAR, VALUE VARCHAR, IRI VARCHAR)"</span><span class="p">)</span>
@@ -847,7 +831,40 @@
         <span class="n">names</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">own</span><span class="p">,</span> <span class="s2">"IRI"</span><span class="p">]</span> <span class="o">=</span> <span class="n">iri_pandas</span><span class="o">.</span><span class="n">absolute_name</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">own</span><span class="p">],</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">value_prefixes</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
     <span class="n">connection</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"_shacl_name_rows"</span><span class="p">,</span> <span class="n">names</span><span class="p">)</span>
     <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO _shacl_names SELECT KEY, VALUE, IRI FROM _shacl_name_rows"</span><span class="p">)</span>
-    <span class="n">connection</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="s2">"_shacl_name_rows"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_create_paths_table</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">rules</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Temp ``_shacl_paths`` (ID, KEY, VALUE): the values of every path with steps among the *rules*, found once</span>
+<span class="sd">    for all of them (``shacl_ir.path_steps``), as rows under the path's KEY, each once: each step goes on</span>
+<span class="sd">    from the VALUEs of the one before, a VALUE without a row for it ends there. An inverse step goes from the</span>
+<span class="sd">    VALUE — a class or enumeration name as its IRI, ``_shacl_names`` — to the ID. And the view</span>
+<span class="sd">    ``_shacl_values``: the data and these rows."""</span>
+    <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE OR REPLACE TEMP TABLE _shacl_paths (ID VARCHAR, KEY VARCHAR, VALUE VARCHAR)"</span><span class="p">)</span>
+    <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CREATE OR REPLACE TEMP VIEW _shacl_values AS SELECT ID, KEY, VALUE FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> "</span>
+                       <span class="sa">f</span><span class="s2">"UNION ALL SELECT ID, KEY, VALUE FROM _shacl_paths"</span><span class="p">)</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">path_steps</span><span class="p">(</span><span class="n">rules</span><span class="p">),</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"PATH"</span><span class="p">,</span> <span class="s2">"WAY"</span><span class="p">,</span> <span class="s2">"STEP"</span><span class="p">,</span> <span class="s2">"LAST"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"INVERSE"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">steps</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">steps</span><span class="p">[</span><span class="s2">"NAMES"</span><span class="p">]</span> <span class="o">=</span> <span class="n">steps</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">key</span><span class="p">:</span> <span class="n">holds_names</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">value_types</span><span class="p">))</span>
+    <span class="n">connection</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"_shacl_steps"</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span>
+    <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"""</span>
+<span class="s2">        INSERT INTO _shacl_paths</span>
+<span class="s2">        WITH RECURSIVE links AS MATERIALIZED (</span>
+<span class="s2">            SELECT DISTINCT KEY, FALSE AS INVERSE, ID::VARCHAR AS START, VALUE::VARCHAR AS VALUE FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span>
+<span class="s2">            WHERE VALUE IS NOT NULL AND KEY IN (SELECT KEY FROM _shacl_steps WHERE NOT INVERSE)</span>
+<span class="s2">            UNION ALL</span>
+<span class="s2">            SELECT DISTINCT t.KEY, TRUE, COALESCE(n.IRI, t.VALUE::VARCHAR), t.ID::VARCHAR</span>
+<span class="s2">            FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2"> t LEFT JOIN (SELECT * FROM _shacl_names WHERE KEY IN (SELECT KEY FROM _shacl_steps WHERE NAMES)) n</span>
+<span class="s2">            ON n.KEY = t.KEY AND n.VALUE = t.VALUE</span>
+<span class="s2">            WHERE t.VALUE IS NOT NULL AND t.KEY IN (SELECT KEY FROM _shacl_steps WHERE INVERSE)),</span>
+<span class="s2">        found AS (</span>
+<span class="s2">            SELECT s.PATH, s.WAY, s.STEP, s.LAST, l.START AS ID, l.VALUE</span>
+<span class="s2">            FROM links l JOIN _shacl_steps s ON s.KEY = l.KEY AND s.INVERSE = l.INVERSE WHERE s.STEP = 0</span>
+<span class="s2">            UNION ALL</span>
+<span class="s2">            SELECT s.PATH, s.WAY, s.STEP, s.LAST, f.ID, l.VALUE</span>
+<span class="s2">            FROM found f JOIN _shacl_steps s ON s.WAY = f.WAY AND s.STEP = f.STEP + 1</span>
+<span class="s2">            JOIN links l ON l.KEY = s.KEY AND l.INVERSE = s.INVERSE AND l.START = f.VALUE WHERE NOT f.LAST)</span>
+<span class="s2">        SELECT DISTINCT ID, PATH, VALUE FROM found WHERE LAST"""</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_create_targets_table</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">targets</span><span class="p">):</span>
@@ -859,7 +876,6 @@
     <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE OR REPLACE TEMP TABLE _shacl_targets (QUERY VARCHAR, ID VARCHAR)"</span><span class="p">)</span>
     <span class="n">connection</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"_shacl_target_pairs"</span><span class="p">,</span> <span class="n">pairs</span><span class="p">)</span>
     <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO _shacl_targets SELECT QUERY, ID FROM _shacl_target_pairs"</span><span class="p">)</span>
-    <span class="n">connection</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="s2">"_shacl_target_pairs"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_own_regex_error</span><span class="p">(</span><span class="n">regex</span><span class="p">):</span>
@@ -896,10 +912,13 @@
         <span class="k">return</span> <span class="n">_validate</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">components</span><span class="p">,</span> <span class="n">max_workers</span><span class="p">,</span>
                          <span class="n">undefined_namespace</span><span class="p">,</span> <span class="n">ancestors</span><span class="p">,</span> <span class="n">lexical</span><span class="p">,</span> <span class="n">abort_on_first</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
     <span class="k">finally</span><span class="p">:</span>   <span class="c1"># nothing of the run stays on the caller's connection, also when a statement raised</span>
+        <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"DROP VIEW IF EXISTS _shacl_values"</span><span class="p">)</span>
         <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"DROP VIEW IF EXISTS _shacl_scoped"</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"_shacl_types"</span><span class="p">,</span> <span class="s2">"_shacl_targets"</span><span class="p">,</span> <span class="s2">"_shacl_names"</span><span class="p">,</span> <span class="s2">"_shacl_metadata"</span><span class="p">,</span> <span class="s2">"_shacl_rules"</span><span class="p">,</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"_shacl_types"</span><span class="p">,</span> <span class="s2">"_shacl_targets"</span><span class="p">,</span> <span class="s2">"_shacl_names"</span><span class="p">,</span> <span class="s2">"_shacl_metadata"</span><span class="p">,</span> <span class="s2">"_shacl_paths"</span><span class="p">,</span> <span class="s2">"_shacl_rules"</span><span class="p">,</span>
                      <span class="s2">"_shacl_rule_values"</span><span class="p">,</span> <span class="s2">"_shacl_known_classes"</span><span class="p">):</span>
-            <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DROP TABLE IF EXISTS </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+            <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DROP TABLE IF EXISTS </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"_shacl_steps"</span><span class="p">,</span> <span class="s2">"_shacl_rows"</span><span class="p">,</span> <span class="s2">"_shacl_type_ancestors"</span><span class="p">,</span> <span class="s2">"_shacl_name_rows"</span><span class="p">,</span> <span class="s2">"_shacl_target_pairs"</span><span class="p">):</span>
+            <span class="n">connection</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
 
 
 
@@ -932,7 +951,8 @@
         <span class="n">_create_targets_table</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">targets</span><span class="p">)</span>
     <span class="n">context</span> <span class="o">=</span> <span class="n">_Context</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">lexical</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">,</span> <span class="n">compiled</span><span class="o">.</span><span class="n">count_elements</span><span class="p">,</span> <span class="n">compiled</span><span class="o">.</span><span class="n">known_classes</span><span class="p">)</span>
     <span class="n">_create_names_table</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">vectorized</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span>
-    <span class="c1"># the rules of a class and one KEY run from _shacl_rules, a few queries for all; every other rule</span>
+    <span class="n">_create_paths_table</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">vectorized</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span>
+    <span class="c1"># the rules of a class and a path run from _shacl_rules, a few queries for all; every other rule</span>
     <span class="c1"># as its own SELECT</span>
     <span class="n">built</span> <span class="o">=</span> <span class="p">[</span><span class="n">statement</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">vectorized</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_by_table</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
              <span class="k">if</span> <span class="p">(</span><span class="n">statement</span> <span class="o">:=</span> <span class="n">SQL_BUILDERS</span><span class="p">[</span><span class="n">rule</span><span class="o">.</span><span class="n">component</span><span class="p">](</span><span class="n">rule</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">context</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
@@ -1009,7 +1029,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=3a655396"></script>
+</div><script src="../../../_static/documentation_options.js?v=932527f0"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

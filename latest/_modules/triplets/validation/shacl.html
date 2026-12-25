@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.shacl - triplets 0.3.0rc2 documentation</title>
+        <title>triplets.validation.shacl - triplets 0.3.0rc3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -299,7 +299,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">._core</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">_TO_ENGINE</span><span class="p">,</span> <span class="n">_absolute_ids</span><span class="p">,</span> <span class="n">_focus_kinds</span><span class="p">,</span> <span class="n">_per_instance</span><span class="p">,</span> <span class="n">_present</span><span class="p">,</span> <span class="n">_report_metadata</span><span class="p">,</span> <span class="n">_rows</span><span class="p">,</span> <span class="n">_run</span><span class="p">,</span>
                     <span class="n">_scope</span><span class="p">,</span> <span class="n">_table_ref</span><span class="p">,</span> <span class="n">get_engine</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.schema_scope</span><span class="w"> </span><span class="kn">import</span> <span class="n">SCOPE_KEY</span><span class="p">,</span> <span class="n">_class_ancestors</span><span class="p">,</span> <span class="n">require_entries</span><span class="p">,</span> <span class="n">scoped_rdf_map</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">CompiledShapes</span><span class="p">,</span> <span class="nb">compile</span><span class="p">,</span> <span class="n">without_value_sparql</span>  <span class="c1"># noqa: A001 — public API name</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">CompiledShapes</span><span class="p">,</span> <span class="nb">compile</span><span class="p">,</span> <span class="n">evaluable</span>  <span class="c1"># noqa: A001 — public API name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">VALIDATION_FAILURE</span><span class="p">,</span> <span class="n">has_violation</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"validate"</span><span class="p">,</span> <span class="s2">"compile"</span><span class="p">,</span> <span class="s2">"CompiledShapes"</span><span class="p">]</span>
@@ -382,7 +382,7 @@
 <span class="sd">    of them state is one. The frame has a row for each instance to fix: a finding</span>
 <span class="sd">    whose triple (ID, KEY, VALUE) is in two files is two rows, INSTANCE_ID naming</span>
 <span class="sd">    the file's instance. A finding of no stated triple (an absent property, a</span>
-<span class="sd">    count, a value found over an inverse or sequence path) is one row, its</span>
+<span class="sd">    count, a value found over an inverse, sequence or alternative path) is one row, its</span>
 <span class="sd">    INSTANCE_ID null (``enrich`` attributes it). With one instance in</span>
 <span class="sd">    ``data_scope`` every finding about the data has its INSTANCE_ID.</span>
 <span class="sd">    The rows are sorted by KEY, VIOLATION_TYPE, ID and VALUE, the same on every</span>
@@ -411,7 +411,7 @@
     <span class="n">ancestors</span> <span class="o">=</span> <span class="n">_class_ancestors</span><span class="p">(</span><span class="n">scoped</span><span class="p">[</span><span class="n">SCOPE_KEY</span><span class="p">])</span> <span class="k">if</span> <span class="n">rdf_map</span> <span class="ow">and</span> <span class="n">inheritance</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">types</span> <span class="o">=</span> <span class="n">value_types</span><span class="p">(</span><span class="n">scoped</span><span class="p">[</span><span class="n">SCOPE_KEY</span><span class="p">])</span> <span class="k">if</span> <span class="n">rdf_map</span> <span class="k">else</span> <span class="p">{}</span>
     <span class="k">if</span> <span class="n">engine_name</span> <span class="o">!=</span> <span class="s2">"pyshacl"</span><span class="p">:</span>   <span class="c1"># pyshacl binds $this to the value node itself</span>
-        <span class="n">compiled</span> <span class="o">=</span> <span class="n">without_value_sparql</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">(</span><span class="n">scoped</span><span class="p">[</span><span class="n">SCOPE_KEY</span><span class="p">])</span> <span class="k">if</span> <span class="n">rdf_map</span> <span class="k">else</span> <span class="p">{})</span>
+        <span class="n">compiled</span> <span class="o">=</span> <span class="n">evaluable</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">(</span><span class="n">scoped</span><span class="p">[</span><span class="n">SCOPE_KEY</span><span class="p">])</span> <span class="k">if</span> <span class="n">rdf_map</span> <span class="k">else</span> <span class="p">{})</span>
     <span class="n">table_ref</span> <span class="o">=</span> <span class="n">_table_ref</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>   <span class="c1"># None: one graph of every row, with or without an INSTANCE_ID</span>
         <span class="n">data_scope</span> <span class="o">=</span> <span class="n">_scope</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">table_ref</span><span class="p">)</span>
@@ -468,7 +468,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=3a655396"></script>
+</div><script src="../../../_static/documentation_options.js?v=932527f0"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

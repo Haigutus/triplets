@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Building" href="building.html"><link rel="prev" title="SPARQL" href="sparql.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Validation - triplets 0.3.0rc2 documentation</title>
+        <title>Validation - triplets 0.3.0rc3 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -571,17 +571,61 @@ refers to) is validated as any other object.</p>
 <p>The pandas, polars and duckdb engines give the same findings. The tables below call them “the three engines”. They leave
 out some SHACL rules, and judge some rules differently from pyshacl. Run the same shapes with <code class="docutils literal notranslate"><span class="pre">engine=&quot;pyshacl&quot;</span></code> for the
 rules that they leave out.</p>
+<section id="paths">
+<h3>Paths<a class="headerlink" href="#paths" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">sh:path</span></code> is a KEY or a way of several steps. The three engines read these forms, also combined:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">sh:path</span></code></p></th>
+<th class="head"><p>The values</p></th>
+<th class="head"><p>Path as text</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a KEY</p></td>
+<td><p>its VALUEs</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Terminal.ConductingEquipment</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">[</span> <span class="pre">sh:inversePath</span> <span class="pre">KEY</span> <span class="pre">]</span></code></p></td>
+<td><p>the IDs that refer to the object with this KEY</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">^Terminal.ConductingEquipment</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY1</span> <span class="pre">KEY2</span> <span class="pre">)</span></code></p></td>
+<td><p>the VALUEs of KEY2 of the object that KEY1 refers to, and so on for more steps</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Terminal.ConductingEquipment/IdentifiedObject.name</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code></p></td>
+<td><p>the classes of the referenced object</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Terminal.ConductingEquipment/Type</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">[</span> <span class="pre">sh:alternativePath</span> <span class="pre">(</span> <span class="pre">KEY1</span> <span class="pre">KEY2</span> <span class="pre">)</span> <span class="pre">]</span></code></p></td>
+<td><p>the VALUEs of both KEYs together. One property in several namespaces is one KEY</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">KEY1|KEY2</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>A value that is found in two ways counts once.</p></li>
+<li><p>On <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> of different KEYs only <code class="docutils literal notranslate"><span class="pre">sh:minCount</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:maxCount</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> run: “one of these KEYs is
+required”, “only one of them is allowed”. For a rule on the VALUEs write a property shape for each KEY.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">KEY</span></code> of a finding is the first KEY of the path. With <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> it is the first KEY that is not inverse:
+a missing value has the KEY that you can add to the object. The default message has the whole path as text.</p></li>
+<li><p>All rules with the same path read one result: a run follows each path once, for all objects. A path to an object and back,
+<code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY</span> <span class="pre">[</span> <span class="pre">sh:inversePath</span> <span class="pre">KEY</span> <span class="pre">]</span> <span class="pre">)</span></code>, gives every pair of objects that share it. On a large model this needs much memory.</p></li>
+</ul>
+</section>
 <section id="rules-that-are-not-evaluated">
 <h3>Rules that are not evaluated<a class="headerlink" href="#rules-that-are-not-evaluated" title="Link to this heading">¶</a></h3>
-<p>The run metadata lists what was left out, with the reason. The other rules still run:</p>
+<p>The run metadata lists what was left out, with the reason. A shape with two reasons is in <code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code> twice. The other
+rules still run:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="s2">"shapes.ttl"</span><span class="p">)</span>
 <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">][</span><span class="s2">"skipped_shapes"</span><span class="p">]</span>       <span class="c1"># shapes and rules</span>
 <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">][</span><span class="s2">"skipped_components"</span><span class="p">]</span>   <span class="c1"># kinds of rules that the engine does not have</span>
 </pre></div>
 </div>
 <p>A <code class="docutils literal notranslate"><span class="pre">sh:or</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:and</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:xone</span></code> or <code class="docutils literal notranslate"><span class="pre">sh:not</span></code> with such a rule inside is left out as a whole, and listed.</p>
-<p>The three engines read these forms of <code class="docutils literal notranslate"><span class="pre">sh:path</span></code>: a KEY, <code class="docutils literal notranslate"><span class="pre">sh:inversePath</span></code>, <code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code> (the class of the referenced
-object), and <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> for one property in several namespaces.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -591,9 +635,25 @@ object), and <code class="docutils literal notranslate"><span class="pre">sh:alt
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>a property shape with another <code class="docutils literal notranslate"><span class="pre">sh:path</span></code></p></td>
+<tr class="row-even"><td><p>a property shape with <code class="docutils literal notranslate"><span class="pre">sh:zeroOrMorePath</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:oneOrMorePath</span></code> or <code class="docutils literal notranslate"><span class="pre">sh:zeroOrOnePath</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>evaluates it. <code class="docutils literal notranslate"><span class="pre">KEY</span></code> is a generated label</p></td>
+</tr>
+<tr class="row-odd"><td><p>a path that goes on from an Attribute of the <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>, such as <code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">Location.mainAddress</span> <span class="pre">StreetAddress.streetDetail</span> <span class="pre">)</span></code>: the parsers do not read nested content. Without an <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> it runs, and can report such a value as missing</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
+<td><p>reports each such value as missing</p></td>
+</tr>
+<tr class="row-even"><td><p>a path that goes on from a class or an enumeration value, such as <code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">rdf:type</span> <span class="pre">[</span> <span class="pre">sh:inversePath</span> <span class="pre">rdf:type</span> <span class="pre">]</span> <span class="pre">)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
+<td><p>evaluates it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">[</span> <span class="pre">sh:inversePath</span> <span class="pre">KEY</span> <span class="pre">]</span></code> from an object, when KEY is an Attribute of the <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
+<td><p>evaluates it, and finds no value</p></td>
+</tr>
+<tr class="row-even"><td><p>a rule on <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> of different KEYs, other than <code class="docutils literal notranslate"><span class="pre">sh:minCount</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:maxCount</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
+<td><p>evaluates it</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:target</span></code> without <code class="docutils literal notranslate"><span class="pre">sh:select</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
@@ -781,7 +841,7 @@ is checked.</p>
 </tr>
 <tr class="row-odd"><td><p>KEYs of two other kinds in <code class="docutils literal notranslate"><span class="pre">sh:lessThan</span></code>: a number and a date, an <code class="docutils literal notranslate"><span class="pre">xsd:string</span></code> and a number</p></td>
 <td><p>a finding</p></td>
-<td><p>the same</p></td>
+<td><p>the same, but a date and then a number is no finding</p></td>
 </tr>
 <tr class="row-even"><td><p>texts in <code class="docutils literal notranslate"><span class="pre">sh:lessThan</span></code></p></td>
 <td><p>compared as numbers: <code class="docutils literal notranslate"><span class="pre">9</span></code> is less than <code class="docutils literal notranslate"><span class="pre">10</span></code>, <code class="docutils literal notranslate"><span class="pre">a</span></code> is a finding</p></td>
@@ -902,33 +962,29 @@ parsed again.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">path</span></code></p></td>
 <td><p>str | None</p></td>
-<td><p>the KEY. None for a rule on the object itself</p></td>
+<td><p>the KEY of the findings: the first of the <a class="reference internal" href="#paths">path</a>. None for a rule on the object itself</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">inverse</span></code></p></td>
-<td><p>bool</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">sh:inversePath</span></code>: the values are the IDs that refer to the object. For a class (<code class="docutils literal notranslate"><span class="pre">sh:targetNode</span> <span class="pre">cim:Bay</span></code> with <code class="docutils literal notranslate"><span class="pre">sh:inversePath</span> <span class="pre">rdf:type</span></code>) they are its objects</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">steps</span></code></p></td>
+<td><p>tuple</p></td>
+<td><p>empty when the path is this KEY. Else one tuple for each alternative, with its steps <code class="docutils literal notranslate"><span class="pre">(KEY,</span> <span class="pre">inverse)</span></code>: <code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code> is <code class="docutils literal notranslate"><span class="pre">(((&quot;KEY&quot;,</span> <span class="pre">False),</span> <span class="pre">(&quot;Type&quot;,</span> <span class="pre">False)),)</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:inversePath</span></code> is <code class="docutils literal notranslate"><span class="pre">(((&quot;KEY&quot;,</span> <span class="pre">True),),)</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">via_type</span></code></p></td>
-<td><p>bool</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code>: the values are the classes of the referenced objects</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">component</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">component</span></code></p></td>
 <td><p>str</p></td>
 <td><p>the kind of rule, such as <code class="docutils literal notranslate"><span class="pre">&quot;sh:minCount&quot;</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">params</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">params</span></code></p></td>
 <td><p>object</p></td>
 <td><p>the parameter of the rule, see below</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">severity</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">severity</span></code></p></td>
 <td><p>str</p></td>
 <td><p>from <code class="docutils literal notranslate"><span class="pre">sh:severity</span></code>, else <code class="docutils literal notranslate"><span class="pre">&quot;Violation&quot;</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">message</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">message</span></code></p></td>
 <td><p>str | None</p></td>
 <td><p>from <code class="docutils literal notranslate"><span class="pre">sh:message</span></code>; several are sorted and joined with line breaks. None: the engine writes the text</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">description</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">description</span></code></p></td>
 <td><p>str | None</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sh:name</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:description</span></code>, else those of the node shape. Only <code class="docutils literal notranslate"><span class="pre">enrich</span></code> reads them</p></td>
 </tr>
@@ -998,7 +1054,7 @@ parsed again.</p>
 <td><p>rdflib terms. <code class="docutils literal notranslate"><span class="pre">shacl_ir.member_values</span></code> gives the VALUEs they stand for</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:closed</span></code></p></td>
-<td><p>list[str]: the allowed KEYs, from <code class="docutils literal notranslate"><span class="pre">sh:ignoredProperties</span></code> and the <code class="docutils literal notranslate"><span class="pre">sh:property</span></code> shapes. The engines add <code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p>list[str]: the allowed KEYs, from <code class="docutils literal notranslate"><span class="pre">sh:ignoredProperties</span></code> and the <code class="docutils literal notranslate"><span class="pre">sh:property</span></code> shapes whose <code class="docutils literal notranslate"><span class="pre">sh:path</span></code> is one IRI. The engines add <code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:or</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:and</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:xone</span></code></p></td>
 <td><p>a list of rows (dicts) for each alternative</p></td>
@@ -1019,7 +1075,7 @@ parsed again.</p>
 </table>
 </div>
 <p>Each value of a parameter is a rule of its own: two <code class="docutils literal notranslate"><span class="pre">sh:pattern</span></code> give two rows.</p>
-<p>A nested row without a <code class="docutils literal notranslate"><span class="pre">path</span></code>, inside a rule that has one, also has <code class="docutils literal notranslate"><span class="pre">focus_path</span></code>: the <code class="docutils literal notranslate"><span class="pre">(path,</span> <span class="pre">inverse,</span> <span class="pre">via_type)</span></code> of that
+<p>A nested row without a <code class="docutils literal notranslate"><span class="pre">path</span></code>, inside a rule that has one, also has <code class="docutils literal notranslate"><span class="pre">focus_path</span></code>: the <code class="docutils literal notranslate"><span class="pre">(path,</span> <span class="pre">steps)</span></code> of that
 rule. It judges each VALUE of that path.</p>
 </section>
 <section id="what-a-finding-points-to">
@@ -1231,8 +1287,11 @@ query. <code class="docutils literal notranslate"><span class="pre">VALUES</span
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:inversePath</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(^&lt;IRI</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">KEY&gt;)</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(&lt;IRI</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">KEY&gt;/&lt;IRI</span> <span class="pre">of</span> <span class="pre">rdf:type&gt;)</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY1</span> <span class="pre">KEY2</span> <span class="pre">)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(&lt;IRI</span> <span class="pre">of</span> <span class="pre">KEY1&gt;/&lt;IRI</span> <span class="pre">of</span> <span class="pre">KEY2&gt;)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">[</span> <span class="pre">sh:alternativePath</span> <span class="pre">(</span> <span class="pre">KEY1</span> <span class="pre">KEY2</span> <span class="pre">)</span> <span class="pre">]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(&lt;IRI</span> <span class="pre">of</span> <span class="pre">KEY1&gt;|&lt;IRI</span> <span class="pre">of</span> <span class="pre">KEY2&gt;)</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -1436,7 +1495,7 @@ for a <code class="docutils literal notranslate"><span class="pre">sh:sparql</sp
 the <code class="docutils literal notranslate"><span class="pre">ID</span></code>, <code class="docutils literal notranslate"><span class="pre">KEY</span></code> and <code class="docutils literal notranslate"><span class="pre">VALUE</span></code> of the finding, unless <code class="docutils literal notranslate"><span class="pre">data_scope</span></code> is one instance:</p>
 <ul class="simple">
 <li><p>a missing KEY, too many values, or a rule about the object itself</p></li>
-<li><p>a value found over an inverse path or a <code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code> path</p></li>
+<li><p>a value found over a <a class="reference internal" href="#paths">path</a> that is more than one KEY</p></li>
 <li><p>a number that <code class="docutils literal notranslate"><span class="pre">pyshacl</span></code> rewrites (<code class="docutils literal notranslate"><span class="pre">1.50</span></code> to <code class="docutils literal notranslate"><span class="pre">1.5</span></code>). This is one row, also when two files have the value</p></li>
 </ul>
 <p><a class="reference internal" href="#context-enrichment-validation-context-py"><code class="docutils literal notranslate"><span class="pre">enrich</span></code></a> fills it.</p>
@@ -1903,7 +1962,8 @@ several profiles share matches none. An instance without a match gets <code clas
 </section>
 <section id="usage">
 <h2>Usage<a class="headerlink" href="#usage" title="Link to this heading">¶</a></h2>
-<p>The rules in a shapes file, on all loaded data:</p>
+<p>The rules in a shapes file, on all loaded data. Give the <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> in every run: it tells which KEYs are references, which
+are texts and which datatype they have. Without it a rule can miss a finding or give a wrong one:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">triplets.export_schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span>
@@ -1914,10 +1974,11 @@ several profiles share matches none. An instance without a match gets <code clas
 
 <span class="c1"># read the shapes once, use them for many runs</span>
 <span class="n">compiled</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">compile</span><span class="p">([</span><span class="s2">"equipment.ttl"</span><span class="p">,</span> <span class="s2">"topology.ttl"</span><span class="p">])</span>
-<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">compiled</span><span class="p">)</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">,</span> <span class="s2">"TP"</span><span class="p">])</span>
 
 <span class="c1"># switch off some shapes for one run</span>
-<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">deactivated_shapes</span><span class="o">=</span><span class="p">[</span><span class="s2">"http://example.org/shapes#LineName"</span><span class="p">])</span>
+<span class="n">violations</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">,</span> <span class="s2">"TP"</span><span class="p">],</span>
+                                            <span class="n">deactivated_shapes</span><span class="o">=</span><span class="p">[</span><span class="s2">"http://example.org/shapes#LineName"</span><span class="p">])</span>
 
 <span class="c1"># one instance only</span>
 <span class="n">one_instance</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -2030,7 +2091,7 @@ a validation. It returns a pandas DataFrame with all these columns. A column sta
 <td><p><code class="docutils literal notranslate"><span class="pre">referenced</span> <span class="pre">object</span> <span class="pre">s1</span> <span class="pre">found</span> <span class="pre">—</span> <span class="pre">Substation</span> <span class="pre">&quot;Main</span> <span class="pre">Sub&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">referenced</span> <span class="pre">object</span> <span class="pre">s9</span> <span class="pre">not</span> <span class="pre">found</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">data</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>too many values: <code class="docutils literal notranslate"><span class="pre">sh:maxCount</span></code>, <code class="docutils literal notranslate"><span class="pre">xsd:maxOccurs</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">found</span> <span class="pre">2</span> <span class="pre">values:</span> <span class="pre">'Main</span> <span class="pre">Sub',</span> <span class="pre">'Main</span> <span class="pre">Sub</span> <span class="pre">2'</span></code>. Only the first 5 are listed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">found</span> <span class="pre">2</span> <span class="pre">values:</span> <span class="pre">'Main</span> <span class="pre">Sub',</span> <span class="pre">'Main</span> <span class="pre">Sub</span> <span class="pre">2'</span></code>. Only the first 5 are listed. Empty for a <a class="reference internal" href="#paths">path</a> of more than one KEY. Without <code class="docutils literal notranslate"><span class="pre">shapes</span></code> these are the values of its first KEY</p></td>
 </tr>
 <tr class="row-even"><td><p>the class of a referenced object, from a <code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">KEY</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code> path (needs <code class="docutils literal notranslate"><span class="pre">shapes</span></code> too)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">association</span> <span class="pre">target</span> <span class="pre">found,</span> <span class="pre">of</span> <span class="pre">type</span> <span class="pre">Substation</span></code></p></td>
@@ -2043,7 +2104,7 @@ a validation. It returns a pandas DataFrame with all these columns. A column sta
 </div>
 <p>An empty <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> gets the first instance that fits:</p>
 <ol class="arabic simple">
-<li><p>for a missing KEY: an instance that has the object without that KEY</p></li>
+<li><p>for a missing KEY: an instance that has the object without that KEY. Not for a <a class="reference internal" href="#paths">path</a> of more than one KEY</p></li>
 <li><p>for other findings: an instance that has the row <code class="docutils literal notranslate"><span class="pre">ID</span></code>, <code class="docutils literal notranslate"><span class="pre">KEY</span></code>, <code class="docutils literal notranslate"><span class="pre">VALUE</span></code></p></li>
 <li><p>else an instance that has the <code class="docutils literal notranslate"><span class="pre">ID</span></code></p></li>
 </ol>
@@ -2272,6 +2333,7 @@ these warnings. The <code class="docutils literal notranslate"><span class="pre"
 </ul>
 </li>
 <li><a class="reference internal" href="#status-known-limitations">Status &amp; known limitations</a><ul>
+<li><a class="reference internal" href="#paths">Paths</a></li>
 <li><a class="reference internal" href="#rules-that-are-not-evaluated">Rules that are not evaluated</a></li>
 <li><a class="reference internal" href="#rules-that-are-evaluated-differently">Rules that are evaluated differently</a></li>
 <li><a class="reference internal" href="#numbers-dates-and-times">Numbers, dates and times</a></li>
@@ -2331,7 +2393,7 @@ these warnings. The <code class="docutils literal notranslate"><span class="pre"
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=3a655396"></script>
+</div><script src="../_static/documentation_options.js?v=932527f0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

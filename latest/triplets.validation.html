@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.cli" href="triplets.cli.html"><link rel="prev" title="triplets.sparql package" href="triplets.sparql.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation package - triplets 0.3.0rc2 documentation</title>
+        <title>triplets.validation package - triplets 0.3.0rc3 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.0rc2 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0rc2 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -363,7 +363,7 @@ none of them takes raises TypeError before the run.</p></li>
 of them state is one. The frame has a row for each instance to fix: a finding
 whose triple (ID, KEY, VALUE) is in two files is two rows, INSTANCE_ID naming
 the file’s instance. A finding of no stated triple (an absent property, a
-count, a value found over an inverse or sequence path) is one row, its
+count, a value found over an inverse, sequence or alternative path) is one row, its
 INSTANCE_ID null (<code class="docutils literal notranslate"><span class="pre">enrich</span></code> attributes it). With one instance in
 <code class="docutils literal notranslate"><span class="pre">data_scope</span></code> every finding about the data has its INSTANCE_ID.
 The rows are sorted by KEY, VIOLATION_TYPE, ID and VALUE, the same on every
@@ -387,7 +387,7 @@ duplicates do not matter).</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="triplets.validation.shacl.CompiledShapes">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl.</span></span><span class="sig-name descname"><span class="pre">CompiledShapes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">graph</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">object</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hash</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">language</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'shacl'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">count_elements</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">known_classes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">frozenset</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stats</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plans</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deactivated</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">frozenset</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">object</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_active</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_runnable</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_skipped</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">frozenset</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">frozenset({})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#CompiledShapes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl.CompiledShapes" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl.</span></span><span class="sig-name descname"><span class="pre">CompiledShapes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">graph</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">object</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hash</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">language</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'shacl'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">count_elements</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">known_classes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">frozenset</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stats</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plans</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deactivated</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">frozenset</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">object</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_active</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_runnable</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_evaluable</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_skipped</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">frozenset</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">frozenset({})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#CompiledShapes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl.CompiledShapes" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>Shapes compiled once, shared by all validation engines.</p>
 <dl class="py attribute">
@@ -1363,9 +1363,10 @@ pairs as <a class="reference internal" href="#triplets.validation.schema_scope.a
 <span id="triplets-validation-shacl-duckdb-module"></span><h2>triplets.validation.shacl_duckdb module<a class="headerlink" href="#module-triplets.validation.shacl_duckdb" title="Link to this heading">¶</a></h2>
 <p>SHACL DuckDB engine — compiled-IR executor for larger-than-memory data.</p>
 <p>Every constraint compiles to one SQL query against the connection’s configured triplets table
-(<code class="docutils literal notranslate"><span class="pre">[ID,</span> <span class="pre">KEY,</span> <span class="pre">VALUE,</span> <span class="pre">INSTANCE_ID]</span></code>); the rules of a class and one KEY of the <code class="docutils literal notranslate"><span class="pre">_TABLE_COMPONENTS</span></code>
+(<code class="docutils literal notranslate"><span class="pre">[ID,</span> <span class="pre">KEY,</span> <span class="pre">VALUE,</span> <span class="pre">INSTANCE_ID]</span></code>); the rules of a class and a path of the <code class="docutils literal notranslate"><span class="pre">_TABLE_COMPONENTS</span></code>
 (cardinality, datatype, sh:nodeKind, sh:in, the schema reference checks) compile together, to one query per
-component over a table of their rules.
+component over a table of their rules. The values of the paths with steps are found once, for all rules, and
+read as rows of one KEY (<code class="docutils literal notranslate"><span class="pre">_create_paths_table</span></code>).
 Validation streams through DuckDB’s vectorized executor and spills to disk instead of
 requiring the dataset in RAM. Input is a DuckDB connection holding the table (<code class="docutils literal notranslate"><span class="pre">con.read_rdf(...)</span></code>);
 any other flavor (pandas/polars/arrow) is registered into an in-memory
@@ -1408,7 +1409,7 @@ and file names, and each engine caches its own compiled artifact (LazyFrame plan
 SQL) in <code class="docutils literal notranslate"><span class="pre">CompiledShapes.plans</span></code> — re-validating new data against the same
 shapes never recompiles anything.</p>
 <p>IR: one row per shape x target x path x constraint component:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">shape_id</span><span class="p">,</span> <span class="n">shapes</span><span class="p">,</span> <span class="n">target_on</span><span class="p">,</span> <span class="n">target_by</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">inverse</span><span class="p">,</span> <span class="n">via_type</span><span class="p">,</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">shape_id</span><span class="p">,</span> <span class="n">shapes</span><span class="p">,</span> <span class="n">target_on</span><span class="p">,</span> <span class="n">target_by</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">steps</span><span class="p">,</span>
 <span class="n">component</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">severity</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">description</span>
 </pre></div>
 </div>
@@ -1418,8 +1419,8 @@ pair (sh:lessThan beside a sh:datatype), a list
 (sh:in), or nested row-dict lists (sh:or / sh:and / sh:xone / sh:not, and the
 <code class="docutils literal notranslate"><span class="pre">rows</span></code> of sh:node / sh:property). A nested row without a path below a property
 shape’s sh:node or logical operators has <code class="docutils literal notranslate"><span class="pre">focus_path</span></code>: that shape’s
-(path, inverse, via_type), whose value nodes it judges, each read as that path
-reads it. Unknown components are kept as rows and logged: an engine skips what it does not
+(path, steps), whose value nodes it judges, each read as that path reads it.
+Unknown components are kept as rows and logged: an engine skips what it does not
 have, pyshacl runs every component. <code class="docutils literal notranslate"><span class="pre">shapes</span></code> is the row’s
 lineage — the shape ids whose <code class="docutils literal notranslate"><span class="pre">sh:deactivated</span></code> removes it; every shape
 compiles, and <code class="docutils literal notranslate"><span class="pre">CompiledShapes.active()</span></code> filters the switched-off ones.</p>
@@ -1442,6 +1443,12 @@ duplicates do not matter).</p>
 <dt class="sig sig-object py" id="triplets.validation.shacl_ir.every_row">
 <span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">every_row</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#every_row"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.every_row" title="Link to this definition">¶</a></dt>
 <dd><p>The IR row dicts <em>rows</em> and every row nested in them.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.validation.shacl_ir.rows_with_steps">
+<span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">rows_with_steps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ir</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#rows_with_steps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.rows_with_steps" title="Link to this definition">¶</a></dt>
+<dd><p>The rows of <em>ir</em> whose path is more than one KEY, the nested ones included, as dicts.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -1467,13 +1474,17 @@ namespace); a reference VALUE is a node id as it is.</p>
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="triplets.validation.shacl_ir.without_value_sparql">
-<span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">without_value_sparql</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#without_value_sparql"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.without_value_sparql" title="Link to this definition">¶</a></dt>
-<dd><p><em>compiled</em> without the sh:sparql constraints whose focus nodes ($this) are value nodes
-other than objects (<code class="docutils literal notranslate"><span class="pre">_on_values</span></code>), each named in <code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code>; a logical operator
-over a member holding one and a sh:node target with nothing left go too, as at compile
-time (<code class="docutils literal notranslate"><span class="pre">_logical_rows</span></code>). The same object when there is none. For the vectorized
-engines: the sh:sparql bind their focus nodes as object IRIs.</p>
+<dt class="sig sig-object py" id="triplets.validation.shacl_ir.evaluable">
+<span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">evaluable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#evaluable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.evaluable" title="Link to this definition">¶</a></dt>
+<dd><p><em>compiled</em> without the constraints that the vectorized engines cannot evaluate by the schema,
+each named in <code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code>; cached per schema:</p>
+<ul class="simple">
+<li><p>a sh:sparql whose focus nodes ($this) are value nodes other than objects (<code class="docutils literal notranslate"><span class="pre">_on_values</span></code>):
+the engines bind them as object IRIs;</p></li>
+<li><p>a path with a step that does not fit the values it starts from (<code class="docutils literal notranslate"><span class="pre">_unfit_step</span></code>).</p></li>
+</ul>
+<p>A logical operator over a member holding one and a sh:node target with nothing left go too, as
+at compile time (<code class="docutils literal notranslate"><span class="pre">_logical_rows</span></code>). The same object when there is none.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -1507,6 +1518,22 @@ what lacks a sh:path (<code class="docutils literal notranslate"><span class="pr
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.validation.shacl_ir.path_key">
+<span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">path_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rule</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#path_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.path_key" title="Link to this definition">¶</a></dt>
+<dd><p>The KEY the engines keep the values of <em>rule</em>’s path under: its <code class="docutils literal notranslate"><span class="pre">path</span></code>, or the whole path as
+text when it has steps: <code class="docutils literal notranslate"><span class="pre">Model.DependentOn/Model.profile</span></code>, <code class="docutils literal notranslate"><span class="pre">^Terminal.ConductingEquipment</span></code>, <code class="docutils literal notranslate"><span class="pre">A|B</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.validation.shacl_ir.path_steps">
+<span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">path_steps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rules</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#path_steps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.path_steps" title="Link to this definition">¶</a></dt>
+<dd><p>The paths with steps among <em>rules</em>, each once, as rows (PATH: its <code class="docutils literal notranslate"><span class="pre">path_key</span></code>, WAY: a number for each
+alternative, STEP, LAST: whether it is the last step, KEY, INVERSE). An engine follows all of them
+together, one join per step, and keeps the values as rows under the KEY PATH: every rule then
+reads one KEY.</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.validation.shacl_ir.is_literal">
 <span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">is_literal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">term</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#is_literal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.is_literal" title="Link to this definition">¶</a></dt>
 <dd><p>An rdflib <code class="docutils literal notranslate"><span class="pre">Literal</span></code>, a sh:in / sh:hasValue member among them; a schema enumeration
@@ -1532,11 +1559,18 @@ without a path (<code class="docutils literal notranslate"><span class="pre">_sh
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.validation.shacl_ir.last_step">
+<span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">last_step</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">steps</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#last_step"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.last_step" title="Link to this definition">¶</a></dt>
+<dd><p>The (KEY, inverse) of the step that gives the value nodes of a path (<code class="docutils literal notranslate"><span class="pre">_resolve_path</span></code>),
+None when its alternatives end in different ones.</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.validation.shacl_ir.path_kind">
 <span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">path_kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rule</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#path_kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.path_kind" title="Link to this definition">¶</a></dt>
-<dd><p>The <a class="reference internal" href="triplets.iri.html#triplets.iri.TERM_KINDS" title="triplets.iri.TERM_KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">TERM_KINDS</span></code></a> kind of <em>rule</em>’s value nodes: <code class="docutils literal notranslate"><span class="pre">class</span></code> on a
-<code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">association</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code> path and under <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code>, <code class="docutils literal notranslate"><span class="pre">reference</span></code> on an inverse
-path (the subjects), else the KEY’s schema entry type; None for a KEY the schema lacks.
+<dd><p>The <a class="reference internal" href="triplets.iri.html#triplets.iri.TERM_KINDS" title="triplets.iri.TERM_KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">TERM_KINDS</span></code></a> kind of <em>rule</em>’s value nodes, by the <code class="docutils literal notranslate"><span class="pre">last_step</span></code> of its path:
+<code class="docutils literal notranslate"><span class="pre">class</span></code> under <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code>, <code class="docutils literal notranslate"><span class="pre">reference</span></code> for an inverse step (the subjects), else the KEY’s
+schema entry type; None for a KEY the schema lacks.
 Without a path the value node is the focus node (<code class="docutils literal notranslate"><span class="pre">focus_kind</span></code>), or a value node of
 the enclosing property shape’s path (<code class="docutils literal notranslate"><span class="pre">focus_path</span></code>).</p>
 </dd></dl>
@@ -1544,8 +1578,8 @@ the enclosing property shape’s path (<code class="docutils literal notranslate
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.validation.shacl_ir.path_prefix">
 <span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">path_prefix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rule</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#path_prefix"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.path_prefix" title="Link to this definition">¶</a></dt>
-<dd><p>The <code class="docutils literal notranslate"><span class="pre">iri.value_prefixes</span></code> entry of <em>rule</em>’s KEY when its value nodes are that KEY’s
-values (not on an inverse or <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> path); without a path, that of a
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">iri.value_prefixes</span></code> entry of the KEY whose VALUEs <em>rule</em>’s value nodes are (the
+<code class="docutils literal notranslate"><span class="pre">last_step</span></code> of its path, None for an inverse or <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> step); without a path, that of a
 <code class="docutils literal notranslate"><span class="pre">sh:targetObjectsOf</span></code> KEY (the IRI of a name passes it unchanged); None otherwise.
 Below a property shape, that of its path (<code class="docutils literal notranslate"><span class="pre">focus_path</span></code>).</p>
 </dd></dl>
@@ -1567,8 +1601,8 @@ UUID (<code class="docutils literal notranslate"><span class="pre">iri.UUID_RE</
 <dt class="sig sig-object py" id="triplets.validation.shacl_ir.name_key">
 <span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">name_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rule</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#name_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.name_key" title="Link to this definition">¶</a></dt>
 <dd><p>The KEY whose VALUEs <em>rule</em>’s <code class="docutils literal notranslate"><span class="pre">class</span></code> / <code class="docutils literal notranslate"><span class="pre">enum</span></code> value nodes (<code class="docutils literal notranslate"><span class="pre">value_text</span></code>) are:
-<code class="docutils literal notranslate"><span class="pre">Type</span></code> on a <code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">association</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code> path, else the path, else the
-<code class="docutils literal notranslate"><span class="pre">sh:targetObjectsOf</span></code> KEY; below a property shape, that of its path (<code class="docutils literal notranslate"><span class="pre">focus_path</span></code>).</p>
+that of the <code class="docutils literal notranslate"><span class="pre">last_step</span></code> of the path, without a path the <code class="docutils literal notranslate"><span class="pre">sh:targetObjectsOf</span></code> KEY; below a
+property shape, that of its path (<code class="docutils literal notranslate"><span class="pre">focus_path</span></code>).</p>
 </dd></dl>
 
 <dl class="py function">
@@ -1576,9 +1610,8 @@ UUID (<code class="docutils literal notranslate"><span class="pre">iri.UUID_RE</
 <span class="sig-prename descclassname"><span class="pre">triplets.validation.shacl_ir.</span></span><span class="sig-name descname"><span class="pre">value_node_kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rule</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/validation/shacl_ir.html#value_node_kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.validation.shacl_ir.value_node_kind" title="Link to this definition">¶</a></dt>
 <dd><p>sh:nodeKind: <code class="docutils literal notranslate"><span class="pre">&quot;iri&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;literal&quot;</span></code> for every value node of <em>rule</em> when its
 <code class="docutils literal notranslate"><span class="pre">path_kind</span></code> decides it, else None (a KEY the schema lacks: the value form decides).
-Only a <code class="docutils literal notranslate"><span class="pre">literal</span></code> kind is a literal: the types under <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code> and on a
-<code class="docutils literal notranslate"><span class="pre">(</span> <span class="pre">association</span> <span class="pre">rdf:type</span> <span class="pre">)</span></code> path, the subjects on an inverse path and the values of an
-Association or Enumeration KEY are IRIs.</p>
+Only a <code class="docutils literal notranslate"><span class="pre">literal</span></code> kind is a literal: the types under <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code>, the subjects of an inverse
+step and the values of an Association or Enumeration KEY are IRIs.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -1632,9 +1665,9 @@ skips this level)</p></li>
 </ul>
 <p>Structure: one pure function per constraint component
 <code class="docutils literal notranslate"><span class="pre">(context,</span> <span class="pre">rule)</span> <span class="pre">→</span> <span class="pre">violations</span> <span class="pre">DataFrame</span></code>, registered in
-CONSTRAINT_VALIDATORS. Every validator sees the rule’s path normalized to
-(FOCUS, PATH_VALUE) pairs — inverse paths (sh:inversePath) swap the columns,
-so direction is handled once in <code class="docutils literal notranslate"><span class="pre">_Context.path_rows</span></code>.</p>
+CONSTRAINT_VALIDATORS. Every validator sees the rule’s path as (FOCUS, PATH_VALUE)
+pairs: <code class="docutils literal notranslate"><span class="pre">_Context.path_rows</span></code>. The values of a path with steps are found once, for all
+its rules (<code class="docutils literal notranslate"><span class="pre">_Context._path</span></code>).</p>
 <p>sh:sparql constraints are delegated to triplets.sparql (auto engine — qlever
 when built, else oxigraph, else rdflib): the engine loads the data once
 (content-hash cached), each constraint runs as one SELECT with the focus
@@ -1697,8 +1730,9 @@ the sh:sparql phase then does not run.</p></li>
 <p>SHACL polars engine.</p>
 <p>The rules become LazyFrame plans on a shared base: one or a few plans for all rules of a component in
 <code class="docutils literal notranslate"><span class="pre">BATCH_BUILDERS</span></code>, one plan per rule for the others. One <code class="docutils literal notranslate"><span class="pre">polars.collect_all</span></code> runs them all in
-parallel. The IDs of each class and the set of all IDs are made once and used by all plans. Keep it
-so: no Python function per value, no collect per constraint.</p>
+parallel. The IDs of each class, the set of all IDs and the values of the paths with steps
+(<code class="docutils literal notranslate"><span class="pre">_Context.add_paths</span></code>) are made once and used by all plans. Keep it so: no Python function per
+value, no collect per constraint.</p>
 <p>The findings are the same as with the pandas engine. sh:or, sh:and, sh:xone, sh:not, sh:node, sh:property
 and sh:sparql (<code class="docutils literal notranslate"><span class="pre">FALLBACK_COMPONENTS</span></code>) run in the pandas engine. The IDs of a SPARQL target come from
 <code class="docutils literal notranslate"><span class="pre">shacl_pandas.sparql_targets</span></code>, once per run.</p>
@@ -1809,11 +1843,11 @@ they are the ones SOURCE_SHAPE names.</p>
 <dd><p>ValidationReport rdflib graph → violations DataFrame (single columnar pass).</p>
 <p>Nested <code class="docutils literal notranslate"><span class="pre">sh:detail</span></code> results (the cause of a <code class="docutils literal notranslate"><span class="pre">sh:node</span></code> result) are not
 listed: the parent result is the finding. A blank-node <code class="docutils literal notranslate"><span class="pre">sh:resultPath</span></code>
-(inverse / sequence / alternative path) is the KEY it resolves to in the
-report graph itself (pyshacl and <a class="reference internal" href="#triplets.validation.shacl_report.violations_to_report_graph" title="triplets.validation.shacl_report.violations_to_report_graph"><code class="xref py py-func docutils literal notranslate"><span class="pre">violations_to_report_graph()</span></code></a> write the
-path’s triples there), else in the <code class="docutils literal notranslate"><span class="pre">shapes_graph</span></code> the report was made from;
-a path neither graph describes, or one that spans more than one KEY, keeps
-the blank-node label as KEY.</p>
+(inverse / sequence / alternative path) is the KEY that the engines’ findings have
+(<code class="docutils literal notranslate"><span class="pre">shacl_ir._resolve_path</span></code>), read in the <code class="docutils literal notranslate"><span class="pre">shapes_graph</span></code> the report was made from, else in the
+report graph itself (pyshacl and <a class="reference internal" href="#triplets.validation.shacl_report.violations_to_report_graph" title="triplets.validation.shacl_report.violations_to_report_graph"><code class="xref py py-func docutils literal notranslate"><span class="pre">violations_to_report_graph()</span></code></a> write the path’s triples
+there; pyshacl leaves out the inner parts of a deeply nested one). A path neither graph
+describes, or one that repeats a step (<code class="docutils literal notranslate"><span class="pre">sh:zeroOrMorePath</span></code>), keeps the blank-node label as KEY.</p>
 <p>An IRI <code class="docutils literal notranslate"><span class="pre">sh:value</span></code> becomes the VALUE the data holds. With the <em>rdf_map</em> (and
 <em>undefined_namespace</em>) the report was written with, exactly: the local name when
 the IRI is the one that name stands for (a class under <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code>, an
@@ -2295,14 +2329,18 @@ merge decisions as text: <code class="docutils literal notranslate"><span class=
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.compile"><code class="docutils literal notranslate"><span class="pre">compile()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.regex_error"><code class="docutils literal notranslate"><span class="pre">regex_error()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.every_row"><code class="docutils literal notranslate"><span class="pre">every_row()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.validation.shacl_ir.rows_with_steps"><code class="docutils literal notranslate"><span class="pre">rows_with_steps()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.MESSAGE_VARIABLE"><code class="docutils literal notranslate"><span class="pre">MESSAGE_VARIABLE</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.holds_names"><code class="docutils literal notranslate"><span class="pre">holds_names()</span></code></a></li>
-<li><a class="reference internal" href="#triplets.validation.shacl_ir.without_value_sparql"><code class="docutils literal notranslate"><span class="pre">without_value_sparql()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.validation.shacl_ir.evaluable"><code class="docutils literal notranslate"><span class="pre">evaluable()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.split_rules"><code class="docutils literal notranslate"><span class="pre">split_rules()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.parse_ir"><code class="docutils literal notranslate"><span class="pre">parse_ir()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.validation.shacl_ir.path_key"><code class="docutils literal notranslate"><span class="pre">path_key()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.validation.shacl_ir.path_steps"><code class="docutils literal notranslate"><span class="pre">path_steps()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.is_literal"><code class="docutils literal notranslate"><span class="pre">is_literal()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.focus_kind"><code class="docutils literal notranslate"><span class="pre">focus_kind()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.message"><code class="docutils literal notranslate"><span class="pre">message()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.validation.shacl_ir.last_step"><code class="docutils literal notranslate"><span class="pre">last_step()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.path_kind"><code class="docutils literal notranslate"><span class="pre">path_kind()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.path_prefix"><code class="docutils literal notranslate"><span class="pre">path_prefix()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.validation.shacl_ir.value_text"><code class="docutils literal notranslate"><span class="pre">value_text()</span></code></a></li>
@@ -2377,7 +2415,7 @@ merge decisions as text: <code class="docutils literal notranslate"><span class=
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=3a655396"></script>
+</div><script src="_static/documentation_options.js?v=932527f0"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

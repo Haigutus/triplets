@@ -1,0 +1,1457 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../../../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>triplets.tools.pandas_engine - triplets 0.3.0rc3 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=17187ace" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../../../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
+  
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/building.html">Building</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/testing.html">Testing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.html">Package (engines, parse, caches)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.parser.html">Parser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.iri.html">IRI contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.tools.html">Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.export.html">Export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.cli.html">CLI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.cgmes_tools.html">CGMES Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.rdfs_tools.html">RDFS Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.rdf_parser.html">rdf_parser (deprecated)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../triplets.export_schema.html">Export Schema</a></li>
+</ul>
+
+</div></div><div id="version-selector" style="padding: 0.5rem 1rem; border-top: 1px solid var(--color-sidebar-border);">
+  <label for="version-select" style="font-size: 0.85em; color: var(--color-sidebar-caption);">Version</label>
+  <select id="version-select" onchange="if(this.value) window.location.href=this.value"
+          style="width: 100%; padding: 0.3em; margin-top: 0.3em; border-radius: 4px;
+                 border: 1px solid var(--color-sidebar-border);
+                 background: var(--color-sidebar-background);
+                 color: var(--color-sidebar-text);">
+    <option value="">Loading...</option>
+  </select>
+</div>
+<script>
+  fetch('/triplets/versions.json')
+    .then(r => r.json())
+    .then(versions => {
+      const sel = document.getElementById('version-select');
+      const current = window.location.pathname.split('/')[2];  // /triplets/<version>/...
+      const stable = versions.find(v => /^\d+\.\d+\.\d+$/.test(v));  // newest final release
+      sel.innerHTML = '';
+      ['latest'].concat(versions).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = '/triplets/' + v + '/';
+        opt.textContent = v === 'latest' ? 'latest (dev)' : v === stable ? v + ' (stable)' : v;
+        opt.selected = v === current;
+        sel.appendChild(opt);
+      });
+    })
+    .catch(() => {
+      document.getElementById('version-select').innerHTML =
+        '<option value="">latest</option>';
+    });
+</script>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <h1>Source code for triplets.tools.pandas_engine</h1><div class="highlight"><pre>
+<span></span><span class="c1"># -------------------------------------------------------------------------------</span>
+<span class="c1"># Name:        pandas_engine</span>
+<span class="c1"># Purpose:     Pandas-based query, filter, diff, transform and mutate tools</span>
+<span class="c1">#              for triplet (ID, KEY, VALUE, INSTANCE_ID) DataFrames.</span>
+<span class="c1">#</span>
+<span class="c1"># Author:      kristjan.vilgo</span>
+<span class="c1">#</span>
+<span class="c1"># Copyright:   (c) kristjan.vilgo 2018</span>
+<span class="c1"># Licence:     MIT</span>
+<span class="c1"># -------------------------------------------------------------------------------</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">._diff_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">print_diff</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">any_pattern</span><span class="p">,</span> <span class="n">as_list</span><span class="p">,</span> <span class="n">types_containing</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">ids</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Which rows of *data* have an ID of the column *ids*; a null ID matches nothing. The IDs go in as</span>
+<span class="sd">    Python strings: Arrow does not look up a column of another type, such as a dictionary."""</span>
+    <span class="k">return</span> <span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">ids</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">))</span>
+
+
+<div class="viewcode-block" id="get_namespace_map">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.get_namespace_map">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_namespace_map</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Extract namespace prefix-to-URI mapping and optional xml:base from a triplet dataset.</span>
+
+<span class="sd">    This function searches for a `NamespaceMap` object (identified by ``KEY='Type'`` and ``VALUE='NamespaceMap'``)</span>
+<span class="sd">    within the dataset. It then collects all key-value pairs under that instance where:</span>
+<span class="sd">    - ``KEY`` is the namespace prefix (e.g., "cim", "rdf")</span>
+<span class="sd">    - ``VALUE`` is the full URI (e.g., "http://iec.ch/TC57/2013/CIM-schema-cim16#")</span>
+
+<span class="sd">    Special keys:</span>
+<span class="sd">    - ``xml_base``: Extracted separately if present (used as base URI in RDF).</span>
+<span class="sd">    - ``Type``: Automatically excluded.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset with columns ['INSTANCE_ID', 'ID', 'KEY', 'VALUE'].</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    namespace_map : dict</span>
+<span class="sd">        Mapping of namespace prefixes to URIs (e.g., ``{"cim": "...", "rdf": "..."}``).</span>
+<span class="sd">        **Empty dict** if no `NamespaceMap` is found.</span>
+<span class="sd">    xml_base : str</span>
+<span class="sd">        Value of ``xml_base`` if defined within the `NamespaceMap`; otherwise ``empty str``.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; ns_map, base = get_namespace_map(triplet_data)</span>
+<span class="sd">    &gt;&gt;&gt; print(ns_map)</span>
+<span class="sd">    {'cim': 'http://iec.ch/TC57/2013/CIM-schema-cim16#', 'rdf': 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'}</span>
+<span class="sd">    &gt;&gt;&gt; print(base)</span>
+<span class="sd">    'http://example.com/base/'</span>
+
+<span class="sd">    &gt;&gt;&gt; ns_map, base = get_namespace_map(empty_data)</span>
+<span class="sd">    &gt;&gt;&gt; print(ns_map, base)</span>
+<span class="sd">    {} ""</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Without a `NamespaceMap` object the result is ``({}, "")``.</span>
+<span class="sd">    - With several `NamespaceMap` objects their prefixes go into one map; the last row of a prefix wins.</span>
+<span class="sd">    """</span>
+    <span class="n">owners</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"NamespaceMap"</span><span class="p">),</span> <span class="s2">"ID"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">owners</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{},</span> <span class="s2">""</span>
+
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">owners</span><span class="p">)]</span>
+    <span class="n">namespace_map</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">],</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]))</span>
+    <span class="n">namespace_map</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"Type"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">xml_base</span> <span class="o">=</span> <span class="n">namespace_map</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"xml_base"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">namespace_map</span><span class="p">,</span> <span class="n">xml_base</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_numeric_columns</span><span class="p">(</span><span class="n">data_view</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Convert columns that contain only numbers to numeric dtypes."""</span>
+    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">data_view</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">data_view</span><span class="p">[</span><span class="n">column</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">to_numeric</span><span class="p">(</span><span class="n">data_view</span><span class="p">[</span><span class="n">column</span><span class="p">],</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"raise"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+            <span class="k">pass</span>
+    <span class="k">return</span> <span class="n">data_view</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tableview</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">,)):</span>
+<span class="w">    </span><span class="sd">"""Shared pivot core for the three tableview functions.</span>
+
+<span class="sd">    rows: triplet rows whose *index* columns select the objects; data: full dataset</span>
+<span class="sd">    providing all triplets of the selected objects. One row per *index* value:</span>
+<span class="sd">    ``("ID",)`` merges an object's rows from every instance, ``("ID", "INSTANCE_ID")``</span>
+<span class="sd">    keeps one row per instance.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">rows</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s1">'No data available for </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="n">index</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
+    <span class="n">selected</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
+    <span class="c1"># the selected IDs' rows first: the merge then runs on them, not on the whole frame</span>
+    <span class="n">object_data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">selected</span><span class="p">,</span> <span class="n">data</span><span class="p">[</span><span class="n">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">selected</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">])],</span> <span class="n">on</span><span class="o">=</span><span class="n">index</span><span class="p">)</span>
+
+    <span class="n">cell</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">index</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">]</span>
+    <span class="n">first</span> <span class="o">=</span> <span class="o">~</span><span class="n">object_data</span><span class="o">.</span><span class="n">duplicated</span><span class="p">(</span><span class="n">cell</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">multivalue</span><span class="p">:</span>      <span class="c1"># only a repeated KEY becomes a list</span>
+        <span class="n">repeated</span> <span class="o">=</span> <span class="n">object_data</span><span class="o">.</span><span class="n">duplicated</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">keep</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">lists</span> <span class="o">=</span> <span class="n">object_data</span><span class="p">[</span><span class="n">repeated</span><span class="p">]</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dropna</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">observed</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="k">lambda</span> <span class="n">values</span><span class="p">:</span> <span class="n">values</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+        <span class="n">object_data</span> <span class="o">=</span> <span class="n">object_data</span><span class="o">.</span><span class="n">astype</span><span class="p">({</span><span class="s2">"VALUE"</span><span class="p">:</span> <span class="nb">object</span><span class="p">})</span>
+        <span class="n">object_data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">repeated</span> <span class="o">&amp;</span> <span class="n">first</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">lists</span><span class="o">.</span><span class="n">to_list</span><span class="p">(),</span> <span class="n">index</span><span class="o">=</span><span class="n">object_data</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="n">repeated</span> <span class="o">&amp;</span> <span class="n">first</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+    <span class="n">data_view</span> <span class="o">=</span> <span class="n">object_data</span><span class="p">[</span><span class="n">first</span><span class="p">]</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"KEY"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">_numeric_columns</span><span class="p">(</span><span class="n">data_view</span><span class="p">)</span> <span class="k">if</span> <span class="n">string_to_number</span> <span class="k">else</span> <span class="n">data_view</span>
+
+
+<div class="viewcode-block" id="type_tableview">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.type_tableview">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">type_tableview</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">type_name</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">type_key</span><span class="o">=</span><span class="s2">"Type"</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Create a table view of all objects of a specified type.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    type_name : str or sequence of str</span>
+<span class="sd">        Type(s) to select (e.g. ``"ACLineSegment"`` or ``("FullModel", "Dataset")``).</span>
+<span class="sd">        A plain string is treated as a one-item list.</span>
+<span class="sd">    string_to_number : bool, optional</span>
+<span class="sd">        If True, convert columns containing numbers to numeric types (default is True).</span>
+<span class="sd">    type_key : str, optional</span>
+<span class="sd">        Key used to identify object types in the dataset (default is 'Type').</span>
+<span class="sd">    multivalue : bool, optional</span>
+<span class="sd">        If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</span>
+
+<span class="sd">    sort : bool, default True</span>
+<span class="sd">        Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame or None</span>
+<span class="sd">        Pivoted DataFrame with IDs as index and keys as columns, or None if no data is found.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; table = data.type_tableview("ACLineSegment", multivalue=True)</span>
+<span class="sd">    &gt;&gt;&gt; headers = data.type_tableview(("FullModel", "Dataset"), string_to_number=False)</span>
+<span class="sd">    """</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="n">as_list</span><span class="p">(</span><span class="n">type_name</span><span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">data</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="n">type_key</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">types</span><span class="p">))]</span>
+    <span class="k">return</span> <span class="n">_tableview</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="p">,</span> <span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">types</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="key_tableview">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.key_tableview">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">key_tableview</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Create a table view of all objects with a specified key.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    key : str</span>
+<span class="sd">        The key to filter objects by (e.g., 'GeneratingUnit.maxOperatingP').</span>
+<span class="sd">    string_to_number : bool, optional</span>
+<span class="sd">        If True, convert columns containing numbers to numeric types (default is True).</span>
+<span class="sd">    multivalue : bool, optional</span>
+<span class="sd">        If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</span>
+
+<span class="sd">    sort : bool, default True</span>
+<span class="sd">        Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame or None</span>
+<span class="sd">        Pivoted DataFrame with IDs as index and keys as columns, or None if no data is found.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; table = data.key_tableview("GeneratingUnit.maxOperatingP")</span>
+<span class="sd">    """</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="n">key</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">_tableview</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="id_tableview">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.id_tableview">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">id_tableview</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">id</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Create a tabular view of a CGMES triplet dataset filtered by ID-s.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    id : str or list or pandas.DataFrame</span>
+<span class="sd">        ID(s) to filter by (single ID, list of IDs, or DataFrame with an ID column).</span>
+<span class="sd">    string_to_number : bool, optional</span>
+<span class="sd">        If True, convert columns containing numbers to numeric types (default is True).</span>
+<span class="sd">    multivalue : bool, optional</span>
+<span class="sd">        If True, aggregate duplicate (ID, KEY) pairs into lists (default is False).</span>
+
+<span class="sd">    sort : bool, default True</span>
+<span class="sd">        Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame or None</span>
+<span class="sd">        Pivoted DataFrame with IDs as index and KEYs as columns.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; table = id_tableview(data, 'UUID')</span>
+<span class="sd">    &gt;&gt;&gt; table = id_tableview(data, ['UUID_1', 'UUID_2'])</span>
+<span class="sd">    &gt;&gt;&gt; table = id_tableview(data, pandas.DataFrame({"ID": ['UUID_1', 'UUID_2']}))</span>
+<span class="sd">    """</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="n">as_list</span><span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_tableview</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">ids</span><span class="p">)],</span> <span class="n">data</span><span class="p">,</span> <span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="references_to_simple">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.references_to_simple">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">references_to_simple</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"Type"</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""Create a simplified table view of objects referencing a specified object.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    reference : str</span>
+<span class="sd">        ID of the object to find references to.</span>
+<span class="sd">    columns : list, optional</span>
+<span class="sd">        Columns to include in the output table (default is ['Type']).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Pivoted DataFrame with IDs of referencing objects and specified columns.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - A categorical ID column (``parse(categorical_columns=[..., "ID"])``) is not supported on pandas:</span>
+<span class="sd">      ``pivot`` raises ``ArrowInvalid``. Use polars, or keep ID a text column (the default).</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; table = data.references_to_simple("99722373_VL_TN1")</span>
+<span class="sd">    """</span>
+    <span class="n">reference_data</span> <span class="o">=</span> <span class="n">references_to</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">])</span>
+
+    <span class="c1"># Convert form triplets to a table view with columns - ID, Type by default</span>
+    <span class="n">data_view</span> <span class="o">=</span> <span class="n">reference_data</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"KEY"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">data_view</span><span class="p">[[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">data_view</span><span class="o">.</span><span class="n">columns</span><span class="p">]]</span></div>
+
+
+
+<div class="viewcode-block" id="references_to">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.references_to">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">references_to</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Retrieve all objects pointing to a specified reference object.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    reference : str</span>
+<span class="sd">        ID of the reference object.</span>
+<span class="sd">    levels : int, optional</span>
+<span class="sd">        Maximum number of reference levels to traverse (default is 1).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        The reference object's triplets at level 0, then the triplets of each referring</span>
+<span class="sd">        object with ``level``, ``ID_FROM`` (the referring object) and ``ID_TO`` (the</span>
+<span class="sd">        object it refers to), once per reference.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Each reference (``ID_FROM`` → ``ID_TO``) is followed once, at the lowest level it</span>
+<span class="sd">      is reached, and the walk stops when a level adds nothing new: the result is</span>
+<span class="sd">      bounded by the data for any ``levels``, also on reference cycles.</span>
+<span class="sd">    - The referrers of an ID without triplets of its own are still found.</span>
+<span class="sd">    - TODO: Add the key on which the connection was made.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; refs = data.references_to("99722373_VL_TN1", levels=2)</span>
+<span class="sd">    """</span>
+    <span class="c1"># TODO - add the key on which connection was made</span>
+    <span class="n">objects_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span> <span class="o">==</span> <span class="n">reference</span><span class="p">]</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="mi">0</span><span class="p">)]</span>
+    <span class="n">reached</span> <span class="o">=</span> <span class="n">frontier</span> <span class="o">=</span> <span class="p">{</span><span class="n">reference</span><span class="p">}</span>
+
+    <span class="k">for</span> <span class="n">level</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">levels</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">references</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">frontier</span><span class="p">),</span> <span class="p">[</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"ID"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
+                      <span class="o">.</span><span class="n">set_axis</span><span class="p">([</span><span class="s2">"ID_TO"</span><span class="p">,</span> <span class="s2">"ID_FROM"</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">referring_objects</span> <span class="o">=</span> <span class="n">references</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">)</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">referring_objects</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">objects_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">referring_objects</span><span class="p">)</span>
+        <span class="c1"># an object already reached had its referrers collected then: each reference is followed once</span>
+        <span class="n">frontier</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">references</span><span class="p">[</span><span class="s2">"ID_FROM"</span><span class="p">])</span> <span class="o">-</span> <span class="n">reached</span>
+        <span class="n">reached</span> <span class="o">=</span> <span class="n">reached</span> <span class="o">|</span> <span class="n">frontier</span>
+
+    <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">objects_list</span><span class="p">)</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">,</span> <span class="s2">"level"</span><span class="p">,</span> <span class="s2">"ID_TO"</span><span class="p">,</span> <span class="s2">"ID_FROM"</span><span class="p">])</span></div>
+
+
+
+<div class="viewcode-block" id="references_from_simple">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.references_from_simple">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">references_from_simple</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"Type"</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""Create a simplified table view of objects a specified object refers to.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    reference : str</span>
+<span class="sd">        ID of the object to find references from.</span>
+<span class="sd">    columns : list, optional</span>
+<span class="sd">        Columns to include in the output table (default is ['Type']).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Pivoted DataFrame with IDs of referenced objects and specified columns.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; table = data.references_from_simple("99722373_VL_TN1")</span>
+<span class="sd">    """</span>
+    <span class="n">reference_data</span> <span class="o">=</span> <span class="n">references_from</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s2">"ID_TO"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">])</span>
+
+    <span class="c1"># Convert form triplets to a table view with columns - ID, Type by default</span>
+    <span class="n">data_view</span> <span class="o">=</span> <span class="n">reference_data</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">"ID_TO"</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"KEY"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">data_view</span><span class="p">[[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">data_view</span><span class="o">.</span><span class="n">columns</span><span class="p">]]</span></div>
+
+
+
+<div class="viewcode-block" id="references_from">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.references_from">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">references_from</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Retrieve all objects a specified object points to.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    reference : str</span>
+<span class="sd">        ID of the reference object.</span>
+<span class="sd">    levels : int, optional</span>
+<span class="sd">        Maximum number of reference levels to traverse (default is 1).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        The reference object's triplets at level 0, then the triplets of each referenced</span>
+<span class="sd">        object with ``level``, ``ID_FROM`` (the referring object) and ``ID_TO`` (the</span>
+<span class="sd">        referenced object), once per reference.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Each reference (``ID_FROM`` → ``ID_TO``) is followed once, at the lowest level it</span>
+<span class="sd">      is reached, and the walk stops when a level adds nothing new: the result is</span>
+<span class="sd">      bounded by the data for any ``levels``, also on reference cycles.</span>
+<span class="sd">    - TODO: Add the key on which the connection was made.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; refs = data.references_from("99722373_VL_TN1", levels=2)</span>
+<span class="sd">    """</span>
+    <span class="c1"># TODO - add the key on which connection was made</span>
+    <span class="n">objects_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span> <span class="o">==</span> <span class="n">reference</span><span class="p">]</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="mi">0</span><span class="p">)]</span>
+    <span class="n">reached</span> <span class="o">=</span> <span class="n">frontier</span> <span class="o">=</span> <span class="p">{</span><span class="n">reference</span><span class="p">}</span>
+
+    <span class="k">for</span> <span class="n">level</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">levels</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">references</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">frontier</span><span class="p">),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
+                      <span class="o">.</span><span class="n">set_axis</span><span class="p">([</span><span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="s2">"ID_TO"</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">referenced_objects</span> <span class="o">=</span> <span class="n">references</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"ID_TO"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">)</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">referenced_objects</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">objects_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">referenced_objects</span><span class="p">)</span>
+        <span class="c1"># an object already reached had its references followed then: each reference is followed once</span>
+        <span class="n">frontier</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">referenced_objects</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">])</span> <span class="o">-</span> <span class="n">reached</span>
+        <span class="n">reached</span> <span class="o">=</span> <span class="n">reached</span> <span class="o">|</span> <span class="n">frontier</span>
+
+    <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">objects_list</span><span class="p">)</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">,</span> <span class="s2">"level"</span><span class="p">,</span> <span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="s2">"ID_TO"</span><span class="p">])</span></div>
+
+
+
+<div class="viewcode-block" id="references_all">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.references_all">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">references_all</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Find all unique references (links) in the dataset.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        DataFrame with columns ['ID_FROM', 'KEY', 'ID_TO'] representing all references.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - Does not consider INSTANCE_ID in reference matching.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; refs = data.references_all()</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">data</span><span class="p">[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">data</span><span class="p">[[</span><span class="s2">"ID"</span><span class="p">]]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(),</span> <span class="n">left_on</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">right_on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">"_FROM"</span><span class="p">,</span> <span class="s2">"_TO"</span><span class="p">))[[</span><span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"ID_TO"</span><span class="p">]]</span></div>
+
+
+
+<div class="viewcode-block" id="references_simple">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.references_simple">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">references_simple</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Create a simplified table view of all references to and from a specified object.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    reference : str</span>
+<span class="sd">        ID of the object to find references for.</span>
+<span class="sd">    columns : list, optional</span>
+<span class="sd">        Columns to include in the output table (default is ['Type', 'IdentifiedObject.name'] if available).</span>
+<span class="sd">    levels : int, optional</span>
+<span class="sd">        Number of reference levels to traverse (default is 1).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Pivoted DataFrame with IDs, specified columns, and reference levels.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; table = data.references_simple("99722373_VL_TN1", columns=["Type"])</span>
+<span class="sd">    """</span>
+    <span class="n">reference_data</span> <span class="o">=</span> <span class="n">references</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="n">levels</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">])</span>
+
+    <span class="c1"># Convert form triplets to a table view with columns - ID, Type by default</span>
+    <span class="n">data_view</span> <span class="o">=</span> <span class="n">reference_data</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"KEY"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">)</span>
+
+    <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"Type"</span><span class="p">,</span> <span class="s2">"IdentifiedObject.name"</span><span class="p">)</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">data_view</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">data_view</span><span class="p">[</span><span class="n">columns</span><span class="p">]</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">reference_data</span><span class="p">[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"level"</span><span class="p">,</span> <span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="s2">"ID_TO"</span><span class="p">]],</span> <span class="n">on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">)</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"level"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="references">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.references">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">references</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">ID</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Retrieve all references (to and from) a specified object.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    ID : str</span>
+<span class="sd">        ID of the object to find references for.</span>
+<span class="sd">    levels : int, optional</span>
+<span class="sd">        Number of reference levels to traverse (default is 1).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        DataFrame containing triplets of all references to and from the object.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; refs = data.references("99722373_VL_TN1", levels=2)</span>
+<span class="sd">    """</span>
+    <span class="n">FROM</span> <span class="o">=</span> <span class="n">references_from</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">ID</span><span class="p">,</span> <span class="n">levels</span><span class="p">)</span>
+    <span class="n">TO</span> <span class="o">=</span> <span class="n">references_to</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">ID</span><span class="p">,</span> <span class="n">levels</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">FROM</span><span class="p">,</span> <span class="n">TO</span><span class="p">])</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">])</span></div>
+
+
+
+<div class="viewcode-block" id="types_dict">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.types_dict">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">types_dict</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">contains</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">case_insensitive</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return a dictionary of object types and their occurrence counts.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    contains : str, optional</span>
+<span class="sd">        If given, keep only types whose name contains this substring.</span>
+<span class="sd">    case_insensitive : bool, default True</span>
+<span class="sd">        If True, the ``contains`` match ignores letter case.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        Dictionary with object types as keys and their counts as values: most objects</span>
+<span class="sd">        first, ties by type name.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; types = data.types_dict()</span>
+<span class="sd">    &gt;&gt;&gt; print(types)</span>
+<span class="sd">    {'ACLineSegment': 10, 'PowerTransformer': 5, ...}</span>
+<span class="sd">    &gt;&gt;&gt; data.types_dict(contains="Settlement")</span>
+<span class="sd">    {'MarketEvaluationPoint': 3, ...}</span>
+<span class="sd">    """</span>
+    <span class="c1"># Count distinct objects per type, not Type-declaration rows: an object</span>
+    <span class="c1"># re-declared across instances (EQ/SSH/TP/SV) must count once. Matches the</span>
+    <span class="c1"># polars (n_unique) and duckdb (COUNT DISTINCT) engines.</span>
+    <span class="n">type_rows</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="o">.</span><span class="n">KEY</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">])</span>
+    <span class="c1"># most objects first, ties by type name: the same order on every run and engine</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">type_rows</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span>
+    <span class="n">types_dictionary</span> <span class="o">=</span> <span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">sort_index</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">names</span><span class="p">:</span> <span class="n">names</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">))</span>   <span class="c1"># by name, not category</span>
+                        <span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
+
+    <span class="k">return</span> <span class="n">types_containing</span><span class="p">(</span><span class="n">types_dictionary</span><span class="p">,</span> <span class="n">contains</span><span class="p">,</span> <span class="n">case_insensitive</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_string_or_none</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""VALUE entries are strings or null — never the string "None" or raw numbers."""</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">pandas</span><span class="o">.</span><span class="n">api</span><span class="o">.</span><span class="n">types</span><span class="o">.</span><span class="n">is_scalar</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="n">pandas</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="set_value_at_key">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.set_value_at_key">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">set_value_at_key</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Set the value for all instances of a specified key.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    key : str</span>
+<span class="sd">        The key to update.</span>
+<span class="sd">    value : str</span>
+<span class="sd">        The new value to set for the specified key.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        *data*, changed in place.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    - TODO: Add debug logging for key, initial value, and new value.</span>
+<span class="sd">    - TODO: Store changes in a changes DataFrame.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; data.set_value_at_key("label", "new_label")</span>
+<span class="sd">    """</span>
+    <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="o">.</span><span class="n">KEY</span> <span class="o">==</span> <span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_string_or_none</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>  <span class="c1"># TODO add changes to change DataFrame</span>
+    <span class="k">return</span> <span class="n">data</span></div>
+
+
+
+<div class="viewcode-block" id="set_value_at_key_and_id">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.set_value_at_key_and_id">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">set_value_at_key_and_id</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="nb">id</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Set the value for a specific key and ID.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    key : str</span>
+<span class="sd">        The key to update.</span>
+<span class="sd">    value : str</span>
+<span class="sd">        The new value to set.</span>
+<span class="sd">    id : str</span>
+<span class="sd">        The ID of the object to update.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        *data*, changed in place.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; data.set_value_at_key_and_id("label", "new_label", "uuid1")</span>
+<span class="sd">    """</span>
+    <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">data</span><span class="p">[(</span><span class="n">data</span><span class="o">.</span><span class="n">ID</span> <span class="o">==</span> <span class="nb">id</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">KEY</span> <span class="o">==</span> <span class="n">key</span><span class="p">)]</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_string_or_none</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">data</span></div>
+
+
+
+<div class="viewcode-block" id="triplets_to_tableviews">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.triplets_to_tableviews">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">triplets_to_tableviews</span><span class="p">(</span><span class="n">triplet_df</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">string_to_number</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Convert triplet DataFrame to dict of tableview DataFrames.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    triplet_df : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID].</span>
+<span class="sd">    multivalue : bool, default False</span>
+<span class="sd">        If True, aggregate duplicate (ID, KEY) pairs into lists.</span>
+<span class="sd">    string_to_number : bool, default True</span>
+<span class="sd">        If True, convert columns containing numbers to numeric types; False keeps</span>
+<span class="sd">        every VALUE as its text (``1.0`` stays ``1.0``).</span>
+
+<span class="sd">    sort : bool, default True</span>
+<span class="sd">        Keyword only. Rows sorted by ID. The pandas pivot always sorts, so False changes nothing here.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        {class_name: tableview_df}</span>
+<span class="sd">    """</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="p">(</span><span class="n">triplet_df</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">triplet_df</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">triplet_df</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span>
+             <span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">"_TYPE"</span><span class="p">}))</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">triplet_df</span><span class="p">[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">types</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">)</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"_TYPE"</span><span class="p">,</span> <span class="n">observed</span><span class="o">=</span><span class="kc">True</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">_tableview</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">parts</span><span class="p">[</span><span class="n">name</span><span class="p">][[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]],</span> <span class="n">string_to_number</span><span class="p">,</span> <span class="n">multivalue</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">types_dict</span><span class="p">(</span><span class="n">triplet_df</span><span class="p">)</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tableviews_to_triplets</span><span class="p">(</span><span class="n">tableviews</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Convert dict of tableview DataFrames to triplet DataFrame.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    tableviews : dict</span>
+<span class="sd">        {class_name: tableview_df}</span>
+<span class="sd">    multivalue : bool, default False</span>
+<span class="sd">        If True, unpack list values into separate triplets.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Triplet DataFrame with columns [ID, KEY, VALUE] (and INSTANCE_ID when</span>
+<span class="sd">        *tableviews* is empty).</span>
+<span class="sd">    """</span>
+    <span class="n">all_triplets</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">class_name</span><span class="p">,</span> <span class="n">df</span> <span class="ow">in</span> <span class="n">tableviews</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="s1">'Type'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">Type</span><span class="o">=</span><span class="n">class_name</span><span class="p">)</span>
+        <span class="n">triplet</span> <span class="o">=</span> <span class="n">tableview_to_triplets</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="n">multivalue</span><span class="p">)</span>
+        <span class="n">triplet</span> <span class="o">=</span> <span class="n">triplet</span><span class="p">[</span><span class="n">triplet</span><span class="p">[</span><span class="s1">'VALUE'</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()]</span>
+        <span class="n">all_triplets</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">triplet</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">all_triplets</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s1">'ID'</span><span class="p">,</span> <span class="s1">'KEY'</span><span class="p">,</span> <span class="s1">'VALUE'</span><span class="p">,</span> <span class="s1">'INSTANCE_ID'</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">all_triplets</span><span class="p">,</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="get_object_data">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.get_object_data">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_object_data</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">object_UUID</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Retrieve data for a specific object by its UUID.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    object_UUID : str</span>
+<span class="sd">        UUID of the object to retrieve.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.Series</span>
+<span class="sd">        Series with keys as index and values for the specified object.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; obj_data = data.get_object_data("uuid1")</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span> <span class="o">==</span> <span class="nb">str</span><span class="p">(</span><span class="n">object_UUID</span><span class="p">)]</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"KEY"</span><span class="p">)[</span><span class="s2">"VALUE"</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="tableview_to_triplets">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.tableview_to_triplets">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">tableview_to_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">multivalue</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">instance_id</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Convert a table view back to a triplet format.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Pivoted DataFrame (table view) to convert.</span>
+<span class="sd">    multivalue : bool, optional</span>
+<span class="sd">        If True, unpack list values into separate triplets (default is False).</span>
+<span class="sd">    instance_id : str, optional</span>
+<span class="sd">        If given, stamp an ``INSTANCE_ID`` column on the result (default None).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Triplet DataFrame with columns ['ID', 'KEY', 'VALUE'] (plus 'INSTANCE_ID'</span>
+<span class="sd">        when ``instance_id`` is given).</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    An empty tableview cell is not a triplet — those holes are dropped so this is a</span>
+<span class="sd">    faithful inverse of the tableview build (matches the duckdb engine's</span>
+<span class="sd">    ``WHERE VALUE IS NOT NULL``). ``INSTANCE_ID`` is not carried by a tableview;</span>
+<span class="sd">    pass ``instance_id`` to stamp it, the same way ``update_triplets_from_tableview``</span>
+<span class="sd">    does.</span>
+<span class="sd">    """</span>
+    <span class="n">triplet_df</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span> <span class="k">if</span> <span class="s2">"ID"</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="n">data</span><span class="o">.</span><span class="n">reset_index</span><span class="p">())</span><span class="o">.</span><span class="n">melt</span><span class="p">(</span><span class="n">id_vars</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">value_name</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">var_name</span><span class="o">=</span><span class="s2">"KEY"</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">multivalue</span><span class="p">:</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">ast</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">_ensure_list</span><span class="p">(</span><span class="n">val</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">val</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="ow">and</span> <span class="n">val</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"]"</span><span class="p">):</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">parsed</span> <span class="o">=</span> <span class="n">ast</span><span class="o">.</span><span class="n">literal_eval</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+                        <span class="k">return</span> <span class="n">parsed</span>
+                <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">SyntaxError</span><span class="p">):</span>
+                    <span class="k">pass</span>
+            <span class="k">return</span> <span class="n">val</span>
+
+        <span class="n">triplet_df</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">triplet_df</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">_ensure_list</span><span class="p">)</span>
+        <span class="n">triplet_df</span> <span class="o">=</span> <span class="n">triplet_df</span><span class="o">.</span><span class="n">explode</span><span class="p">(</span><span class="s2">"VALUE"</span><span class="p">)</span>
+
+    <span class="c1"># nullable string dtype: numbers become text, melt's NaN holes stay null</span>
+    <span class="c1"># (plain astype(str) made them literal "nan" strings / mixed nan objects)</span>
+    <span class="n">triplet_df</span> <span class="o">=</span> <span class="n">triplet_df</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s2">"string"</span><span class="p">)</span>
+    <span class="c1"># an empty tableview cell is not a triplet — drop the holes</span>
+    <span class="n">triplet_df</span> <span class="o">=</span> <span class="n">triplet_df</span><span class="o">.</span><span class="n">dropna</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">])</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">instance_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">triplet_df</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">instance_id</span>
+    <span class="k">return</span> <span class="n">triplet_df</span></div>
+
+
+
+<div class="viewcode-block" id="update_triplets_from_triplets">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.update_triplets_from_triplets">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">update_triplets_from_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">update_data</span><span class="p">,</span> <span class="n">update</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Update values and/or add new rows from another triplet dataset.</span>
+
+<span class="sd">    The n-th value of a KEY in *update_data* replaces the n-th value of that KEY of the</span>
+<span class="sd">    object in *data*, so a KEY with several values keeps each of them. Values of *data*</span>
+<span class="sd">    that *update_data* does not reach stay; ``remove_triplets_from_triplets`` removes.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Original triplet dataset to update.</span>
+<span class="sd">    update_data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing updates or new data. Without an INSTANCE_ID column</span>
+<span class="sd">        it updates the object in every instance, and a value it repeats counts once: keep</span>
+<span class="sd">        the column when the rows come from several instances.</span>
+<span class="sd">    update : bool, optional</span>
+<span class="sd">        If True, replace the values that exist (default is True).</span>
+<span class="sd">    add : bool, optional</span>
+<span class="sd">        If True, add the rows that have no value to replace (default is True).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Updated triplet dataset.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; updated_data = data.update_triplets_from_triplets(update_data)</span>
+<span class="sd">    """</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="s2">"INSTANCE_ID"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">update_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">]</span>
+        <span class="n">update_data</span> <span class="o">=</span> <span class="n">update_data</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="o">*</span><span class="n">keys</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">])</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">place</span> <span class="o">=</span> <span class="p">[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID"</span><span class="p">)</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+    <span class="n">old</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">update_data</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]),</span> <span class="n">place</span><span class="p">]</span>
+    <span class="n">old</span> <span class="o">=</span> <span class="n">old</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">_n</span><span class="o">=</span><span class="n">old</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">place</span><span class="p">,</span> <span class="n">observed</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">dropna</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">cumcount</span><span class="p">(),</span> <span class="n">_row</span><span class="o">=</span><span class="n">old</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+    <span class="n">new</span> <span class="o">=</span> <span class="n">update_data</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">_n</span><span class="o">=</span><span class="n">update_data</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">keys</span><span class="p">,</span> <span class="n">observed</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">dropna</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">cumcount</span><span class="p">())</span>
+    <span class="n">changes</span> <span class="o">=</span> <span class="n">new</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">old</span><span class="p">[[</span><span class="o">*</span><span class="n">keys</span><span class="p">,</span> <span class="s2">"_n"</span><span class="p">,</span> <span class="s2">"_row"</span><span class="p">]],</span> <span class="n">on</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">keys</span><span class="p">,</span> <span class="s2">"_n"</span><span class="p">],</span> <span class="n">how</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="n">changes</span><span class="p">[</span><span class="s2">"_row"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span>
+
+    <span class="k">if</span> <span class="n">update</span><span class="p">:</span>
+        <span class="n">data</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">changes</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">known</span><span class="p">,</span> <span class="s2">"_row"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">),</span> <span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">get_loc</span><span class="p">(</span><span class="s2">"VALUE"</span><span class="p">)]</span> <span class="o">=</span> <span class="n">changes</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">known</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">add</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">known</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">data</span><span class="p">,</span> <span class="n">changes</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="o">~</span><span class="n">known</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">keys</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]],</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">data</span></div>
+
+
+
+<div class="viewcode-block" id="update_triplets_from_tableview">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.update_triplets_from_tableview">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">update_triplets_from_tableview</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">tableview</span><span class="p">,</span> <span class="n">update</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">add</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">instance_id</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Update or add triplets from a table view.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Original triplet dataset to update.</span>
+<span class="sd">    tableview : pandas.DataFrame</span>
+<span class="sd">        Table view containing updates or new data.</span>
+<span class="sd">    update : bool, optional</span>
+<span class="sd">        If True, update existing ID-KEY pairs (default is True).</span>
+<span class="sd">    add : bool, optional</span>
+<span class="sd">        If True, add new ID-KEY pairs (default is True).</span>
+<span class="sd">    instance_id : str, optional</span>
+<span class="sd">        Instance ID to assign to new triplets (default is None).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Updated triplet dataset.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; updated_data = data.update_triplets_from_tableview(table_view, instance_id="uuid1")</span>
+<span class="sd">    """</span>
+    <span class="n">update_triplet</span> <span class="o">=</span> <span class="n">tableview_to_triplets</span><span class="p">(</span><span class="n">tableview</span><span class="p">,</span> <span class="n">instance_id</span><span class="o">=</span><span class="n">instance_id</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">update_triplets_from_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">update_triplet</span><span class="p">,</span> <span class="n">update</span><span class="p">,</span> <span class="n">add</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="remove_triplets_from_triplets">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.remove_triplets_from_triplets">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">remove_triplets_from_triplets</span><span class="p">(</span><span class="n">from_triplet</span><span class="p">,</span> <span class="n">what_triplet</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""Remove triplets from one dataset that match another.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    from_triplet : pandas.DataFrame</span>
+<span class="sd">        Original triplet dataset.</span>
+<span class="sd">    what_triplet : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset to remove from the original.</span>
+<span class="sd">    columns : list, optional</span>
+<span class="sd">        Columns to match for removal (default is ['ID', 'KEY', 'VALUE']).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Dataset with matching triplets removed.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; result = remove_triplets_from_triplets(data, to_remove)</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">from_triplet</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">from_triplet</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">what_triplet</span><span class="p">[</span><span class="n">columns</span><span class="p">],</span> <span class="n">on</span><span class="o">=</span><span class="n">columns</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"inner"</span><span class="p">)[</span><span class="s2">"index"</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="filter_triplets_by_triplets">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.filter_triplets_by_triplets">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">filter_triplets_by_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">filter_triplet</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Filter triplet DataFrame using IDs from another DataFrame.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing CGMES data.</span>
+<span class="sd">    filter_triplet : pandas.DataFrame</span>
+<span class="sd">        DataFrame containing at least the column ID to filter by.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Filtered DataFrame with columns ['ID', 'KEY', 'VALUE', 'INSTANCE_ID'].</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; filtered = filter_triplets_by_triplets(data, filter_triplet)</span>
+<span class="sd">    """</span>
+
+    <span class="k">return</span> <span class="n">data</span><span class="p">[</span><span class="n">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">filter_triplet</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">])]</span></div>
+
+
+
+<div class="viewcode-block" id="filter_triplets_by_type">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.filter_triplets_by_type">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">filter_triplets_by_type</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">type_name</span><span class="p">,</span> <span class="n">type_key</span><span class="o">=</span><span class="s2">"Type"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Filter triplet dataset by objects of a specific type.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing RDF data.</span>
+<span class="sd">    type_name : str or list-like of str</span>
+<span class="sd">        Object type(s) to filter by (e.g., 'ACLineSegment'); list, tuple, set, Series or array.</span>
+<span class="sd">    type_key : str</span>
+<span class="sd">        Key used in triplet to indicate type, by default "Type"</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Filtered triplet dataset containing only objects of the specified type(s).</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; filtered = filter_triplets_by_type(data, "ACLineSegment")</span>
+<span class="sd">    &gt;&gt;&gt; filtered = filter_triplets_by_type(data, ["ACLineSegment", "Terminal"])</span>
+<span class="sd">    """</span>
+    <span class="n">type_names</span> <span class="o">=</span> <span class="n">as_list</span><span class="p">(</span><span class="n">type_name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">data</span><span class="p">[</span><span class="n">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">ID</span><span class="p">[(</span><span class="n">data</span><span class="o">.</span><span class="n">KEY</span> <span class="o">==</span> <span class="n">type_key</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">data</span><span class="o">.</span><span class="n">VALUE</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">type_names</span><span class="p">)])]</span></div>
+
+
+
+<div class="viewcode-block" id="filter_triplets">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.filter_triplets">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">filter_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">ID</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">KEY</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">VALUE</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">INSTANCE_ID</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Filter triplets by any combination of columns with optional regex.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID].</span>
+<span class="sd">    ID, KEY, VALUE, INSTANCE_ID : str or list of str, optional</span>
+<span class="sd">        Filter value. A list keeps rows matching any of its values. With</span>
+<span class="sd">        regex=True the value(s) are regex patterns (re.search).</span>
+<span class="sd">    regex : bool, default False</span>
+<span class="sd">        If True, use regex matching (re.search). If False, exact match.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Filtered triplet dataset.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; filter_triplets(data, KEY="Type", VALUE="ACLineSegment")</span>
+<span class="sd">    &gt;&gt;&gt; filter_triplets(data, KEY=["Type", "IdentifiedObject.name"])</span>
+<span class="sd">    &gt;&gt;&gt; filter_triplets(data, VALUE=".*Substation.*", regex=True)</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">col</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">ID</span><span class="p">),</span> <span class="p">(</span><span class="s2">"KEY"</span><span class="p">,</span> <span class="n">KEY</span><span class="p">),</span> <span class="p">(</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">VALUE</span><span class="p">),</span> <span class="p">(</span><span class="s2">"INSTANCE_ID"</span><span class="p">,</span> <span class="n">INSTANCE_ID</span><span class="p">)]:</span>
+        <span class="k">if</span> <span class="n">val</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">values</span><span class="p">,</span> <span class="n">column</span> <span class="o">=</span> <span class="n">as_list</span><span class="p">(</span><span class="n">val</span><span class="p">),</span> <span class="n">data</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">column</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">any_pattern</span><span class="p">(</span><span class="n">values</span><span class="p">),</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="k">if</span> <span class="n">regex</span> <span class="ow">and</span> <span class="n">values</span>
+                    <span class="k">else</span> <span class="n">column</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">values</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">data</span></div>
+
+
+
+<div class="viewcode-block" id="filter_triplets_by_value">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.filter_triplets_by_value">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">filter_triplets_by_value</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">VALUE</span><span class="p">,</span> <span class="n">detailed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">type_key</span><span class="o">=</span><span class="s2">"Type"</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Filter to objects that have any triplet matching VALUE.</span>
+
+<span class="sd">    Selects every object (ID) with at least one triplet whose VALUE matches</span>
+<span class="sd">    `VALUE`, then summarizes those objects.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID].</span>
+<span class="sd">    VALUE : str</span>
+<span class="sd">        Value to match. Exact match by default; regex pattern if regex=True.</span>
+<span class="sd">    detailed : bool, default False</span>
+<span class="sd">        If True, return all triplets of the matched objects. If False, return</span>
+<span class="sd">        only the matching rows plus each matched object's `type_key` row, sorted</span>
+<span class="sd">        by ID with the type row first within each ID group.</span>
+<span class="sd">    type_key : str</span>
+<span class="sd">        Key identifying each object's type row, by default "Type".</span>
+<span class="sd">    regex : bool, default False</span>
+<span class="sd">        If True, use regex matching (re.search). If False, exact match.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        Filtered triplet dataset.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; filter_triplets_by_value(data, "DOWGEN_LD1", regex=True)</span>
+<span class="sd">    """</span>
+    <span class="n">probe</span> <span class="o">=</span> <span class="n">filter_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">VALUE</span><span class="o">=</span><span class="n">VALUE</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="n">regex</span><span class="p">)</span>
+    <span class="n">detailed_data</span> <span class="o">=</span> <span class="n">filter_triplets_by_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">probe</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">detailed</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">detailed_data</span>
+
+    <span class="n">type_data</span> <span class="o">=</span> <span class="n">detailed_data</span><span class="p">[</span><span class="n">detailed_data</span><span class="o">.</span><span class="n">KEY</span> <span class="o">==</span> <span class="n">type_key</span><span class="p">]</span>
+    <span class="n">combined</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">probe</span><span class="p">,</span> <span class="n">type_data</span><span class="p">])</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">combined</span>
+            <span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">_type_first</span><span class="o">=</span><span class="n">combined</span><span class="o">.</span><span class="n">KEY</span> <span class="o">!=</span> <span class="n">type_key</span><span class="p">)</span>
+            <span class="o">.</span><span class="n">sort_values</span><span class="p">([</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"_type_first"</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
+            <span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="s2">"_type_first"</span><span class="p">)</span>
+            <span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="diff_triplets">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.diff_triplets">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">diff_triplets</span><span class="p">(</span><span class="n">old_data</span><span class="p">,</span> <span class="n">new_data</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Compute the difference between two Triplet DataFrames.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    old_data : pandas.DataFrame</span>
+<span class="sd">        Original triplet dataset.</span>
+<span class="sd">    new_data : pandas.DataFrame</span>
+<span class="sd">        New triplet dataset to compare against.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        DataFrame containing triplets unique to old_data or new_data, with an '_merge' column</span>
+<span class="sd">        indicating 'left_only' (in old_data) or 'right_only' (in new_data). A missing VALUE is "".</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; diff = diff_triplets(old_data, new_data)</span>
+<span class="sd">    """</span>
+    <span class="n">old_data</span><span class="p">,</span> <span class="n">new_data</span> <span class="o">=</span> <span class="p">[</span><span class="n">data</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">VALUE</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="s2">""</span><span class="p">))</span> <span class="k">for</span> <span class="n">data</span> <span class="ow">in</span> <span class="p">(</span><span class="n">old_data</span><span class="p">,</span> <span class="n">new_data</span><span class="p">)]</span>  <span class="c1"># missing VALUE is "", as in every engine</span>
+    <span class="k">return</span> <span class="n">old_data</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">new_data</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">],</span> <span class="n">how</span><span class="o">=</span><span class="s1">'outer'</span><span class="p">,</span> <span class="n">indicator</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">"_OLD"</span><span class="p">,</span> <span class="s2">"_NEW"</span><span class="p">),</span> <span class="n">sort</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"_merge != 'both'"</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="diff_triplets_by_instance">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.diff_triplets_by_instance">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">diff_triplets_by_instance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">INSTANCE_ID_1</span><span class="p">,</span> <span class="n">INSTANCE_ID_2</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Identify differences between two loaded instances, by their INSTANCE_ID in the same triplet DataFrame.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    data : pandas.DataFrame</span>
+<span class="sd">        Triplet dataset containing two or more instances.</span>
+<span class="sd">    INSTANCE_ID_1 : str</span>
+<span class="sd">        UUID of the first INSTANCE.</span>
+<span class="sd">    INSTANCE_ID_2 : str</span>
+<span class="sd">        UUID of the second INSTANCE.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    pandas.DataFrame</span>
+<span class="sd">        DataFrame containing triplets that differ between the two model parts.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; diff = diff_triplets_by_instance('uuid1', 'uuid2')</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="n">INSTANCE_ID_1</span><span class="p">,</span> <span class="n">INSTANCE_ID_2</span><span class="p">])]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">],</span> <span class="n">keep</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="print_triplets_diff">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.print_triplets_diff">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">print_triplets_diff</span><span class="p">(</span><span class="n">old_data</span><span class="p">,</span> <span class="n">new_data</span><span class="p">,</span> <span class="n">file_id_object</span><span class="o">=</span><span class="s2">"Distribution"</span><span class="p">,</span> <span class="n">file_id_key</span><span class="o">=</span><span class="s2">"label"</span><span class="p">,</span> <span class="n">exclude_objects</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                        <span class="n">include_objects</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">context_keys</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">stat</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Print a unified diff of two triplet datasets, one hunk per changed object.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    old_data : pandas.DataFrame</span>
+<span class="sd">        Original triplet dataset.</span>
+<span class="sd">    new_data : pandas.DataFrame</span>
+<span class="sd">        New triplet dataset to compare against.</span>
+<span class="sd">    file_id_object : str, optional</span>
+<span class="sd">        Object type holding the file names, left out of the diff (default is 'Distribution').</span>
+<span class="sd">    file_id_key : str, optional</span>
+<span class="sd">        Key whose values name the files in the ``---`` / ``+++`` lines (default is 'label').</span>
+<span class="sd">        The file names are read before any filtering.</span>
+<span class="sd">    exclude_objects : list, optional</span>
+<span class="sd">        Object types left out of the diff (default is None).</span>
+<span class="sd">    include_objects : list, optional</span>
+<span class="sd">        Only objects of these types are diffed (default is None: all); ``exclude_objects`` applies after it.</span>
+<span class="sd">    context_keys : list, optional</span>
+<span class="sd">        Keys whose unchanged values are shown in each hunk as `` `` context lines,</span>
+<span class="sd">        e.g. ``["IdentifiedObject.name"]``.</span>
+<span class="sd">    stat : bool, optional</span>
+<span class="sd">        Print only the Removed / Added / Changed counts per type.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    int</span>
+<span class="sd">        Number of differing triplets (0 when the datasets match).</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    Nice diff viewer https://diffy.org/</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; print_triplets_diff(old_data, new_data, exclude_objects=["NamespaceMap"],</span>
+<span class="sd">    ...                     context_keys=["IdentifiedObject.name"])</span>
+<span class="sd">    """</span>
+    <span class="n">old_labels</span> <span class="o">=</span> <span class="n">old_data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">old_data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="n">file_id_key</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+    <span class="n">new_labels</span> <span class="o">=</span> <span class="n">new_data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">new_data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="n">file_id_key</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+    <span class="n">excluded</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="p">(</span><span class="n">exclude_objects</span> <span class="ow">or</span> <span class="p">[]),</span> <span class="o">*</span><span class="p">([</span><span class="n">file_id_object</span><span class="p">]</span> <span class="k">if</span> <span class="n">file_id_object</span> <span class="k">else</span> <span class="p">[])]</span>
+    <span class="k">if</span> <span class="n">include_objects</span><span class="p">:</span>
+        <span class="n">old_data</span><span class="p">,</span> <span class="n">new_data</span> <span class="o">=</span> <span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">old_data</span><span class="p">,</span> <span class="n">include_objects</span><span class="p">),</span> <span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">new_data</span><span class="p">,</span> <span class="n">include_objects</span><span class="p">)</span>
+    <span class="n">old_data</span><span class="p">,</span> <span class="n">new_data</span> <span class="o">=</span> <span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="o">~</span><span class="n">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">filter_triplets_by_type</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">excluded</span><span class="p">)[</span><span class="s2">"ID"</span><span class="p">])]</span> <span class="k">for</span> <span class="n">data</span> <span class="ow">in</span> <span class="p">(</span><span class="n">old_data</span><span class="p">,</span> <span class="n">new_data</span><span class="p">)]</span>
+    <span class="n">diff</span> <span class="o">=</span> <span class="n">diff_triplets</span><span class="p">(</span><span class="n">old_data</span><span class="p">,</span> <span class="n">new_data</span><span class="p">)</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Type"</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">context_keys</span> <span class="ow">or</span> <span class="p">[])]</span>
+    <span class="n">related</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span>
+        <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">diff</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">])</span> <span class="o">&amp;</span> <span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">keys</span><span class="p">),</span> <span class="p">[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">side</span><span class="o">=</span><span class="n">side</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">side</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"old"</span><span class="p">,</span> <span class="n">old_data</span><span class="p">),</span> <span class="p">(</span><span class="s2">"new"</span><span class="p">,</span> <span class="n">new_data</span><span class="p">))])</span><span class="o">.</span><span class="n">astype</span><span class="p">({</span><span class="s2">"VALUE"</span><span class="p">:</span> <span class="nb">object</span><span class="p">})</span><span class="o">.</span><span class="n">fillna</span><span class="p">({</span><span class="s2">"VALUE"</span><span class="p">:</span> <span class="s2">""</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">print_diff</span><span class="p">(</span><span class="n">diff</span><span class="p">[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">_merge</span><span class="o">=</span><span class="n">diff</span><span class="p">[</span><span class="s2">"_merge"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">))</span><span class="o">.</span><span class="n">itertuples</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                      <span class="n">related</span><span class="o">.</span><span class="n">itertuples</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span> <span class="n">old_labels</span><span class="p">,</span> <span class="n">new_labels</span><span class="p">,</span> <span class="n">context_keys</span><span class="p">,</span> <span class="n">stat</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="content_hash">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.pandas_engine.content_hash">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">content_hash</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">ignore_types</span><span class="o">=</span><span class="p">(</span><span class="s2">"Distribution"</span><span class="p">,</span> <span class="s2">"NamespaceMap"</span><span class="p">,</span> <span class="s2">"FullModel"</span><span class="p">),</span>
+                 <span class="n">columns</span><span class="o">=</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">),</span> <span class="n">order_sensitive</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Deterministic identity hash of the triplet content (blake2b hex).</span>
+
+<span class="sd">    Row-order-invariant by default: vectorized row hashes (hash_pandas_object)</span>
+<span class="sd">    combined with commutative count/sum/xor — no sort, single pass. With</span>
+<span class="sd">    ``order_sensitive=True`` the row hashes are digested in row order, so the</span>
+<span class="sd">    same rows in a different order produce a different digest. Engine-specific —</span>
+<span class="sd">    the pandas/polars/duckdb engines use their native row-hash primitives for</span>
+<span class="sd">    speed, so digests are stable within an engine and library version but NOT</span>
+<span class="sd">    comparable across engines.</span>
+<span class="sd">    ``ignore_types`` drops whole objects of volatile metadata types (export</span>
+<span class="sd">    bookkeeping like FullModel timestamps), so the same grid content hashes</span>
+<span class="sd">    the same across re-exports; pass ``()`` to hash everything. ``columns``</span>
+<span class="sd">    excludes INSTANCE_ID by default, making the hash independent of how the</span>
+<span class="sd">    content is split across instances.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+
+    <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
+
+    <span class="k">if</span> <span class="n">ignore_types</span><span class="p">:</span>
+        <span class="c1"># a few metadata objects: ~isin is faster here than an anti-merge, which copies the frame</span>
+        <span class="n">drop</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">data</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Type"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">data</span><span class="p">[</span><span class="s2">"VALUE"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">ignore_types</span><span class="p">),</span> <span class="s2">"ID"</span><span class="p">]</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="o">~</span><span class="n">_id_in</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">drop</span><span class="p">)]</span>
+    <span class="n">hashes</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">hash_pandas_object</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">columns</span><span class="p">)],</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">order_sensitive</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">blake2b</span><span class="p">(</span><span class="n">hashes</span><span class="o">.</span><span class="n">tobytes</span><span class="p">(),</span> <span class="n">digest_size</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+    <span class="n">combined</span> <span class="o">=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">hashes</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">hashes</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">uint64</span><span class="p">)),</span>
+                <span class="nb">int</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">bitwise_xor</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="n">hashes</span><span class="p">))</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">hashes</span><span class="p">)</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">blake2b</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">combined</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">digest_size</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span></div>
+
+</pre></div>
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          
+          
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025-2026, Kristjan Vilgo
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer no-toc">
+      
+      
+      
+    </aside>
+  </div>
+</div><script src="../../../_static/documentation_options.js?v=932527f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

@@ -1,0 +1,736 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Export Schemas" href="export_schemas.html"><link rel="prev" title="Parsers" href="parsers.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Exports - triplets 0.3.0rc3 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=17187ace" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">triplets 0.3.0rc3 documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  
+  <span class="sidebar-brand-text">triplets 0.3.0rc3 documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
+<li class="toctree-l1"><a class="reference internal" href="parsers.html">Parsers</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="export_schemas.html">Export Schemas</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="building.html">Building</a></li>
+<li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development.html">Development Notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.2_to_0.3.html">Migration: 0.2 → 0.3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migration_0.0_to_0.1.html">Migration: 0.0 → 0.1</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.html">Package (engines, parse, caches)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.parser.html">Parser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.iri.html">IRI contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.tools.html">Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.export.html">Export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.sparql.html">SPARQL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.validation.html">Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.cli.html">CLI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.cgmes_tools.html">CGMES Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.rdfs_tools.html">RDFS Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.rdf_parser.html">rdf_parser (deprecated)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../triplets.export_schema.html">Export Schema</a></li>
+</ul>
+
+</div></div><div id="version-selector" style="padding: 0.5rem 1rem; border-top: 1px solid var(--color-sidebar-border);">
+  <label for="version-select" style="font-size: 0.85em; color: var(--color-sidebar-caption);">Version</label>
+  <select id="version-select" onchange="if(this.value) window.location.href=this.value"
+          style="width: 100%; padding: 0.3em; margin-top: 0.3em; border-radius: 4px;
+                 border: 1px solid var(--color-sidebar-border);
+                 background: var(--color-sidebar-background);
+                 color: var(--color-sidebar-text);">
+    <option value="">Loading...</option>
+  </select>
+</div>
+<script>
+  fetch('/triplets/versions.json')
+    .then(r => r.json())
+    .then(versions => {
+      const sel = document.getElementById('version-select');
+      const current = window.location.pathname.split('/')[2];  // /triplets/<version>/...
+      const stable = versions.find(v => /^\d+\.\d+\.\d+$/.test(v));  // newest final release
+      sel.innerHTML = '';
+      ['latest'].concat(versions).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = '/triplets/' + v + '/';
+        opt.textContent = v === 'latest' ? 'latest (dev)' : v === stable ? v + ' (stable)' : v;
+        opt.selected = v === current;
+        sel.appendChild(opt);
+      });
+    })
+    .catch(() => {
+      document.getElementById('version-select').innerHTML =
+        '<option value="">latest</option>';
+    });
+</script>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="../_sources/guides/exports.md.txt" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="exports">
+<h1>Exports<a class="headerlink" href="#exports" title="Link to this heading">¶</a></h1>
+<!-- For contributors: edit this file. docs/source/guides/exports.md includes it in the published docs. -->
+<section id="formats-and-engines">
+<h2>Formats and Engines<a class="headerlink" href="#formats-and-engines" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Format</p></th>
+<th class="head"><p>Function</p></th>
+<th class="head"><p>Engine</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>CIM XML</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">export_to_cimxml</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code> when available, else <code class="docutils literal notranslate"><span class="pre">python_lxml</span></code>. Choose with <code class="docutils literal notranslate"><span class="pre">engine=</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>N-Quads</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">export_to_nquads</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">polars</span></code> when installed, else <code class="docutils literal notranslate"><span class="pre">pandas</span></code>, which is slower. Choose with <code class="docutils literal notranslate"><span class="pre">engine=</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>CSV</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">export_to_csv</span></code></p></td>
+<td><p>polars for a polars DataFrame, else pandas</p></td>
+</tr>
+<tr class="row-odd"><td><p>Arrow</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">export_to_arrow</span></code></p></td>
+<td><p>none: it gives the four columns as a <code class="docutils literal notranslate"><span class="pre">pyarrow.Table</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Excel</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">export_to_excel</span></code></p></td>
+<td><p>pandas. A polars DataFrame is converted first</p></td>
+</tr>
+<tr class="row-odd"><td><p>NetworkX</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">export_to_networkx</span></code></p></td>
+<td><p>pandas. A polars DataFrame is converted first. Not on DuckDB connections</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>CIM XML, N-Quads, CSV and Excel are written to disk. With <code class="docutils literal notranslate"><span class="pre">export_to_memory=True</span></code> you get <code class="docutils literal notranslate"><span class="pre">BytesIO</span></code> objects with a <code class="docutils literal notranslate"><span class="pre">.name</span></code>
+instead.</p>
+<p><strong>DuckDB connections.</strong> <code class="docutils literal notranslate"><span class="pre">con.export_to_nquads</span></code> with the polars engine reads the table in batches, so the table can be larger
+than the memory. The pandas engine and all other formats load the whole table. <code class="docutils literal notranslate"><span class="pre">con.read_rdf(paths)</span></code> loads files into the
+table one at a time, and <code class="docutils literal notranslate"><span class="pre">append=True</span></code> keeps the rows that are there.</p>
+</section>
+<section id="cim-xml-engines">
+<h2>CIM XML Engines<a class="headerlink" href="#cim-xml-engines" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Engine</p></th>
+<th class="head"><p>Requires</p></th>
+<th class="head"><p>Speed</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code></p></td>
+<td><p>the compiled extension and pyarrow: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[arrow]</span></code></p></td>
+<td><p>about 8 times faster</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">python_lxml</span></code></p></td>
+<td><p>lxml and pandas, always installed</p></td>
+<td><p>the core engine</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Short names: <code class="docutils literal notranslate"><span class="pre">performance</span></code> and <code class="docutils literal notranslate"><span class="pre">pugixml</span></code> mean <code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code>, <code class="docutils literal notranslate"><span class="pre">lxml</span></code> and <code class="docutils literal notranslate"><span class="pre">pandas</span></code> mean <code class="docutils literal notranslate"><span class="pre">python_lxml</span></code>.</p>
+<p>Both engines write the same data. Only the white space and the place of generated prefixes differ. A namespace without a
+prefix gets one (<code class="docutils literal notranslate"><span class="pre">ns0</span></code>, <code class="docutils literal notranslate"><span class="pre">ns1</span></code>, …): <code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code> declares it on the root, <code class="docutils literal notranslate"><span class="pre">python_lxml</span></code> on the elements that use it.</p>
+<p>How to build the compiled extension from source: <a class="reference internal" href="building.html#local-development-build"><span class="std std-ref">building.md</span></a>.</p>
+<section id="names-that-the-schema-does-not-have">
+<h3>Names that the schema does not have<a class="headerlink" href="#names-that-the-schema-does-not-have" title="Link to this heading">¶</a></h3>
+<p>CIM XML uses the profiles that the header of the file declares. A class, KEY or enumeration value that they do not have is
+undefined. N-Quads uses all profiles of the schema.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">export_to_cimxml</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">export_to_nquads</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">export_undefined</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code> (default): left out. <code class="docutils literal notranslate"><span class="pre">True</span></code>: written</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> (default): written. <code class="docutils literal notranslate"><span class="pre">False</span></code>: left out</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code></p></td>
+<td><p>the namespace of these names, <code class="docutils literal notranslate"><span class="pre">http://triplets#</span></code> by default</p></td>
+<td><p>the same</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For CIM XML:</p>
+<ul class="simple">
+<li><p>Enumeration values that are left out are listed in one warning per file.</p></li>
+<li><p>If the schema has profiles and the header declares none of them, every name is undefined, and a warning says so.</p></li>
+<li><p>Without an <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> every name is undefined. All of them are written, with a warning.</p></li>
+<li><p>When undefined names are written, a class or KEY that is not an XML name (<code class="docutils literal notranslate"><span class="pre">My</span> <span class="pre">Class</span></code>, <code class="docutils literal notranslate"><span class="pre">1a</span></code>) raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
+</ul>
+<p>An empty <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> in both formats when undefined names are written.</p>
+</section>
+<section id="characters">
+<h3>Characters<a class="headerlink" href="#characters" title="Link to this heading">¶</a></h3>
+<p>Tab, line feed and carriage return in an ID or a VALUE are the same after reading the file again. In the <code class="docutils literal notranslate"><span class="pre">comment</span></code> a
+carriage return becomes a line feed. XML cannot hold the other control characters, U+FFFE and U+FFFF. Both engines raise
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for them, and <code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code> names the ID and the KEY.</p>
+</section>
+<section id="ids-and-references">
+<h3>IDs and references<a class="headerlink" href="#ids-and-references" title="Link to this heading">¶</a></h3>
+<p>The schema gives the attribute and the <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> of each class and each reference KEY:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>In the table</p></th>
+<th class="head"><p>In CIM XML</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>ID</p></td>
+<td><p>attribute and <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> of the class: <code class="docutils literal notranslate"><span class="pre">rdf:ID=&quot;_&lt;ID&gt;&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>ID of an undefined class, or with an enumeration value as <code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;urn:uuid:&lt;ID&gt;&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>ID that is a full IRI (<code class="docutils literal notranslate"><span class="pre">http://</span></code>, <code class="docutils literal notranslate"><span class="pre">https://</span></code>, <code class="docutils literal notranslate"><span class="pre">urn:</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:about=&quot;&lt;ID&gt;&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>reference</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> of the KEY: <code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;#_&lt;VALUE&gt;&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;urn:uuid:&lt;VALUE&gt;&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>reference that is a full IRI</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rdf:resource=&quot;&lt;VALUE&gt;&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>enumeration value</p></td>
+<td><p>its namespace in the profiles of the file + VALUE</p></td>
+</tr>
+<tr class="row-even"><td><p>VALUE of an Association with <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>, such as the NC <code class="docutils literal notranslate"><span class="pre">PropertyReference</span></code> keys</p></td>
+<td><p>the same. If the profiles of the file do not have the name, its namespace in any profile</p></td>
+</tr>
+<tr class="row-odd"><td><p>VALUE of a KEY with a full namespace as <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> (<code class="docutils literal notranslate"><span class="pre">http://…#</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> + VALUE</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>N-Quads and SPARQL use the same IRIs, but a bare ID or reference is always <code class="docutils literal notranslate"><span class="pre">urn:uuid:&lt;ID&gt;</span></code>, never <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">#_</span></code>. So the <code class="docutils literal notranslate"><span class="pre">ED1</span></code>
+and <code class="docutils literal notranslate"><span class="pre">ED2</span></code> schemas give the same N-Quads.</p>
+</section>
+<section id="id-prefix">
+<h3>ID prefix<a class="headerlink" href="#id-prefix" title="Link to this heading">¶</a></h3>
+<p>A class in your own schema can have an <a class="reference internal" href="terminology.html#prefixes"><span class="std std-ref">ID prefix</span></a>: a full namespace as <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code>, such as
+<code class="docutils literal notranslate"><span class="pre">http://example.org/</span></code>. CIM XML then has ID prefix + ID as <code class="docutils literal notranslate"><span class="pre">rdf:about</span></code>, and the parsers read this IRI as the ID.
+<code class="docutils literal notranslate"><span class="pre">export_to_nquads</span></code>, <code class="docutils literal notranslate"><span class="pre">sparql.query</span></code> and <code class="docutils literal notranslate"><span class="pre">shacl.validate</span></code> use the same IRI, so their results do not have the bare ID. To
+compare them with your table, run <code class="docutils literal notranslate"><span class="pre">triplets.iri.absolute_ids(data,</span> <span class="pre">rdf_map)</span></code> on the table.</p>
+<p>Limits:</p>
+<ul class="simple">
+<li><p>A reference under a KEY without this <code class="docutils literal notranslate"><span class="pre">value_prefix</span></code> stays <code class="docutils literal notranslate"><span class="pre">urn:uuid:&lt;VALUE&gt;</span></code>. In SPARQL and pyshacl it does not point to
+the object with the prefixed ID.</p></li>
+<li><p>An ID without its <code class="docutils literal notranslate"><span class="pre">Type</span></code> row in the table is written as <code class="docutils literal notranslate"><span class="pre">urn:uuid:&lt;ID&gt;</span></code>. Run <code class="docutils literal notranslate"><span class="pre">absolute_ids</span></code> before you filter the table.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">export_to_nquads</span></code> writes a <code class="docutils literal notranslate"><span class="pre">pyarrow.RecordBatchReader</span></code> without ID prefixes. A DuckDB connection does get them. A
+<code class="docutils literal notranslate"><span class="pre">RecordBatchReader</span></code> needs the polars engine.</p></li>
+</ul>
+</section>
+<section id="datatypes-and-languages">
+<h3>Datatypes and languages<a class="headerlink" href="#datatypes-and-languages" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">datatypes=True</span></code> writes <code class="docutils literal notranslate"><span class="pre">rdf:datatype</span></code> on literals, from the <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> in the schema. <code class="docutils literal notranslate"><span class="pre">xsd:string</span></code> gets none. N-Quads
+has the datatypes whenever you give an <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code>.</p></li>
+<li><p>A KEY with a <a class="reference internal" href="export_schemas.html#fixed-language-tag-language"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">language</span></code></span></a> in the schema gets <code class="docutils literal notranslate"><span class="pre">xml:lang=&quot;&lt;tag&gt;&quot;</span></code>, with or
+without <code class="docutils literal notranslate"><span class="pre">datatypes=True</span></code>, and no <code class="docutils literal notranslate"><span class="pre">rdf:datatype</span></code>. In N-Quads it is <code class="docutils literal notranslate"><span class="pre">&quot;text&quot;&#64;&lt;tag&gt;</span></code>.</p></li>
+</ul>
+</section>
+<section id="for-contributors">
+<h3>For contributors<a class="headerlink" href="#for-contributors" title="Link to this heading">¶</a></h3>
+<p>Both engine modules have the function
+<code class="docutils literal notranslate"><span class="pre">generate_xml(instance_data,</span> <span class="pre">rdf_map,</span> <span class="pre">namespace_map,</span> <span class="pre">class_KEY,</span> <span class="pre">export_undefined,</span> <span class="pre">comment,</span> <span class="pre">datatypes,</span> <span class="pre">undefined_namespace)</span></code>,
+which gives <code class="docutils literal notranslate"><span class="pre">{&quot;filename&quot;:</span> <span class="pre">str,</span> <span class="pre">&quot;file&quot;:</span> <span class="pre">bytes}</span></code> for one instance. <code class="docutils literal notranslate"><span class="pre">export_to_cimxml</span></code> loads the schema once and calls the
+<code class="docutils literal notranslate"><span class="pre">_generate_xml</span></code> of the engine for each instance. <code class="docutils literal notranslate"><span class="pre">cython_pugixml</span></code> reads pandas and polars data. For
+<code class="docutils literal notranslate"><span class="pre">python_lxml</span></code>, polars data is converted to pandas first.</p>
+</section>
+</section>
+<section id="excel-and-csv-file-names">
+<h2>Excel and CSV File Names<a class="headerlink" href="#excel-and-csv-file-names" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Function</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">single_file=True</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">export_to_excel</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;label&gt;.xlsx</span></code> for each instance, one sheet per class</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">export.xlsx</span></code>, or the name in <code class="docutils literal notranslate"><span class="pre">filename=</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">export_to_csv</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;label&gt;_&lt;Class&gt;.csv</span></code> for each instance and class</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">export_&lt;Class&gt;.csv</span></code>, or the name in <code class="docutils literal notranslate"><span class="pre">base_filename=</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">&lt;label&gt;</span></code> is the source file name without its extension: the <code class="docutils literal notranslate"><span class="pre">label</span></code> of the first <code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object of the instance,
+else of the first object without a <code class="docutils literal notranslate"><span class="pre">Type</span></code> row. CIM XML files get their name from it too. An instance without such a
+<code class="docutils literal notranslate"><span class="pre">label</span></code> gets a new UUID as its name.</p>
+<p>The files go to <code class="docutils literal notranslate"><span class="pre">path</span></code> (<code class="docutils literal notranslate"><span class="pre">export_base_path</span></code> for CIM XML), and a directory in the <code class="docutils literal notranslate"><span class="pre">label</span></code> is kept under it. Missing
+directories are created. <strong>An absolute <code class="docutils literal notranslate"><span class="pre">label</span></code> ignores <code class="docutils literal notranslate"><span class="pre">path</span></code>.</strong> A file parsed as <code class="docutils literal notranslate"><span class="pre">/data/x.xml</span></code> is exported to <code class="docutils literal notranslate"><span class="pre">/data/</span></code>, and
+CIM XML with <code class="docutils literal notranslate"><span class="pre">export_type=&quot;xml_per_instance&quot;</span></code> then replaces the source file. To write somewhere else, change the <code class="docutils literal notranslate"><span class="pre">label</span></code>.</p>
+<p>Rows of an object without a <code class="docutils literal notranslate"><span class="pre">Type</span></code> row are left out:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">export_to_excel</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">export_to_csv</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>an instance without a <code class="docutils literal notranslate"><span class="pre">Type</span></code> row</p></td>
+<td><p>no file, and a warning with its <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code></p></td>
+<td><p>no file</p></td>
+</tr>
+<tr class="row-odd"><td><p>no object at all has a <code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p>a warning, returns <code class="docutils literal notranslate"><span class="pre">[]</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> with <code class="docutils literal notranslate"><span class="pre">single_file=True</span></code></p></td>
+<td><p>a warning, returns <code class="docutils literal notranslate"><span class="pre">[]</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Without the column <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> both need <code class="docutils literal notranslate"><span class="pre">single_file=True</span></code>, else they raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+</section>
+<section id="instances-with-the-same-file-name">
+<h2>Instances with the Same File Name<a class="headerlink" href="#instances-with-the-same-file-name" title="Link to this heading">¶</a></h2>
+<p>Two instances can get the same file name: <code class="docutils literal notranslate"><span class="pre">TP.xml</span></code> from two zips, or <code class="docutils literal notranslate"><span class="pre">TP.xml</span></code> and <code class="docutils literal notranslate"><span class="pre">TP.rdf</span></code>, which are both <code class="docutils literal notranslate"><span class="pre">TP.xlsx</span></code>. On
+disk the last one replaces the others, and in a zip a reader finds only the last one. The export logs a warning with the
+file names and the INSTANCE_IDs. To keep all files:</p>
+<ul class="simple">
+<li><p>give the <code class="docutils literal notranslate"><span class="pre">Distribution</span></code> objects different <code class="docutils literal notranslate"><span class="pre">label</span></code> values before the export, or</p></li>
+<li><p>use <code class="docutils literal notranslate"><span class="pre">export_to_memory=True</span></code>, which returns every file. This does not help inside the one zip of
+<code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE_ZIP_PER_ALL</span></code>.</p></li>
+</ul>
+</section>
+<section id="debug-output">
+<h2>Debug Output<a class="headerlink" href="#debug-output" title="Link to this heading">¶</a></h2>
+<p>The CIM XML export follows the Python logging level. At <code class="docutils literal notranslate"><span class="pre">DEBUG</span></code> it logs the time of each step. <code class="docutils literal notranslate"><span class="pre">python_lxml</span></code> also logs each
+class and KEY that it leaves out:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">()</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"triplets.export"</span><span class="p">)</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="call-sequence-cim-xml">
+<h2>Call Sequence (CIM XML)<a class="headerlink" href="#call-sequence-cim-xml" title="Link to this heading">¶</a></h2>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED1</span><span class="p">)</span>
+<span class="o">|</span>
+<span class="s1">'-&gt; export.export_to_cimxml(data, engine="auto")</span>
+    <span class="o">|</span>
+    <span class="o">|-&gt;</span> <span class="n">get_cimxml_engine</span><span class="p">(</span><span class="s2">"auto"</span><span class="p">)</span>      <span class="c1"># cython_pugixml, else python_lxml</span>
+    <span class="o">|</span>
+    <span class="o">|-&gt;</span> <span class="n">split_instances</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>          <span class="c1"># one XML file per INSTANCE_ID</span>
+    <span class="o">|</span>
+    <span class="o">|-&gt;</span> <span class="k">for</span> <span class="n">each</span> <span class="n">instance</span><span class="p">:</span> <span class="n">engine</span><span class="o">.</span><span class="n">_generate_xml</span><span class="p">(</span><span class="n">instance</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+    <span class="o">|</span>       <span class="o">|</span>
+    <span class="o">|</span>       <span class="o">|-&gt;</span> <span class="n">cimxml_utils</span><span class="o">.</span><span class="n">resolve_instance_config</span><span class="p">()</span>
+    <span class="o">|</span>       <span class="o">|</span>   <span class="o">|-&gt;</span> <span class="n">file</span> <span class="n">name</span><span class="p">:</span> <span class="n">label</span> <span class="n">of</span> <span class="n">the</span> <span class="n">Distribution</span> <span class="nb">object</span><span class="p">,</span> <span class="ow">or</span> <span class="n">a</span> <span class="n">new</span> <span class="n">UUID</span>
+    <span class="o">|</span>       <span class="o">|</span>   <span class="o">|-&gt;</span> <span class="n">profiles</span><span class="p">:</span> <span class="nb">all</span> <span class="n">that</span> <span class="n">the</span> <span class="n">header</span> <span class="n">declares</span><span class="p">,</span> <span class="n">merged</span>
+    <span class="o">|</span>       <span class="o">|</span>   <span class="o">|</span>   <span class="p">(</span><span class="n">Model</span><span class="o">.</span><span class="n">messageType</span><span class="p">,</span> <span class="n">keyword</span><span class="p">,</span> <span class="n">Model</span><span class="o">.</span><span class="n">profile</span><span class="p">,</span> <span class="n">conformsTo</span><span class="p">)</span>
+    <span class="o">|</span>       <span class="o">|</span>   <span class="s1">'-&gt; prefixes: namespace_map=, else the NamespaceMap object, else the schema</span>
+    <span class="o">|</span>       <span class="o">|</span>
+    <span class="o">|</span>       <span class="o">|</span>  <span class="n">python_lxml</span>                     <span class="n">cython_pugixml</span>
+    <span class="o">|</span>       <span class="o">|</span>  <span class="o">-----------</span>                     <span class="o">--------------</span>
+    <span class="o">|</span>       <span class="o">|</span>  <span class="n">lxml</span> <span class="n">elements</span><span class="p">,</span> <span class="n">row</span> <span class="n">by</span> <span class="n">row</span>       <span class="n">Arrow</span> <span class="n">columns</span> <span class="o">-&gt;</span> <span class="n">pugixml</span> <span class="p">(</span><span class="n">C</span><span class="o">++</span><span class="p">)</span>
+    <span class="o">|</span>       <span class="o">|</span>
+    <span class="o">|</span>       <span class="s1">'-&gt; {"filename": ..., "file": ...}</span>
+    <span class="o">|</span>
+    <span class="s1">'-&gt; files per export_type:</span>
+        <span class="o">|-&gt;</span> <span class="n">XML_PER_INSTANCE</span>             <span class="o">-&gt;</span> <span class="n">one</span> <span class="n">XML</span> <span class="n">file</span> <span class="n">per</span> <span class="n">instance</span>
+        <span class="o">|-&gt;</span> <span class="n">XML_PER_INSTANCE_ZIP_PER_ALL</span> <span class="o">-&gt;</span> <span class="nb">all</span> <span class="n">XML</span> <span class="n">files</span> <span class="ow">in</span> <span class="n">one</span> <span class="nb">zip</span><span class="p">,</span> <span class="n">global_zip_filename</span><span class="o">=</span><span class="s2">"Export.zip"</span>
+        <span class="s1">'-&gt; XML_PER_INSTANCE_ZIP_PER_XML -&gt; one zip per XML file (default)</span>
+</pre></div>
+</div>
+<p>Any other <code class="docutils literal notranslate"><span class="pre">export_type</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, and so does a table without one of the four columns.</p>
+</section>
+<section id="file-layout">
+<h2>File Layout<a class="headerlink" href="#file-layout" title="Link to this heading">¶</a></h2>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">triplets</span><span class="o">/</span><span class="n">export</span><span class="o">/</span>
+<span class="o">|--</span> <span class="fm">__init__</span><span class="o">.</span><span class="n">py</span>                <span class="c1"># export_to_cimxml(), export_to_csv(), export_to_nquads(), export_to_arrow(), ExportType</span>
+<span class="o">|--</span> <span class="n">files</span><span class="o">.</span><span class="n">py</span>                   <span class="c1"># writes the files: in memory, zip, disk</span>
+<span class="o">|--</span> <span class="n">cimxml_utils</span><span class="o">.</span><span class="n">py</span>            <span class="c1"># file name, profiles and prefixes of an instance, for both CIM XML engines</span>
+<span class="o">|--</span> <span class="n">cimxml_pandas</span><span class="o">.</span><span class="n">py</span>           <span class="c1"># CIM XML with lxml</span>
+<span class="o">|--</span> <span class="n">cimxml_pugixml</span><span class="o">.</span><span class="n">py</span>          <span class="c1"># CIM XML with the compiled extension</span>
+<span class="o">|--</span> <span class="n">cimxml_cython_pugixml</span><span class="o">.</span><span class="n">pyx</span>  <span class="c1"># the extension: Arrow -&gt; pugixml (C++) -&gt; XML</span>
+<span class="o">|--</span> <span class="n">csv_pandas</span><span class="o">.</span><span class="n">py</span>              <span class="c1"># CSV with pandas</span>
+<span class="o">|--</span> <span class="n">csv_polars</span><span class="o">.</span><span class="n">py</span>              <span class="c1"># CSV with polars</span>
+<span class="o">|--</span> <span class="n">nquads_utils</span><span class="o">.</span><span class="n">py</span>            <span class="c1"># N-Quads terms</span>
+<span class="o">|--</span> <span class="n">nquads_pandas</span><span class="o">.</span><span class="n">py</span>           <span class="c1"># N-Quads with pandas</span>
+<span class="o">|--</span> <span class="n">nquads_polars</span><span class="o">.</span><span class="n">py</span>           <span class="c1"># N-Quads with polars</span>
+<span class="o">|--</span> <span class="n">excel_pandas</span><span class="o">.</span><span class="n">py</span>            <span class="c1"># Excel with openpyxl</span>
+<span class="s1">'-- networkx_pandas.py         # NetworkX graph</span>
+</pre></div>
+</div>
+<p>How engine files are named: <a class="reference internal" href="development.html#engine-file-names"><span class="std std-ref">Development Notes</span></a>.</p>
+</section>
+<section id="usage">
+<h2>Usage<a class="headerlink" href="#usage" title="Link to this heading">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.export_schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span>
+
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">([</span><span class="s2">"grid.zip"</span><span class="p">])</span>
+
+<span class="c1"># CIM XML, with the fastest engine that is available</span>
+<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span>
+    <span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED1</span><span class="p">,</span>
+    <span class="n">export_type</span><span class="o">=</span><span class="s2">"xml_per_instance"</span><span class="p">,</span>
+    <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># choose the engine. Without export_to_memory the files go to export_base_path, by default the current directory</span>
+<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED1</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="s2">"python_lxml"</span><span class="p">)</span>
+<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED1</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="s2">"cython_pugixml"</span><span class="p">)</span>
+
+<span class="c1"># N-Quads. The schema gives the namespaces and datatypes</span>
+<span class="n">data</span><span class="o">.</span><span class="n">export_to_nquads</span><span class="p">(</span><span class="s2">"grid.nq"</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED2</span><span class="p">)</span>
+
+<span class="c1"># CIM XML with rdf:datatype</span>
+<span class="n">files</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED1</span><span class="p">,</span> <span class="n">datatypes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># Arrow: a pyarrow.Table with ID, KEY, VALUE, INSTANCE_ID</span>
+<span class="n">table</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_arrow</span><span class="p">()</span>
+
+<span class="c1"># other formats</span>
+<span class="n">data</span><span class="o">.</span><span class="n">export_to_csv</span><span class="p">(</span><span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">export_to_excel</span><span class="p">(</span><span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">graph</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">export_to_networkx</span><span class="p">()</span>
+
+<span class="c1"># the same functions on .triplets (pandas and polars)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">rdf_map</span><span class="o">=</span><span class="n">schemas</span><span class="o">.</span><span class="n">ENTSOE_CGMES_3_0_0_552_ED1</span><span class="p">)</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">duckdb</span>
+<span class="n">con</span> <span class="o">=</span> <span class="n">duckdb</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span>
+<span class="n">con</span><span class="o">.</span><span class="n">read_rdf</span><span class="p">([</span><span class="s2">"grid.zip"</span><span class="p">])</span>
+<span class="n">con</span><span class="o">.</span><span class="n">export_to_nquads</span><span class="p">(</span><span class="s2">"grid.nq"</span><span class="p">)</span>
+<span class="n">con</span><span class="o">.</span><span class="n">triplets</span><span class="o">.</span><span class="n">export_to_csv</span><span class="p">(</span><span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="export_schemas.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Export Schemas</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="parsers.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Parsers</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025-2026, Kristjan Vilgo
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Exports</a><ul>
+<li><a class="reference internal" href="#formats-and-engines">Formats and Engines</a></li>
+<li><a class="reference internal" href="#cim-xml-engines">CIM XML Engines</a><ul>
+<li><a class="reference internal" href="#names-that-the-schema-does-not-have">Names that the schema does not have</a></li>
+<li><a class="reference internal" href="#characters">Characters</a></li>
+<li><a class="reference internal" href="#ids-and-references">IDs and references</a></li>
+<li><a class="reference internal" href="#id-prefix">ID prefix</a></li>
+<li><a class="reference internal" href="#datatypes-and-languages">Datatypes and languages</a></li>
+<li><a class="reference internal" href="#for-contributors">For contributors</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#excel-and-csv-file-names">Excel and CSV File Names</a></li>
+<li><a class="reference internal" href="#instances-with-the-same-file-name">Instances with the Same File Name</a></li>
+<li><a class="reference internal" href="#debug-output">Debug Output</a></li>
+<li><a class="reference internal" href="#call-sequence-cim-xml">Call Sequence (CIM XML)</a></li>
+<li><a class="reference internal" href="#file-layout">File Layout</a></li>
+<li><a class="reference internal" href="#usage">Usage</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=932527f0"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>
