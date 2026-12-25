@@ -84,13 +84,15 @@ supersedes.
 
 ### The header
 
-- After `apply_difference_model` the header has the ID and the values of the difference model.
+- After `apply_difference_model` the header has the ID and the values of the difference model. A KEY that the difference
+  model does not have keeps its old value.
 - After `rollback_difference_model` the header has the ID of the superseded model again, and no `Model.Supersedes` or
   `previousVersion`. The other header values of the superseded model, such as its version, are not in a difference model.
   The header keeps those of the difference model.
 - `generate_difference_model` takes the header of the new version and sets the ID of the old header as the superseded one.
   If both versions have the same header ID, the difference model gets a new ID. Give other values, such as `Model.version`
-  and `Model.created`, as `metadata`: `{"Model.version": "2"}`.
+  and `Model.created`, as `metadata`: `{"Model.version": "2"}`. A new header without other changes gives a difference
+  model with two empty instances.
 - The headers of other models do not change. After a new version of EQ, an SSH file still has the old ID of EQ in
   `Model.DependentOn`, so `get_loaded_models` does not put them together.
 
@@ -100,5 +102,9 @@ supersedes.
 - `rollback_difference_model` leaves out a difference model that supersedes several models: it does not say which one of
   them was changed.
 - `rdf:Description` in a file says nothing about the class of an object. The object keeps the `Type` it has in the model.
-- A difference model has parts of objects, so `validate_by_header` reports the KEYs that are not in it as missing. Validate
-  the new version of the model.
+- An object without a class has the `Type` `Description`, as long as it has other statements.
+- A statement in both properties changes nothing. The objects next to the header are such statements.
+- `generate_difference_model` gives nothing for a model that only the old data has.
+- The data needs `INSTANCE_ID`: each full model is one instance, as the parsers give it.
+- A difference model has parts of objects, so `validate_by_header` reports the KEYs that are not in it as missing, and in
+  each instance the header KEY of the other one. Validate the new version of the model.
