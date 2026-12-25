@@ -499,10 +499,10 @@ def cim_diff(tmp_path, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("new_ID", ["model-1", "model-2"])
-def test_cim_diff_writes_a_difference_model(cim_diff, new_ID):
+def test_cim_diff_writes_a_difference_model(cim_diff, caplog, new_ID):
     """One model in each file: compared whatever the headers refer to."""
     changed = CHANGED.replace("model-1", new_ID)
-    assert cim_diff(FULL, changed, "-o", "diff.xml", "-r", SCHEMA)[0] == 1
+    assert cim_diff(FULL, changed, "-o", "diff.xml", "-r", SCHEMA)[0] == 1 and not caplog.text
     difference = parse("diff.xml")
     assert header(difference)["Model.Supersedes"] == "model-1"
     assert objects(cgmes_tools.apply_difference_model(read(FULL), difference)) == objects(read(changed))
@@ -521,7 +521,21 @@ def test_cim_diff_of_several_models(cim_diff):
 def test_cim_diff_names_what_the_schema_does_not_have(cim_diff, caplog):
     assert cim_diff(FULL, CHANGED.replace("IdentifiedObject.name>Old</cim:IdentifiedObject.name", "Own.key>1</cim:Own.key"),
                     "-o", "diff.xml", "-r", SCHEMA)[0] == 1
-    assert "1 triplets are not in diff.xml" in caplog.text
+    assert "1 triplets are not in diff.xml" in caplog.text and caplog.text.rstrip().endswith("value: Own.key")
+
+
+def test_cim_diff_of_an_object_that_moved(cim_diff):
+    """All models together have the same triplets, each model has a change."""
+    breaker = BREAKER.format("old", "Old")
+    first, second = FULL, FULL.replace("model-1", "model-2").replace(breaker, "")
+    new = [first.replace(breaker, ""), second.replace("</rdf:RDF>", breaker + "</rdf:RDF>")]
+    assert cim_diff([first, second], new, "-o", "diff.zip", "-r", SCHEMA)[0] == 1
+    assert len(zipfile.ZipFile("diff.zip").namelist()) == 2
+
+
+def test_cim_diff_of_different_profiles(cim_diff, caplog):
+    assert cim_diff(FULL, CHANGED.replace("CoreEquipment", "Operation"), "-o", "diff.xml", "-r", SCHEMA)[0] == 1
+    assert "different profiles" in caplog.text
 
 
 def test_cim_diff_without_changes_writes_nothing(cim_diff):
@@ -532,10 +546,11 @@ def test_cim_diff_without_changes_writes_nothing(cim_diff):
 @pytest.mark.parametrize("old, new, options, message", [
     (FULL, CHANGED, [], "--output needs --rdf-map"),
     (FULL, CHANGED, ["-r", SCHEMA, "-ex", "Breaker"], "do not go with --output"),
-    (FULL, CHANGED, ["-r", "missing.json"], "missing.json"),
+    (FULL, CHANGED, ["-r", "missing.json"], "No such file"),
+    (FULL, CHANGED, ["-r", "ENTSOE_NC_2.5.0_552_ED1"], "does not have the class of the difference model header"),
     (FULL, FULL.replace("version>1<", "version>2<"), ["-r", SCHEMA], "only header values differ"),
     ([FULL, SSH], [CHANGED.replace("model-1", "model-2"), SSH], ["-r", SCHEMA], "no changed model is a version"),
-], ids=["no_schema", "filtered", "schema_not_found", "only_header_values", "no_old_version"])
+], ids=["no_schema", "filtered", "schema_not_found", "schema_without_the_header", "only_header_values", "no_old_version"])
 def test_cim_diff_output_errors(cim_diff, old, new, options, message):
     code, error = cim_diff(old, new, "-o", "diff.xml", *options)
     assert code == 2 and message in error and not Path("diff.xml").exists()
