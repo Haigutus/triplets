@@ -74,6 +74,8 @@ Each of these properties becomes its own instance, a named graph with its own `I
 - one row that says which graph it is: the header ID, the KEY (`forwardDifferences`), VALUE `""`
 - the objects inside the property. An `rdf:Description` has the `Type` `Description`
 
+How to apply, roll back and make difference models: [difference_models.md](difference_models.md).
+
 An object next to the header, outside these properties, is in each instance. The export then writes it inside each property.
 
 ## Persistent instance IDs

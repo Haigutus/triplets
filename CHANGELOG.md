@@ -7,6 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`cgmes_tools.apply_difference_model`, `rollback_difference_model` and `generate_difference_model`** for CIM difference
+  models ([#380](https://github.com/Haigutus/triplets/issues/380)): `dm:DifferenceModel` and `dcatcim:DifferenceSet`. The
+  model of a difference model is found by its header. See [docs/difference_models.md](docs/difference_models.md).
 - **CIM XML export of difference models** ([#379](https://github.com/Haigutus/triplets/issues/379)): the instances of a
   difference model go to one file, their objects inside `dm:forwardDifferences` and `dm:reverseDifferences`. In Excel and
   CSV each instance has its own files, with the KEY in the name.
