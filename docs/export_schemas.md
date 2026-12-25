@@ -40,26 +40,15 @@ Every section also has the classes and KEYs of the file header:
 
 | Bundles | Header profile | Class |
 |---|---|---|
-| CGMES 2.4.15, CGMES 3.0.0 | the CGMES File Header (`FH`) of IEC 61970-600-2 | `FullModel`, `DifferenceModel` |
+| CGMES 2.4.15, CGMES 3.0.0 | the CGMES File Header (`FH`) of IEC 61970-600-2, and the ENTSO-E document header 2.3.5 for the KEYs that `FH` does not have | `FullModel`, `DifferenceModel` |
 | NC 2.4.1, NC 2.5.0 | Dataset Metadata (`DM`) 3.0 | `Dataset` |
 
-The CGMES header has no `dcterms` and `dcat` KEYs. In a `FullModel` that has them they are
-[undefined names](exports.md#names-that-the-schema-does-not-have). To export them, add the ENTSO-E document header, which
-defines them for a `FullModel`. Its RDFS file is in the repository, not in the installed package:
+A CGMES `FullModel` has two groups of KEYs:
 
-```python
-import triplets
-from triplets.export_schema import schemas
-from triplets.rdfs_tools.cim_rdfs_to_json import convert_profile
-from triplets.rdfs_tools.rdfs_tools import load_all_to_dataframe
-
-rdf_map = triplets.iri.load_rdf_map(schemas.ENTSOE_CGMES_3_0_0_552_ED2)
-header = convert_profile(load_all_to_dataframe("rdfs/ENTSOE_FH/Header-AP-Voc-RDFS2020_v2-3-5.rdf"))
-for section in rdf_map.values():
-    section["ProfileNamespaceMap"] = {**header["ProfileNamespaceMap"], **section["ProfileNamespaceMap"]}
-    for name, entry in header.items():
-        section.setdefault(name, entry)
-```
+- The eight `Model.` KEYs of the File Header, as published. All but `Model.DependentOn` and `Model.Supersedes` are
+  required.
+- 34 more KEYs of the document header, all optional: the `dcterms`, `dcat`, `prov` and `eumd` KEYs, such as `title`,
+  `issued` and `Model.applicationSoftware`. In the NC profiles 2.4 and newer this metadata is in the class `Dataset`.
 
 ## Anatomy of a Bundle
 
