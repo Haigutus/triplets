@@ -209,6 +209,7 @@ def test_cgmes_sections_have_the_file_header_and_the_document_header(bundle):
         parameters = section["FullModel"]["parameters"]
         assert set(parameters[:8]) == optional | required
         assert len(set(parameters)) == len(parameters) == 42
+        assert set(parameters) < set(section["DifferenceModel"]["parameters"])
         assert {key for key in parameters if section[key]["xsd:minOccours"] == "1"} == required
         assert section["Model.version"]["xsd:type"] == "xsd:integer"
         assert {section[key]["namespace"] for key in ("title", "issued", "identifier")} == {"http://purl.org/dc/terms/"}

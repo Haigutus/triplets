@@ -404,6 +404,17 @@ def test_xsd_types_from_rdfs():
     assert xsd_types_from_rdfs(data) == {"Area": "xsd:float", "Money": "xsd:decimal", "Alias": "xsd:float"}
 
 
+def test_load_header_gives_the_header_of_the_shipped_schema():
+    """The first RDFS file decides, the next one adds what it lacks: the FH section of CGMES 2.4.15 is this header."""
+    from triplets.export_schema import schemas
+    from triplets.rdfs_tools.cim_rdfs_to_json import BUNDLES, load_header
+    if not RDFS_DIR.exists():
+        pytest.skip(SKIP_REASON)
+    header = load_header(BUNDLES["ENTSOE_CGMES_2.4.15"]["header"])
+    shipped = json.loads(Path(schemas.ENTSOE_CGMES_2_4_15_552_ED2).read_text())["FH"]
+    assert {**header, "ProfileMetadata": None} == {**shipped, "ProfileMetadata": None}
+
+
 def test_inherited_parameter_is_on_every_subclass():
     from triplets.rdfs_tools import cim_rdfs_to_json
     path = Path(__file__).parents[1] / "rdfs/ENTSOE_CGMES_3.0.0/61970-600-2_Topology-AP-Voc-RDFS2020_v3-0-0.rdf"
