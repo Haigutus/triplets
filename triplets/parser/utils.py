@@ -15,6 +15,7 @@ from lxml import etree
 logger = logging.getLogger(__name__)
 
 from .._timing import log_duration
+from .._header import GRAPH_KEYS
 from ..iri import RDF_NS, TRIPLETS_NS, TYPE_KEY, is_absolute, local_id, local_value, resolve_iri
 
 RDF_ID = f"{{{RDF_NS}}}ID"
@@ -22,9 +23,6 @@ RDF_ABOUT = f"{{{RDF_NS}}}about"
 RDF_NODEID = f"{{{RDF_NS}}}nodeID"
 RDF_RESOURCE = f"{{{RDF_NS}}}resource"
 XML_BASE = "{http://www.w3.org/XML/1998/namespace}base"
-# the properties of the objects whose value is a set of statements: a named graph
-_find_statements = etree.XPath("*/*/@rdf:parseType[.='Statements']/parent::*[not(string(@rdf:resource) or string(@rdf:nodeID))]",
-                               namespaces={"rdf": RDF_NS})
 # file name suffixes of an RDF/XML file; ``.owl`` is read as RDF/XML only (no Turtle, no OWL/XML)
 RDF_XML_SUFFIXES = (".xml", ".rdf", ".owl")
 
@@ -140,15 +138,25 @@ def base_name(label: str) -> str:
     return label.replace("\\", "/").rpartition("/")[2]
 
 
-def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS):
+def _find_graphs(root, graph_keys):
+    """The properties of the objects of *root* that hold a graph: the KEY is in *graph_keys*, and the value is no
+    reference and no text."""
+    if not graph_keys:                   # iter() without a name gives every element
+        return []
+    return [element for element in root.iter(*(f"{{*}}{KEY}" for KEY in graph_keys))
+            if (rdf_object := element.getparent()) is not None and rdf_object.getparent() is root
+            and not (element.get(RDF_RESOURCE) or element.get(RDF_NODEID) or (element.text or "").strip(" \t\r\n"))]
+
+
+def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS, graph_keys=GRAPH_KEYS):
     """One CIM RDF/XML file, read with lxml → the ``(ID, KEY, VALUE)`` rows of each of its graphs, one at a time.
 
     The rows of the file: the ``Distribution`` object (the names of the file), the ``NamespaceMap`` object (the
     prefixes and the ``xml:base`` the root declares), then the RDF objects (:func:`iter_rdf_rows`).
 
-    A file is one graph. In a CIM difference model each property with ``rdf:parseType="Statements"``
-    (``dm:forwardDifferences``, ``dm:reverseDifferences``) is a named graph: the rows of the file, a row of this
-    property with the VALUE ``""``, then the RDF objects inside it. No graph has the property of another graph."""
+    A file is one graph. Each property with a KEY in *graph_keys* (``forwardDifferences`` and ``reverseDifferences`` of a
+    CIM difference model) is a named graph: the rows of the file, a row of this property with the VALUE ``""``, then the
+    RDF objects inside it. No graph has the property of another graph."""
     # Name of the file
     if isinstance(path_or_fileobject, (str, os.PathLike)):
         path_or_fileobject = file_name = os.fspath(path_or_fileobject)
@@ -183,7 +191,7 @@ def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPL
 
     # Named graphs: the objects inside a property, read as the objects of a root
     graphs = []
-    for element in _find_statements(root):
+    for element in _find_graphs(root, graph_keys):
         rdf_object = element.getparent()
         ID, _, _ = next(iter_rdf_rows([rdf_object], local_resources, base))
         graphs.append(chain([(ID, _split_prefixed_name(element.tag), "")],

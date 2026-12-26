@@ -27,7 +27,7 @@ def generate_difference_model(old_data, new_data, metadata=None):
     """The difference model of each model that differs between two versions.
 
     A model of *new_data* is compared with the model of *old_data* that has the same INSTANCE_ID (a changed copy), else
-    with the one that its header refers to: the same profile, and the same header ID or the superseded one. A model
+    with the one that its header refers to: a profile in common, and the same header ID or the superseded one. A model
     with the same objects and header ID gives no difference model, one without its old version is logged as a warning. A
     model that only *old_data* has gives none.
 
@@ -62,12 +62,12 @@ def generate_difference_model(old_data, new_data, metadata=None):
     for ID, INSTANCE_ID, header in new_models:
         found = [model for model in old_models if model[1] == INSTANCE_ID] or _find(old_models, header, {ID, *_superseded(header)})
         if len(found) != 1:
-            logger.warning("No difference model for the header %s: the old data has %d models with its profile and with this "
-                           "header ID or the one that it supersedes", ID, len(found))
+            logger.warning("No difference model for the header %s: the old data has %d models with one of its profiles and with "
+                           "this header ID or the one that it supersedes", ID, len(found))
             continue
         old_ID, old_INSTANCE_ID, old_header = found[0]
-        if _values(header, PROFILE_KEYS) != _values(old_header, PROFILE_KEYS):
-            logger.warning("The versions %s and %s have different profiles: apply_difference_model does not find the model of "
+        if not _same_profile(header, old_header):
+            logger.warning("The versions %s and %s have no profile in common: apply_difference_model does not find the model of "
                            "this difference model", old_ID, ID)
         diff = _pandas(tools.diff_triplets(without_metadata(of_instances(old, [old_INSTANCE_ID])),
                                            without_metadata(of_instances(new, [INSTANCE_ID]))))
@@ -81,8 +81,8 @@ def generate_difference_model(old_data, new_data, metadata=None):
 def apply_difference_model(data, difference):
     """Apply difference models to the full models that they supersede.
 
-    The model of a difference model is the one with the same profile and with the header ID that its header supersedes
-    (``Model.Supersedes``, ``previousVersion``). Its triplets change by :func:`triplets.tools.apply_triplets_diff`, its
+    The model of a difference model is the one with the header ID that its header supersedes (``Model.Supersedes``,
+    ``previousVersion``) and with one of its profiles. Its triplets change by :func:`triplets.tools.apply_triplets_diff`, its
     header gets the ID and the values of the difference model. So *difference* can hold a chain, in any order: a
     difference model comes after those that it supersedes. ``preconditions`` are not checked.
 
@@ -121,7 +121,7 @@ def apply_difference_model(data, difference):
 def rollback_difference_model(data, difference):
     """Take difference models back: the opposite of :func:`apply_difference_model`, with the same parameters and result.
 
-    The model of a difference model is the one with the same profile and header ID. Its header gets the ID of the
+    The model of a difference model is the one with its header ID and one of its profiles. The header gets the ID of the
     superseded model back and loses the reference to it. The other header values of the superseded model are not in a
     difference model: those of the difference model stay. A difference model that supersedes several models is left out.
 
@@ -170,20 +170,33 @@ def _full_models(data):
     return [model for model in models if _values(model[2], [TYPE_KEY]) & set(HEADER_TYPES)]
 
 
+def _same_profile(header, other):
+    """Whether two headers have a profile in common, or both have none. A new version can have more profiles than the old
+    one: a node-breaker EQ also has the operation profile."""
+    profiles, others = _values(header, PROFILE_KEYS), _values(other, PROFILE_KEYS)
+    return bool(profiles & others) or profiles == others
+
+
 def _find(models, header, IDs):
-    """The *models* with a header ID in *IDs* and the profiles of *header*: files of different profiles can have the same
+    """The *models* with a header ID in *IDs* and a profile of *header*: files of different profiles can have the same
     header ID."""
-    profiles = _values(header, PROFILE_KEYS)
-    return [model for model in models if model[0] in IDs and _values(model[2], PROFILE_KEYS) == profiles]
+    return [model for model in models if model[0] in IDs and _same_profile(header, model[2])]
 
 
 def _only_model(models, header, IDs, difference_ID):
     """The one model of :func:`_find`, None with a warning when there is not exactly one."""
     found = _find(models, header, IDs)
+    profiles = sorted(_values(header, PROFILE_KEYS))
     if len(found) == 1:
+        ID, _, model_header = found[0]
+        model_profiles = sorted(_values(model_header, PROFILE_KEYS))
+        if model_profiles != profiles:
+            logger.warning("Difference model %s and the model %s have different profiles: %s and %s",
+                           difference_ID, ID, profiles, model_profiles)
         return found[0]
-    logger.warning("Difference model %s is left out: the data has %d models with its profile and the header ID %s",
-                   difference_ID, len(found), " or ".join(sorted(IDs)) or "that it supersedes (none given)")
+    logger.warning("Difference model %s is left out: the data has %d models with the header ID %s and one of its profiles: %s",
+                   difference_ID, len(found), " or ".join(sorted(IDs)) or "that it supersedes (none given)",
+                   ", ".join(profiles))
 
 
 def _read_difference_models(difference):

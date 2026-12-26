@@ -47,6 +47,8 @@ DIFFERENCE_HEADERS = {
 # The statements of preconditions are in both versions of the model.
 DIFFERENCE_KEYS = {"reverseDifferences": "left_only", "reverseDifference": "left_only",
                    "forwardDifferences": "right_only", "forwardDifference": "right_only", "preconditions": "both"}
+# KEYs whose value is a graph, the objects inside the property: the default ``graph_keys`` of the parsers.
+GRAPH_KEYS = tuple(DIFFERENCE_KEYS)
 
 # Part of a CGMES 2.4.15 Model.profile URL → schema section. Used when the header matches no
 # ProfileMetadata of the schema (keyword / versionIRI / profileVersionIRI / conformsTo).

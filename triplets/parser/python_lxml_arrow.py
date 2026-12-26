@@ -2,21 +2,24 @@
 
 import uuid
 import logging
+from typing import Sequence
 
 import pyarrow as pa
 
 from .utils import read_cimrdf_xml
+from .._header import GRAPH_KEYS
 from ..iri import TRIPLETS_NS
 
 logger = logging.getLogger(__name__)
 
 
-def load_rdf_to_dataframe(path_or_fileobject, local_resources: bool = True, default_base: str = TRIPLETS_NS) -> pa.RecordBatch:
+def load_rdf_to_dataframe(path_or_fileobject, local_resources: bool = True, default_base: str = TRIPLETS_NS,
+                          graph_keys: Sequence[str] = GRAPH_KEYS) -> pa.RecordBatch:
     """Parse one RDF/XML file (path or file object) to a pyarrow RecordBatch."""
     # Rows go directly to Arrow builders, no Python list of all rows
     id_builder, key_builder, value_builder = (pa.lib.StringBuilder() for _ in range(3))
     instance_ids, rows_before = [], 0
-    for graph in read_cimrdf_xml(path_or_fileobject, local_resources, default_base):
+    for graph in read_cimrdf_xml(path_or_fileobject, local_resources, default_base, graph_keys):
         for ID, KEY, VALUE in graph:
             id_builder.append(ID)
             key_builder.append(KEY)

@@ -23,6 +23,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from typing import Union, List, Any, Optional, Sequence
 
+from .._header import GRAPH_KEYS
 from .._registry import EngineRegistry
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,7 @@ def parse(
     local_resources: bool = True,
     string_type: str = "auto",
     default_base: str = TRIPLETS_NS,
+    graph_keys: Sequence[str] = GRAPH_KEYS,
 ) -> Any:
     """Main entry: parse CIM RDF/XML (or zips) using chosen engine.
 
@@ -116,12 +118,16 @@ def parse(
     default_base : str, default "http://triplets#"
         Base for ``local_resources=False`` when the document declares no absolute ``xml:base``
         (the file location is never used as a base).
+    graph_keys : list or tuple of str, default GRAPH_KEYS
+        KEYs whose value is a graph, not a text: the objects inside the property are read as an instance with its own
+        INSTANCE_ID. The default has the KEYs of CIM difference models. Add your own with
+        ``graph_keys=[*GRAPH_KEYS, "myGraph"]``.
 
     Returns
     -------
     pandas.DataFrame, pyarrow.Table or polars.DataFrame
         Triplets of all files with columns ID, KEY, VALUE, INSTANCE_ID (one INSTANCE_ID per
-        file, or per named graph of a CIM difference model); empty when no file is found.
+        file, or per named graph, see *graph_keys*); empty when no file is found.
 
     Raises
     ------
@@ -157,6 +163,8 @@ def parse(
 
     def _one(f: Any):
         one_kwargs = {"string_type": string_type} if native_string_type else {}
+        if graph_keys is not GRAPH_KEYS:
+            one_kwargs["graph_keys"] = graph_keys
         if not local_resources:
             one_kwargs.update(local_resources=False, default_base=default_base)
         return parse_one(f, **one_kwargs)
@@ -183,6 +191,7 @@ def parse_batches(
     local_resources: bool = True,
     max_workers: Optional[int] = None,
     default_base: str = TRIPLETS_NS,
+    graph_keys: Sequence[str] = GRAPH_KEYS,
 ) -> Any:
     """Parse CIM RDF/XML lazily into a ``pyarrow.RecordBatchReader``.
 
@@ -197,6 +206,8 @@ def parse_batches(
     bounded, in-order prefetch: multi-file ingest parallelizes while memory
     stays bounded by max_workers+1 batches (None = fully sequential, one
     batch alive at a time). Batch order always follows file order.
+
+    The other parameters are those of :func:`parse`.
 
     Requires an arrow parser engine ("auto" resolves one whenever pyarrow is
     installed); raises ValueError otherwise — no silent pandas fallback.
@@ -214,6 +225,8 @@ def parse_batches(
 
     schema = pa.schema([(c, pa.string()) for c in ("ID", "KEY", "VALUE", "INSTANCE_ID")])
     one_kwargs = {} if local_resources else {"local_resources": False, "default_base": default_base}
+    if graph_keys is not GRAPH_KEYS:
+        one_kwargs["graph_keys"] = graph_keys
 
     def one(xml_file):
         batch = parse_one(xml_file, **one_kwargs)
