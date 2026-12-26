@@ -76,7 +76,7 @@ Each of these properties becomes its own instance, a named graph with its own `I
 
 The KEY decides which properties are read like this, not `rdf:parseType="Statements"`: the CGMES 2.4.15 files of ENTSO-E
 write it without the `rdf` prefix. The option `graph_keys` has the list. Its default is `triplets.parser.GRAPH_KEYS`, the
-KEYs of CGMES and of the network codes. To add your own, or to read a file as one instance:
+KEYs of CGMES and of the network codes. To add your own:
 
 ```python
 import pandas
@@ -84,11 +84,11 @@ import triplets
 from triplets.parser import GRAPH_KEYS
 
 data = pandas.read_RDF("model.xml", graph_keys=[*GRAPH_KEYS, "myGraph"])
-data = pandas.read_RDF("model.xml", graph_keys=[])
 ```
 
 A KEY is the name without its prefix. The property is one of an object of the file, it is not inside another named graph. A
-property with a text or a reference is read as always.
+property with a text or a reference is read as always. The objects inside a property that is not in the list are not read,
+so keep `GRAPH_KEYS` for difference models.
 
 How to apply, roll back and make difference models: [difference_models.md](difference_models.md).
 

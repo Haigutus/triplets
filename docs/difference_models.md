@@ -102,7 +102,8 @@ The header ID and the profile decide. Files of different profiles can have the s
 with the one that has a profile of the new model, and the same header ID or the one that the new header supersedes.
 
 One profile in common is enough: a difference model from bus-branch to node-breaker adds the operation profile to EQ. If the
-other profiles are not the same, the log has a warning.
+other profiles are not the same, `apply_difference_model` and `rollback_difference_model` log a warning. The profiles are the
+values of the first of these KEYs that both headers have: `Model.messageType`, `keyword`, `Model.profile`, `conformsTo`.
 
 If there is no such model, or more than one, the difference model is left out, and the log has a warning. To choose the
 model yourself, use `apply_triplets_diff` with `instance_id`.
@@ -113,7 +114,8 @@ supersedes.
 ### The header
 
 - After `apply_difference_model` the header has the ID and the values of the difference model. A KEY that the difference
-  model does not have keeps its old value.
+  model does not have keeps its old value. The profiles are those of both: a difference model can name fewer profiles than
+  the model has, and the export writes only objects of the profiles in the header.
 - After `rollback_difference_model` the header has the ID of the superseded model again, and no `Model.Supersedes` or
   `previousVersion`. The other header values of the superseded model, such as its version, are not in a difference model.
   The header keeps those of the difference model.
