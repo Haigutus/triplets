@@ -83,7 +83,7 @@ def apply_difference_model(data, difference):
 
     The model of a difference model is the one with the header ID that its header supersedes (``Model.Supersedes``,
     ``previousVersion``) and with one of its profiles. Its triplets change by :func:`triplets.tools.apply_triplets_diff`, its
-    header gets the ID and the values of the difference model. So *difference* can hold a chain, in any order: a
+    header gets the ID and the values of the difference model, and keeps its own profiles. So *difference* can hold a chain, in any order: a
     difference model comes after those that it supersedes. ``preconditions`` are not checked.
 
     Parameters
@@ -112,7 +112,9 @@ def apply_difference_model(data, difference):
             continue
         _, INSTANCE_ID, old_header = model
         values = header[header["KEY"] != TYPE_KEY]
-        new_header = pandas.concat([old_header[~old_header["KEY"].isin(values["KEY"])].assign(ID=ID), values])
+        # a difference model can name fewer profiles than the model has objects of: the model keeps its own
+        kept = ~old_header["KEY"].isin(values["KEY"]) | old_header["KEY"].isin(PROFILE_KEYS)
+        new_header = pandas.concat([old_header[kept].assign(ID=ID), values]).drop_duplicates(COLUMNS[:3])
         data = _change_model(data, INSTANCE_ID, diff, old_header, new_header)
         models = [(ID, INSTANCE_ID, new_header) if other is model else other for other in models]
     return data
@@ -172,9 +174,13 @@ def _full_models(data):
 
 def _same_profile(header, other):
     """Whether two headers have a profile in common, or both have none. A new version can have more profiles than the old
-    one: a node-breaker EQ also has the operation profile."""
-    profiles, others = _values(header, PROFILE_KEYS), _values(other, PROFILE_KEYS)
-    return bool(profiles & others) or profiles == others
+    one: a node-breaker EQ also has the operation profile. The first of PROFILE_KEYS that both have decides: network code
+    files of different profiles have ``conformsTo`` values in common."""
+    for KEY in PROFILE_KEYS:
+        profiles, others = _values(header, [KEY]), _values(other, [KEY])
+        if profiles and others:
+            return bool(profiles & others)
+    return _values(header, PROFILE_KEYS) == _values(other, PROFILE_KEYS)
 
 
 def _find(models, header, IDs):

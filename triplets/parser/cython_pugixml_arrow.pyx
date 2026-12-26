@@ -424,6 +424,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRA
         raise ValueError(f"Unknown string_type: {string_type!r}. "
                          f"Known: {', '.join(_STRING_TYPE_LAYOUTS)}")
     cdef int layout = layout_py
+    cdef vector[string] graph_names = [KEY.encode('utf-8') for KEY in graph_keys]
 
     import uuid as uuid_mod
 
@@ -545,7 +546,6 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRA
     cdef string rdf_prefix = b"rdf"
     cdef RdfNames* rdf = NULL
     cdef xml_node element
-    cdef vector[string] graph_names = [KEY.encode('utf-8') for KEY in graph_keys]
     cdef vector[string] no_graphs
     cdef vector[xml_node] graphs         # the property of each named graph
     cdef string_view obj_id

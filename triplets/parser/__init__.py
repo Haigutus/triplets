@@ -135,6 +135,7 @@ def parse(
         ``local_resources=False`` with the cython_pugixml_arrow engine.
     """
     engine_name, engine_mod = get_engine(engine)
+    graph_keys = tuple(graph_keys)
     is_arrow_engine = engine_name in _ARROW_ENGINES
     string_type = _resolve_string_type(string_type, return_type)
 
@@ -163,7 +164,7 @@ def parse(
 
     def _one(f: Any):
         one_kwargs = {"string_type": string_type} if native_string_type else {}
-        if graph_keys is not GRAPH_KEYS:
+        if graph_keys != GRAPH_KEYS:
             one_kwargs["graph_keys"] = graph_keys
         if not local_resources:
             one_kwargs.update(local_resources=False, default_base=default_base)
@@ -215,6 +216,7 @@ def parse_batches(
     import pyarrow as pa
 
     engine_name, engine_mod = get_engine(engine)
+    graph_keys = tuple(graph_keys)
     if engine_name not in _ARROW_ENGINES:
         raise ValueError(f"parse_batches requires an arrow parser engine, got {engine_name!r}. "
                          f"Install with: pip install triplets[arrow].")
@@ -225,7 +227,7 @@ def parse_batches(
 
     schema = pa.schema([(c, pa.string()) for c in ("ID", "KEY", "VALUE", "INSTANCE_ID")])
     one_kwargs = {} if local_resources else {"local_resources": False, "default_base": default_base}
-    if graph_keys is not GRAPH_KEYS:
+    if graph_keys != GRAPH_KEYS:
         one_kwargs["graph_keys"] = graph_keys
 
     def one(xml_file):
