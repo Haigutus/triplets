@@ -183,8 +183,19 @@ def test_graph_keys_of_parse_batches(parser_engine):
     pytest.importorskip("pyarrow")
     if parser_engine == "python_lxml_pandas":
         pytest.skip("parse_batches needs an arrow engine")
-    batches = parse_batches([file(SECOND)], engine=parser_engine, graph_keys=["forwardDifferences"]).read_all()
-    assert batches.to_pandas().INSTANCE_ID.nunique() == 1
+    content = SECOND.replace("forwardDifferences", "Own.graph")
+    data = parse_batches([file(content), file(content)], engine=parser_engine, graph_keys=(KEY for KEY in ["Own.graph"])).read_all().to_pandas()
+    assert data.INSTANCE_ID.nunique() == 2 and "Old" not in set(data.VALUE)
+    assert (data.VALUE == "New").sum() == 2
+
+
+def test_graph_keys_of_the_readers():
+    content = SECOND.replace("forwardDifferences", "Own.graph")
+    polars = pytest.importorskip("polars")
+    assert "New" in set(polars.read_rdf([file(content)], graph_keys=["Own.graph"])["VALUE"])
+    connection = pytest.importorskip("duckdb").connect()
+    connection.read_rdf([file(content)], graph_keys=["Own.graph"])
+    assert connection.sql("FROM triplets WHERE VALUE = 'New'").fetchall()
 
 
 def test_graph_KEY_with_a_text_or_inside_a_graph(parser_engine):
@@ -308,6 +319,36 @@ def test_a_version_with_another_profile_list(caplog):
     generated = cgmes_tools.generate_difference_model(full, data)
     assert objects(cgmes_tools.apply_difference_model(full, generated)) == objects(data)
     assert "no profile in common" not in caplog.text
+
+
+def test_the_model_keeps_its_profiles():
+    """The export writes only objects of the profiles in the header. The published MiniGrid model has all three profiles."""
+    more = f"<md:Model.profile>{PROFILE}</md:Model.profile><md:Model.profile>{PROFILE.replace('Core', 'Operation')}</md:Model.profile>"
+    data = cgmes_tools.apply_difference_model(read(FULL.replace(f"<md:Model.profile>{PROFILE}</md:Model.profile>", more)), read(SECOND))
+    assert sorted(data.VALUE[data.KEY == "Model.profile"]) == sorted([PROFILE, PROFILE.replace("Core", "Operation")])
+
+
+def test_network_code_models_with_the_same_header_id(caplog):
+    """The keyword decides. Files of different profiles have conformsTo values in common."""
+    def dataset(keyword, version, content):
+        return HEAD.replace("xmlns:md", 'xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcat="http://www.w3.org/ns/dcat#" '
+                            'xmlns:dcatcim="https://cim4.eu/ns/dcat-cim#" xmlns:md') + f'''
+<{version} rdf:about="urn:uuid:{{}}">
+  <dcat:keyword>{keyword}</dcat:keyword><dcterms:conformsTo rdf:resource="http://iec.ch/TC57/CIM100#"/>
+  <dcterms:conformsTo rdf:resource="https://ap.cim4.eu/{keyword}/2.4"/>{content}
+</{version}>'''
+    line = '<cim:ACLineSegment rdf:ID="_line"><cim:ACLineSegment.r>1</cim:ACLineSegment.r></cim:ACLineSegment></rdf:RDF>'
+    remedial, integrity = (dataset(keyword, "dcat:Dataset", "").format("model-1") + line for keyword in ("RAS", "SIS"))
+    difference = read(dataset("RAS", "dcatcim:DifferenceSet", '<dcat:previousVersion rdf:resource="urn:uuid:model-1"/>'
+                              "<dcatcim:reverseDifference>" + RESISTANCE.format(1) + "</dcatcim:reverseDifference>"
+                              "<dcatcim:forwardDifference>" + RESISTANCE.format(2) + "</dcatcim:forwardDifference>").format("model-2") + "</rdf:RDF>")
+    data = cgmes_tools.apply_difference_model(read(remedial, integrity), difference)
+    changed = data[data.VALUE == "2"].INSTANCE_ID.tolist()
+    assert set(data.VALUE[data.INSTANCE_ID.isin(changed) & (data.KEY == "keyword")]) == {"RAS"} and len(changed) == 1
+    assert not caplog.records
+    data = read(integrity)
+    assert statements(cgmes_tools.apply_difference_model(data, difference)) == statements(data)
+    assert "Difference model model-2 is left out" in caplog.text
 
 
 def test_value_of_an_object_that_the_model_does_not_have():
