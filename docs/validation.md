@@ -430,6 +430,21 @@ triplets.validation.shacl.validate(data_b, compiled, deactivated_shapes=["http:/
 `triplets.clear_caches()` removes compiled shapes from memory, and `with triplets.cache_scope():` those that were compiled
 inside the block (see [Loaded data](sparql.md#loaded-data)).
 
+### Free memory between runs
+
+Shapes with SPARQL load the data into the SPARQL engine, and it stays in memory until the process ends. Each `data_scope`
+and each `rdf_map_scope` loads its own copy. With oxigraph a copy takes about 0.65 GB for one million triplets. When you
+validate many files or scopes in one process, free the copy after each run:
+
+```python
+compiled = triplets.validation.shacl.compile("equipment.ttl")
+for instance in instances:
+    with triplets.cache_scope():   # frees the data that was loaded inside the block
+        violations = triplets.validation.shacl.validate(data, compiled, rdf_map=rdf_map, data_scope=[instance])
+```
+
+A later run on the same data loads it again: about 9 seconds for one million triplets with oxigraph. The result is the same.
+
 ## Engine Contract
 
 An engine is a module with this function. `triplets.validation.register_engine(name, module)` adds it, and
