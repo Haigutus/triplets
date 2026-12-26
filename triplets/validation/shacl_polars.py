@@ -22,6 +22,7 @@ from dataclasses import replace
 import pandas
 import polars
 
+from .._engine_detect import to_pandas, to_polars
 from .._header import of_instances, without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
@@ -604,9 +605,10 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         vectorized = [rule for rule in vectorized if rule.component in components]
         fallback = [rule for rule in fallback if rule.component in components]
 
-    # the pandas fallback resolves the targets of its own rules
-    sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]
-    targets, notes = (shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,
+    # the SPARQL targets and the pandas fallback read one pandas frame, so SPARQL loads the data once
+    sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]   # fallback resolves its own
+    pandas_frame = to_pandas(frame) if sparql_rules or fallback else None
+    targets, notes = (shacl_pandas.sparql_targets(pandas_frame, sparql_rules, rdf_map=rdf_map,
                                                   undefined_namespace=undefined_namespace)
                       if sparql_rules else ({}, pandas.DataFrame(columns=VIOLATION_COLUMNS)))
     context = _Context(frame, rdf_map, ancestor_pairs(ancestors), targets, lexical, undefined_namespace,
@@ -639,7 +641,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         # pass the already-converted-and-scoped frame — the pandas engine
         # would otherwise redo both from the original input
         rules = replace(compiled, ir=compiled.ir.loc[[rule.Index for rule in fallback]])
-        supplement = shacl_pandas.validate(frame, rules, rdf_map=rdf_map,
+        supplement = shacl_pandas.validate(pandas_frame, rules, rdf_map=rdf_map,
                                            max_workers=max_workers, undefined_namespace=undefined_namespace,
                                            ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
                                            **kwargs)
@@ -649,7 +651,6 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
 
 def _to_polars(data, table=None, schema=None, table_name=None):
     """Any supported flavor → polars DataFrame with Utf8 columns (DuckDB: that relation)."""
-    from .._engine_detect import to_polars
     frame = to_polars(data, table=table, schema=schema, table_name=table_name)
     if list(frame.columns) != list(_COLUMNS):
         frame = frame.select(list(_COLUMNS))
