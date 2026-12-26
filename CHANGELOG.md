@@ -18,14 +18,18 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   take it back. See [docs/difference_models.md](docs/difference_models.md).
 - **`cim-diff --output`** writes the changes as CIM difference models: one to an XML file, those of several models to a
   `.zip` archive. See [docs/difference_models.md](docs/difference_models.md#cim-diff).
+- **`graph_keys` of `parse`, `parse_batches`, `pandas.read_RDF`, `polars.read_rdf` and `con.read_rdf`**: the KEYs whose
+  objects are read as an instance of their own. The default is `triplets.parser.GRAPH_KEYS`. See
+  [docs/parsers.md](docs/parsers.md#cim-difference-models).
 - `--rdf-map` of `cim-diff` and `cim-spreadsheet` takes the name of a bundled export schema, such as
   `ENTSOE_CGMES_3.0.0_552_ED1`, or a path.
 
 ### Changed
-- **A CIM difference model is read as named graphs** ([#379](https://github.com/Haigutus/triplets/issues/379)). Each
-  property with `rdf:parseType="Statements"` (`dm:forwardDifferences`, `dm:reverseDifferences`, `dm:preconditions`) is an
-  instance with its own `INSTANCE_ID`: the metadata rows, the header and the objects inside the property. Before, only the
-  header was read, and these objects were lost without a warning.
+- **A CIM difference model is read as named graphs** ([#379](https://github.com/Haigutus/triplets/issues/379)). Each of
+  `dm:forwardDifferences`, `dm:reverseDifferences` and `dm:preconditions` (network codes: `forwardDifference`,
+  `reverseDifference`) is an instance with its own `INSTANCE_ID`: the metadata rows, the header and the objects inside the
+  property. Before, only the header was read, and these objects were lost without a warning. The KEY decides, so the CGMES
+  2.4.15 files with `parseType="Statements"` without the `rdf` prefix are read too.
   - A file with both properties now gives two instances, so `get_loaded_models`, `declared_profiles` and
     `validate_by_header` have two entries for it.
   - `validate_by_header` reports as missing the KEYs that the parts of objects do not have, and in each instance the
