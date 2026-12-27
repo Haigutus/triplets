@@ -103,8 +103,8 @@ gives it, is an `rdf:Description` too. These files are always written by `python
 Limits:
 
 - Only the instances of `forwardDifferences`, `reverseDifferences` and `preconditions` (network codes:
-  `forwardDifference`, `reverseDifference`) go to one file. Another property with `rdf:parseType="Statements"` is read as
-  an instance, but not written.
+  `forwardDifference`, `reverseDifference`) go to one file. An instance of a KEY that you added to
+  [`graph_keys`](parsers.md#cim-difference-models) is a file of its own, with [the same name](#instances-with-the-same-file-name).
 - One file has one header. A file that was read with two headers gives two files.
 - Statements about the header inside one of the properties are not written.
 

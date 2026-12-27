@@ -64,15 +64,31 @@ The two objects get new IDs in every parse. They are not part of the model:
 
 ## CIM difference models
 
-A property with `rdf:parseType="Statements"` has statements inside it, not a value. A CIM difference model has two of
-them in its header: `dm:reverseDifferences`, the statements that were removed, and `dm:forwardDifferences`, the
-statements that were added. `dm:preconditions` can be a third.
+A CIM difference model has two properties in its header with objects inside them, not a value: `dm:reverseDifferences`, the
+statements that were removed, and `dm:forwardDifferences`, the statements that were added. `dm:preconditions` can be a
+third.
 
 Each of these properties becomes its own instance, a named graph with its own `INSTANCE_ID`. An instance has:
 
 - the metadata rows and the header, the same in each instance of the file
 - one row that says which graph it is: the header ID, the KEY (`forwardDifferences`), VALUE `""`
 - the objects inside the property. An `rdf:Description` has the `Type` `Description`
+
+The KEY decides which properties are read like this, not `rdf:parseType="Statements"`: the CGMES 2.4.15 files of ENTSO-E
+write it without the `rdf` prefix. The option `graph_keys` has the list. Its default is `triplets.parser.GRAPH_KEYS`, the
+KEYs of CGMES and of the network codes. To add your own:
+
+```python
+import pandas
+import triplets
+from triplets.parser import GRAPH_KEYS
+
+data = pandas.read_RDF("model.xml", graph_keys=[*GRAPH_KEYS, "myGraph"])
+```
+
+A KEY is the name without its prefix. The property is one of an object of the file, it is not inside another named graph. A
+property with a text or a reference is read as always. The objects inside a property that is not in the list are not read,
+so keep `GRAPH_KEYS` for difference models.
 
 How to apply, roll back and make difference models: [difference_models.md](difference_models.md).
 
@@ -340,6 +356,7 @@ RDF/XML can give the type of an object in two ways. They get two different KEYs:
 | `categorical_columns` | `("INSTANCE_ID", "KEY")` | columns to encode, which saves memory. `None`: no column. The other columns are plain strings, on every engine |
 | `string_type` | `"auto"` | see [String layout](#string-layout--parse-string_type) |
 | `max_workers` | `None` | number of threads. Each thread parses one file |
+| `graph_keys` | `GRAPH_KEYS` | the KEYs with objects inside them, each read as its own instance, see [CIM difference models](#cim-difference-models) |
 
 **`local_resources=False`** gives full IRIs for IDs and references, for example to read an RDFS schema. The base is the
 absolute `xml:base` of the file, else `default_base`, never the path of the file. With `http://iec.ch/TC57/CIM100`,

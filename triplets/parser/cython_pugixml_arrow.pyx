@@ -40,6 +40,7 @@ import mmap
 import os
 import time
 
+from .._header import GRAPH_KEYS
 from .._timing import log_duration
 from .utils import base_name
 
@@ -291,13 +292,22 @@ cdef extern from *:
         return v;
     }
 
+    // Whether a property holds a graph: its KEY is in *graph_keys* and its text is blank. Most texts are not, so the
+    // KEYs are compared for few properties only.
+    static inline bool holds_graph(const char* key, const char* text, const std::vector<std::string>& graph_keys) {
+        while (*text == ' ' || *text == '\\t' || *text == '\\r' || *text == '\\n') ++text;
+        if (*text) return false;
+        for (const std::string& graph_key : graph_keys) if (graph_key == key) return true;
+        return false;
+    }
+
     // The names of the RDF attributes, with the prefix the document binds to the RDF namespace
     // (pugixml does not resolve namespaces).
     struct RdfNames {
-        std::string id, about, node_id, resource, parse_type;
+        std::string id, about, node_id, resource;
         explicit RdfNames(const std::string& prefix)
             : id(prefix + ":ID"), about(prefix + ":about"), node_id(prefix + ":nodeID"),
-              resource(prefix + ":resource"), parse_type(prefix + ":parseType") {}
+              resource(prefix + ":resource") {}
     };
 
     // The clean ID of an RDF object: rdf:ID > rdf:about > rdf:nodeID, empty when there is none.
@@ -318,10 +328,10 @@ cdef extern from *:
         RdfNames(const string& prefix) except +
         string node_id
         string resource
-        string parse_type
     string_view object_id(const xml_node& rdf_object, const RdfNames& rdf) noexcept
     string_view clean_ref_value(string_view sv) noexcept
     const char* local_name(const char* name) noexcept
+    bint holds_graph(const char* key, const char* text, const vector[string]& graph_keys) noexcept
     const char* element_text(const xml_node& element, string& joined) noexcept
     xml_node to_element(xml_node node) noexcept
 
@@ -334,16 +344,18 @@ cdef unsigned int PARSE_FLAGS = parse_minimal | parse_embed_pcdata | parse_escap
 
 
 cdef int64_t append_rdf_objects(xml_node parent, const RdfNames& rdf, StringColBuilder* id_b, KeyDictBuilder* key_b,
-                                StringColBuilder* val_b, vector[xml_node]* statements):
+                                StringColBuilder* val_b, const vector[string]& graph_keys, vector[xml_node]* graphs):
     """Append the rows of the RDF objects in *parent*, the root or the property of a named graph; returns how many.
 
     The hot loop, every row is processed here: no Python objects, no std::string for KEY
-    (KeyDictBuilder), no INSTANCE_ID. The rules are those of ``parser.utils.iter_rdf_rows``. A property with
-    ``rdf:parseType="Statements"`` is a named graph: it gives no row, it is added to *statements* (NULL
-    inside a named graph: an attribute like any other)."""
+    (KeyDictBuilder), no INSTANCE_ID. The rules are those of ``parser.utils.iter_rdf_rows``. A property that
+    holds a named graph (*graph_keys*) gives no row, it is added to *graphs* (inside a named graph *graph_keys*
+    is empty: an attribute like any other)."""
     cdef xml_node rdf_object, element
     cdef const char* tag_name
+    cdef const char* key
     cdef const char* ref_val
+    cdef const char* text
     cdef string_view obj_id, val_str     # string_view into the XML buffer (zero-copy after clean)
     cdef string joined
     cdef int64_t nrows = 0
@@ -366,18 +378,22 @@ cdef int64_t append_rdf_objects(xml_node parent, const RdfNames& rdf, StringColB
             if ref_val[0] == 0:
                 ref_val = element.attribute(rdf.node_id.c_str()).value()
 
-            if (ref_val[0] == 0 and statements != NULL
-                    and strcmp(element.attribute(rdf.parse_type.c_str()).value(), b"Statements") == 0):
-                statements.push_back(element)            # named graph
-            else:
+            key = local_name(element.name())
+            if ref_val[0] != 0:                          # association or enumeration
+                val_str = clean_ref_value(string_view(ref_val, strlen(ref_val)))
                 Append(id_b, obj_id.data(), <int>obj_id.size())
-                Append(key_b, local_name(element.name()))
-                if ref_val[0] != 0:                      # association or enumeration
-                    val_str = clean_ref_value(string_view(ref_val, strlen(ref_val)))
-                    Append(val_b, val_str.data(), <int>val_str.size())
-                else:                                    # literal
-                    Append(val_b, element_text(element, joined))
+                Append(key_b, key)
+                Append(val_b, val_str.data(), <int>val_str.size())
                 nrows += 1
+            else:
+                text = element_text(element, joined)
+                if holds_graph(key, text, graph_keys):   # named graph
+                    graphs.push_back(element)
+                else:                                    # literal
+                    Append(id_b, obj_id.data(), <int>obj_id.size())
+                    Append(key_b, key)
+                    Append(val_b, text)
+                    nrows += 1
 
             element = to_element(element.next_sibling())
 
@@ -388,7 +404,7 @@ cdef int64_t append_rdf_objects(xml_node parent, const RdfNames& rdf, StringColB
 _STRING_TYPE_LAYOUTS = {"utf8": 0, "large_utf8": 1, "string_view": 2}
 
 
-def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
+def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRAPH_KEYS):
     """Parse RDF XML and return a PyArrow RecordBatch directly.
 
     The entire pipeline — XML parse, element iteration, Arrow building —
@@ -408,6 +424,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         raise ValueError(f"Unknown string_type: {string_type!r}. "
                          f"Known: {', '.join(_STRING_TYPE_LAYOUTS)}")
     cdef int layout = layout_py
+    cdef vector[string] graph_names = [KEY.encode('utf-8') for KEY in graph_keys]
 
     import uuid as uuid_mod
 
@@ -493,7 +510,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         import pyarrow as pa
         from .python_lxml_arrow import load_rdf_to_dataframe as load_with_lxml
         text, names = pa.type_for_alias(string_type), pa.dictionary(pa.int32(), pa.string())
-        return load_with_lxml(path_or_fileobject).cast(pa.schema(
+        return load_with_lxml(path_or_fileobject, graph_keys=graph_keys).cast(pa.schema(
             [("ID", text), ("KEY", names), ("VALUE", text), ("INSTANCE_ID", names)]))
     cdef xml_node root = doc.document_element()
 
@@ -529,7 +546,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     cdef string rdf_prefix = b"rdf"
     cdef RdfNames* rdf = NULL
     cdef xml_node element
-    cdef vector[xml_node] statements     # the property of each named graph
+    cdef vector[string] no_graphs
+    cdef vector[xml_node] graphs         # the property of each named graph
     cdef string_view obj_id
     cdef list graph_rows = []            # the number of rows of each named graph
     cdef shared_ptr[CArray] id_arr, key_arr, val_arr
@@ -594,13 +612,13 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
 
         # ── RDF objects of the file, then of each named graph ─────────────
         rdf = new RdfNames(rdf_prefix)
-        append_rdf_objects(root, rdf[0], id_b, key_b, val_b, &statements)
-        for element in statements:
+        append_rdf_objects(root, rdf[0], id_b, key_b, val_b, graph_names, &graphs)
+        for element in graphs:
             obj_id = object_id(element.parent(), rdf[0])
             Append(id_b, obj_id.data(), <int>obj_id.size())
             Append(key_b, local_name(element.name()))
             Append(val_b, b"")
-            graph_rows.append(1 + append_rdf_objects(element, rdf[0], id_b, key_b, val_b, NULL))
+            graph_rows.append(1 + append_rdf_objects(element, rdf[0], id_b, key_b, val_b, no_graphs, NULL))
 
         start_time = log_duration(logger, f"[{file_name}] Extraction", start_time)
 

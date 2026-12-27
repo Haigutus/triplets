@@ -2,6 +2,7 @@
 import io
 import logging
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 import pandas
@@ -9,7 +10,7 @@ import pytest
 
 import triplets  # noqa: F401
 from triplets import cgmes_tools, export_schema
-from triplets.parser import parse, read_nquads
+from triplets.parser import GRAPH_KEYS, parse, parse_batches, read_nquads
 
 HEAD = ('<?xml version="1.0" encoding="UTF-8"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
         'xmlns:cim="http://iec.ch/TC57/CIM100#" xmlns:md="http://iec.ch/TC57/61970-552/ModelDescription/1#" '
@@ -36,6 +37,33 @@ SECOND = DIFFERENCE.format(old=1, new=2, reverse=RESISTANCE.format(1) + BREAKER.
                            forward=RESISTANCE.format(2) + BREAKER.format("new", "New"))
 THIRD = DIFFERENCE.format(old=2, new=3, reverse=RESISTANCE.format(2), forward=RESISTANCE.format(3))
 FLAVORS = ["pandas", "polars", "pyarrow", "duckdb"]
+TEST_DATA = Path(__file__).parent.parent / "test_data"
+CGMES_2 = TEST_DATA / "TestConfigurations_packageCASv2.0"
+CGMES_3 = TEST_DATA / "CGMES_ConformityAssessmentScheme_TestConfigurations_v3-0-3/v3.0"
+MINI_GRID, MICRO_GRID = CGMES_2 / "MiniGrid/BusBranch", CGMES_2 / "MicroGrid"
+MINI_GRID_BASE = MINI_GRID / "CGMES_v2.4.15_MiniGridTestConfiguration_BaseCase_v3"
+MICRO_GRID_BASE = MICRO_GRID / "BaseCase_BC/CGMES_v2.4.15_MicroGridTestConfiguration_BC_BE_v2"
+MICRO_GRID_DIFFERENCE = MICRO_GRID / "Type4_T4/T4_BE_BB_Difference_v2"
+MICRO_GRID_3 = CGMES_3 / "MicroGrid/MicroGid-BaseCase"
+# ENTSO-E conformity files: model, difference model, and the changed model as published (None: there is no such file)
+ENTSOE_FILES = {
+    "2.4.15 SSH": (MINI_GRID_BASE / "MiniGridTestConfiguration_BC_SSH_v3.0.0.xml",
+                   MINI_GRID / "Type1_Difference/MiniGridTestConfiguration_T1_EQ_diff_v3.0.0.xml",
+                   MINI_GRID / "CGMES_v2.4.15_MiniGridTestConfiguration_T1_Complete_v3/MiniGridTestConfiguration_T1_SSH_v3.0.0.xml"),
+    "2.4.15 EQ": (MINI_GRID_BASE / "MiniGridTestConfiguration_BC_EQ_v3.0.0.xml",
+                  MINI_GRID / "Type2_Difference/MiniGridTestConfiguration_T2_EQ_diff_v3.0.0.xml",
+                  MINI_GRID / "CGMES_v2.4.15_MiniGridTestConfiguration_T2_Complete_v3/MiniGridTestConfiguration_T2_EQ_v3.0.0.xml"),
+    "2.4.15 EQ with new objects": (
+        MICRO_GRID_BASE / "20171002T0930Z_BE_EQ_2.xml", MICRO_GRID_DIFFERENCE / "20171002T0930Z_BE_EQ_DIFF_8.xml",
+        MICRO_GRID / "Type4_T4/CGMES_v2.4.15_MicroGridTestConfiguration_T4_BE_BB_Complete_v2/20171002T0930Z_BE_EQ_6.xml"),
+    "3.0 GL": (MICRO_GRID_3 / "MicroGrid-NL-MAS/20210325T1530Z_1D_NL_GL_001.xml",
+               MICRO_GRID_3 / "MicroGrid-NL-MAS-GL_diff/MicroGrid-NL-MAS-GL_diff.xml",
+               CGMES_3 / "MicroGrid/MicroGrid-Type1/MicroGrid-Type1-NL-MAS/20210323T1730Z_1D_NL_GL_1.xml"),
+    "3.0 EQ": (MICRO_GRID_3 / "MicroGrid-NL-MAS/20210325T1530Z_1D_NL_EQ_001.xml",
+               MICRO_GRID_3 / "MicroGrid-NL-MAS-EQ_diff/MicroGrid-NL-MAS-EQ_diff.xml", None),
+    "3.0 OP": (CGMES_3 / "FullGrid/FullGrid-Merged/FullGrid_OP.xml", CGMES_3 / "FullGrid/FullGrid_OP_diff/FullGrid_OP_diff.xml",
+               None),
+}
 
 
 def file(content, name="model.xml"):
@@ -128,6 +156,57 @@ def test_preconditions(parser_engine):
         statements(cgmes_tools.apply_difference_model(full, read(SECOND)))
 
 
+@pytest.mark.parametrize("written", ['parseType="Statements"', ""], ids=["parseType without a prefix", "no parseType"])
+def test_the_KEY_makes_it_a_named_graph(written, parser_engine):
+    """The CGMES 2.4.15 files of ENTSO-E have parseType without the rdf prefix."""
+    data = parse(file(SECOND.replace('rdf:parseType="Statements"', written)), engine=parser_engine)
+    assert statements(data) == statements(parse(file(SECOND), engine=parser_engine))
+    assert data.INSTANCE_ID.nunique() == 2
+
+
+def test_graph_keys(parser_engine):
+    """The caller can add KEYs to the default ones, or give other ones."""
+    content = SECOND.replace("<dm:reverse", "<cim:Own.graph> " + BREAKER.format("other", "Other") + "</cim:Own.graph><dm:reverse")
+    data = parse(file(content), engine=parser_engine, graph_keys=[*GRAPH_KEYS, "Own.graph"]).astype(object)
+    graphs = data[data.KEY.isin(["Own.graph", *GRAPH_KEYS])]
+    assert sorted(graphs.KEY) == ["Own.graph", "forwardDifferences", "reverseDifferences"]
+    own, = graphs.INSTANCE_ID[graphs.KEY == "Own.graph"]
+    assert objects(data[data.INSTANCE_ID == own]) == [("other", "IdentifiedObject.name", "Other", ""), ("other", "Type", "Breaker", "")]
+
+    data = parse(file(content), engine=parser_engine, graph_keys=["Own.graph"]).astype(object)
+    assert data.INSTANCE_ID.nunique() == 1 and "other" in set(data.ID)
+    assert set(data.VALUE[data.KEY == "forwardDifferences"]) == {""}
+    assert parse(file(SECOND), engine=parser_engine, graph_keys=[]).INSTANCE_ID.nunique() == 1
+
+
+def test_graph_keys_of_parse_batches(parser_engine):
+    pytest.importorskip("pyarrow")
+    if parser_engine == "python_lxml_pandas":
+        pytest.skip("parse_batches needs an arrow engine")
+    content = SECOND.replace("forwardDifferences", "Own.graph")
+    data = parse_batches([file(content), file(content)], engine=parser_engine, graph_keys=(KEY for KEY in ["Own.graph"])).read_all().to_pandas()
+    assert data.INSTANCE_ID.nunique() == 2 and "Old" not in set(data.VALUE)
+    assert (data.VALUE == "New").sum() == 2
+
+
+def test_graph_keys_of_the_readers():
+    content = SECOND.replace("forwardDifferences", "Own.graph")
+    polars = pytest.importorskip("polars")
+    assert "New" in set(polars.read_rdf([file(content)], graph_keys=["Own.graph"])["VALUE"])
+    connection = pytest.importorskip("duckdb").connect()
+    connection.read_rdf([file(content)], graph_keys=["Own.graph"])
+    assert connection.sql("FROM triplets WHERE VALUE = 'New'").fetchall()
+
+
+def test_graph_KEY_with_a_text_or_inside_a_graph(parser_engine):
+    """A text is a value. A named graph has no named graphs inside it."""
+    data = parse(file(SECOND.replace("<dm:reverse", "<dm:preconditions>none</dm:preconditions><dm:reverse")), engine=parser_engine)
+    assert set(data.VALUE[data.KEY == "preconditions"]) == {"none"} and data.INSTANCE_ID.nunique() == 2
+    inside = '<rdf:Description rdf:about="#_line"><dm:preconditions/></rdf:Description>'
+    data = parse(file(SECOND.replace("</dm:forward", inside + "</dm:forward")), engine=parser_engine)
+    assert set(data.ID[data.KEY == "preconditions"]) == {"line"} and data.INSTANCE_ID.nunique() == 2
+
+
 def test_distribution_object_of_the_file(parser_engine):
     """A dcat:Distribution in a named graph is an object of the model: the two graphs are still one file."""
     distribution = '<cim:Distribution rdf:about="#_own"><cim:Distribution.title>T</cim:Distribution.title></cim:Distribution>'
@@ -203,7 +282,7 @@ def test_no_difference_model(caplog):
 def test_difference_model_without_its_model(caplog):
     full = read(FULL)
     assert statements(cgmes_tools.apply_difference_model(full, read(THIRD))) == statements(full)
-    assert "Difference model model-3 is left out" in caplog.text and "the data has 0 models with its profile and the header ID model-2" in caplog.text
+    assert "Difference model model-3 is left out: the data has 0 models with the header ID model-2" in caplog.text
 
 
 def test_header_id_of_two_models(caplog):
@@ -214,7 +293,7 @@ def test_header_id_of_two_models(caplog):
     assert not caplog.records
     data = read(FULL, FULL)
     assert statements(cgmes_tools.apply_difference_model(data, read(SECOND))) == statements(data)
-    assert "the data has 2 models with its profile and the header ID model-1" in caplog.text
+    assert "the data has 2 models with the header ID model-1" in caplog.text
 
 
 @pytest.mark.parametrize("change", [cgmes_tools.apply_difference_model, cgmes_tools.rollback_difference_model])
@@ -224,6 +303,52 @@ def test_header_id_of_a_model_with_another_profile(change, caplog):
         data = read(FULL.replace("model-1", header_id).replace("CoreEquipment", "Operation"))
         assert statements(change(data, read(SECOND))) == statements(data)
     assert caplog.text.count("Difference model model-2 is left out") == 2
+
+
+def test_a_version_with_another_profile_list(caplog):
+    """One profile in common is enough: a node-breaker EQ has a profile more than the bus-branch one."""
+    more = f"<md:Model.profile>{PROFILE}</md:Model.profile><md:Model.profile>{PROFILE.replace('Core', 'Operation')}</md:Model.profile>"
+    difference = read(SECOND.replace(f"<md:Model.profile>{PROFILE}</md:Model.profile>", more))
+    full = read(FULL)
+    data = cgmes_tools.apply_difference_model(full, difference)
+    assert objects(data) == objects(cgmes_tools.apply_difference_model(full, read(SECOND)))
+    assert sorted(data.VALUE[data.KEY == "Model.profile"]) == sorted([PROFILE, PROFILE.replace("Core", "Operation")])
+    assert "Difference model model-2 and the model model-1 have different profiles" in caplog.text
+    caplog.clear()
+    assert objects(cgmes_tools.rollback_difference_model(data, difference)) == objects(full)
+    generated = cgmes_tools.generate_difference_model(full, data)
+    assert objects(cgmes_tools.apply_difference_model(full, generated)) == objects(data)
+    assert "no profile in common" not in caplog.text
+
+
+def test_the_model_keeps_its_profiles():
+    """The export writes only objects of the profiles in the header. The published MiniGrid model has all three profiles."""
+    more = f"<md:Model.profile>{PROFILE}</md:Model.profile><md:Model.profile>{PROFILE.replace('Core', 'Operation')}</md:Model.profile>"
+    data = cgmes_tools.apply_difference_model(read(FULL.replace(f"<md:Model.profile>{PROFILE}</md:Model.profile>", more)), read(SECOND))
+    assert sorted(data.VALUE[data.KEY == "Model.profile"]) == sorted([PROFILE, PROFILE.replace("Core", "Operation")])
+
+
+def test_network_code_models_with_the_same_header_id(caplog):
+    """The keyword decides. Files of different profiles have conformsTo values in common."""
+    def dataset(keyword, version, content):
+        return HEAD.replace("xmlns:md", 'xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcat="http://www.w3.org/ns/dcat#" '
+                            'xmlns:dcatcim="https://cim4.eu/ns/dcat-cim#" xmlns:md') + f'''
+<{version} rdf:about="urn:uuid:{{}}">
+  <dcat:keyword>{keyword}</dcat:keyword><dcterms:conformsTo rdf:resource="http://iec.ch/TC57/CIM100#"/>
+  <dcterms:conformsTo rdf:resource="https://ap.cim4.eu/{keyword}/2.4"/>{content}
+</{version}>'''
+    line = '<cim:ACLineSegment rdf:ID="_line"><cim:ACLineSegment.r>1</cim:ACLineSegment.r></cim:ACLineSegment></rdf:RDF>'
+    remedial, integrity = (dataset(keyword, "dcat:Dataset", "").format("model-1") + line for keyword in ("RAS", "SIS"))
+    difference = read(dataset("RAS", "dcatcim:DifferenceSet", '<dcat:previousVersion rdf:resource="urn:uuid:model-1"/>'
+                              "<dcatcim:reverseDifference>" + RESISTANCE.format(1) + "</dcatcim:reverseDifference>"
+                              "<dcatcim:forwardDifference>" + RESISTANCE.format(2) + "</dcatcim:forwardDifference>").format("model-2") + "</rdf:RDF>")
+    data = cgmes_tools.apply_difference_model(read(remedial, integrity), difference)
+    changed = data[data.VALUE == "2"].INSTANCE_ID.tolist()
+    assert set(data.VALUE[data.INSTANCE_ID.isin(changed) & (data.KEY == "keyword")]) == {"RAS"} and len(changed) == 1
+    assert not caplog.records
+    data = read(integrity)
+    assert statements(cgmes_tools.apply_difference_model(data, difference)) == statements(data)
+    assert "Difference model model-2 is left out" in caplog.text
 
 
 def test_value_of_an_object_that_the_model_does_not_have():
@@ -247,6 +372,31 @@ def test_object_without_a_class(flavor):
 
 
 # ── generate ──────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("flavor", ["pandas", "polars"])
+@pytest.mark.parametrize("files", ENTSOE_FILES.values(), ids=ENTSOE_FILES)
+def test_entsoe_files(files, flavor, parser_engine):
+    """The changed model is the one that ENTSO-E publishes."""
+    full, difference = (as_flavor(parse(path, engine=parser_engine), flavor) for path in files[:2])
+    changed = cgmes_tools.apply_difference_model(full, difference)
+    assert objects(cgmes_tools.rollback_difference_model(changed, difference)) == objects(full)
+    if files[2]:
+        assert objects(changed) == objects(parse(files[2], engine=parser_engine))
+    # the statements that changed are those of the difference model
+    removed, added = Counter(objects(full)) - Counter(objects(changed)), Counter(objects(changed)) - Counter(objects(full))
+    expected = {row for row in objects(difference) if row[1:3] != ("Type", "Description")}
+    in_both = {row[:3] for row in expected if row[3] == "reverseDifferences"} & {row[:3] for row in expected if row[3] == "forwardDifferences"}
+    assert {(*row[:3], "reverseDifferences") for row in removed} | {(*row[:3], "forwardDifferences") for row in added} == \
+        {row for row in expected if row[:3] not in in_both}
+
+
+def test_entsoe_difference_model_with_a_wrong_profile(caplog):
+    """ENTSO-E wrote two profile IRIs as one. A header ID without the profile is not enough."""
+    full = parse(MICRO_GRID_BASE / "20171002T0930Z_1D_BE_TP_2.xml")
+    difference = parse(MICRO_GRID_DIFFERENCE / "20171002T0930Z_1D_BE_TP_DIFF_6.xml")
+    assert statements(cgmes_tools.apply_difference_model(full, difference)) == statements(full)
+    assert "one of its profiles: http://iec.ch/TC57/61970-552/DifferenceModel/1http://entsoe.eu/CIM/Topology/4/1" in caplog.text
+
+
 @pytest.mark.parametrize("flavor", FLAVORS)
 def test_generate(flavor):
     """The generated difference model has the statements of the file, and gives the new data when it is applied."""
@@ -535,7 +685,7 @@ def test_cim_diff_of_an_object_that_moved(cim_diff):
 
 def test_cim_diff_of_different_profiles(cim_diff, caplog):
     assert cim_diff(FULL, CHANGED.replace("CoreEquipment", "Operation"), "-o", "diff.xml", "-r", SCHEMA)[0] == 1
-    assert "different profiles" in caplog.text
+    assert "no profile in common" in caplog.text
 
 
 def test_cim_diff_without_changes_writes_nothing(cim_diff):

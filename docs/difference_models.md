@@ -78,8 +78,8 @@ cim-diff original.zip modified.zip --output diff.zip --rdf-map ENTSOE_CGMES_3.0.
 - `--rdf-map` is the path of an [export schema](export_schemas.md) or the name of a bundled one. Changes of a class or KEY
   that the schema does not have are left out, with a warning.
 - When both inputs have one model, these two are compared, whatever their headers refer to. The difference model supersedes
-  the header ID of the original. If their profiles differ, there is a warning: `apply_difference_model` does not find the
-  model then.
+  the header ID of the original. If they have no profile in common, there is a warning: `apply_difference_model` does not
+  find the model then.
 - With more models, [the headers decide](#which-model-changes). A model that is only in the changed input is left out, with
   a warning. One that is only in the original is left out too: a difference model cannot say that a model is removed.
 - The text report is printed as always. `--stat` makes it short. It compares the triplets of all models together, so it does
@@ -93,13 +93,17 @@ cim-diff original.zip modified.zip --output diff.zip --rdf-map ENTSOE_CGMES_3.0.
 
 The header ID and the profile decide. Files of different profiles can have the same header ID.
 
-| Function | The model has the profile of the difference model and |
+| Function | The model has a profile of the difference model and |
 |---|---|
 | `apply_difference_model` | the header ID that the difference model supersedes (`Model.Supersedes`, `previousVersion`) |
 | `rollback_difference_model` | the header ID of the difference model |
 
 `generate_difference_model` compares each model of the new data with the old model that has the same `INSTANCE_ID`, else
-with the one that has the same profile, and the same header ID or the one that the new header supersedes.
+with the one that has a profile of the new model, and the same header ID or the one that the new header supersedes.
+
+One profile in common is enough: a difference model from bus-branch to node-breaker adds the operation profile to EQ. If the
+other profiles are not the same, `apply_difference_model` and `rollback_difference_model` log a warning. The profiles are the
+values of the first of these KEYs that both headers have: `Model.messageType`, `keyword`, `Model.profile`, `conformsTo`.
 
 If there is no such model, or more than one, the difference model is left out, and the log has a warning. To choose the
 model yourself, use `apply_triplets_diff` with `instance_id`.
@@ -110,7 +114,8 @@ supersedes.
 ### The header
 
 - After `apply_difference_model` the header has the ID and the values of the difference model. A KEY that the difference
-  model does not have keeps its old value.
+  model does not have keeps its old value. The profiles are those of both: a difference model can name fewer profiles than
+  the model has, and the export writes only objects of the profiles in the header.
 - After `rollback_difference_model` the header has the ID of the superseded model again, and no `Model.Supersedes` or
   `previousVersion`. The other header values of the superseded model, such as its version, are not in a difference model.
   The header keeps those of the difference model.
@@ -124,6 +129,8 @@ supersedes.
 ### Limits
 
 - `dm:preconditions` are read and exported. `apply_difference_model` does not check them.
+- A difference model for two models, such as EQ and SSH in one file, is left out: it does not say which statement is for
+  which model. If the data has only one of the two, that one gets all the statements, with a warning.
 - `rollback_difference_model` leaves out a difference model that supersedes several models: it does not say which one of
   them was changed.
 - `rdf:Description` in a file says nothing about the class of an object. The object keeps the `Type` it has in the model.

@@ -51,6 +51,14 @@ The docstring at the top of each file says what it tests.
 **In the repository**:
 - `tests/data/minimal_cim.xml` — a small CIM file with 5 objects
 - `tests/data/sarif-schema-2.1.0.json` — the SARIF 2.1.0 schema, to check the SARIF export
+- `test_data/TestConfigurations_packageCASv2.0/MicroGrid`, `…/MiniGrid` and
+  `test_data/CGMES_ConformityAssessmentScheme_TestConfigurations_v3-0-3` — CGMES 2.4.15 and 3.0 models with their
+  difference models. They are unchanged files of the ENTSO-E conformity assessment, owned by ENTSO-E and provided "as it is".
+  The official source are the packages
+  [2.0](https://www.entsoe.eu/Documents/CIM_documents/Grid_Model_CIM/TestConfigurations_packageCASv2.0.zip) and
+  [3.0.3](https://www.entsoe.eu/Documents/CIM_documents/Grid_Model_CIM/CGMES_ConformityAssessmentScheme_TestConfigurations_v3-0-3.zip)
+  on the [ENTSO-E website](https://www.entsoe.eu/data/cim/cim-conformity-and-interoperability/). The folders are those of
+  the packages, a zip file in a package is a folder with its name
 
 **Submodules** (`git submodule update --init test_data/relicapgrid test_data/CGMES-AP test_data/application-profiles-library-cgmes-v2-4`):
 - `test_data/relicapgrid/` — [ReliCapGrid](https://github.com/entsoe/relicapgrid): CGMES 3.0 grids and NC 2.5 files
