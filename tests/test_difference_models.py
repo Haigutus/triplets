@@ -1,5 +1,6 @@
-"""CIM difference models: read as two named graphs, generate, apply, roll back, export."""
+"""CIM difference models: read as a header and two named graphs, generate, apply, roll back, export."""
 import io
+import json
 import logging
 import zipfile
 from collections import Counter
@@ -97,20 +98,24 @@ def as_pandas(data):
 
 
 def statements(data):
-    """The triplets without the parser metadata and INSTANCE_ID; those of a named graph with its KEY."""
+    """The triplets without the parser metadata and INSTANCE_ID; those of a named graph with the KEY that refers to it. This
+    KEY is also in place of the graph ID, which is new at each read."""
     data = as_pandas(data).astype(str)
     metadata = data.loc[(data.KEY == "Type") & data.VALUE.isin(["Distribution", "NamespaceMap"]), "ID"]
     data = data[~data.ID.isin(metadata)]
-    graphs = data[data.KEY.str.endswith(("Differences", "Difference"))]
-    graphs = dict(zip(graphs.INSTANCE_ID, graphs.KEY))
-    return sorted((ID, KEY, VALUE, graphs.get(INSTANCE_ID, "")) for ID, KEY, VALUE, INSTANCE_ID in
+    graphs = data[(data.KEY == "Type") & (data.VALUE == "Statements")]
+    references = data[data.VALUE.isin(graphs.ID)]
+    names = dict(zip(references.VALUE, references.KEY))
+    graphs = {INSTANCE_ID: names[ID] for ID, INSTANCE_ID in zip(graphs.ID, graphs.INSTANCE_ID) if ID in names}
+    return sorted((names.get(ID, ID), KEY, names.get(VALUE, VALUE), graphs.get(INSTANCE_ID, "")) for ID, KEY, VALUE, INSTANCE_ID in
                   data[["ID", "KEY", "VALUE", "INSTANCE_ID"]].itertuples(index=False, name=None))
 
 
 def objects(data):
-    """The triplets of everything but the header."""
+    """The triplets of everything but the header and the objects of the named graphs."""
     rows = statements(data)
-    headers = {ID for ID, KEY, VALUE, _ in rows if KEY == "Type" and VALUE in ("FullModel", "Dataset", "DifferenceModel", "DifferenceSet")}
+    headers = {ID for ID, KEY, VALUE, _ in rows if KEY == "Type" and VALUE in
+               ("FullModel", "Dataset", "DifferenceModel", "DifferenceSet", "Statements")}
     return [row for row in rows if row[0] not in headers]
 
 
@@ -119,41 +124,95 @@ def header(data):
 
 
 # ── read ──────────────────────────────────────────────────────────────────────
-def test_read_two_named_graphs(parser_engine):
+def test_read_a_header_and_two_named_graphs(parser_engine):
     data = parse(file(SECOND), engine=parser_engine).astype(object)
-    assert data.INSTANCE_ID.nunique() == 2
-    head = {("model-2", "Type", "DifferenceModel"), ("model-2", "Model.version", "2"), ("model-2", "Model.profile", PROFILE),
-            ("model-2", "Model.Supersedes", "model-1")}
-    expected = {
-        "reverseDifferences": {("line", "Type", "Description"), ("line", "ACLineSegment.r", "1"), ("old", "Type", "Breaker"),
-                               ("old", "IdentifiedObject.name", "Old")},
-        "forwardDifferences": {("line", "Type", "Description"), ("line", "ACLineSegment.r", "2"), ("new", "Type", "Breaker"),
-                               ("new", "IdentifiedObject.name", "New")}}
-    for _, instance in data.groupby("INSTANCE_ID"):
-        KEY, = instance.KEY[instance.KEY.isin(expected)]
-        rows = instance[~instance.ID.isin(instance.ID[instance.VALUE.isin(["Distribution", "NamespaceMap"])])]
-        assert sorted(map(tuple, rows[["ID", "KEY", "VALUE"]].values)) == sorted({*head, *expected[KEY], ("model-2", KEY, "")})
-    # both graphs are one file
-    assert data.ID[data.VALUE == "Distribution"].nunique() == data.ID[data.VALUE == "NamespaceMap"].nunique() == 1
+    metadata = data[(data.KEY == "Type") & data.VALUE.isin(["Distribution", "NamespaceMap"])]
+    file_, reverse, forward = data.INSTANCE_ID.unique()
+    # each instance is a graph like that of any other file: its own file name and prefixes
+    assert metadata.groupby("INSTANCE_ID").VALUE.apply(list).tolist() == [["Distribution", "NamespaceMap"]] * 3
+    assert metadata.ID.is_unique and data.VALUE[data.KEY == "label"].tolist() == ["model.xml"] * 3
+    rows = {INSTANCE_ID: [*map(tuple, instance[["ID", "KEY", "VALUE"]].values)]
+            for INSTANCE_ID, instance in data[~data.ID.isin(metadata.ID)].groupby("INSTANCE_ID")}
+    reverse_ID, forward_ID = rows[reverse][0][0], rows[forward][0][0]
+    assert rows == {
+        file_: [("model-2", "Type", "DifferenceModel"), ("model-2", "Model.version", "2"), ("model-2", "Model.profile", PROFILE),
+                ("model-2", "Model.Supersedes", "model-1"), ("model-2", "reverseDifferences", reverse_ID),
+                ("model-2", "forwardDifferences", forward_ID)],
+        reverse: [(reverse_ID, "Type", "Statements"), ("line", "Type", "Description"), ("line", "ACLineSegment.r", "1"),
+                  ("old", "Type", "Breaker"), ("old", "IdentifiedObject.name", "Old")],
+        forward: [(forward_ID, "Type", "Statements"), ("line", "Type", "Description"), ("line", "ACLineSegment.r", "2"),
+                  ("new", "Type", "Breaker"), ("new", "IdentifiedObject.name", "New")]}
+    assert reverse_ID != forward_ID and not {reverse_ID, forward_ID} & set(parse(file(SECOND), engine=parser_engine).ID)
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars", "duckdb"])
+def test_content_hash_of_two_reads(flavor):
+    """The new IDs of the named graphs are not content."""
+    first, second, other = (as_flavor(read(content), flavor).content_hash() for content in (SECOND, SECOND, SECOND.replace(">New<", ">Newer<")))
+    assert first == second != other
+
+
+def test_metadata_of_a_zip_member(parser_engine):
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as members:
+        members.writestr("m.xml", SECOND)
+    archive.name = "all.zip"
+    data = parse(archive, engine=parser_engine).astype(object)
+    assert data[data.KEY == "belongsToContainer"].groupby("INSTANCE_ID").VALUE.apply(list).tolist() == [["all.zip"]] * 3
+
+
+def test_absolute_ids():
+    """local_resources=False: the reference and the object it refers to have the same form."""
+    from triplets.parser.python_lxml_pandas import load_rdf_to_dataframe
+    data = load_rdf_to_dataframe(file(SECOND), local_resources=False)
+    graph_ID, = data.VALUE[data.KEY == "forwardDifferences"]
+    assert graph_ID.startswith("urn:uuid:") and data.VALUE[data.ID == graph_ID].tolist() == ["Statements"]
 
 
 def test_read_an_empty_named_graph(parser_engine):
     data = parse(file(DIFFERENCE.format(old=1, new=2, reverse="", forward=RESISTANCE.format(2))), engine=parser_engine)
-    assert {row[3] for row in statements(data)} == {"forwardDifferences", "reverseDifferences"}
+    assert data.INSTANCE_ID.nunique() == 3
+    assert {row[3] for row in statements(data)} == {"", "forwardDifferences", "reverseDifferences"}
     assert {row[3] for row in objects(data)} == {"forwardDifferences"}
 
 
 def test_preconditions(parser_engine):
-    """A third named graph: it is read and written with the others, and changes nothing in the model."""
+    """One named graph more: it is read and written with the others, and changes nothing in the model."""
     difference = read(SECOND.replace("<dm:reverse", '<dm:preconditions rdf:parseType="Statements">' + BREAKER.format("other", "Other") +
                                      "</dm:preconditions><dm:reverse"), engine=parser_engine)
-    assert difference.INSTANCE_ID.nunique() == 3
+    assert difference.INSTANCE_ID.nunique() == 4
     exported = difference.export_to_cimxml(rdf_map=export_schema.schemas.ENTSOE_CGMES_3_0_0_552_ED1, export_type="xml_per_instance",
                                            export_to_memory=True)
     assert len(exported) == 1 and statements(parse(exported)) == statements(difference)
     full = read(FULL)
-    assert statements(cgmes_tools.apply_difference_model(full, difference)) == \
-        statements(cgmes_tools.apply_difference_model(full, read(SECOND)))
+    # also when they state the old values
+    old_values = SECOND.replace("<dm:reverse", "<dm:preconditions>" + RESISTANCE.format(1) + BREAKER.format("old", "Old") +
+                                "</dm:preconditions><dm:reverse")
+    for with_preconditions in (difference, read(old_values, engine=parser_engine)):
+        assert statements(cgmes_tools.apply_difference_model(full, with_preconditions)) == \
+            statements(cgmes_tools.apply_difference_model(full, read(SECOND)))
+
+
+def test_statement_in_both_properties():
+    """It is no difference, in either direction."""
+    other = BREAKER.format("other", "Other")
+    difference = read(SECOND.replace("</dm:reverse", other + "</dm:reverse").replace("</dm:forward", other + "</dm:forward"))
+    applied = cgmes_tools.apply_difference_model(read(FULL), difference)
+    assert objects(applied) == objects(cgmes_tools.apply_difference_model(read(FULL), read(SECOND)))
+    assert objects(cgmes_tools.rollback_difference_model(applied, difference)) == objects(read(FULL))
+
+
+def test_other_objects_that_refer_to_the_graphs(caplog):
+    """Only the KEYs of the header say what a graph is for that header: a model that takes another one back can use its graphs."""
+    second = read(SECOND).astype(object)
+    graph_IDs = second[second.KEY.isin(["reverseDifferences", "forwardDifferences"])].set_index("KEY").VALUE
+    rows = [("model-3", "Type", "DifferenceModel"), ("model-3", "Model.profile", PROFILE), ("model-3", "Model.Supersedes", "model-2"),
+            ("model-3", "reverseDifferences", graph_IDs["forwardDifferences"]), ("log", "Type", "Activity"),
+            ("model-3", "forwardDifferences", graph_IDs["reverseDifferences"]), ("log", "generated", graph_IDs["forwardDifferences"])]
+    undo = pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE"]).assign(INSTANCE_ID="undo")
+    applied = cgmes_tools.apply_difference_model(read(FULL), pandas.concat([second, undo], ignore_index=True))
+    assert objects(applied) == objects(read(FULL)) and ("model-3", "Type", "FullModel", "") in statements(applied)
+    assert not caplog.records
 
 
 @pytest.mark.parametrize("written", ['parseType="Statements"', ""], ids=["parseType without a prefix", "no parseType"])
@@ -161,20 +220,21 @@ def test_the_KEY_makes_it_a_named_graph(written, parser_engine):
     """The CGMES 2.4.15 files of ENTSO-E have parseType without the rdf prefix."""
     data = parse(file(SECOND.replace('rdf:parseType="Statements"', written)), engine=parser_engine)
     assert statements(data) == statements(parse(file(SECOND), engine=parser_engine))
-    assert data.INSTANCE_ID.nunique() == 2
+    assert data.INSTANCE_ID.nunique() == 3
 
 
 def test_graph_keys(parser_engine):
     """The caller can add KEYs to the default ones, or give other ones."""
     content = SECOND.replace("<dm:reverse", "<cim:Own.graph> " + BREAKER.format("other", "Other") + "</cim:Own.graph><dm:reverse")
     data = parse(file(content), engine=parser_engine, graph_keys=[*GRAPH_KEYS, "Own.graph"]).astype(object)
-    graphs = data[data.KEY.isin(["Own.graph", *GRAPH_KEYS])]
-    assert sorted(graphs.KEY) == ["Own.graph", "forwardDifferences", "reverseDifferences"]
-    own, = graphs.INSTANCE_ID[graphs.KEY == "Own.graph"]
-    assert objects(data[data.INSTANCE_ID == own]) == [("other", "IdentifiedObject.name", "Other", ""), ("other", "Type", "Breaker", "")]
+    assert {row[3] for row in statements(data)} == {"", "Own.graph", "forwardDifferences", "reverseDifferences"}
+    assert [row[:3] for row in objects(data) if row[3] == "Own.graph"] == [("other", "IdentifiedObject.name", "Other"),
+                                                                           ("other", "Type", "Breaker")]
+    exported, = data.export_to_cimxml(export_type="xml_per_instance", export_to_memory=True)
+    assert statements(parse(exported, engine=parser_engine, graph_keys=[*GRAPH_KEYS, "Own.graph"])) == statements(data)
 
     data = parse(file(content), engine=parser_engine, graph_keys=["Own.graph"]).astype(object)
-    assert data.INSTANCE_ID.nunique() == 1 and "other" in set(data.ID)
+    assert data.INSTANCE_ID.nunique() == 2 and "other" in set(data.ID)
     assert set(data.VALUE[data.KEY == "forwardDifferences"]) == {""}
     assert parse(file(SECOND), engine=parser_engine, graph_keys=[]).INSTANCE_ID.nunique() == 1
 
@@ -185,7 +245,7 @@ def test_graph_keys_of_parse_batches(parser_engine):
         pytest.skip("parse_batches needs an arrow engine")
     content = SECOND.replace("forwardDifferences", "Own.graph")
     data = parse_batches([file(content), file(content)], engine=parser_engine, graph_keys=(KEY for KEY in ["Own.graph"])).read_all().to_pandas()
-    assert data.INSTANCE_ID.nunique() == 2 and "Old" not in set(data.VALUE)
+    assert data.INSTANCE_ID.nunique() == 4 and "Old" not in set(data.VALUE)
     assert (data.VALUE == "New").sum() == 2
 
 
@@ -201,30 +261,32 @@ def test_graph_keys_of_the_readers():
 def test_graph_KEY_with_a_text_or_inside_a_graph(parser_engine):
     """A text is a value. A named graph has no named graphs inside it."""
     data = parse(file(SECOND.replace("<dm:reverse", "<dm:preconditions>none</dm:preconditions><dm:reverse")), engine=parser_engine)
-    assert set(data.VALUE[data.KEY == "preconditions"]) == {"none"} and data.INSTANCE_ID.nunique() == 2
+    assert set(data.VALUE[data.KEY == "preconditions"]) == {"none"} and data.INSTANCE_ID.nunique() == 3
     inside = '<rdf:Description rdf:about="#_line"><dm:preconditions/></rdf:Description>'
     data = parse(file(SECOND.replace("</dm:forward", inside + "</dm:forward")), engine=parser_engine)
-    assert set(data.ID[data.KEY == "preconditions"]) == {"line"} and data.INSTANCE_ID.nunique() == 2
+    assert set(data.ID[data.KEY == "preconditions"]) == {"line"} and data.INSTANCE_ID.nunique() == 3
 
 
 def test_distribution_object_of_the_file(parser_engine):
-    """A dcat:Distribution in a named graph is an object of the model: the two graphs are still one file."""
+    """A dcat:Distribution in a named graph is an object of the model."""
     distribution = '<cim:Distribution rdf:about="#_own"><cim:Distribution.title>T</cim:Distribution.title></cim:Distribution>'
     difference = read(SECOND.replace("</dm:forward", distribution + "</dm:forward"), engine=parser_engine)
-    assert len(difference.export_to_cimxml(export_type="xml_per_instance", export_to_memory=True)) == 1
+    exported, = difference.export_to_cimxml(export_type="xml_per_instance", export_to_memory=True)
+    assert statements(parse(exported)) == statements(difference)
+    assert parse(exported).query("KEY == 'Distribution.title'").ID.tolist() == ["own"]
 
 
 def test_statements_property_with_a_reference(parser_engine):
     """rdf:resource makes the property a reference, not a named graph."""
     data = parse(file(SECOND.replace("<dm:forwardDifferences ", '<dm:forwardDifferences rdf:resource="urn:uuid:other" ')), engine=parser_engine)
     assert set(data.VALUE[data.KEY == "forwardDifferences"]) == {"other"}
-    assert data.INSTANCE_ID.nunique() == 1
+    assert data.INSTANCE_ID.nunique() == 2
 
 
 def test_other_files_next_to_a_difference_model(parser_engine):
     """The rows of a full model do not change by a difference model that is read with it."""
     both = read(FULL, SECOND, FULL, engine=parser_engine)
-    assert both.INSTANCE_ID.nunique() == 4
+    assert both.INSTANCE_ID.nunique() == 5
     assert statements(both) == sorted(2 * statements(parse(file(FULL), engine=parser_engine)) +
                                       statements(parse(file(SECOND), engine=parser_engine)))
 
@@ -277,6 +339,39 @@ def test_no_difference_model(caplog):
     assert "The difference data has no difference model" in caplog.text
     assert cgmes_tools.generate_difference_model(full, full[full.ID == "line"]).empty
     assert "the new data has no full model header" in caplog.text
+
+
+@pytest.mark.parametrize("change", [cgmes_tools.apply_difference_model, cgmes_tools.rollback_difference_model])
+@pytest.mark.parametrize("missing", [["reverseDifferences"], ["reverseDifferences", "forwardDifferences"]])
+def test_difference_model_without_its_statements(change, missing, caplog):
+    """The header alone changes nothing: not all instances of the file are there, or graph_keys did not have the KEY."""
+    full, difference = read(FULL.replace("model-1", "model-2") if "rollback" in change.__name__ else FULL), read(SECOND)
+    difference = difference.astype(object)
+    graphs = difference[(difference.KEY == "Type") & difference.ID.isin(difference.VALUE[difference.KEY.isin(missing)])]
+    left = difference[~difference.INSTANCE_ID.isin(graphs.INSTANCE_ID)]
+    for data in (left, read(SECOND, graph_keys=[KEY for KEY in GRAPH_KEYS if KEY not in missing])):
+        caplog.clear()
+        assert statements(change(full, data)) == statements(full)
+        assert "Difference model model-2 is left out: the data does not have its statements: " + ", ".join(missing) + "\n" in caplog.text
+    header_only = read(SECOND).query("KEY not in ['reverseDifferences', 'forwardDifferences']")
+    assert statements(change(full, header_only)) == statements(full) and "the header refers to none" in caplog.text
+
+
+def test_header_without_an_instance_id():
+    """The default graph of N-Quads."""
+    difference = read(SECOND).astype(object)
+    difference.loc[difference.INSTANCE_ID == difference.INSTANCE_ID[0], "INSTANCE_ID"] = None
+    assert objects(cgmes_tools.apply_difference_model(read(FULL), difference)) == \
+        objects(cgmes_tools.apply_difference_model(read(FULL), read(SECOND)))
+    assert objects(read(exported_text(difference))) == objects(read(SECOND))
+
+
+def test_one_instance_id_for_all_graphs(caplog):
+    difference = read(SECOND).assign(INSTANCE_ID="one")
+    assert difference.export_to_cimxml(export_type="xml_per_instance", export_to_memory=True)
+    assert "2 named graphs have the INSTANCE_ID of the object that refers to them" in caplog.text
+    full = read(FULL)
+    assert statements(cgmes_tools.apply_difference_model(full, difference)) == statements(full)
 
 
 def test_difference_model_without_its_model(caplog):
@@ -406,6 +501,7 @@ def test_generate(flavor):
     assert type(difference) is type(as_flavor(old, "pandas" if flavor == "duckdb" else flavor))
     generated = as_pandas(difference)
     assert objects(generated) == objects(read(SECOND))
+    assert generated.INSTANCE_ID.nunique() == generated.ID[generated.VALUE == "Distribution"].nunique() == 3
     assert header(generated) == {"Model.version": "5", "Model.profile": PROFILE, "Model.Supersedes": "model-1"}
     assert objects(cgmes_tools.apply_difference_model(old, difference)) == objects(new)
 
@@ -494,6 +590,7 @@ def test_removed_description_with_a_missing_value():
 
 def test_object_next_to_the_header_is_not_for_the_model(caplog):
     difference = read(SECOND.replace("</dm:DifferenceModel>", "</dm:DifferenceModel>" + BREAKER.format("next", "Next")))
+    assert statements(read(exported_text(difference))) == statements(difference)
     applied = cgmes_tools.apply_difference_model(read(FULL), difference)
     assert objects(applied) == objects(cgmes_tools.apply_difference_model(read(FULL), read(SECOND)))
     assert not caplog.records
@@ -502,7 +599,7 @@ def test_object_next_to_the_header_is_not_for_the_model(caplog):
 def test_header_with_a_second_type():
     old = read(FULL.replace("<md:FullModel", '<rdf:Description rdf:about="urn:uuid:model-1"/><md:FullModel'))
     difference = cgmes_tools.generate_difference_model(old, old.assign(VALUE=old.VALUE.replace({"L": "M"})))
-    assert {row[2] for row in statements(difference) if row[1] == "Type" and row[0] != "line"} == {"DifferenceModel"}
+    assert {row[2] for row in statements(difference) if row[1] == "Type" and not row[3]} == {"DifferenceModel"}
 
 
 @pytest.mark.parametrize("flavor", FLAVORS)
@@ -571,19 +668,62 @@ def test_export_an_object_with_two_elements():
         assert statements(read(text)) == statements(data)
 
 
+def test_export_two_headers():
+    """One file with two difference models is one file again."""
+    second_header = THIRD[THIRD.index("<dm:DifferenceModel"):THIRD.index("</rdf:RDF>")]
+    data = read(SECOND.replace("</rdf:RDF>", second_header + "</rdf:RDF>"))
+    assert data.INSTANCE_ID.nunique() == 5
+    text = exported_text(data)
+    assert text.count("<dm:DifferenceModel ") == 2 and sorted(objects(read(text))) == sorted(objects(data))
+    applied = cgmes_tools.apply_difference_model(read(FULL), data)
+    assert ("line", "ACLineSegment.r", "3", "") in statements(applied)
+
+
+def test_statement_about_the_header_in_a_named_graph(caplog):
+    """It is written again, and is not for the model: the header changes by its own values."""
+    about = '<rdf:Description rdf:about="urn:uuid:model-2"><md:Model.version>9</md:Model.version></rdf:Description>'
+    data = read(SECOND.replace("</dm:forward", about + "</dm:forward"))
+    assert statements(read(exported_text(data))) == statements(data)
+    assert header(cgmes_tools.apply_difference_model(read(FULL), data))["Model.version"] == "2"
+    assert not caplog.records
+
+
+@pytest.mark.parametrize("flavor", ["pandas", "polars"])
+def test_export_with_categorical_ids(flavor):
+    data = read(SECOND, return_type=flavor, categorical_columns=["ID", "KEY", "INSTANCE_ID"])
+    assert statements(read(exported_text(data))) == statements(read(SECOND))
+
+
+def test_export_writes_the_metadata_once():
+    exported, = read(SECOND).export_to_cimxml(export_type="xml_per_instance", export_to_memory=True)
+    assert exported.getvalue().count(b"Distribution ") == exported.getvalue().count(b"NamespaceMap ") == 1
+
+
+def test_export_uses_the_namespace_of_the_schema():
+    """A KEY that the schema does not have gets the namespace of the class."""
+    schema = json.loads(Path(export_schema.schemas.ENTSOE_CGMES_3_0_0_552_ED1).read_text())
+    data = read(SECOND.replace("forwardDifferences", "Own.graph"), graph_keys=[*GRAPH_KEYS, "Own.graph"])
+    assert "<dm:Own.graph " in exported_text(data)
+    schema["EQ"]["Own.graph"] = {"type": "Attribute", "namespace": "http://iec.ch/TC57/CIM100#"}
+    exported, = data.export_to_cimxml(rdf_map=schema, export_type="xml_per_instance", export_to_memory=True)
+    assert b"<cim:Own.graph " in exported.getvalue()
+
+
 def test_export_a_property_that_occurs_twice():
     graph = '<dm:forwardDifferences rdf:parseType="Statements">' + BREAKER.format("more", "More") + "</dm:forwardDifferences>"
     data = read(SECOND.replace("<dm:reverse", graph + "<dm:reverse"))
-    assert data.INSTANCE_ID.nunique() == 3
+    assert data.INSTANCE_ID.nunique() == 4
     assert statements(read(exported_text(data))) == statements(data)
 
 
 def test_export_what_nquads_gives():
-    """N-Quads state no type for an rdf:Description."""
+    """N-Quads state no type for an rdf:Description, also for one next to the header."""
     pytest.importorskip("polars")
-    data = read(SECOND)
+    data = read(SECOND.replace("</rdf:RDF>", RESISTANCE.format(9) + "</rdf:RDF>"))
     nquads = data.export_to_nquads(rdf_map=export_schema.schemas.ENTSOE_CGMES_3_0_0_552_ED1, export_to_memory=True)
-    assert statements(read(exported_text(read_nquads(nquads)))) == statements(data)
+    from_nquads = read_nquads(nquads)
+    assert {("model-2", KEY, KEY, "") for KEY in ("reverseDifferences", "forwardDifferences")} < set(statements(from_nquads))
+    assert statements(read(exported_text(from_nquads))) == statements(data)
 
 
 @pytest.mark.parametrize("flavor", ["pandas", "polars"])
@@ -591,14 +731,15 @@ def test_csv_and_excel_files_of_each_named_graph(flavor):
     pytest.importorskip(flavor)
     data = read(SECOND, return_type=flavor)
     names = {item.name for item in data.export_to_csv(export_to_memory=True)}
-    assert {"0_forwardDifferences_Breaker.csv", "0_reverseDifferences_Breaker.csv"} <= names
-    assert sorted(item.name for item in data.export_to_excel(export_to_memory=True)) == ["0_forwardDifferences.xlsx", "0_reverseDifferences.xlsx"]
+    assert {"0_DifferenceModel.csv", "0_forwardDifferences_Breaker.csv", "0_reverseDifferences_Breaker.csv"} <= names
+    assert sorted(item.name for item in data.export_to_excel(export_to_memory=True)) == \
+        ["0.xlsx", "0_forwardDifferences.xlsx", "0_reverseDifferences.xlsx"]
 
 
 def test_export_a_header_that_the_schema_does_not_have(caplog):
     data = read(SECOND.replace("dm:DifferenceModel ", "dm:OtherModel ").replace("/dm:DifferenceModel", "/dm:OtherModel"))
     data.export_to_cimxml(rdf_map=export_schema.schemas.ENTSOE_CGMES_3_0_0_552_ED1, export_type="xml_per_instance", export_to_memory=True)
-    assert "2 objects of forwardDifferences are not exported" in caplog.text
+    assert "2 objects of its forwardDifferences are not exported" in caplog.text
 
 
 def test_network_code_difference_set():
@@ -607,7 +748,8 @@ def test_network_code_difference_set():
     old = read(dataset).replace({"VALUE": {"FullModel": "Dataset"}, "KEY": {"Model.profile": "conformsTo", "Model.version": "version"}})
     difference = cgmes_tools.generate_difference_model(old, old.copy().set_value_at_key("ACLineSegment.r", "7"))
     keys = {(KEY, VALUE) for _, KEY, VALUE, _ in statements(difference)}
-    assert {("Type", "DifferenceSet"), ("previousVersion", "model-1"), ("forwardDifference", ""), ("reverseDifference", "")} <= keys
+    assert {("Type", "DifferenceSet"), ("previousVersion", "model-1"), ("forwardDifference", "forwardDifference"),
+            ("reverseDifference", "reverseDifference")} <= keys
     ID, = {ID for ID, _, VALUE, _ in statements(difference) if VALUE == "DifferenceSet"}
     assert {VALUE for _, KEY, VALUE, _ in statements(difference) if KEY == "identifier"} == {ID}      # its own ID, not the old one
     data = cgmes_tools.apply_difference_model(old, difference)
@@ -616,6 +758,8 @@ def test_network_code_difference_set():
     exported = difference.export_to_cimxml(rdf_map=export_schema.schemas.ENTSOE_NC_2_5_0_552_ED2, export_type="xml_per_instance",
                                            export_to_memory=True, export_undefined=True)
     assert len(exported) == 1 and statements(parse(exported)) == statements(difference)
+    for flavor in ("pandas", "polars", "duckdb"):
+        assert as_flavor(parse(exported), flavor).content_hash() == as_flavor(parse(exported), flavor).content_hash()
 
 
 # ── cim-diff --output ─────────────────────────────────────────────────────────
@@ -686,6 +830,14 @@ def test_cim_diff_of_an_object_that_moved(cim_diff):
 def test_cim_diff_of_different_profiles(cim_diff, caplog):
     assert cim_diff(FULL, CHANGED.replace("CoreEquipment", "Operation"), "-o", "diff.xml", "-r", SCHEMA)[0] == 1
     assert "no profile in common" in caplog.text
+
+
+def test_cim_diff_of_two_difference_files(cim_diff):
+    """The new IDs of the named graphs are no difference."""
+    assert cim_diff(SECOND, SECOND)[0] == 0
+    assert cim_diff(SECOND, SECOND.replace(">New<", ">Newer<"))[0] == 1
+    empty = '<dm:preconditions rdf:parseType="Statements"/>'
+    assert cim_diff(SECOND, SECOND.replace("</dm:DifferenceModel>", empty + "</dm:DifferenceModel>"))[0] == 1
 
 
 def test_cim_diff_without_changes_writes_nothing(cim_diff):

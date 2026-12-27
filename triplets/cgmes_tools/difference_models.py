@@ -1,8 +1,8 @@
 """CIM difference models (IEC 61970-552 ``dm:DifferenceModel``, ``dcatcim:DifferenceSet`` of the network codes).
 
-The parsers read a difference model as two named graphs, each with its own INSTANCE_ID: the removed statements
-(``reverseDifferences``) and the added statements (``forwardDifferences``). Both have the header. The functions here
-find the model of a difference model by its header, ``tools.apply_triplets_diff`` changes the triplets.
+The parsers read a difference model as three instances: the header, the removed statements and the added statements. The
+header refers to the other two with ``reverseDifferences`` and ``forwardDifferences``. The functions here find the model of
+a difference model by its header, ``tools.apply_triplets_diff`` changes the triplets.
 
 One implementation for every input: headers and differences are pandas tables, the tools functions change the model in its
 own engine.
@@ -14,8 +14,8 @@ import pandas
 
 from .. import tools
 from .._engine_detect import as_frame, collected, flavor, match_flavor, to_pandas
-from .._header import (DIFFERENCE_HEADERS, DIFFERENCE_KEYS, HEADER_TYPES, PROFILE_KEYS, SUPERSEDES_KEYS, difference_models,
-                       of_instances, without_metadata)
+from .._header import (DIFFERENCE_HEADERS, DIFFERENCE_KEYS, GRAPH_TYPE, HEADER_TYPES, PROFILE_KEYS, SUPERSEDES_KEYS,
+                       get_graph_relations, of_instances, without_metadata)
 from ..iri import DESCRIPTION_TYPE, TYPE_KEY
 
 logger = logging.getLogger(__name__)
@@ -43,10 +43,10 @@ def generate_difference_model(old_data, new_data, metadata=None):
     Returns
     -------
     same type as *new_data* (pandas for duckdb)
-        Triplets of the difference models, as the parsers read them: two instances for each, one with
-        ``reverseDifferences`` (the removed statements) and one with ``forwardDifferences`` (the added ones), both with
-        the header. An object that has no ``Type`` statement in an instance has the ``Type`` ``Description``.
-        ``export_to_cimxml`` writes the two instances to one file.
+        Triplets of the difference models, as the parsers read them: three instances for each. The first has the header.
+        Its ``reverseDifferences`` (the removed statements) and ``forwardDifferences`` (the added ones) are the IDs of the
+        ``Statements`` objects of the other two. An object that has no ``Type`` statement in an instance has the ``Type``
+        ``Description``. ``export_to_cimxml`` writes the three instances to one file.
 
     Examples
     --------
@@ -73,7 +73,7 @@ def generate_difference_model(old_data, new_data, metadata=None):
                                            without_metadata(of_instances(new, [INSTANCE_ID]))))
         diff = diff[~diff["ID"].isin([old_ID, ID])]
         if not diff.empty or ID != old_ID:                # a new header is a version, the next one can refer to it
-            graphs += _named_graphs(diff, old_ID, header, metadata or {})
+            graphs += _difference_model(diff, old_ID, header, metadata or {})
     difference = pandas.concat(graphs, ignore_index=True) if graphs else pandas.DataFrame(columns=COLUMNS, dtype="str")
     return match_flavor(difference, new_data)
 
@@ -209,16 +209,29 @@ def _read_difference_models(difference):
     """``(header ID, header rows, diff)`` of each difference model, the diff as :func:`triplets.tools.diff_triplets` gives
     it. A difference model comes after those that it supersedes."""
     difference, waiting = as_frame(collected(difference)), []
-    for ID, named_graphs in difference_models(difference):
-        graphs = [_pandas(without_metadata(of_instances(difference, [INSTANCE_ID]))).assign(_merge=DIFFERENCE_KEYS[KEY])
-                  for KEY, INSTANCE_ID in named_graphs]
-        header = graphs[0][graphs[0]["ID"] == ID]
-        diff = pandas.concat(graphs, ignore_index=True)
-        # a statement in both graphs is no difference: the objects next to the header are in each graph
-        in_both = diff.duplicated(COLUMNS[:3], keep=False) & ~diff.duplicated([*COLUMNS[:3], "_merge"], keep=False)
-        waiting.append((ID, header[~header["KEY"].isin(DIFFERENCE_KEYS)], diff[(diff["ID"] != ID) & ~in_both]))
-    if not waiting:
+    relations = get_graph_relations(difference)
+    graph_instances = dict(zip(relations["ID_TO"], relations["INSTANCE_ID_TO"]))
+    header_types = [difference_type for difference_type, *_ in DIFFERENCE_HEADERS.values()]
+    objects = _pandas(tools.filter_triplets_by_type(difference, header_types)).groupby(["INSTANCE_ID", "ID"], sort=False, dropna=False)
+    # a named graph can have statements about the header, they are no header
+    headers = [(ID, rows) for (_, ID), rows in objects if _values(rows, [TYPE_KEY]) & set(header_types)]
+    if not headers:
         logger.warning("The difference data has no difference model")
+    for ID, header in headers:
+        is_graph = header["KEY"].isin(DIFFERENCE_KEYS)
+        references = header.loc[is_graph, ["KEY", "VALUE"]].values.tolist()
+        missing = [KEY for KEY, graph_ID in references if graph_ID not in graph_instances]
+        if missing or not references:
+            logger.warning("Difference model %s is left out: the data does not have its statements: %s", ID,
+                           ", ".join(missing) or "the header refers to none")
+            continue
+        diff = pandas.concat([_pandas(without_metadata(of_instances(difference, [graph_instances[graph_ID]])))
+                              .assign(_merge=DIFFERENCE_KEYS[KEY]) for KEY, graph_ID in references], ignore_index=True)
+        # preconditions change nothing, the header is changed by its own values
+        diff = diff[(diff["_merge"] != "both") & ~diff["ID"].isin([ID, *header.loc[is_graph, "VALUE"]])]
+        # a statement in both graphs is no difference
+        in_both = diff.duplicated(COLUMNS[:3], keep=False) & ~diff.duplicated([*COLUMNS[:3], "_merge"], keep=False)
+        waiting.append((ID, header[~is_graph], diff[~in_both]))
     models = []
     while waiting:
         IDs = {ID for ID, _, _ in waiting}
@@ -230,26 +243,27 @@ def _read_difference_models(difference):
     return models
 
 
-def _named_graphs(diff, superseded, header, metadata):
-    """The two instances of a new difference model: *diff* with the *header* of the new version."""
+def _difference_model(diff, superseded, header, metadata):
+    """The three instances of a new difference model: the *header* of the new version, and the two parts of *diff*."""
     new_ID, header_type = header["ID"].iloc[0], (_values(header, [TYPE_KEY]) & set(HEADER_TYPES)).pop()
     difference_type, supersedes_key, *graph_keys = DIFFERENCE_HEADERS[header_type]
-    ID = str(uuid.uuid4()) if new_ID == superseded else new_ID
-    metadata = {TYPE_KEY: difference_type, **metadata, supersedes_key: superseded}
-    distribution = str(uuid.uuid4())
+    ID, graph_IDs = str(uuid.uuid4()) if new_ID == superseded else new_ID, {KEY: str(uuid.uuid4()) for KEY in graph_keys}
+    metadata = {TYPE_KEY: difference_type, **metadata, supersedes_key: superseded, **graph_IDs}
     # not the header ID as the file name: files of different profiles can have the same one
-    file_rows = [(distribution, TYPE_KEY, "Distribution"), (distribution, "label", f"{distribution}.xml"),
-                 *((ID, KEY, str(VALUE)) for KEY, VALUE in metadata.items()),
-                 # the identifier of a Dataset is its own ID
-                 *((ID, KEY, ID if VALUE == new_ID else VALUE) for KEY, VALUE in zip(header["KEY"], header["VALUE"])
-                   if KEY not in metadata)]
-    graphs = []
-    for KEY in graph_keys:
+    file_name = f"{uuid.uuid4()}.xml"
+
+    instances = [[*((ID, KEY, str(VALUE)) for KEY, VALUE in metadata.items()),
+                  # the identifier of a Dataset is its own ID
+                  *((ID, KEY, ID if VALUE == new_ID else VALUE) for KEY, VALUE in zip(header["KEY"], header["VALUE"])
+                    if KEY not in metadata)]]
+    for KEY, graph_ID in graph_IDs.items():
         rows = diff.loc[diff["_merge"] == DIFFERENCE_KEYS[KEY], COLUMNS[:3]]
         described = rows.loc[~rows["ID"].isin(rows.loc[rows["KEY"] == TYPE_KEY, "ID"]), "ID"].drop_duplicates()
-        graph = [*file_rows, (ID, KEY, ""), *((described_ID, TYPE_KEY, DESCRIPTION_TYPE) for described_ID in described)]
-        graphs.append(pandas.concat([pandas.DataFrame(graph, columns=COLUMNS[:3]), rows]).assign(INSTANCE_ID=str(uuid.uuid4())))
-    return graphs
+        instances.append([(graph_ID, TYPE_KEY, GRAPH_TYPE), *((ID, TYPE_KEY, DESCRIPTION_TYPE) for ID in described),
+                          *rows.itertuples(index=False, name=None)])
+    return [pandas.DataFrame([(distribution, TYPE_KEY, "Distribution"), (distribution, "label", file_name), *rows],
+                             columns=COLUMNS[:3]).assign(INSTANCE_ID=str(uuid.uuid4()))
+            for rows in instances for distribution in [str(uuid.uuid4())]]
 
 
 def _change_model(data, INSTANCE_ID, diff, header, new_header):

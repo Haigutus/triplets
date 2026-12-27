@@ -120,8 +120,8 @@ def parse(
         (the file location is never used as a base).
     graph_keys : list or tuple of str, default GRAPH_KEYS
         KEYs whose value is a graph, not a text: the objects inside the property are read as an instance with its own
-        INSTANCE_ID. The default has the KEYs of CIM difference models. Add your own with
-        ``graph_keys=[*GRAPH_KEYS, "myGraph"]``.
+        INSTANCE_ID, and the VALUE is the ID of the ``Statements`` object of this instance. The default has the KEYs of CIM
+        difference models. Add your own with ``graph_keys=[*GRAPH_KEYS, "myGraph"]``.
 
     Returns
     -------

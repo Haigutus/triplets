@@ -12,7 +12,7 @@ RDF, SHACL and SPARQL words for the same things.
 | `ID` | subject | the ID of an object, without a prefix: `9d1b6e40-8a2f-4c3e-9b51-2f0c7d4e6a10` |
 | `KEY` | predicate | the local name of a property: `IdentifiedObject.name`. `Type` is `rdf:type` |
 | `VALUE` | object | a text, a local name, or the ID of another object |
-| `INSTANCE_ID` | named graph | the instance (file) the row comes from |
+| `INSTANCE_ID` | named graph | the instance the row comes from: a file, or a named graph in it |
 
 One row as a triplet:
 
