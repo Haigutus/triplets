@@ -32,11 +32,18 @@ PROFILE_KEYS = ("Model.messageType", "keyword", "Model.profile", "conformsTo")
 
 # Dependency references between model parts: old header, new header.
 REFERENCE_KEYS = ("Model.DependentOn", "requires")
+SUPERSEDES_KEYS = ("Model.Supersedes", "previousVersion")
 
 # Known header classes — only for selecting whole header objects.
 HEADER_TYPES = ("FullModel", "Dataset")
 
-# KEY of a named graph of a CIM difference model → its _merge value in a tools.diff_triplets frame. Files use both spellings with both header classes.
+# CIM difference models. Class of the full model header → class of the difference model header, KEY with the ID of the
+# superseded model, KEYs of the named graphs with the removed and with the added statements.
+DIFFERENCE_HEADERS = {
+    "FullModel": ("DifferenceModel", "Model.Supersedes", "reverseDifferences", "forwardDifferences"),
+    "Dataset": ("DifferenceSet", "previousVersion", "reverseDifference", "forwardDifference"),
+}
+# KEY of a named graph → its _merge value in a tools.diff_triplets frame. Files use both spellings with both header classes.
 # The statements of preconditions are in both versions of the model.
 DIFFERENCE_KEYS = {"reverseDifferences": "left_only", "reverseDifference": "left_only",
                    "forwardDifferences": "right_only", "forwardDifference": "right_only", "preconditions": "both"}
