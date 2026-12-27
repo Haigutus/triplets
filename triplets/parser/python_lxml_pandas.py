@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 def load_rdf_to_dataframe(path_or_fileobject, local_resources: bool = True, default_base: str = TRIPLETS_NS) -> pd.DataFrame:
     """Parse one RDF/XML file (path or file object) to a pandas DataFrame."""
-    data = pd.DataFrame(read_cimrdf_xml(path_or_fileobject, local_resources, default_base), columns=["ID", "KEY", "VALUE"])
-    data["INSTANCE_ID"] = str(uuid.uuid4())
+    data = pd.concat([pd.DataFrame(graph, columns=["ID", "KEY", "VALUE"]).assign(INSTANCE_ID=str(uuid.uuid4()))
+                      for graph in read_cimrdf_xml(path_or_fileobject, local_resources, default_base)], ignore_index=True)
     logger.debug("[%s] %d rows", getattr(path_or_fileobject, "name", path_or_fileobject), len(data))
     return data

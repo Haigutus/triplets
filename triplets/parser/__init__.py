@@ -121,7 +121,7 @@ def parse(
     -------
     pandas.DataFrame, pyarrow.Table or polars.DataFrame
         Triplets of all files with columns ID, KEY, VALUE, INSTANCE_ID (one INSTANCE_ID per
-        file); empty when no file is found.
+        file, or per named graph of a CIM difference model); empty when no file is found.
 
     Raises
     ------
