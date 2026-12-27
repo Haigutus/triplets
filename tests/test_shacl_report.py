@@ -835,6 +835,30 @@ def test_metadata_reports_skipped_coverage(tmp_path):
     assert any("unsupported sh:path" in entry for entry in meta["skipped_shapes"])
 
 
+@pytest.mark.parametrize("fmt", ["turtle", "xml"])
+def test_report_names_the_skipped_shapes(tmp_path, fmt):
+    """The SHACL report has an rdfs:comment for each skipped shape and component, also when it conforms;
+    a run that skips nothing has none, and the comments are no findings when the report is read back."""
+    import rdflib
+    from triplets.validation.shacl_report import report_to_violations
+    shapes, sh = tmp_path / "partial_shapes.ttl", rdflib.Namespace("http://www.w3.org/ns/shacl#")
+    shapes.write_text(SKIPPED_TTL)
+    violations = triplets.validation.shacl.validate(DATA, shapes, engine="pandas")
+    text = triplets.validation.report.to_shacl_report(violations, export_to_memory=True, format=fmt).read()
+    graph = rdflib.Graph().parse(data=text, format=fmt)
+    report = next(graph.subjects(rdflib.RDF.type, sh.ValidationReport))
+    skipped = violations.attrs["validation"]["skipped_shapes"]
+    assert skipped and {str(comment) for comment in graph.objects(report, rdflib.RDFS.comment)} == {
+        f"[skipped_shapes] {entry}" for entry in skipped}
+    assert len(report_to_violations(graph)) == len(violations)
+
+    violations.attrs["validation"].update(skipped_shapes=[], skipped_components=["sh:uniqueLang"])
+    graph = violations_to_report_graph(violations.iloc[:0])
+    report = next(graph.subjects(rdflib.RDF.type, sh.ValidationReport))
+    assert graph.value(report, sh.conforms).toPython() is True
+    assert [str(comment) for comment in graph.objects(report, rdflib.RDFS.comment)] == ["[skipped_components] sh:uniqueLang"]
+
+
 def test_run_stats_reach_sarif_and_csv(tmp_path):
     """The full shacl.validate() stamp — engine, duration, counts, coverage —
     round-trips into the SARIF run properties and the CSV sidecar; empty
