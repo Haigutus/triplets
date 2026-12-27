@@ -47,10 +47,10 @@ def test_round_trip_same_triples(source, reference, fmt, spreadsheet):
 
 
 def test_command_line_to_cim(source, reference, monkeypatch):
-    """The documented command: cim-spreadsheet -i model.xlsx -o out/ --rdf-map <schema>."""
+    """The documented command: cim-spreadsheet -i model.xlsx -o out/ --rdf-map <schema>, here the name of a bundled one."""
     cim_spreadsheet.cim_to_spreadsheet(source, "model.xlsx")
     monkeypatch.setattr(sys, "argv", ["cim-spreadsheet", "-i", "model.xlsx", "-o", "out/",
-                                      "--rdf-map", RDF_MAP, "--no-zip"])
+                                      "--rdf-map", "ENTSOE_CGMES_3.0.0_552_ED1", "--no-zip"])
     cim_spreadsheet.main()
     assert triples([str(path) for path in Path("out").glob("*.xml")]) == reference
 

@@ -65,7 +65,10 @@ def generate_difference_model(old_data, new_data, metadata=None):
             logger.warning("No difference model for the header %s: the old data has %d models with its profile and with this "
                            "header ID or the one that it supersedes", ID, len(found))
             continue
-        old_ID, old_INSTANCE_ID, _ = found[0]
+        old_ID, old_INSTANCE_ID, old_header = found[0]
+        if _values(header, PROFILE_KEYS) != _values(old_header, PROFILE_KEYS):
+            logger.warning("The versions %s and %s have different profiles: apply_difference_model does not find the model of "
+                           "this difference model", old_ID, ID)
         diff = _pandas(tools.diff_triplets(without_metadata(of_instances(old, [old_INSTANCE_ID])),
                                            without_metadata(of_instances(new, [INSTANCE_ID]))))
         diff = diff[~diff["ID"].isin([old_ID, ID])]

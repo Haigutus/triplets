@@ -134,7 +134,7 @@ from ..export import export_to_cimxml
 from ..parser import parse
 from ..parser.utils import RDF_XML_SUFFIXES
 from ..tools import filter_triplets_by_type, tableviews_to_triplets
-from . import add_common_arguments, excluded_types
+from . import add_common_arguments, excluded_types, schema_path
 
 # read options of every csv / excel cell: only an empty cell is no value — the texts
 # pandas reads as missing by default (NA, NaN, null, None, N/A, nan, …) are values
@@ -505,7 +505,7 @@ def main():
     add_common_arguments(parser, "the output")
 
     # Spreadsheet to CIM specific arguments
-    parser.add_argument("--rdf-map", "-r", help="Path to RDF map JSON (for to-cim conversion)")
+    parser.add_argument("--rdf-map", "-r", type=schema_path, help="Path to RDF map JSON or name of a bundled one, such as ENTSOE_CGMES_3.0.0_552_ED1 (for to-cim conversion)")
     parser.add_argument("--export-type", "-e", choices=["xml_per_instance", "xml_per_instance_zip_per_all", "xml_per_instance_zip_per_xml"], help="How to package CIM XML export (for to-cim conversion)")
     parser.add_argument("--sheets", "-s", nargs='+', help="Specific sheet/file names to convert (Excel sheet names or CSV base filenames)")
     parser.add_argument("--triplets-sheet", "-t", help="Sheet/file name containing raw triplets (ID, KEY, VALUE) to include (Excel sheet name or CSV base filename)")
