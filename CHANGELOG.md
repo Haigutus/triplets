@@ -25,6 +25,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `ENTSOE_CGMES_3.0.0_552_ED1`, or a path.
 
 ### Changed
+- **CIM XML import with the default parser is about 15% faster** ([#389](https://github.com/Haigutus/triplets/issues/389)):
+  it is as fast as in 0.1.0 again. The compiler now inlines the pugixml calls of the loop over the rows.
 - **A CIM difference model is read as named graphs** ([#379](https://github.com/Haigutus/triplets/issues/379)). Each of
   `dm:forwardDifferences`, `dm:reverseDifferences` and `dm:preconditions` (network codes: `forwardDifference`,
   `reverseDifference`) is an instance with its own `INSTANCE_ID`, metadata rows and a `Statements` object, whose ID is the
