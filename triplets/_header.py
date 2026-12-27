@@ -17,12 +17,16 @@ validation's rdf_map_scope use it.
 
 At import it needs only the standard library, ``triplets.iri`` and ``triplets._engine_detect``.
 """
+import logging
+import os
 import uuid
 
 from .iri import _root_entries, _sections, absolute_datatype, prefixes
 from .iri import load_rdf_map  # noqa: F401 — re-exported for the export engines
 from .iri import DISTRIBUTION_KEYS, METADATA_TYPES, TYPE_KEY
-from ._engine_detect import flavor
+from ._engine_detect import flavor, instance_text
+
+logger = logging.getLogger(__name__)
 
 # Profile identity a header may declare, in priority order: old FullModel
 # header messageType, new dcat:Dataset keyword, then the URI fields
@@ -31,9 +35,26 @@ PROFILE_KEYS = ("Model.messageType", "keyword", "Model.profile", "conformsTo")
 
 # Dependency references between model parts: old header, new header.
 REFERENCE_KEYS = ("Model.DependentOn", "requires")
+SUPERSEDES_KEYS = ("Model.Supersedes", "previousVersion")
 
 # Known header classes — only for selecting whole header objects.
 HEADER_TYPES = ("FullModel", "Dataset")
+
+# CIM difference models. Class of the full model header → class of the difference model header, KEY with the ID of the
+# superseded model, KEYs of the named graphs with the removed and with the added statements.
+DIFFERENCE_HEADERS = {
+    "FullModel": ("DifferenceModel", "Model.Supersedes", "reverseDifferences", "forwardDifferences"),
+    "Dataset": ("DifferenceSet", "previousVersion", "reverseDifference", "forwardDifference"),
+}
+# KEY of a named graph → its _merge value in a tools.diff_triplets frame. Files use both spellings with both header classes.
+# The statements of preconditions are in both versions of the model.
+DIFFERENCE_KEYS = {"reverseDifferences": "left_only", "reverseDifference": "left_only",
+                   "forwardDifferences": "right_only", "forwardDifference": "right_only", "preconditions": "both"}
+# KEYs whose value is a graph, the objects inside the property: the default ``graph_keys`` of the parsers.
+GRAPH_KEYS = tuple(DIFFERENCE_KEYS)
+# Class of the object that stands for all statements of its instance, the target of a KEY of GRAPH_KEYS.
+# ``rdf:parseType="Statements"`` in the file, the class of these properties in the RDFS of the headers.
+GRAPH_TYPE = "Statements"
 
 # Part of a CGMES 2.4.15 Model.profile URL → schema section. Used when the header matches no
 # ProfileMetadata of the schema (keyword / versionIRI / profileVersionIRI / conformsTo).
@@ -250,6 +271,42 @@ def distribution_labels(data, label_key="label"):
     return labels.loc[~labels["ID"].isin(types["ID"].tolist())] if named.empty else named
 
 
+def get_graph_relations(data):
+    """The named graphs that an object of another instance refers to (*data*: pandas or polars), a pandas table with one
+    row for each: ``ID_FROM | KEY | ID_TO | INSTANCE_ID_FROM | INSTANCE_ID_TO``, as ``cgmes_tools.get_model_relations``
+    gives the references between models. ID_TO is the ``GRAPH_TYPE`` object of the named graph."""
+    import pandas
+    if flavor(data) == "polars":
+        import polars
+        key, value = polars.col("KEY").cast(polars.Utf8), polars.col("VALUE").cast(polars.Utf8)
+        graphs = data.filter((key == TYPE_KEY) & (value == GRAPH_TYPE))
+        references = data.filter(value.is_in(graphs["ID"].implode())) if len(graphs) else graphs
+        graphs, references = graphs.to_pandas(), references.to_pandas()
+    else:
+        types = data.loc[data["KEY"] == TYPE_KEY]
+        graphs = types.loc[types["VALUE"] == GRAPH_TYPE]
+        references = data.loc[data["VALUE"].isin(graphs["ID"].tolist())] if len(graphs) else graphs
+    columns = {"ID": "ID_FROM", "VALUE": "ID_TO", "INSTANCE_ID": "INSTANCE_ID_FROM"}
+    references = references[["ID", "KEY", "VALUE", "INSTANCE_ID"]].astype(object).rename(columns=columns)
+    graphs = graphs[["ID", "INSTANCE_ID"]].astype(object).set_axis(["ID_TO", "INSTANCE_ID_TO"], axis=1)
+    relations = references.merge(graphs, on="ID_TO").drop_duplicates(ignore_index=True)
+    for column in ("INSTANCE_ID_FROM", "INSTANCE_ID_TO"):
+        relations[column] = pandas.Series(map(instance_text, relations[column]), dtype=object)
+    is_other = relations["INSTANCE_ID_FROM"].fillna("") != relations["INSTANCE_ID_TO"].fillna("")
+    if not is_other.all():
+        logger.warning("%d named graphs have the INSTANCE_ID of the object that refers to them: their statements are read as "
+                       "those of the file. Each graph needs its own INSTANCE_ID, as the parsers give it", (~is_other).sum())
+    return relations[is_other]
+
+
+def without_graph_ids(data):
+    """*data* (pandas) without the ``GRAPH_TYPE`` objects, and with the VALUE ``""`` in the rows that refer to them: the
+    parsers give them new IDs, so they differ between two reads of the same file."""
+    graph_IDs = get_graph_relations(data)["ID_TO"].tolist()
+    data = data.loc[~data["ID"].isin(graph_IDs)]
+    return data.assign(VALUE=data["VALUE"].mask(data["VALUE"].isin(graph_IDs), ""))
+
+
 def split_instances(data):
     """The frame of each INSTANCE_ID (pandas or polars), in frame order; the rows without one are one instance."""
     if flavor(data) == "polars":
@@ -279,10 +336,16 @@ def instances_sql(instances):
 def named_instances(data):
     """``(INSTANCE_ID, file name, frame)`` per instance, as CIM XML names its files: the ``label`` of the
     instance's first ``Distribution`` object (:func:`distribution_labels`), else a new ``<uuid>.xml``.
-    Excel and CSV replace the extension."""
+    Excel and CSV replace the extension. A named graph has the KEY that refers to it in the name:
+    ``EQ_diff_forwardDifferences.xml``."""
     if "INSTANCE_ID" not in data.columns:
         raise ValueError(f"One file per instance needs the column INSTANCE_ID, got {list(data.columns)}. "
                          "With single_file=True it is not needed.")
+    relations = get_graph_relations(data)
+    graph_KEYs = dict(zip(relations["INSTANCE_ID_TO"], relations["KEY"]))
     for frame in split_instances(data):
-        labels = distribution_labels(frame)["VALUE"]
-        yield next(iter(frame["INSTANCE_ID"])), next(iter(labels), None) or f"{uuid.uuid4()}.xml", frame
+        INSTANCE_ID = next(iter(frame["INSTANCE_ID"]))
+        name = next(iter(distribution_labels(frame)["VALUE"]), None) or f"{uuid.uuid4()}.xml"
+        if KEY := graph_KEYs.get(instance_text(INSTANCE_ID)):
+            name = f"_{KEY}".join(os.path.splitext(name))
+        yield INSTANCE_ID, name, frame

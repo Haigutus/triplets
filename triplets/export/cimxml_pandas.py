@@ -7,10 +7,13 @@ import time
 
 from functools import lru_cache
 
+import pandas
+
 from lxml import etree
 from lxml.etree import QName
 
 from .. import iri
+from .._header import without_metadata
 from .._timing import log_duration
 from ..iri import DESCRIPTION_TYPE, RDF_NS, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, XML_NS
 from .cimxml_utils import declared_namespaces, load_rdf_map, resolve_instance_config, warn_undefined_enums
@@ -138,13 +141,59 @@ def generate_xml(instance_data,
                          comment=comment, undefined_namespace=undefined_namespace)
 
 
-def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages,
+def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages, graphs=(),
                   class_KEY=TYPE_KEY, export_undefined=False, comment=None, undefined_namespace=TRIPLETS_NS):
     """:func:`generate_xml` on a loaded *rdf_map* with its KEY maps built:
-    :func:`triplets.export.export_to_cimxml` builds them once for every instance."""
-    start_time = time.perf_counter()
+    :func:`triplets.export.export_to_cimxml` builds them once for every instance.
 
+    *graphs*: ``(ID, KEY, graph ID, instance)`` of the named graphs that objects of this instance refer to, as
+    ``forwardDifferences`` of a CIM difference model. Their objects are written inside the property,
+    ``<KEY rdf:parseType="Statements">``. A KEY that the schema does not have gets the namespace of the class that has it."""
     file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)
+    if graphs:
+        # rdf:Description states no class: rdf:about with the ID prefix of the schema, "#_" when its classes have
+        # rdf:ID="_...", else "urn:uuid:"
+        prefixes = {entry["attrib"]["value_prefix"] for entry in instance_rdf_map.values()
+                    if isinstance(entry, dict) and entry.get("type") == "Class"}
+        instance_rdf_map[DESCRIPTION_TYPE] = {"type": "Class", "namespace": RDF_NS, "attrib": {
+            "attribute": RDF_ABOUT, "value_prefix": "#_" if prefixes & {"_", "#_"} else UUID_PREFIX}}
+        instance_data = _with_types(instance_data[~instance_data["VALUE"].isin([graph_ID for _, _, graph_ID, _ in graphs])])
+
+    def generate_tree(rows):
+        return _generate_tree(file_name, rows, namespace_map, instance_rdf_map, schema_namespaces, key_datatypes,
+                              key_languages, class_KEY, export_undefined, comment, undefined_namespace)
+
+    RDF, objects = generate_tree(instance_data)
+    for ID, KEY, graph_ID, graph in graphs:
+        graph = without_metadata(graph)
+        statements, _ = generate_tree(_with_types(graph[graph["ID"] != graph_ID]))
+        if ID in objects:
+            namespace = instance_rdf_map.get(KEY, {}).get("namespace") or QName(objects[ID]).namespace
+            etree.SubElement(objects[ID], _get_qname(namespace, KEY),
+                             {_get_qname(RDF_NS, "parseType"): "Statements"}).extend(statements)
+        else:
+            logger.warning("%s: the schema does not have the class of the object %s, %d objects of its %s are not exported",
+                           file_name, ID, len(statements), KEY)
+
+    # Convert to XML
+    # the tree, not the element: a comment before the root is a sibling of RDF
+    start_time = time.perf_counter()
+    logger.info("Exporting RDF to %s", file_name)
+    xml = etree.tostring(RDF.getroottree(), pretty_print=True, xml_declaration=True, encoding="UTF-8")
+    log_duration(logger, f"[{file_name}] XML created", start_time)
+    return {"filename": file_name, "file": xml}
+
+
+def _with_types(rows):
+    """*rows* with the Type ``Description`` for the objects without a Type, as N-Quads leave them."""
+    untyped = rows[~rows["ID"].isin(rows.loc[rows["KEY"] == TYPE_KEY, "ID"].tolist())]
+    return pandas.concat([rows, untyped.drop_duplicates("ID").assign(KEY=TYPE_KEY, VALUE=DESCRIPTION_TYPE)])
+
+
+def _generate_tree(file_name, instance_data, namespace_map, instance_rdf_map, schema_namespaces, key_datatypes, key_languages,
+                   class_KEY, export_undefined, comment, undefined_namespace):
+    """``(rdf:RDF element, {ID: element})`` of the objects in *instance_data*."""
+    start_time = time.perf_counter()
     namespace_map = declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undefined_namespace)
 
     # Create xml root element; the prefix "" is the default namespace (None for lxml)
@@ -253,11 +302,5 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
         add_element(rdf_object, tag, {attrib["attribute"]: f"{value_prefix}{VALUE}"})
 
     warn_undefined_enums(file_name, undefined_enums)
-    start_time = log_duration(logger, f"[{file_name}] Attributes added", start_time)
-
-    # Convert to XML
-    # the tree, not the element: a comment before the root is a sibling of RDF
-    logger.info("Exporting RDF to %s", file_name)
-    xml = etree.tostring(RDF.getroottree(), pretty_print=True, xml_declaration=True, encoding="UTF-8")
-    log_duration(logger, f"[{file_name}] XML created", start_time)
-    return {"filename": file_name, "file": xml}
+    log_duration(logger, f"[{file_name}] Attributes added", start_time)
+    return RDF, objects

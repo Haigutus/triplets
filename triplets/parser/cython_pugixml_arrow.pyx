@@ -39,7 +39,9 @@ import logging
 import mmap
 import os
 import time
+import uuid
 
+from .._header import GRAPH_KEYS, GRAPH_TYPE
 from .._timing import log_duration
 from .utils import base_name
 
@@ -157,15 +159,6 @@ cdef extern from *:
     inline arrow::Status Append(KeyDictBuilder* b, const char* s, int len) {
         return b->Append(s, len);
     }
-
-    // Convenience for Python bytes objects (used for file_name_bytes etc.)
-    // This is only for the few non-hot-path appends.
-    inline arrow::Status Append(StringColBuilder* b, PyObject* pybytes) {
-        if (PyBytes_Check(pybytes)) {
-            return b->Append(PyBytes_AS_STRING(pybytes), (int)PyBytes_GET_SIZE(pybytes));
-        }
-        return arrow::Status::Invalid("Append expected bytes");
-    }
     """
     cdef cppclass KeyDictBuilder:
         KeyDictBuilder(CMemoryPool* pool) except +
@@ -186,9 +179,6 @@ cdef extern from *:
 
     CStatus Append(StringColBuilder* b, const char* s, int len)
     CStatus Append(KeyDictBuilder* b, const char* s, int len)
-
-    # Overload for Python bytes (so we can write Append(val_b, file_name_bytes) directly)
-    CStatus Append(StringColBuilder* b, object pybytes)
 
 # pugixml C++ types (compiled from source via setup_cython_parser.py)
 cdef extern from "pugixml.hpp" namespace "pugi":
@@ -290,15 +280,46 @@ cdef extern from *:
         return v;
     }
 
+    // Whether a property holds a graph: its KEY is in *graph_keys* and its text is blank. Most texts are not, so the
+    // KEYs are compared for few properties only.
+    static inline bool holds_graph(const char* key, const char* text, const std::vector<std::string>& graph_keys) {
+        while (*text == ' ' || *text == '\\t' || *text == '\\r' || *text == '\\n') ++text;
+        if (*text) return false;
+        for (const std::string& graph_key : graph_keys) if (graph_key == key) return true;
+        return false;
+    }
+
+    // The names of the RDF attributes, with the prefix the document binds to the RDF namespace
+    // (pugixml does not resolve namespaces).
+    struct RdfNames {
+        std::string id, about, node_id, resource;
+        explicit RdfNames(const std::string& prefix)
+            : id(prefix + ":ID"), about(prefix + ":about"), node_id(prefix + ":nodeID"),
+              resource(prefix + ":resource") {}
+    };
+
+    // The clean ID of an RDF object: rdf:ID > rdf:about > rdf:nodeID, empty when there is none.
+    static inline std::string_view object_id(const pugi::xml_node& rdf_object, const RdfNames& rdf) {
+        const char* id = rdf_object.attribute(rdf.id.c_str()).value();
+        if (!*id) id = rdf_object.attribute(rdf.about.c_str()).value();
+        if (!*id) id = rdf_object.attribute(rdf.node_id.c_str()).value();
+        return clean_id(id);
+    }
+
     // QName local name ("prefix:local" → "local"): the native counterpart of the triplets.iri.split_iri local name (parity: tests/test_iri.py).
     static inline const char* local_name(const char* name) {
         const char* colon = strrchr(name, ':');
         return colon ? colon + 1 : name;
     }
     """
-    string_view clean_id(string_view sv) noexcept
+    cdef cppclass RdfNames:
+        RdfNames(const string& prefix) except +
+        string node_id
+        string resource
+    string_view object_id(const xml_node& rdf_object, const RdfNames& rdf) noexcept
     string_view clean_ref_value(string_view sv) noexcept
     const char* local_name(const char* name) noexcept
+    bint holds_graph(const char* key, const char* text, const vector[string]& graph_keys) noexcept
     const char* element_text(const xml_node& element, string& joined) noexcept
     xml_node to_element(xml_node node) noexcept
 
@@ -310,10 +331,129 @@ cdef extern from *:
 cdef unsigned int PARSE_FLAGS = parse_minimal | parse_embed_pcdata | parse_escapes | parse_eol | parse_cdata | parse_doctype | parse_ws_pcdata_single
 
 
+cdef string new_id():
+    return str(uuid.uuid4()).encode('utf-8')
+
+
+cdef int64_t append_metadata(xml_node root, str file_name, str base, str container, string* rdf_prefix,
+                             StringColBuilder* id_b, KeyDictBuilder* key_b, StringColBuilder* val_b):
+    """Append the rows the parsers add to each graph; returns how many (``parser.utils._metadata_rows`` is the lxml one).
+
+    *base*: the file name without directories, *container*: the zip the file came from, None for none.
+    *rdf_prefix* is set to the prefix the root binds to the RDF namespace."""
+    cdef const char* XMLNS_COLON = b"xmlns:"
+    cdef size_t XMLNS_COLON_LEN = strlen(XMLNS_COLON)
+    cdef const char* RDF_NS_URI = b"http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    cdef xml_attribute attr
+    cdef const char* aname
+    cdef const char* aval
+    cdef int64_t nrows = 0
+
+    # Distribution: where the data comes from
+    cdef string ID = new_id()
+    for KEY, VALUE in (("Type", "Distribution"), ("label", file_name), ("fileName", base), ("belongsToContainer", container)):
+        if VALUE is not None:
+            Append(id_b, ID)
+            Append(key_b, <string>KEY.encode('utf-8'))
+            Append(val_b, <string>VALUE.encode('utf-8'))
+            nrows += 1
+
+    # NamespaceMap: prefixes and xml:base the root declares
+    ID = new_id()
+    Append(id_b, ID)
+    Append(key_b, b"Type")
+    Append(val_b, b"NamespaceMap")
+    nrows += 1
+    attr = root.first_attribute()
+    while not attr.empty():
+        aname = attr.name()
+        aval = attr.value()
+        if memcmp(aname, XMLNS_COLON, XMLNS_COLON_LEN) == 0:
+            aname += XMLNS_COLON_LEN
+            if strcmp(aval, RDF_NS_URI) == 0:
+                rdf_prefix[0] = string(aname)
+        elif strcmp(aname, b"xmlns") == 0:
+            aname = b""
+        # a declared absolute xml:base only — never the file location
+        # (mirror of triplets.iri.is_absolute: http(s):// / urn: / any "://")
+        elif strcmp(aname, b"xml:base") == 0 and (strstr(aval, b"://") != NULL or strncmp(aval, b"urn:", 4) == 0):
+            aname = b"xml_base"
+        else:
+            aname = NULL
+        if aname != NULL:
+            Append(id_b, ID)
+            Append(key_b, aname)
+            Append(val_b, aval)
+            nrows += 1
+        attr = attr.next_attribute()
+    return nrows
+
+
+cdef int64_t append_rdf_objects(xml_node parent, const RdfNames& rdf, StringColBuilder* id_b, KeyDictBuilder* key_b,
+                                StringColBuilder* val_b, const vector[string]& graph_keys,
+                                vector[xml_node]* graphs, vector[string]* graph_ids):
+    """Append the rows of the RDF objects in *parent*, the root or the property of a named graph; returns how many.
+
+    The hot loop, every row is processed here: no Python objects, no std::string for KEY
+    (KeyDictBuilder), no INSTANCE_ID. The rules are those of ``parser.utils.iter_rdf_rows``. The VALUE of a property
+    that holds a named graph (*graph_keys*) is a new ID, the property is added to *graphs* and the ID to *graph_ids*
+    (inside a named graph *graph_keys* is empty: an attribute like any other)."""
+    cdef xml_node rdf_object, element
+    cdef const char* tag_name
+    cdef const char* key
+    cdef const char* ref_val
+    cdef const char* text
+    cdef string_view obj_id, val_str     # string_view into the XML buffer (zero-copy after clean)
+    cdef string joined
+    cdef int64_t nrows = 0
+
+    rdf_object = to_element(parent.first_child())
+    while not rdf_object.empty():
+
+        # Class: its ID and Type
+        obj_id = object_id(rdf_object, rdf)
+        tag_name = local_name(rdf_object.name())
+        Append(id_b, obj_id.data(), <int>obj_id.size())
+        Append(key_b, b"Type")
+        Append(val_b, tag_name)
+        nrows += 1
+
+        # Attributes of the class
+        element = to_element(rdf_object.first_child())
+        while not element.empty():
+            ref_val = element.attribute(rdf.resource.c_str()).value()
+            if ref_val[0] == 0:
+                ref_val = element.attribute(rdf.node_id.c_str()).value()
+
+            key = local_name(element.name())
+            if ref_val[0] != 0:                          # association or enumeration
+                val_str = clean_ref_value(string_view(ref_val, strlen(ref_val)))
+                Append(id_b, obj_id.data(), <int>obj_id.size())
+                Append(key_b, key)
+                Append(val_b, val_str.data(), <int>val_str.size())
+                nrows += 1
+            else:
+                text = element_text(element, joined)
+                Append(id_b, obj_id.data(), <int>obj_id.size())
+                Append(key_b, key)
+                if holds_graph(key, text, graph_keys):   # named graph: a reference to it
+                    graphs.push_back(element)
+                    graph_ids.push_back(new_id())
+                    Append(val_b, graph_ids.back())
+                else:                                    # literal
+                    Append(val_b, text)
+                nrows += 1
+
+            element = to_element(element.next_sibling())
+
+        rdf_object = to_element(rdf_object.next_sibling())
+    return nrows
+
+
 _STRING_TYPE_LAYOUTS = {"utf8": 0, "large_utf8": 1, "string_view": 2}
 
 
-def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
+def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRAPH_KEYS):
     """Parse RDF XML and return a PyArrow RecordBatch directly.
 
     The entire pipeline — XML parse, element iteration, Arrow building —
@@ -333,8 +473,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         raise ValueError(f"Unknown string_type: {string_type!r}. "
                          f"Known: {', '.join(_STRING_TYPE_LAYOUTS)}")
     cdef int layout = layout_py
-
-    import uuid as uuid_mod
+    cdef vector[string] graph_names = [KEY.encode('utf-8') for KEY in graph_keys]
 
     if hasattr(path_or_fileobject, "__fspath__"):
         import os
@@ -348,20 +487,12 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
 
     start_time = time.perf_counter()
 
-    # Per-file identity (used for INSTANCE_ID column and for metadata rows).
-    # We generate the UUIDs here (once per XML file) rather than on every row.
-    cdef string instance_id = str(uuid_mod.uuid4()).encode('utf-8')
-    cdef string meta_id = str(uuid_mod.uuid4()).encode('utf-8')
-    cdef string nsmap_id = str(uuid_mod.uuid4()).encode('utf-8')
-    cdef bytes file_name_bytes = file_name.encode('utf-8')
     # nfo:fileName: the label without directories (base_name, as the python engines);
     # none for a source without a name (not the '<file-like>' label placeholder)
     base = base_name(path_or_fileobject if isinstance(path_or_fileobject, str)
-                     else str(getattr(path_or_fileobject, 'name', '')))
-    cdef bytes base_name_bytes = base.encode('utf-8') if base else None
+                     else str(getattr(path_or_fileobject, 'name', ''))) or None
     # the zip this file came from (iter_all_xml sets .container on zip members)
     container = getattr(path_or_fileobject, 'container', None)
-    cdef bytes container_bytes = None if container is None else container.encode('utf-8')
 
     # Parse XML with pugixml
     cdef xml_document doc
@@ -420,7 +551,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         import pyarrow as pa
         from .python_lxml_arrow import load_rdf_to_dataframe as load_with_lxml
         text, names = pa.type_for_alias(string_type), pa.dictionary(pa.int32(), pa.string())
-        return load_with_lxml(path_or_fileobject).cast(pa.schema(
+        return load_with_lxml(path_or_fileobject, graph_keys=graph_keys).cast(pa.schema(
             [("ID", text), ("KEY", names), ("VALUE", text), ("INSTANCE_ID", names)]))
     cdef xml_node root = doc.document_element()
 
@@ -432,37 +563,22 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     #         → KeyDictBuilder (our wrapper around StringDictionary32Builder)
     #         builds a DictionaryArray *during* the loop. No post-processing.
     # VALUE : mixed cardinality → StringColBuilder (layout-selected)
-    # INSTANCE_ID : one value per file → built after the loop.
+    # INSTANCE_ID : one value per graph → built after the loop.
     cdef CMemoryPool* pool = c_default_memory_pool()
     cdef StringColBuilder* id_b = new StringColBuilder(pool, layout)
     cdef KeyDictBuilder* key_b = new KeyDictBuilder(pool)
     cdef StringColBuilder* val_b = new StringColBuilder(pool, layout)
 
-    # Namespace attribute prefixes (lengths derived from definitions, not hardcoded)
-    cdef const char* XMLNS_COLON = b"xmlns:"
-    cdef size_t XMLNS_COLON_LEN = strlen(XMLNS_COLON)
-    cdef const char* XMLNS = b"xmlns"
-    cdef size_t XMLNS_LEN = strlen(XMLNS)
-    cdef const char* XML_BASE = b"xml:base"
-    cdef size_t XML_BASE_LEN = strlen(XML_BASE)
-
     # Cython requires all C/C++ declarations before the try: block
-    cdef xml_attribute attr
-    cdef const char* aname
-    cdef const char* aval
     # rdf:ID / rdf:about / ... are found by the prefix the document binds to the RDF
     # namespace (pugixml does not resolve namespaces) — "rdf" unless the root says otherwise
-    cdef const char* RDF_NS_URI = b"http://www.w3.org/1999/02/22-rdf-syntax-ns#"
     cdef string rdf_prefix = b"rdf"
-    cdef string joined
-    cdef string rdf_id_attr, rdf_about_attr, rdf_nodeid_attr, rdf_resource_attr
-    cdef xml_node rdf_object
-    cdef xml_node element
-    cdef const char* raw_id
-    cdef const char* tag_name
-    cdef const char* ref_val
-    cdef string_view obj_id, val_str     # string_view into the XML buffer (zero-copy after clean)
-    cdef size_t name_len
+    cdef RdfNames* rdf = NULL
+    cdef vector[string] no_graphs
+    cdef vector[xml_node] graphs         # the property of each named graph
+    cdef vector[string] graph_ids        # the ID of each named graph
+    cdef string graph_type = GRAPH_TYPE.encode('utf-8')
+    cdef size_t graph
     cdef shared_ptr[CArray] id_arr, key_arr, val_arr
     cdef int64_t nrows
     cdef vector[shared_ptr[CField]] fields
@@ -471,112 +587,20 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
     cdef shared_ptr[CRecordBatch] batch
 
     try:
-        # ── Metadata rows (only a handful per file, not performance critical) ──
-        # Distribution header
-        Append(id_b, meta_id)
-        Append(key_b, b"Type")
-        Append(val_b, b"Distribution")
+        # ── The graph of the file: metadata, then its RDF objects ─────────
+        nrows = append_metadata(root, file_name, base, container, &rdf_prefix, id_b, key_b, val_b)
+        rdf = new RdfNames(rdf_prefix)
+        nrows += append_rdf_objects(root, rdf[0], id_b, key_b, val_b, graph_names, &graphs, &graph_ids)
+        graph_rows = [nrows]             # the number of rows of each graph
 
-        Append(id_b, meta_id)
-        Append(key_b, b"label")
-        Append(val_b, file_name_bytes)
-
-        if base_name_bytes is not None:
-            Append(id_b, meta_id)
-            Append(key_b, b"fileName")
-            Append(val_b, base_name_bytes)
-
-        if container_bytes is not None:
-            Append(id_b, meta_id)
-            Append(key_b, b"belongsToContainer")
-            Append(val_b, container_bytes)
-
-        # NamespaceMap header
-        Append(id_b, nsmap_id)
-        Append(key_b, b"Type")
-        Append(val_b, b"NamespaceMap")
-
-        # ── Namespace declarations from root attributes ──────────────────
-        attr = root.first_attribute()
-        while not attr.empty():
-            aname = attr.name()
-            if memcmp(aname, XMLNS_COLON, XMLNS_COLON_LEN) == 0:
-                Append(id_b, nsmap_id)
-                aval = aname + XMLNS_COLON_LEN
-                Append(key_b, aval)
-                if strcmp(attr.value(), RDF_NS_URI) == 0:
-                    rdf_prefix = aval
-                aval = attr.value()
-                Append(val_b, aval)
-            elif memcmp(aname, XMLNS, XMLNS_LEN) == 0 and aname[XMLNS_LEN] == 0:
-                Append(id_b, nsmap_id)
-                Append(key_b, b"")
-                aval = attr.value()
-                Append(val_b, aval)
-            elif memcmp(aname, XML_BASE, XML_BASE_LEN) == 0:
-                # a declared absolute xml:base only — never the file location
-                # (mirror of triplets.iri.is_absolute: http(s):// / urn: / any "://")
-                aval = attr.value()
-                if strstr(aval, b"://") != NULL or strncmp(aval, b"urn:", 4) == 0:
-                    Append(id_b, nsmap_id)
-                    Append(key_b, b"xml_base")
-                    Append(val_b, aval)
-            attr = attr.next_attribute()
-
-        rdf_id_attr = rdf_prefix + b":ID"
-        rdf_about_attr = rdf_prefix + b":about"
-        rdf_nodeid_attr = rdf_prefix + b":nodeID"
-        rdf_resource_attr = rdf_prefix + b":resource"
-
-        # ── RDF objects (the hot loop — every row is processed here) ──────
-        # No Python objects, no std::string for KEY (KeyDictBuilder), no INSTANCE_ID here.
-        rdf_object = to_element(root.first_child())
-        while not rdf_object.empty():
-
-            # Choose best ID source (rdf:ID > rdf:about > rdf:nodeID)
-            raw_id_ptr = rdf_object.attribute(rdf_id_attr.c_str()).value()
-            if raw_id_ptr[0] == 0:
-                raw_id_ptr = rdf_object.attribute(rdf_about_attr.c_str()).value()
-            if raw_id_ptr[0] == 0:
-                raw_id_ptr = rdf_object.attribute(rdf_nodeid_attr.c_str()).value()
-
-            if raw_id_ptr[0] != 0:
-                raw_len = strlen(raw_id_ptr)
-                obj_id = clean_id(string_view(raw_id_ptr, raw_len))
-            else:
-                obj_id = string_view()
-
-            # "Type" row for this object
-            tag_name = local_name(rdf_object.name())
-            Append(id_b, obj_id.data(), <int>obj_id.size())
+        # ── Each named graph: metadata, the object with its ID, then its RDF objects
+        for graph in range(graphs.size()):
+            nrows = append_metadata(root, file_name, base, container, &rdf_prefix, id_b, key_b, val_b)
+            Append(id_b, graph_ids[graph])
             Append(key_b, b"Type")
-            name_len = strlen(tag_name)
-            Append(val_b, tag_name, <int>name_len)
-
-            # All property rows for this object
-            element = to_element(rdf_object.first_child())
-            while not element.empty():
-                tag_name = local_name(element.name())
-                name_len = strlen(tag_name)
-
-                Append(id_b, obj_id.data(), <int>obj_id.size())
-                Append(key_b, tag_name, <int>name_len)
-
-                # Value is the rdf:resource / rdf:nodeID reference, else the text content
-                ref_val = element.attribute(rdf_resource_attr.c_str()).value()
-                if ref_val[0] == 0:
-                    ref_val = element.attribute(rdf_nodeid_attr.c_str()).value()
-
-                if ref_val[0] != 0:
-                    ref_len = strlen(ref_val)
-                    val_str = clean_ref_value(string_view(ref_val, ref_len))
-                    Append(val_b, val_str.data(), <int>val_str.size())
-                else:
-                    Append(val_b, element_text(element, joined))
-
-                element = to_element(element.next_sibling())
-
-            rdf_object = to_element(rdf_object.next_sibling())
+            Append(val_b, graph_type)
+            nrows += 1 + append_rdf_objects(graphs[graph], rdf[0], id_b, key_b, val_b, no_graphs, NULL, NULL)
+            graph_rows.append(nrows)
 
         start_time = log_duration(logger, f"[{file_name}] Extraction", start_time)
 
@@ -585,8 +609,6 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         key_b.Finish(&key_arr)      # already dictionary-encoded via KeyDictBuilder (int32 indices)
         val_b.Finish(&val_arr)
 
-        nrows = id_arr.get().length()
-
         # Wrap the three C++-built arrays (ID, KEY dict, VALUE) into pyarrow objects.
         # We use the low-level pyarrow_wrap_array so we stay zero-copy from the
         # StringColBuilder / KeyDictBuilder data.
@@ -594,17 +616,15 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         key_col = pyarrow_wrap_array(key_arr)
         val_col = pyarrow_wrap_array(val_arr)
 
-        # INSTANCE_ID is one value for every row of the file: a DictionaryArray with
-        # one entry (the UUID string) and nrows indices of zero.
         import pyarrow as pa
-        inst_dict = pa.array([instance_id.decode('utf-8')])
-        inst_indices = pa.repeat(pa.scalar(0, type=pa.int32()), nrows)
-        inst_col = pa.DictionaryArray.from_arrays(inst_indices, inst_dict)
+        batch_py = pa.RecordBatch.from_arrays([id_col, key_col, val_col], names=["ID", "KEY", "VALUE"])
 
-        batch_py = pa.RecordBatch.from_arrays(
-            [id_col, key_col, val_col, inst_col],
-            names=["ID", "KEY", "VALUE", "INSTANCE_ID"],
-        )
+        # INSTANCE_ID is one value for every row of a graph: a DictionaryArray with the UUID
+        # string of each graph, and its index repeated for the rows.
+        instance_ids = pa.array([str(uuid.uuid4()) for _ in graph_rows])
+        indices = pa.concat_arrays([pa.repeat(pa.scalar(index, type=pa.int32()), length)
+                                    for index, length in enumerate(graph_rows)])
+        batch_py = batch_py.append_column("INSTANCE_ID", pa.DictionaryArray.from_arrays(indices, instance_ids))
 
         log_duration(logger, f"[{file_name}] Arrow finalize", start_time)
         return batch_py
@@ -613,6 +633,7 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8"):
         del id_b
         del key_b
         del val_b
+        del rdf
 
         # Always release the mmap and the file, also after an exception.
         if _mmap_keepalive is not None:

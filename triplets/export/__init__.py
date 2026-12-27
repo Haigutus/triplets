@@ -29,7 +29,7 @@ import pandas
 from .excel_pandas import export_to_excel as _export_to_excel
 from .. import iri
 from ..iri import TRIPLETS_NS, TYPE_KEY, load_rdf_map
-from .cimxml_pandas import generate_xml
+from .cimxml_pandas import _generate_xml as _generate_xml_lxml, generate_xml
 from .files import export_files, memory_file, zip_file
 from .networkx_pandas import export_to_networkx as _export_to_networkx
 
@@ -37,8 +37,9 @@ logger = logging.getLogger(__name__)
 
 
 from .._abi import check_pyarrow as _check_pyarrow
-from .._engine_detect import collected as _collected, flavor as _flavor, to_arrow as _to_arrow, to_pandas as _to_pandas
-from .._header import split_instances
+from .._engine_detect import (collected as _collected, flavor as _flavor, instance_text as _instance_text,
+                              to_arrow as _to_arrow, to_pandas as _to_pandas)
+from .._header import get_graph_relations, of_instances, split_instances
 from .._timing import log_duration as _log_duration
 from .._registry import EngineRegistry
 
@@ -250,7 +251,7 @@ def export_to_cimxml(data,
         ``triplets`` xmlns prefix is kept for a custom URI.
     export_type : ExportType or str, default ExportType.XML_PER_INSTANCE_ZIP_PER_XML
         Export format:
-        - ``XML_PER_INSTANCE``: One XML file per instance.
+        - ``XML_PER_INSTANCE``: One XML file per instance. The instances of a CIM difference model are one file.
         - ``XML_PER_INSTANCE_ZIP_PER_ALL``: All XMLs in a single ZIP.
         - ``XML_PER_INSTANCE_ZIP_PER_XML``: Each XML in its own ZIP.
         Any other value raises ``ValueError``.
@@ -270,6 +271,7 @@ def export_to_cimxml(data,
         XML generation engine. "auto" picks best available.
         Options: "python_lxml" (lxml, always available), "cython_pugixml" (compiled, fastest).
         Aliases: "performance"/"pugixml" → cython_pugixml, "lxml"/"pandas" → python_lxml.
+        A CIM difference model is always written by python_lxml.
     datatypes : bool, default False
         If True, annotate literal elements with rdf:datatype from the schema's
         xsd:type, like the N-Quads export ("44.84" → rdf:datatype xsd#float;
@@ -316,7 +318,14 @@ def export_to_cimxml(data,
         logger.debug("format=cimxml: polars input → pandas (python_lxml engine)")
         data = data.to_pandas(use_pyarrow_extension_array=True)
 
-    instances = split_instances(data)
+    # one file for each instance; a named graph that an object refers to goes inside this object
+    relations, graphs = get_graph_relations(data), {}
+    named_graphs = {_instance_text(next(iter(graph["INSTANCE_ID"]))): _to_pandas(graph)
+                    for graph in split_instances(of_instances(data, set(relations["INSTANCE_ID_TO"])))} if len(relations) else {}
+    for ID, KEY, graph_ID, INSTANCE_ID, graph_INSTANCE_ID in relations.itertuples(index=False, name=None):
+        graphs.setdefault(INSTANCE_ID, []).append((ID, KEY, graph_ID, named_graphs[graph_INSTANCE_ID]))
+    instances = (instance for instance in split_instances(data)
+                 if _instance_text(next(iter(instance["INSTANCE_ID"]))) not in named_graphs)
     start_time = _log_duration(logger, "All file instance ID-s identified", start_time)
 
     # the schema and its KEY maps serve every instance; the header config stays per instance
@@ -331,15 +340,22 @@ def export_to_cimxml(data,
 
     zip_per_xml = export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_XML
 
+    schema_args = rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages
+    options = {"class_KEY": class_KEY, "export_undefined": export_undefined, "comment": comment,
+               "undefined_namespace": undefined_namespace}
+
     def export_instance(instance):
-        """``(INSTANCE_ID, file)`` of the instance, the file a ZIP archive when each XML gets one."""
-        document = generate(instance, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages,
-                            class_KEY=class_KEY, export_undefined=export_undefined,
-                            comment=comment, undefined_namespace=undefined_namespace)
-        exported = next(iter(instance["INSTANCE_ID"])), memory_file(document["filename"], document["file"])
+        """``(INSTANCE_ID, file)`` of one instance, the file a ZIP archive when each XML gets one."""
+        INSTANCE_ID = next(iter(instance["INSTANCE_ID"]))
+        # a file with named graphs is small: the lxml engine writes it, whatever the engine of the other files is
+        if own_graphs := graphs.get(_instance_text(INSTANCE_ID)):
+            document = _generate_xml_lxml(_to_pandas(instance), *schema_args, own_graphs, **options)
+        else:
+            document = generate(instance, *schema_args, **options)
+        exported = INSTANCE_ID, memory_file(document["filename"], document["file"])
         if zip_per_xml:
             # only .xml is replaced: m.xml and m.rdf, or grid_1.0 and grid_1.1, are different files
-            return exported[0], zip_file(re.sub(r"(?i)\.xml$", "", document["filename"]) + ".zip", [exported])
+            return INSTANCE_ID, zip_file(re.sub(r"(?i)\.xml$", "", document["filename"]) + ".zip", [exported])
         return exported
 
     if max_workers and zip_per_xml:

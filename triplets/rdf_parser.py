@@ -73,8 +73,9 @@ def load_RDF_to_list(path_or_fileobject):
     --------
     >>> triples = load_RDF_to_list("file.xml")
     """
-    INSTANCE_ID = str(uuid.uuid4())      # one for the whole file
-    return [(ID, KEY, VALUE, INSTANCE_ID) for ID, KEY, VALUE in read_cimrdf_xml(path_or_fileobject)]
+    return [(ID, KEY, VALUE, INSTANCE_ID)
+            for graph in read_cimrdf_xml(path_or_fileobject) for INSTANCE_ID in [str(uuid.uuid4())]
+            for ID, KEY, VALUE in graph]
 
 
 def load_RDF_to_dataframe(path_or_fileobject, data_type="string"):

@@ -4,7 +4,8 @@
  - The table is a pandas or polars DataFrame, or a table in DuckDB
  - Works with every CIM version and namespace
  - Reads XML files and zip files (with one or more XML files inside)
- - All files go into the same table. `INSTANCE_ID` tells which file a row comes from: filter on it to get one file
+ - All files go into the same table. `INSTANCE_ID` tells which file a row comes from: filter on it to get one file. A CIM difference model
+   has three: for the header, the removed statements and the added statements
 
 The words used in the documentation are explained in [docs/terminology.md](https://github.com/Haigutus/triplets/blob/main/docs/terminology.md).
 
@@ -182,6 +183,23 @@ There are three engines. The first one in this table that is installed is used:
 
 qlever is the fastest and rdflib the slowest. Details: [docs/sparql.md](https://github.com/Haigutus/triplets/blob/main/docs/sparql.md).
 
+## Differences between two versions
+
+```python
+import pandas
+import triplets
+
+# any triplets: which ones were removed and which ones were added
+diff = old_data.diff_triplets(new_data)
+new_data = old_data.apply_triplets_diff(diff)
+old_data = new_data.rollback_triplets_diff(diff)
+
+# CIM difference models: the model is found by the header
+data = triplets.cgmes_tools.apply_difference_model(pandas.read_RDF("EQ.xml"), pandas.read_RDF("EQ_diff.xml"))
+```
+
+Details: [docs/difference_models.md](https://github.com/Haigutus/triplets/blob/main/docs/difference_models.md).
+
 ## SHACL validation
 
 Check the data against SHACL shape files or against an export schema. The result is a DataFrame with one row per
@@ -266,7 +284,11 @@ cim-diff original.xml modified.xml -ex Terminal,ConnectivityNode   # also leave 
 cim-diff original.xml modified.xml --keep-metadata            # also diff NamespaceMap, Distribution
 cim-diff original.xml modified.xml --include ACLineSegment --context IdentifiedObject.name
 cim-diff original.xml modified.xml --stat                     # counts per type only
+cim-diff original.xml modified.xml -o diff.xml --rdf-map ENTSOE_CGMES_3.0.0_552_ED1   # also write a CIM difference model
 ```
+
+`--rdf-map` is the path of an [export schema](https://github.com/Haigutus/triplets/blob/main/docs/export_schemas.md), or the
+name of a bundled one.
 
 Options of both tools:
 
@@ -280,6 +302,9 @@ Give several classes with commas, or repeat the option.
 
 `cim-diff --context KEY` also shows KEY for every changed object. `cim-diff` exits with 0 when the models are the
 same, 1 when they differ and 2 on an error.
+
+`cim-diff --output` also writes the changes as [CIM difference models](https://github.com/Haigutus/triplets/blob/main/docs/difference_models.md#cim-diff):
+one to an XML file, those of several models to a `.zip` archive.
 
 `cim-spreadsheet` back to CIM XML:
 

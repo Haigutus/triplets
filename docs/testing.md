@@ -35,7 +35,7 @@ The docstring at the top of each file says what it tests.
 | Area | Files | Data |
 |---|---|---|
 | Parser | `test_parser.py`, `test_parser_nquads.py`, `test_parser_text.py`, `test_path_handling.py`, `test_compiled_modules.py` | `tests/data`; RealGrid when present |
-| Tools, CGMES tools | `test_import.py`, `test_tools.py`, `test_cgmes_tools.py`, `test_duckdb_table.py`, `test_lazyframe.py`, `test_api_surface.py` | relicapgrid |
+| Tools, CGMES tools | `test_import.py`, `test_tools.py`, `test_cgmes_tools.py`, `test_difference_models.py`, `test_duckdb_table.py`, `test_lazyframe.py`, `test_api_surface.py` | relicapgrid |
 | Same result on every engine | `test_parity_parser.py`, `test_parity_tools.py`, `test_parity_export.py`, `test_parity_cgmes_tools.py`, `test_parity_validation.py`, `test_parity_shacl_matrix.py`, `test_parity_shacl_raw.py` | relicapgrid, CGMES-AP; RealGrid and the CGMES 2.4 shapes for the benchmarks |
 | Choice of engine, caches, extras | `test_engines_api.py`, `test_engine_state.py`, `test_engine_detect.py`, `test_missing_extra.py` | none |
 | `triplets.iri` | `test_iri.py` | none |
@@ -51,6 +51,14 @@ The docstring at the top of each file says what it tests.
 **In the repository**:
 - `tests/data/minimal_cim.xml` — a small CIM file with 5 objects
 - `tests/data/sarif-schema-2.1.0.json` — the SARIF 2.1.0 schema, to check the SARIF export
+- `test_data/TestConfigurations_packageCASv2.0/MicroGrid`, `…/MiniGrid` and
+  `test_data/CGMES_ConformityAssessmentScheme_TestConfigurations_v3-0-3` — CGMES 2.4.15 and 3.0 models with their
+  difference models. They are unchanged files of the ENTSO-E conformity assessment, owned by ENTSO-E and provided "as it is".
+  The official source are the packages
+  [2.0](https://www.entsoe.eu/Documents/CIM_documents/Grid_Model_CIM/TestConfigurations_packageCASv2.0.zip) and
+  [3.0.3](https://www.entsoe.eu/Documents/CIM_documents/Grid_Model_CIM/CGMES_ConformityAssessmentScheme_TestConfigurations_v3-0-3.zip)
+  on the [ENTSO-E website](https://www.entsoe.eu/data/cim/cim-conformity-and-interoperability/). The folders are those of
+  the packages, a zip file in a package is a folder with its name
 
 **Submodules** (`git submodule update --init test_data/relicapgrid test_data/CGMES-AP test_data/application-profiles-library-cgmes-v2-4`):
 - `test_data/relicapgrid/` — [ReliCapGrid](https://github.com/entsoe/relicapgrid): CGMES 3.0 grids and NC 2.5 files

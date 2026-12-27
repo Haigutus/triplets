@@ -92,6 +92,24 @@ Limits:
 - `export_to_nquads` writes a `pyarrow.RecordBatchReader` without ID prefixes. A DuckDB connection does get them. A
   `RecordBatchReader` needs the polars engine.
 
+### CIM difference models
+
+The instances of a [difference model](parsers.md#cim-difference-models) go to one file. An instance with a `Statements`
+object is written inside the property that refers to this object: `<dm:forwardDifferences rdf:parseType="Statements">`. The
+`Statements` object is not written. It is the same for every KEY that you added to
+[`graph_keys`](parsers.md#cim-difference-models). The file name and the profiles are those of the instance with the header.
+
+An object with the `Type` `Description` is written as `rdf:Description` with `rdf:about`:
+`"#_<ID>"` with an `ED1` schema, `"urn:uuid:<ID>"` with an `ED2` schema. An object without a `Type` row, as `read_nquads`
+gives it, is an `rdf:Description` too. These files are always written by `python_lxml`.
+
+Limits:
+
+- Each named graph needs its own `INSTANCE_ID`, as the parsers give it. If it has the one of the header, there is a warning
+  in the log, and the statements are written next to the header.
+- A named graph that a named graph refers to is not written.
+- An instance with a `Statements` object that nothing refers to is exported like any other instance without a header.
+
 ### Datatypes and languages
 
 - `datatypes=True` writes `rdf:datatype` on literals, from the `xsd:type` in the schema. `xsd:string` gets none. N-Quads
@@ -116,7 +134,8 @@ which gives `{"filename": str, "file": bytes}` for one instance. `export_to_cimx
 
 `<label>` is the source file name without its extension: the `label` of the first `Distribution` object of the instance,
 else of the first object without a `Type` row. CIM XML files get their name from it too. An instance without such a
-`label` gets a new UUID as its name.
+`label` gets a new UUID as its name. In Excel and CSV each instance of a [difference model](parsers.md#cim-difference-models)
+has its own files, those of the named graphs with the KEY in the name: `EQ_diff.xlsx`, `EQ_diff_forwardDifferences.xlsx`.
 
 The files go to `path` (`export_base_path` for CIM XML), and a directory in the `label` is kept under it. Missing
 directories are created. **An absolute `label` ignores `path`.** A file parsed as `/data/x.xml` is exported to `/data/`, and

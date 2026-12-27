@@ -7,6 +7,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`cgmes_tools.apply_difference_model`, `rollback_difference_model` and `generate_difference_model`** for CIM difference
+  models ([#380](https://github.com/Haigutus/triplets/issues/380)): `dm:DifferenceModel` and `dcatcim:DifferenceSet`. The
+  model of a difference model is found by its header. See [docs/difference_models.md](docs/difference_models.md).
+- **CIM XML export of difference models** ([#379](https://github.com/Haigutus/triplets/issues/379)): the instances of a
+  difference model go to one file, the removed and the added statements inside `dm:reverseDifferences` and
+  `dm:forwardDifferences`. In Excel and CSV each instance has its own files, with the KEY in the name.
+- **`tools.apply_triplets_diff` and `tools.rollback_triplets_diff`** on pandas, polars and DuckDB
+  ([#380](https://github.com/Haigutus/triplets/issues/380)): they change triplets by the result of `diff_triplets`, and
+  take it back. See [docs/difference_models.md](docs/difference_models.md).
+- **`cim-diff --output`** writes the changes as CIM difference models: one to an XML file, those of several models to a
+  `.zip` archive. See [docs/difference_models.md](docs/difference_models.md#cim-diff).
+- **`graph_keys` of `parse`, `parse_batches`, `pandas.read_RDF`, `polars.read_rdf` and `con.read_rdf`**: the KEYs whose
+  objects are read as an instance of their own. The default is `triplets.parser.GRAPH_KEYS`. See
+  [docs/parsers.md](docs/parsers.md#cim-difference-models).
+- `--rdf-map` of `cim-diff` and `cim-spreadsheet` takes the name of a bundled export schema, such as
+  `ENTSOE_CGMES_3.0.0_552_ED1`, or a path.
 - **The SHACL report names what was not evaluated** ([#353](https://github.com/Haigutus/triplets/issues/353)):
   `to_shacl_report` writes an `rdfs:comment` on the `sh:ValidationReport` for each entry of `skipped_shapes` and
   `skipped_components`. `sh:conforms` does not change.
@@ -15,7 +31,20 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `sh:BlankNode` still is: no VALUE is a blank node.
 - `sh:closed` on a property shape whose path has alternatives of different KEYs.
 
+### Changed
+- **A CIM difference model is read as named graphs** ([#379](https://github.com/Haigutus/triplets/issues/379)). Each of
+  `dm:forwardDifferences`, `dm:reverseDifferences` and `dm:preconditions` (network codes: `forwardDifference`,
+  `reverseDifference`) is an instance with its own `INSTANCE_ID`, metadata rows and a `Statements` object, whose ID is the
+  VALUE of the property in the header. Before, only the header was read, and the objects inside these properties were lost
+  without a warning. The KEY decides, so the CGMES 2.4.15 files with `parseType="Statements"` without the `rdf` prefix are
+  read too. See [docs/parsers.md](docs/parsers.md#cim-difference-models).
+  - A file with both properties now gives three instances. The two without the header have no profile, so
+    `validate_by_header` lists them in `skipped_shapes`. Validate the new version of the model.
+  - `content_hash` also leaves out the `DifferenceModel` and `DifferenceSet` headers and the `Statements` objects.
+
 ### Fixed
+- **`remove_triplets_from_triplets` on a pandas table with repeated index values**, such as the result of a plain
+  `pandas.concat`, removed rows of other objects too ([#378](https://github.com/Haigutus/triplets/issues/378)).
 - **`sh:in` and `sh:hasValue` compare numbers as numbers** ([#354](https://github.com/Haigutus/triplets/issues/354)) when
   the KEY has a number type in the `rdf_map` and the member is a number: the VALUE `1` is the member `"1"^^xsd:float`.
   The pandas, polars and duckdb engines compared texts, and reported it.

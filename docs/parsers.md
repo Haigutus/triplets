@@ -41,7 +41,7 @@ the zip).
 
 ## Metadata rows
 
-The parser adds two objects to every file, under the `INSTANCE_ID` of the file:
+The parser adds two objects to every instance: a file, or a named graph of a [difference model](#cim-difference-models).
 
 | Type | KEY | VALUE |
 |---|---|---|
@@ -59,13 +59,64 @@ The two objects get new IDs in every parse. They are not part of the model:
 |---|---|
 | CIM XML export | written only with `export_undefined=True` or without an `rdf_map`. The `""` row is never written: it is the `xmlns` of the root element |
 | `cim-diff`, `cim-spreadsheet` | left out. `--keep-metadata` keeps them |
-| `content_hash` | left out, and the `FullModel` header too, unless you change `ignore_types` |
+| `content_hash` | left out, and the headers `FullModel`, `DifferenceModel` and `DifferenceSet` too, unless you change `ignore_types` |
 | N-Quads export, SPARQL | kept, with names in the `undefined_namespace`, such as `http://triplets#belongsToContainer` |
+
+## CIM difference models
+
+A CIM difference model has two properties in its header with objects inside them, not a value: `dm:reverseDifferences`, the
+statements that were removed, and `dm:forwardDifferences`, the statements that were added. `dm:preconditions` can be a
+third.
+
+The file is read as three instances, each with its own `INSTANCE_ID` and [metadata rows](#metadata-rows): the header, the
+removed statements and the added statements. The instance of a property has a `Statements` object, which stands for all
+statements of this instance. The property in the header refers to it by its ID:
+
+| ID | KEY | VALUE | INSTANCE_ID |
+|---|---|---|---|
+| `05edbf91` | `Type` | `DifferenceModel` | `i0` |
+| `05edbf91` | `Model.Supersedes` | `52a409c9` | `i0` |
+| `05edbf91` | `reverseDifferences` | `h1` | `i0` |
+| `05edbf91` | `forwardDifferences` | `h2` | `i0` |
+| `h1` | `Type` | `Statements` | `i1` |
+| `fc908c16` | `Type` | `Description` | `i1` |
+| `fc908c16` | `AnalogLimit.value` | `99` | `i1` |
+| `h2` | `Type` | `Statements` | `i2` |
+| `fc908c16` | `Type` | `Description` | `i2` |
+| `fc908c16` | `AnalogLimit.value` | `100` | `i2` |
+
+- `Statements` is the class of these properties in the RDFS of the headers. The file has no such object, so its ID is new in
+  each parse. `cim-diff` and `content_hash` leave it out. `content_hash` still has the row that refers to it, if this row is
+  not in the header of a difference model: add the class of your object to `ignore_types`.
+- `Description` is the `Type` of an `rdf:Description`: the file does not say the class of the object.
+- An empty property is an instance with the `Statements` object only.
+- An object next to the header, outside these properties, is in the instance of the header.
+
+The KEY decides which properties are read like this, not `rdf:parseType="Statements"`: the CGMES 2.4.15 files of ENTSO-E
+write it without the `rdf` prefix. The option `graph_keys` has the list. Its default is `triplets.parser.GRAPH_KEYS`, the
+KEYs of CGMES and of the network codes. To add your own:
+
+```python
+import pandas
+import triplets
+from triplets.parser import GRAPH_KEYS
+
+data = pandas.read_RDF("model.xml", graph_keys=[*GRAPH_KEYS, "myGraph"])
+```
+
+A KEY is the name without its prefix. The property is one of an object of the file, it is not inside another named graph. A
+property with a text or a reference is read as always. The objects inside a property that is not in the list are not read,
+so keep `GRAPH_KEYS` for difference models.
+
+A KEY that you add is read and [written](exports.md#cim-difference-models) like the others. `apply_difference_model` and
+`rollback_difference_model` use only the KEYs of `GRAPH_KEYS`.
+
+How to apply, roll back and make difference models: [difference_models.md](difference_models.md).
 
 ## Persistent instance IDs
 
-`INSTANCE_ID` names one parsed file. It is on every row of the file, on the validation findings, and it is the graph name
-in N-Quads and SPARQL.
+`INSTANCE_ID` names one parsed file, or one named graph of a [CIM difference model](#cim-difference-models). It is on
+every row of the file, on the validation findings, and it is the graph name in N-Quads and SPARQL.
 
 ### Why a parse gives random IDs
 
@@ -102,8 +153,9 @@ assert len(set(new_id.values())) == len(new_id), "header IDs are reused"
 data["INSTANCE_ID"] = data["INSTANCE_ID"].map(new_id)
 ```
 
-A file without a header gets no ID here. Add `.fillna(data["INSTANCE_ID"])` to keep its random one. Other rules work the
-same way, with a dict from the random ID to the new one:
+An instance without such a header gets no ID here: a file without one, and the three instances of a difference model.
+Add `.fillna(data["INSTANCE_ID"])` to keep their random ones. Other rules work the same way, with a dict from the random
+ID to the new one:
 
 | Use case | Rule | Same ID when | Watch out |
 |---|---|---|---|
@@ -111,6 +163,9 @@ same way, with a dict from the random ID to the new one:
 | Graph per model version, also when header IDs are reused | hash of the header object | the header rows are the same (profile, version, scenario time, created) | any change in the header gives a new ID |
 | Compare the validation results of two runs | hash of the content (no header, no parser metadata) | the content is the same | any change gives a new ID; two copies of a file become one instance |
 | Follow one file while it is edited | file label | the path as given is the same | a moved file gets a new ID |
+
+A named graph of a difference model has the label of its file and no header, and its `Statements` object has a new ID in
+each parse. For it make the ID from the header ID of the file and the KEY that refers to it, such as `forwardDifferences`.
 
 With every rule, check that no two instances get the same ID:
 
@@ -258,7 +313,7 @@ All engines write the same short names. `triplets.iri` has one function for each
 | `VALUE` of `Type` | class, such as `Breaker` | the element name without its namespace |
 | `VALUE`, reference | ID, or an enumeration value such as `PhaseCode.ABC` | `local_value`: the ID rule. Then an `http(s)` IRI with `#` keeps only the part after its last `#` or `/`. Other IRIs stay whole, also one that ends in `#` or `/` |
 | `VALUE`, literal | the text | unchanged. An empty element gives `""` |
-| `INSTANCE_ID` | bare UUID | new for each file and each parse, see [Persistent instance IDs](#persistent-instance-ids) |
+| `INSTANCE_ID` | bare UUID | new for each file (or [named graph](#cim-difference-models)) and each parse, see [Persistent instance IDs](#persistent-instance-ids) |
 
 N-Quads, SPARQL and SHACL reports use full IRIs, made with the export schema: see
 [terminology.md](terminology.md#local-and-absolute). They write a character that an IRI cannot hold as `%XX` (`a b` becomes
@@ -280,7 +335,7 @@ RDF/XML can give the type of an object in two ways. They get two different KEYs:
 | KEY | Meaning | CIM XML export | N-Quads, SPARQL |
 |---|---|---|---|
 | `Type` | the element name. CIM data has one per object | the element name (`<cim:Breaker …>`) | `rdf:type` with the IRI of the class |
-| `Type` with the VALUE `Description` | an `rdf:Description` element: not a class | `<rdf:Description …>` with `export_undefined=True`, else left out | no `rdf:type` |
+| `Type` with the VALUE `Description` | an `rdf:Description` element: not a class | `<rdf:Description …>` in a difference model or with `export_undefined=True`, else left out | no `rdf:type` |
 | `type` | an `rdf:type` child element | see [Known limitations](#known-limitations) | see [Known limitations](#known-limitations) |
 
 - N-Quads has only `rdf:type`. `read_nquads(type_key=…)` chooses the KEY for it: `"Type"` (default) or
@@ -321,6 +376,7 @@ RDF/XML can give the type of an object in two ways. They get two different KEYs:
 | `categorical_columns` | `("INSTANCE_ID", "KEY")` | columns to encode, which saves memory. `None`: no column. The other columns are plain strings, on every engine |
 | `string_type` | `"auto"` | see [String layout](#string-layout--parse-string_type) |
 | `max_workers` | `None` | number of threads. Each thread parses one file |
+| `graph_keys` | `GRAPH_KEYS` | the KEYs with objects inside them, each read as its own instance, see [CIM difference models](#cim-difference-models) |
 
 **`local_resources=False`** gives full IRIs for IDs and references, for example to read an RDFS schema. The base is the
 absolute `xml:base` of the file, else `default_base`, never the path of the file. With `http://iec.ch/TC57/CIM100`,

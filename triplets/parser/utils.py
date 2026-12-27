@@ -1,6 +1,7 @@
 """Shared utilities for CIM/RDF XML parsers (python_lxml and cython_pugixml)."""
 
 from io import BytesIO
+from itertools import chain
 import os
 import uuid
 import logging
@@ -14,7 +15,8 @@ from lxml import etree
 logger = logging.getLogger(__name__)
 
 from .._timing import log_duration
-from ..iri import RDF_NS, TRIPLETS_NS, TYPE_KEY, is_absolute, local_id, local_value, resolve_iri
+from .._header import GRAPH_KEYS, GRAPH_TYPE
+from ..iri import RDF_NS, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, is_absolute, local_id, local_value, resolve_iri
 
 RDF_ID = f"{{{RDF_NS}}}ID"
 RDF_ABOUT = f"{{{RDF_NS}}}about"
@@ -136,10 +138,55 @@ def base_name(label: str) -> str:
     return label.replace("\\", "/").rpartition("/")[2]
 
 
-def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS):
-    """One CIM RDF/XML file, read with lxml → its ``(ID, KEY, VALUE)`` rows, one at a time: the
-    ``Distribution`` object (the names of the file), the ``NamespaceMap`` object (the prefixes and the
-    ``xml:base`` the root declares), then the RDF objects (:func:`iter_rdf_rows`)."""
+def _metadata_rows(root, file_name, container):
+    """The rows the parsers add to each graph: the ``Distribution`` object (the names of the file) and the
+    ``NamespaceMap`` object (the prefixes and the ``xml:base`` the root declares)."""
+    # Distribution: where the data comes from
+    ID = str(uuid.uuid4())
+    yield ID, TYPE_KEY, "Distribution"
+    yield ID, "label", file_name
+    if base_name(file_name):
+        yield ID, "fileName", base_name(file_name)      # nfo:fileName: label without directories
+    if container is not None:
+        yield ID, "belongsToContainer", container       # the zip this file came from (iter_all_xml)
+
+    # NamespaceMap: prefixes and xml:base
+    ID = str(uuid.uuid4())
+    yield ID, TYPE_KEY, "NamespaceMap"
+    for prefix, uri in root.nsmap.items():
+        yield ID, prefix or "", uri or ""
+    declared_base = document_base(root, None)           # a declared absolute one only, never the file location
+    if declared_base:
+        yield ID, "xml_base", declared_base
+
+
+def _take_graphs(root, graph_keys):
+    """The named graphs of the file, a list of RDF object elements for each: the objects inside a property with a KEY in
+    *graph_keys* that is no reference and has no text. The first element is the ``GRAPH_TYPE`` object of the graph, it has a
+    new ID. In *root* the property becomes a reference to it."""
+    if not graph_keys:                   # iter() without a name gives every element
+        return []
+    elements = [element for element in root.iter(*(f"{{*}}{KEY}" for KEY in graph_keys))
+                if (rdf_object := element.getparent()) is not None and rdf_object.getparent() is root
+                and not (element.get(RDF_RESOURCE) or element.get(RDF_NODEID) or (element.text or "").strip(" \t\r\n"))]
+    graphs = []
+    for element in elements:
+        IRI = f"{UUID_PREFIX}{uuid.uuid4()}"
+        graphs.append([etree.Element(f"{{{RDF_NS}}}{GRAPH_TYPE}", {RDF_ABOUT: IRI}), *element])
+        element.clear()
+        element.set(RDF_RESOURCE, IRI)
+    return graphs
+
+
+def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS, graph_keys=GRAPH_KEYS):
+    """One CIM RDF/XML file, read with lxml → the ``(ID, KEY, VALUE)`` rows of each of its graphs, one at a time.
+
+    The rows of a graph: the ``Distribution`` and the ``NamespaceMap`` object (:func:`_metadata_rows`), then the RDF
+    objects (:func:`iter_rdf_rows`).
+
+    The first graph is the file itself. Each property with a KEY in *graph_keys* (``forwardDifferences`` and
+    ``reverseDifferences`` of a CIM difference model) is a graph more: a ``Statements`` object with a new ID, then the
+    objects inside the property. In the first graph the property is a reference to the ``Statements`` object."""
     # Name of the file
     if isinstance(path_or_fileobject, (str, os.PathLike)):
         path_or_fileobject = file_name = os.fspath(path_or_fileobject)
@@ -147,34 +194,19 @@ def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPL
         file_name = str(getattr(path_or_fileobject, "name", ""))
         if getattr(path_or_fileobject, "seekable", lambda: hasattr(path_or_fileobject, "seek"))():   # a stream is read as it is
             path_or_fileobject.seek(0)
+    container = getattr(path_or_fileobject, "container", None)
 
     # Load XML
     start_time = time.perf_counter()
     parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
     root = etree.parse(path_or_fileobject, parser=parser).getroot()
+    base = document_base(root, default_base)
     start_time = log_duration(logger, f"[{file_name}] XML parse", start_time)
 
-    # Distribution: where the data comes from
-    ID = str(uuid.uuid4())
-    yield ID, TYPE_KEY, "Distribution"
-    yield ID, "label", file_name
-    if base_name(file_name):
-        yield ID, "fileName", base_name(file_name)           # nfo:fileName: label without directories
-    container = getattr(path_or_fileobject, "container", None)
-    if container is not None:
-        yield ID, "belongsToContainer", container            # the zip this file came from (iter_all_xml)
-
-    # NamespaceMap: prefixes and xml:base
-    ID = str(uuid.uuid4())
-    yield ID, TYPE_KEY, "NamespaceMap"
-    for prefix, uri in root.nsmap.items():
-        yield ID, prefix or "", uri or ""
-    declared_base = document_base(root, None)                # a declared absolute one only, never the file location
-    if declared_base:
-        yield ID, "xml_base", declared_base
-
-    # RDF objects: classes and their attributes
-    yield from iter_rdf_rows(root.iterchildren(), local_resources, document_base(root, default_base))
+    # RDF objects of the file, then of each named graph: classes and their attributes
+    graphs = _take_graphs(root, graph_keys)
+    for rdf_objects in (root.iterchildren(), *graphs):
+        yield chain(_metadata_rows(root, file_name, container), iter_rdf_rows(rdf_objects, local_resources, base))
     log_duration(logger, f"[{file_name}] Extraction", start_time)
 
 
