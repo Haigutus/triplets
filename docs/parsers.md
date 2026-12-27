@@ -41,7 +41,7 @@ the zip).
 
 ## Metadata rows
 
-The parser adds two objects to every file, under the `INSTANCE_ID` of the file:
+The parser adds two objects to every instance: a file, or a named graph of a [difference model](#cim-difference-models).
 
 | Type | KEY | VALUE |
 |---|---|---|
@@ -59,7 +59,7 @@ The two objects get new IDs in every parse. They are not part of the model:
 |---|---|
 | CIM XML export | written only with `export_undefined=True` or without an `rdf_map`. The `""` row is never written: it is the `xmlns` of the root element |
 | `cim-diff`, `cim-spreadsheet` | left out. `--keep-metadata` keeps them |
-| `content_hash` | left out, and the `FullModel` header too, unless you change `ignore_types` |
+| `content_hash` | left out, and the header of a full or difference model too, unless you change `ignore_types` |
 | N-Quads export, SPARQL | kept, with names in the `undefined_namespace`, such as `http://triplets#belongsToContainer` |
 
 ## CIM difference models
@@ -68,11 +68,28 @@ A CIM difference model has two properties in its header with objects inside them
 statements that were removed, and `dm:forwardDifferences`, the statements that were added. `dm:preconditions` can be a
 third.
 
-Each of these properties becomes its own instance, a named graph with its own `INSTANCE_ID`. An instance has:
+The file is read as three instances, each with its own `INSTANCE_ID` and [metadata rows](#metadata-rows): the header, the
+removed statements and the added statements. The instance of a property has a `Statements` object, which stands for all
+statements of this instance. The property in the header refers to it by its ID:
 
-- the metadata rows and the header, the same in each instance of the file
-- one row that says which graph it is: the header ID, the KEY (`forwardDifferences`), VALUE `""`
-- the objects inside the property. An `rdf:Description` has the `Type` `Description`
+| ID | KEY | VALUE | INSTANCE_ID |
+|---|---|---|---|
+| `05edbf91` | `Type` | `DifferenceModel` | `i0` |
+| `05edbf91` | `Model.Supersedes` | `52a409c9` | `i0` |
+| `05edbf91` | `reverseDifferences` | `h1` | `i0` |
+| `05edbf91` | `forwardDifferences` | `h2` | `i0` |
+| `h1` | `Type` | `Statements` | `i1` |
+| `fc908c16` | `Type` | `Description` | `i1` |
+| `fc908c16` | `AnalogLimit.value` | `99` | `i1` |
+| `h2` | `Type` | `Statements` | `i2` |
+| `fc908c16` | `Type` | `Description` | `i2` |
+| `fc908c16` | `AnalogLimit.value` | `100` | `i2` |
+
+- `Statements` is the class of these properties in the RDFS of the headers. The file has no such object, so its ID is new in
+  each parse. `cim-diff` and `content_hash` leave it out.
+- `Description` is the `Type` of an `rdf:Description`: the file does not say the class of the object.
+- An empty property is an instance with the `Statements` object only.
+- An object next to the header, outside these properties, is in the instance of the header.
 
 The KEY decides which properties are read like this, not `rdf:parseType="Statements"`: the CGMES 2.4.15 files of ENTSO-E
 write it without the `rdf` prefix. The option `graph_keys` has the list. Its default is `triplets.parser.GRAPH_KEYS`, the
@@ -91,8 +108,6 @@ property with a text or a reference is read as always. The objects inside a prop
 so keep `GRAPH_KEYS` for difference models.
 
 How to apply, roll back and make difference models: [difference_models.md](difference_models.md).
-
-An object next to the header, outside these properties, is in each instance. The export then writes it inside each property.
 
 ## Persistent instance IDs
 
@@ -144,8 +159,8 @@ same way, with a dict from the random ID to the new one:
 | Compare the validation results of two runs | hash of the content (no header, no parser metadata) | the content is the same | any change gives a new ID; two copies of a file become one instance |
 | Follow one file while it is edited | file label | the path as given is the same | a moved file gets a new ID |
 
-The named graphs of a difference model have the same header and the same label. For them add the KEY of the graph to the
-new ID.
+A named graph of a difference model has the label of its file and no header, and its `Statements` object has a new ID in
+each parse. For it make the ID from the header ID of the file and the KEY that refers to it, such as `forwardDifferences`.
 
 With every rule, check that no two instances get the same ID:
 

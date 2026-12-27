@@ -61,7 +61,7 @@ difference = cgmes_tools.generate_difference_model(data, new_version)
 difference.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
 ```
 
-A difference model is two instances: one with the removed and one with the added statements, both with the header. See
+A difference model is three instances: the header, the removed statements and the added statements. See
 [parsers.md](parsers.md#cim-difference-models).
 
 ### cim-diff
@@ -122,21 +122,23 @@ supersedes.
 - `generate_difference_model` takes the header of the new version and sets the ID of the old header as the superseded one.
   If both versions have the same header ID, the difference model gets a new ID. Give other values, such as `Model.version`
   and `Model.created`, as `metadata`: `{"Model.version": "2"}`. A new header without other changes gives a difference
-  model with two empty instances.
+  model without statements.
 - The headers of other models do not change. After a new version of EQ, an SSH file still has the old ID of EQ in
   `Model.DependentOn`, so `get_loaded_models` does not put them together.
 
 ### Limits
 
 - `dm:preconditions` are read and exported. `apply_difference_model` does not check them.
+- A difference model needs all its instances. Without one of them it is left out, with a warning.
 - A difference model for two models, such as EQ and SSH in one file, is left out: it does not say which statement is for
   which model. If the data has only one of the two, that one gets all the statements, with a warning.
 - `rollback_difference_model` leaves out a difference model that supersedes several models: it does not say which one of
   them was changed.
 - `rdf:Description` in a file says nothing about the class of an object. The object keeps the `Type` it has in the model.
 - An object without a class has the `Type` `Description`, as long as it has other statements.
-- A statement in both properties changes nothing. The objects next to the header are such statements.
+- A statement in both properties changes nothing. So do the objects next to the header, and the statements about the header
+  inside the properties.
 - `generate_difference_model` gives nothing for a model that only the old data has.
 - The data needs `INSTANCE_ID`: each full model is one instance, as the parsers give it.
-- A difference model has parts of objects, so `validate_by_header` reports the KEYs that are not in it as missing, and in
-  each instance the header KEY of the other one. Validate the new version of the model.
+- `validate_by_header` checks only the header of a difference model. The other instances have no header, they are in
+  `skipped_shapes`. Validate the new version of the model.
