@@ -144,7 +144,7 @@ import logging
 import sys
 from pathlib import Path
 
-from .._header import difference_models, without_metadata
+from .._header import get_graph_relations, without_graph_references, without_metadata
 from ..cgmes_tools import generate_difference_model
 from ..export import export_to_cimxml
 from ..iri import load_rdf_map
@@ -191,9 +191,10 @@ def write_difference_models(original_data, changed_data, path, rdf_map):
 
     # the export leaves out what the schema does not have
     written = parse(files)
-    if len(difference_models(written)) < len(difference_models(difference)):
+    if len(get_graph_relations(written)) < len(get_graph_relations(difference)):
         raise ValueError("the schema does not have the class of the difference model header")
-    left_out = without_metadata(difference).remove_triplets_from_triplets(written).drop_duplicates(["ID", "KEY", "VALUE"])
+    left_out = without_metadata(without_graph_references(difference)).remove_triplets_from_triplets(written)
+    left_out = left_out.drop_duplicates(["ID", "KEY", "VALUE"])
     if not left_out.empty:
         logger.warning("%d triplets are not in %s, the schema does not have their class, KEY or enumeration value: %s",
                        len(left_out), path, ", ".join(sorted(set(left_out["KEY"]))))
@@ -298,8 +299,8 @@ def main():
     logging.basicConfig(level=logging.WARNING)
 
     try:
-        original_data = parse([args.original_file])
-        changed_data = parse([args.changed_file])
+        original_data = without_graph_references(parse([args.original_file]))
+        changed_data = without_graph_references(parse([args.changed_file]))
         rdf_map = load_rdf_map(args.rdf_map)
     except Exception as error:
         print(f"Error: {error}", file=sys.stderr)

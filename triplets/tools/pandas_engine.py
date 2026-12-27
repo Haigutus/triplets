@@ -1100,7 +1100,7 @@ def print_triplets_diff(old_data, new_data, file_id_object="Distribution", file_
                       related.itertuples(index=False, name=None), old_labels, new_labels, context_keys, stat)
 
 
-def content_hash(data, ignore_types=("Distribution", "NamespaceMap", "FullModel"),
+def content_hash(data, ignore_types=("Distribution", "NamespaceMap", "FullModel", "DifferenceModel", "DifferenceSet", "Statements"),
                  columns=("ID", "KEY", "VALUE"), order_sensitive=False):
     """Deterministic identity hash of the triplet content (blake2b hex).
 

@@ -29,7 +29,7 @@ import pandas
 from .excel_pandas import export_to_excel as _export_to_excel
 from .. import iri
 from ..iri import TRIPLETS_NS, TYPE_KEY, load_rdf_map
-from .cimxml_pandas import generate_difference_xml, generate_xml
+from .cimxml_pandas import _generate_xml as _generate_xml_lxml, generate_xml
 from .files import export_files, memory_file, zip_file
 from .networkx_pandas import export_to_networkx as _export_to_networkx
 
@@ -37,8 +37,9 @@ logger = logging.getLogger(__name__)
 
 
 from .._abi import check_pyarrow as _check_pyarrow
-from .._engine_detect import collected as _collected, flavor as _flavor, to_arrow as _to_arrow, to_pandas as _to_pandas
-from .._header import difference_models, of_instances, split_instances
+from .._engine_detect import (collected as _collected, flavor as _flavor, instance_text as _instance_text,
+                              to_arrow as _to_arrow, to_pandas as _to_pandas)
+from .._header import get_graph_relations, of_instances, split_instances
 from .._timing import log_duration as _log_duration
 from .._registry import EngineRegistry
 
@@ -317,13 +318,14 @@ def export_to_cimxml(data,
         logger.debug("format=cimxml: polars input → pandas (python_lxml engine)")
         data = data.to_pandas(use_pyarrow_extension_array=True)
 
-    # the instances of a difference model go to one file, each other instance to its own
-    differences = difference_models(data)
-    named_graphs = {INSTANCE_ID for _, graphs in differences for _, INSTANCE_ID in graphs}
-    instances = (instance for instance in split_instances(data) if next(iter(instance["INSTANCE_ID"])) not in named_graphs)
-    if named_graphs:
-        named_graphs = {next(iter(instance["INSTANCE_ID"])): _to_pandas(instance)
-                        for instance in split_instances(of_instances(data, named_graphs))}
+    # one file for each instance; a named graph that an object refers to goes inside this object
+    relations, graphs = get_graph_relations(data), {}
+    named_graphs = {_instance_text(next(iter(graph["INSTANCE_ID"]))): _to_pandas(graph)
+                    for graph in split_instances(of_instances(data, set(relations["INSTANCE_ID_TO"])))} if len(relations) else {}
+    for ID, KEY, graph_ID, INSTANCE_ID, graph_INSTANCE_ID in relations.itertuples(index=False, name=None):
+        graphs.setdefault(INSTANCE_ID, []).append((ID, KEY, graph_ID, named_graphs[graph_INSTANCE_ID]))
+    instances = (instance for instance in split_instances(data)
+                 if _instance_text(next(iter(instance["INSTANCE_ID"]))) not in named_graphs)
     start_time = _log_duration(logger, "All file instance ID-s identified", start_time)
 
     # the schema and its KEY maps serve every instance; the header config stays per instance
@@ -342,26 +344,25 @@ def export_to_cimxml(data,
     options = {"class_KEY": class_KEY, "export_undefined": export_undefined, "comment": comment,
                "undefined_namespace": undefined_namespace}
 
-    def export_document(instance, document):
-        """``(INSTANCE_ID, file)`` of the document of *instance*, the file a ZIP archive when each XML gets one."""
-        exported = next(iter(instance["INSTANCE_ID"])), memory_file(document["filename"], document["file"])
+    def export_instance(instance):
+        """``(INSTANCE_ID, file)`` of one instance, the file a ZIP archive when each XML gets one."""
+        INSTANCE_ID = next(iter(instance["INSTANCE_ID"]))
+        # a file with named graphs is small: the lxml engine writes it, whatever the engine of the other files is
+        if own_graphs := graphs.get(_instance_text(INSTANCE_ID)):
+            document = _generate_xml_lxml(_to_pandas(instance), *schema_args, own_graphs, **options)
+        else:
+            document = generate(instance, *schema_args, **options)
+        exported = INSTANCE_ID, memory_file(document["filename"], document["file"])
         if zip_per_xml:
             # only .xml is replaced: m.xml and m.rdf, or grid_1.0 and grid_1.1, are different files
-            return exported[0], zip_file(re.sub(r"(?i)\.xml$", "", document["filename"]) + ".zip", [exported])
+            return INSTANCE_ID, zip_file(re.sub(r"(?i)\.xml$", "", document["filename"]) + ".zip", [exported])
         return exported
-
-    def export_instance(instance):
-        return export_document(instance, generate(instance, *schema_args, **options))
 
     if max_workers and zip_per_xml:
         with ThreadPoolExecutor(max_workers) as executor:
             files = list(executor.map(export_instance, instances))
     else:
         files = [export_instance(instance) for instance in instances]
-    # a difference model is small: the lxml engine writes it, whatever the engine of the other files is
-    for ID, graphs in differences:
-        graphs = [(KEY, named_graphs[INSTANCE_ID]) for KEY, INSTANCE_ID in graphs]
-        files.append(export_document(graphs[0][1], generate_difference_xml(ID, graphs, *schema_args, **options)))
     if export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_ALL:
         files = [(None, zip_file(global_zip_filename, files))]
     start_time = _log_duration(logger, "All XML created in memory", start_time)
