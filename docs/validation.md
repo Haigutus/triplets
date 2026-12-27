@@ -440,10 +440,11 @@ validate many files or scopes in one process, free the copy after each run:
 compiled = triplets.validation.shacl.compile("equipment.ttl")
 for instance in instances:
     with triplets.cache_scope():   # frees the data that was loaded inside the block
-        violations = triplets.validation.shacl.validate(data, compiled, rdf_map=rdf_map, data_scope=[instance])
+        violations = triplets.validation.shacl.validate(data, compiled, rdf_map=rdf_map, rdf_map_scope=["EQ"],
+                                                        data_scope=[instance])
 ```
 
-A later run on the same data loads it again: about 9 seconds for one million triplets with oxigraph. The result is the same.
+A later run on the same data loads it again: about 4 seconds for one million triplets with oxigraph. The result is the same.
 
 ## Engine Contract
 
