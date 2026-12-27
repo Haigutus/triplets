@@ -48,7 +48,7 @@ if os.path.exists(os.path.join(PUGIXML_SRC, "pugixml.cpp")):
         parser_ext = Extension(
             "triplets.parser.cython_pugixml_arrow",
             sources=["triplets/parser/cython_pugixml_arrow.pyx"],
-            # pugixml inside the header: the parser calls it several times per row, and only then the calls are inlined
+            # pugixml in the header, so the compiler can inline its calls: the parser makes several per row
             define_macros=[("PUGIXML_HEADER_ONLY", "1")],
             depends=[os.path.join(PUGIXML_SRC, "pugixml.cpp")],
             include_dirs=[PUGIXML_SRC, pa_include, np_include, os.path.join("triplets", "_arrow")],
