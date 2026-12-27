@@ -152,7 +152,7 @@ rules that they leave out.
 | `[ sh:alternativePath ( KEY1 KEY2 ) ]` | the VALUEs of both KEYs together. One property in several namespaces is one KEY | `KEY1\|KEY2` |
 
 - A value that is found in two ways counts once.
-- On `sh:alternativePath` of different KEYs only `sh:minCount`, `sh:maxCount` and `sh:sparql` run: "one of these KEYs is
+- On `sh:alternativePath` of different KEYs only `sh:minCount`, `sh:maxCount`, `sh:closed` and `sh:sparql` run: "one of these KEYs is
   required", "only one of them is allowed". For a rule on the VALUEs write a property shape for each KEY.
 - The `KEY` of a finding is the first KEY of the path. With `sh:alternativePath` it is the first KEY that is not inverse:
   a missing value has the KEY that you can add to the object. The default message has the whole path as text.
@@ -178,23 +178,26 @@ A `sh:or`, `sh:and`, `sh:xone` or `sh:not` with such a rule inside is left out a
 | a path that goes on from an Attribute of the `rdf_map`, such as `( Location.mainAddress StreetAddress.streetDetail )`: the parsers do not read nested content. Without an `rdf_map` it runs, and can report such a value as missing | `skipped_shapes` | reports each such value as missing |
 | a path that goes on from a class or an enumeration value, such as `( rdf:type [ sh:inversePath rdf:type ] )` | `skipped_shapes` | evaluates it |
 | `[ sh:inversePath KEY ]` from an object, when KEY is an Attribute of the `rdf_map` | `skipped_shapes` | evaluates it, and finds no value |
-| a rule on `sh:alternativePath` of different KEYs, other than `sh:minCount`, `sh:maxCount` and `sh:sparql` | `skipped_shapes` | evaluates it |
+| a rule on `sh:alternativePath` of different KEYs, other than `sh:minCount`, `sh:maxCount`, `sh:closed` and `sh:sparql` | `skipped_shapes` | evaluates it |
 | `sh:target` without `sh:select` | `skipped_shapes` | evaluates a `sh:SPARQLTargetType`. Another target stops the run with an error |
 | `sh:rule` | `skipped_shapes` | applies it before the checks |
 | a range limit (`sh:minInclusive`, …) that is not a number, date or dateTime, or not valid (`"2020-02-30"^^xsd:date`) | `skipped_shapes` | evaluates it. A limit that is not valid reports every VALUE |
-| `sh:nodeKind` other than `sh:IRI` and `sh:Literal` | `skipped_shapes` | evaluates it |
+| `sh:nodeKind sh:BlankNode`: no VALUE is a blank node | `skipped_shapes` | evaluates it. Every VALUE is a finding |
 | `sh:equals`, `sh:disjoint` without `sh:path` | `skipped_shapes` | evaluates them |
 | `sh:minCount`, `sh:maxCount`, `sh:uniqueLang`, `sh:lessThan`, `sh:lessThanOrEquals` without `sh:path` | `skipped_shapes` | leaves it out too, and lists it |
 | a `sh:property` that names a shape without `sh:path`. Use `sh:node` for a node shape | `skipped_shapes` | leaves it out too, and lists it |
 | `sh:in`, `sh:datatype`, … without `sh:path`, when the target is a SPARQL query or a text in `sh:targetNode` | `skipped_shapes` | evaluates them |
-| `sh:sparql` where `$this` is a text, a number, an enumeration value or a class: with `sh:targetObjectsOf`, or in the `sh:node` of a KEY | `skipped_shapes` | evaluates it |
-| the same for a text from a SPARQL target, or under a KEY that the `rdf_map` does not have: the text is read as an ID | **nowhere** | evaluates it |
+| `sh:sparql` where `$this` is a text, a number, an enumeration value or a class: with `sh:targetObjectsOf`, with a SPARQL target, or in the `sh:node` of a KEY | `skipped_shapes` | evaluates it |
 | a shape with `sh:flags` other than `i`, `m`, `s`, `q` | `skipped_shapes` | evaluates it |
 | `sh:qualifiedValueShape` and its counts, `sh:uniqueLang`, `sh:languageIn` | `skipped_components` | evaluates them |
 | a reference from a shape back to itself | `skipped_shapes` | leaves it out too inside `sh:or`, `sh:and`, `sh:xone` and `sh:not`, and lists it. Evaluates it in `sh:node` and `sh:property` |
 | `sh:expression`, your own kinds of rules (`sh:ConstraintComponent`) | `skipped_shapes` | evaluates them |
 | a query with `$currentShape` | `skipped_shapes` | evaluates it |
 | a query with `$shapesGraph`, or with `$PATH` on a node shape | `skipped_shapes` | leaves it out too, and lists it |
+
+For a KEY that the `rdf_map` does not have, and for a SPARQL target, the data decides. A VALUE that is no IRI, no UUID in
+lower case and no ID in the data is a text, also when it is meant as a reference to an object that is missing. With one such
+text the `sh:sparql` rule is left out for the whole KEY or target.
 
 Instead of a `sh:sparql` rule on a text, number, enumeration value or class, use `sh:pattern`, `sh:in` or `sh:class`, or write
 the query for the object that has it.
@@ -214,10 +217,11 @@ A KEY has no datatype when the run has no `rdf_map`, when the schema does not ha
 | `sh:datatype` | checks the form of the text: `2020-02-30` is an `xsd:date`, `999` an `xsd:byte`. Some types are not checked (`xsd:unsignedInt`, `rdf:langString`) | reports these too |
 | `sh:datatype` on references | checks the text | reports every VALUE |
 | `sh:equals`, `sh:disjoint`, `sh:minCount`, `sh:maxCount` with numbers | compare texts: `1` is not `01` and not `1.0` | compares numbers: `1` is `01`. `1` is `1.0` for `xsd:float` and `xsd:double`, not for `xsd:decimal` |
-| `sh:in`, `sh:hasValue` with numbers | compare the VALUE with the text that rdflib writes for the member. `"1"^^xsd:float` is `1.0`, so the VALUE `1` is a finding. The datatype of a `sh:in` member is ignored | compares numbers, as above. An `xsd:float` is never an `xsd:decimal` member |
+| `sh:in`, `sh:hasValue` with a number, on a KEY of a number type | compare floating-point numbers: `1`, `01` and `1.0` are the same, also on an `xsd:integer` KEY. The datatype of the member is ignored | compares numbers, as above. An `xsd:float` is never an `xsd:decimal` member |
+| the same on another KEY, or on a KEY without a datatype | compare the VALUE with the text that rdflib writes for the member: `1.0` for `"1"^^xsd:float` | no VALUE is equal to a number |
 | `VALUE` of a finding | the text in the data | can be rewritten (`5` to `5.0`). `INSTANCE_ID` is then empty, and the lexical check can add the VALUE as written |
 | `sh:closed` | always allows `Type` | reports `Type`, unless `sh:ignoredProperties` has `rdf:type` |
-| `sh:closed` on a property shape | `ID` is the referenced object | `ID` is the object with the reference |
+| `sh:closed` on `sh:alternativePath` of an Attribute and an Association | a text that is equal to an ID is read as this object | a text is no object |
 | a class in `sh:targetClass`, `sh:class`, `sh:in`, `sh:hasValue`, or a KEY in `sh:path` | matches by local name: `cim16:ACLineSegment` is every `ACLineSegment` | matches with the namespace. The data has the namespace from the schema, else `undefined_namespace` |
 | `sh:nodeKind` on a KEY that the schema does not have | IRI: a UUID, `urn:…`, `scheme://…`, `Name.attr`, an ID in the data | IRI: `http://…`, `https://…`, `urn:…`, a UUID in lower case |
 | `$` in a `sh:pattern`, without the `m` flag | the end of the text | also before a last line break |
@@ -242,6 +246,7 @@ is checked.
 | KEYs of two other kinds in `sh:lessThan`: a number and a date, an `xsd:string` and a number | a finding | the same, but a date and then a number is no finding |
 | texts in `sh:lessThan` | compared as numbers: `9` is less than `10`, `a` is a finding | compared as texts: `9` is not less than `10` |
 | a limit with the type `xsd:dateTimeStamp` | read as a dateTime | every VALUE is a finding |
+| an integer of more than 308 digits, as VALUE or limit | read as `INF`: two of them are equal, and equal to `INF` | compared with all digits |
 
 A limit in the wrong form is read as rdflib reads it: `"2020-06-01T12:00:00Z"^^xsd:date` is `2020-06-01`. `MESSAGE` and
 `EXPECTED` show the text that was used.
@@ -339,7 +344,7 @@ A shape with several `sh:targetClass` gives its rows once for each class.
 | `sh:pattern` | str, with `sh:flags` included: `(?i)^b` |
 | `sh:equals`, `sh:disjoint` | str: the other KEY |
 | `sh:lessThan`, `sh:lessThanOrEquals` | str: the other KEY. With an XSD `sh:datatype` on the shape a pair: `("Switch.retiredDate", "date")` |
-| `sh:in` (a list), `sh:hasValue` (one) | rdflib terms. `shacl_ir.member_values` gives the VALUEs they stand for |
+| `sh:in` (a list), `sh:hasValue` (one) | rdflib terms. `shacl_ir.member_values` gives the VALUEs they stand for, `shacl_ir.number_members` the numbers to compare on a KEY of a number type |
 | `sh:closed` | list[str]: the allowed KEYs, from `sh:ignoredProperties` and the `sh:property` shapes whose `sh:path` is one IRI. The engines add `Type` |
 | `sh:or`, `sh:and`, `sh:xone` | a list of rows (dicts) for each alternative |
 | `sh:not` | a list of rows |
@@ -359,6 +364,7 @@ rule. It judges each VALUE of that path.
 | `sh:or`, `sh:and`, `sh:xone`, `sh:not`, `sh:node` on a node shape | object that fails | empty |
 | the same on a property shape | VALUE that fails | the KEY and the VALUE |
 | `sh:in`, `sh:class`, `sh:pattern`, … on a node shape: they judge the object itself | object that fails | empty |
+| `sh:closed` | KEY that is not allowed | that KEY and its VALUE. On a property shape they are of the referenced object, and `ID` is the object with the reference. A text (the VALUE of an Attribute) has no properties, so it gives no finding |
 | `sh:property` inside a property shape | finding of the inner shape | those of the inner shape. `ID` is the referenced object |
 
 On a node shape, `sh:pattern` and the lengths read the IRI of the object, and `sh:datatype` reports every object.
@@ -555,15 +561,17 @@ the `ID`, `KEY` and `VALUE` of the finding, unless `data_scope` is one instance:
 
 - a missing KEY, too many values, or a rule about the object itself
 - a value found over a [path](#paths) that is more than one KEY
+- a `sh:closed` finding of a property shape
 - a number that `pyshacl` rewrites (`1.50` to `1.5`). This is one row, also when two files have the value
 
-[`enrich`](#context-enrichment-validationcontextpy) fills it.
+[`enrich`](#context-enrichment-validationcontextpy) fills it. For a `sh:closed` finding of a property shape, `enrich` and
+`locate` show the row of the object with the reference when it has the same `KEY` and `VALUE`.
 
 ### Exports
 
 | Function of `violations.validation.report` | Writes | [Run metadata](#run-metadata) | Default `path` |
 |---|---|---|---|
-| `to_shacl_report` | a standard `sh:ValidationReport` | `prov:generatedAtTime`, `dcterms:creator` (version and engine), `dcterms:source`, `dcterms:references`. No counts and no skipped shapes | `report.ttl` |
+| `to_shacl_report` | a standard `sh:ValidationReport` | `prov:generatedAtTime`, `dcterms:creator` (version and engine), `dcterms:source`, `dcterms:references`, and `rdfs:comment` with `[skipped_shapes] …` or `[skipped_components] …` for each skipped item. No counts | `report.ttl` |
 | `to_sarif` | [SARIF 2.1.0](#sarif-210-export-validationsarifpy) | tool name, start and end time, a notification for each skipped item, the rest in the run's `properties` | `report.sarif` |
 | `to_csv` | the rows | a second file `<name>_meta.csv` with KEY and VALUE. An empty VALUE means none | `violations.csv` |
 | `to_excel` | the rows. Needs `triplets[excel]` | a second sheet `metadata`, the same | `violations.xlsx` |
@@ -627,7 +635,8 @@ The dict `violations.attrs["validation"]` describes the run. `enrich` and `locat
 | `anonymous_shapes` | SHACL | names for the [SARIF rule IDs](#sarif-rule-ids) of shapes without an IRI. Not exported |
 | `source_shapes` | all | definitions of the violated shapes, for the SHACL report only |
 
-A run without findings can still have skipped rules: read `skipped_shapes` and `skipped_components`.
+A run without findings can still have skipped rules: read `skipped_shapes` and `skipped_components`. The SHACL report then has
+`sh:conforms true`, and an `rdfs:comment` for each skipped item.
 
 `concat_violations(frames)` joins several runs and their metadata: earliest start, latest end, lists joined, the same rules
 counted once. Other values that differ become a list. A joined frame can be joined again. SHACL and schema frames do not

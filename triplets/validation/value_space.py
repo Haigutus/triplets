@@ -110,15 +110,16 @@ def _instant(text):
     return (moment.replace(tzinfo=moment.tzinfo or datetime.timezone.utc) - _EPOCH) // _MICROSECOND
 
 
-# space → Python's reading of a comparable form (rdflib's, for pyshacl) as an integer
-# ordered like the values: the day's ordinal; microseconds since the epoch, an
-# unzoned dateTime read as UTC
-_KEYS = {"date": lambda text: datetime.date.fromisoformat(text[:10]).toordinal(), "dateTime": _instant}
+# space → Python's reading of a text (rdflib's, for pyshacl) as a number ordered like the
+# values: the float (INF for a number beyond its range); of a comparable form the day's
+# ordinal, or the microseconds since the epoch, an unzoned dateTime read as UTC
+_KEYS = {"number": float, "date": lambda text: datetime.date.fromisoformat(text[:10]).toordinal(), "dateTime": _instant}
 
 
 def key(space, text):
-    """*text*, in a comparable form of *space*, as an integer ordered like the
-    values; None for a day the calendar does not have (``2020-02-30``)."""
+    """*text*, a number or in a comparable form of *space*, as a number ordered like the
+    values; None for a day the calendar does not have (``2020-02-30``) and for a number
+    no float reads (``sNaN``)."""
     try:
         return _KEYS[space](text)
     except ValueError:
@@ -130,7 +131,7 @@ def bound_space(literal):
     holds: under rdflib's default literal normalisation an ill-typed literal rdflib
     can read arrives as its value's text (``"2020-06-01T12:00:00Z"^^xsd:date`` as
     ``2020-06-01``) and is valid. None when the literal is in no space or its text
-    is not a valid value of its datatype: a number rdflib cannot read, a date or
+    is not a valid value of its datatype: a number rdflib or a float cannot read, a date or
     dateTime outside its lexical and comparable form or the calendar."""
     name = str(literal.datatype).removeprefix(XSD_NS)
     space, lexical = SPACES.get(name), str(literal)
@@ -138,8 +139,8 @@ def bound_space(literal):
         valid = literal.value is not None
     else:
         valid = (space is not None and re.fullmatch(DATATYPES[name][0], lexical)
-                 and re.fullmatch(comparable(space, lexical), lexical) and key(space, lexical) is not None)
-    return (space, lexical) if valid else None
+                 and re.fullmatch(comparable(space, lexical), lexical))
+    return (space, lexical) if valid and key(space, lexical) is not None else None
 
 
 def range_bound(params):
