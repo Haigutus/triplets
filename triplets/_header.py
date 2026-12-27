@@ -17,6 +17,7 @@ validation's rdf_map_scope use it.
 
 At import it needs only the standard library, ``triplets.iri`` and ``triplets._engine_detect``.
 """
+import logging
 import os
 import uuid
 
@@ -24,6 +25,8 @@ from .iri import _root_entries, _sections, absolute_datatype, prefixes
 from .iri import load_rdf_map  # noqa: F401 — re-exported for the export engines
 from .iri import DISTRIBUTION_KEYS, METADATA_TYPES, TYPE_KEY
 from ._engine_detect import flavor, instance_text
+
+logger = logging.getLogger(__name__)
 
 # Profile identity a header may declare, in priority order: old FullModel
 # header messageType, new dcat:Dataset keyword, then the URI fields
@@ -289,14 +292,19 @@ def get_graph_relations(data):
     relations = references.merge(graphs, on="ID_TO").drop_duplicates(ignore_index=True)
     for column in ("INSTANCE_ID_FROM", "INSTANCE_ID_TO"):
         relations[column] = pandas.Series(map(instance_text, relations[column]), dtype=object)
-    return relations[relations["INSTANCE_ID_FROM"].fillna("") != relations["INSTANCE_ID_TO"].fillna("")]
+    is_other = relations["INSTANCE_ID_FROM"].fillna("") != relations["INSTANCE_ID_TO"].fillna("")
+    if not is_other.all():
+        logger.warning("%d named graphs have the INSTANCE_ID of the object that refers to them: their statements are read as "
+                       "those of the file. Each graph needs its own INSTANCE_ID, as the parsers give it", (~is_other).sum())
+    return relations[is_other]
 
 
-def without_graph_references(data):
-    """*data* (pandas) without the ``GRAPH_TYPE`` objects and the rows that refer to them: the parsers give them new IDs, so
-    they differ between two reads of the same file."""
+def without_graph_ids(data):
+    """*data* (pandas) without the ``GRAPH_TYPE`` objects, and with the VALUE ``""`` in the rows that refer to them: the
+    parsers give them new IDs, so they differ between two reads of the same file."""
     graph_IDs = get_graph_relations(data)["ID_TO"].tolist()
-    return data.loc[~(data["ID"].isin(graph_IDs) | data["VALUE"].isin(graph_IDs))]
+    data = data.loc[~data["ID"].isin(graph_IDs)]
+    return data.assign(VALUE=data["VALUE"].mask(data["VALUE"].isin(graph_IDs), ""))
 
 
 def split_instances(data):

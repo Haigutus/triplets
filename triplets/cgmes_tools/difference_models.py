@@ -210,23 +210,28 @@ def _read_difference_models(difference):
     it. A difference model comes after those that it supersedes."""
     difference, waiting = as_frame(collected(difference)), []
     relations = get_graph_relations(difference)
-    headers = _pandas(tools.filter_triplets_by_type(difference, [header[0] for header in DIFFERENCE_HEADERS.values()]))
-    if headers.empty:
+    graph_instances = dict(zip(relations["ID_TO"], relations["INSTANCE_ID_TO"]))
+    header_types = [difference_type for difference_type, *_ in DIFFERENCE_HEADERS.values()]
+    objects = _pandas(tools.filter_triplets_by_type(difference, header_types)).groupby(["INSTANCE_ID", "ID"], sort=False, dropna=False)
+    # a named graph can have statements about the header, they are no header
+    headers = [(ID, rows) for (_, ID), rows in objects if _values(rows, [TYPE_KEY]) & set(header_types)]
+    if not headers:
         logger.warning("The difference data has no difference model")
-    for (_, ID), header in headers.groupby(["INSTANCE_ID", "ID"], sort=False, dropna=False):
+    for ID, header in headers:
         is_graph = header["KEY"].isin(DIFFERENCE_KEYS)
-        named_graphs = relations[relations["ID_TO"].isin(header.loc[is_graph, "VALUE"])]
-        missing = header.loc[is_graph & ~header["VALUE"].isin(named_graphs["ID_TO"]), "KEY"]
-        if named_graphs.empty or not missing.empty:
+        references = header.loc[is_graph, ["KEY", "VALUE"]].values.tolist()
+        missing = [KEY for KEY, graph_ID in references if graph_ID not in graph_instances]
+        if missing or not references:
             logger.warning("Difference model %s is left out: the data does not have its statements: %s", ID,
                            ", ".join(missing) or "the header refers to none")
             continue
-        graphs = [_pandas(without_metadata(of_instances(difference, [graph.INSTANCE_ID_TO]))).query("ID != @graph.ID_TO")
-                  .assign(_merge=DIFFERENCE_KEYS[graph.KEY]) for graph in named_graphs.itertuples()]
-        diff = pandas.concat(graphs, ignore_index=True)
-        # the header is changed by its own values; a statement in both graphs is no difference
+        diff = pandas.concat([_pandas(without_metadata(of_instances(difference, [graph_instances[graph_ID]])))
+                              .assign(_merge=DIFFERENCE_KEYS[KEY]) for KEY, graph_ID in references], ignore_index=True)
+        # preconditions change nothing, the header is changed by its own values
+        diff = diff[(diff["_merge"] != "both") & ~diff["ID"].isin([ID, *header.loc[is_graph, "VALUE"]])]
+        # a statement in both graphs is no difference
         in_both = diff.duplicated(COLUMNS[:3], keep=False) & ~diff.duplicated([*COLUMNS[:3], "_merge"], keep=False)
-        waiting.append((ID, header[~is_graph], diff[(diff["ID"] != ID) & ~in_both]))
+        waiting.append((ID, header[~is_graph], diff[~in_both]))
     models = []
     while waiting:
         IDs = {ID for ID, _, _ in waiting}

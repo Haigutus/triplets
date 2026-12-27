@@ -148,7 +148,7 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
 
     *graphs*: ``(ID, KEY, graph ID, instance)`` of the named graphs that objects of this instance refer to, as
     ``forwardDifferences`` of a CIM difference model. Their objects are written inside the property,
-    ``<KEY rdf:parseType="Statements">``, with the namespace of the class that has it."""
+    ``<KEY rdf:parseType="Statements">``. A KEY that the schema does not have gets the namespace of the class that has it."""
     file_name, namespace_map, instance_rdf_map = resolve_instance_config(instance_data, rdf_map, namespace_map)
     if graphs:
         # rdf:Description states no class: rdf:about with the ID prefix of the schema, "#_" when its classes have
@@ -168,7 +168,8 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
         graph = without_metadata(graph)
         statements, _ = generate_tree(_with_types(graph[graph["ID"] != graph_ID]))
         if ID in objects:
-            etree.SubElement(objects[ID], _get_qname(QName(objects[ID]).namespace, KEY),
+            namespace = instance_rdf_map.get(KEY, {}).get("namespace") or QName(objects[ID]).namespace
+            etree.SubElement(objects[ID], _get_qname(namespace, KEY),
                              {_get_qname(RDF_NS, "parseType"): "Statements"}).extend(statements)
         else:
             logger.warning("%s: the schema does not have the class of the object %s, %d objects of its %s are not exported",
@@ -185,7 +186,7 @@ def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_
 
 def _with_types(rows):
     """*rows* with the Type ``Description`` for the objects without a Type, as N-Quads leave them."""
-    untyped = rows[~rows["ID"].isin(rows.loc[rows["KEY"] == TYPE_KEY, "ID"])]
+    untyped = rows[~rows["ID"].isin(rows.loc[rows["KEY"] == TYPE_KEY, "ID"].tolist())]
     return pandas.concat([rows, untyped.drop_duplicates("ID").assign(KEY=TYPE_KEY, VALUE=DESCRIPTION_TYPE)])
 
 

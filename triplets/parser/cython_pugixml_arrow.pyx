@@ -159,15 +159,6 @@ cdef extern from *:
     inline arrow::Status Append(KeyDictBuilder* b, const char* s, int len) {
         return b->Append(s, len);
     }
-
-    // Convenience for Python bytes objects (used for file_name_bytes etc.)
-    // This is only for the few non-hot-path appends.
-    inline arrow::Status Append(StringColBuilder* b, PyObject* pybytes) {
-        if (PyBytes_Check(pybytes)) {
-            return b->Append(PyBytes_AS_STRING(pybytes), (int)PyBytes_GET_SIZE(pybytes));
-        }
-        return arrow::Status::Invalid("Append expected bytes");
-    }
     """
     cdef cppclass KeyDictBuilder:
         KeyDictBuilder(CMemoryPool* pool) except +
@@ -188,9 +179,6 @@ cdef extern from *:
 
     CStatus Append(StringColBuilder* b, const char* s, int len)
     CStatus Append(KeyDictBuilder* b, const char* s, int len)
-
-    # Overload for Python bytes (so we can write Append(val_b, file_name_bytes) directly)
-    CStatus Append(StringColBuilder* b, object pybytes)
 
 # pugixml C++ types (compiled from source via setup_cython_parser.py)
 cdef extern from "pugixml.hpp" namespace "pugi":
