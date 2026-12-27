@@ -128,10 +128,14 @@ supersedes.
 
 ### Limits
 
+- `cim-diff` and `content_hash` compare the triplets without their `INSTANCE_ID`, so they do not see which statements are
+  removed and which are added: a difference model and its opposite are the same to them. Apply the difference models and
+  compare the results.
 - `dm:preconditions` are read and exported. `apply_difference_model` does not check them.
 - A difference model needs all its instances. Without one of them it is left out, with a warning.
 - A difference model for two models, such as EQ and SSH in one file, is left out: it does not say which statement is for
-  which model. If the data has only one of the two, that one gets all the statements, with a warning.
+  which model. If the data has only one of the two, that one gets all the statements. There is a warning when its
+  profiles are not those of the difference model.
 - `rollback_difference_model` leaves out a difference model that supersedes several models: it does not say which one of
   them was changed.
 - `rdf:Description` in a file says nothing about the class of an object. The object keeps the `Type` it has in the model.
