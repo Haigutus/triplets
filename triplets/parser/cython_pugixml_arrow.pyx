@@ -86,7 +86,7 @@ cdef extern from *:
 
     // One string column builder with a runtime-selected Arrow layout:
     //   0 = utf8 (32-bit offsets), 1 = large_utf8 (64-bit), 2 = string_view.
-    // The layout is the same for the whole parse, so the branch in Append costs nothing.
+    // The layout is the same for the whole parse, so the branch in Append is cheap.
     class StringColBuilder {
     public:
         StringColBuilder(arrow::MemoryPool* pool, int layout)
