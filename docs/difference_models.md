@@ -141,4 +141,7 @@ supersedes.
 - `generate_difference_model` gives nothing for a model that only the old data has.
 - The data needs `INSTANCE_ID`: each full model is one instance, as the parsers give it.
 - `validate_by_header` checks only the header of a difference model. The other instances have no header, they are in
-  `skipped_shapes`. Validate the new version of the model.
+  `skipped_shapes`. For CGMES the header always has findings: the RDFS calls the KEYs `DifferenceModel.forwardDifferences`,
+  the files have `forwardDifferences`. Validate the new version of the model.
+- The RDFS of the network codes has `forwardDifference` and `reverseDifference` as attributes. So N-Quads and SPARQL have a
+  text there, not a reference to the `Statements` object.

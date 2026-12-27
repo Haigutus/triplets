@@ -103,7 +103,12 @@ An object with the `Type` `Description` is written as `rdf:Description` with `rd
 `"#_<ID>"` with an `ED1` schema, `"urn:uuid:<ID>"` with an `ED2` schema. An object without a `Type` row, as `read_nquads`
 gives it, is an `rdf:Description` too. These files are always written by `python_lxml`.
 
-An instance with a `Statements` object that nothing refers to is a file of its own.
+Limits:
+
+- Each named graph needs its own `INSTANCE_ID`, as the parsers give it. If it has the one of the header, there is a warning
+  in the log, and the statements are written next to the header.
+- A named graph that a named graph refers to is not written.
+- An instance with a `Statements` object that nothing refers to is exported like any other instance without a header.
 
 ### Datatypes and languages
 

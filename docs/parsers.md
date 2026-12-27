@@ -59,7 +59,7 @@ The two objects get new IDs in every parse. They are not part of the model:
 |---|---|
 | CIM XML export | written only with `export_undefined=True` or without an `rdf_map`. The `""` row is never written: it is the `xmlns` of the root element |
 | `cim-diff`, `cim-spreadsheet` | left out. `--keep-metadata` keeps them |
-| `content_hash` | left out, and the header of a full or difference model too, unless you change `ignore_types` |
+| `content_hash` | left out, and the headers `FullModel`, `DifferenceModel` and `DifferenceSet` too, unless you change `ignore_types` |
 | N-Quads export, SPARQL | kept, with names in the `undefined_namespace`, such as `http://triplets#belongsToContainer` |
 
 ## CIM difference models
@@ -86,7 +86,8 @@ statements of this instance. The property in the header refers to it by its ID:
 | `fc908c16` | `AnalogLimit.value` | `100` | `i2` |
 
 - `Statements` is the class of these properties in the RDFS of the headers. The file has no such object, so its ID is new in
-  each parse. `cim-diff` and `content_hash` leave it out.
+  each parse. `cim-diff` and `content_hash` leave it out. `content_hash` still has the row that refers to it, if this row is
+  not in the header of a difference model: add the class of your object to `ignore_types`.
 - `Description` is the `Type` of an `rdf:Description`: the file does not say the class of the object.
 - An empty property is an instance with the `Statements` object only.
 - An object next to the header, outside these properties, is in the instance of the header.
@@ -106,6 +107,9 @@ data = pandas.read_RDF("model.xml", graph_keys=[*GRAPH_KEYS, "myGraph"])
 A KEY is the name without its prefix. The property is one of an object of the file, it is not inside another named graph. A
 property with a text or a reference is read as always. The objects inside a property that is not in the list are not read,
 so keep `GRAPH_KEYS` for difference models.
+
+A KEY that you add is read and [written](exports.md#cim-difference-models) like the others. `apply_difference_model` and
+`rollback_difference_model` use only the KEYs of `GRAPH_KEYS`.
 
 How to apply, roll back and make difference models: [difference_models.md](difference_models.md).
 
@@ -149,8 +153,9 @@ assert len(set(new_id.values())) == len(new_id), "header IDs are reused"
 data["INSTANCE_ID"] = data["INSTANCE_ID"].map(new_id)
 ```
 
-A file without a header gets no ID here. Add `.fillna(data["INSTANCE_ID"])` to keep its random one. Other rules work the
-same way, with a dict from the random ID to the new one:
+An instance without such a header gets no ID here: a file without one, and the three instances of a difference model.
+Add `.fillna(data["INSTANCE_ID"])` to keep their random ones. Other rules work the same way, with a dict from the random
+ID to the new one:
 
 | Use case | Rule | Same ID when | Watch out |
 |---|---|---|---|
