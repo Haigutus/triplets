@@ -32,6 +32,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `sh:closed` on a property shape whose path has alternatives of different KEYs.
 
 ### Changed
+- **`max_workers` reads files in parallel with the default parser**: the compiled parser releases the GIL. Before, the
+  threads waited for each other. Eight files of 68 MB (7.1 million rows): 0.5 s with one thread, 0.2 s with eight.
 - **CIM XML import with the default parser is faster** ([#389](https://github.com/Haigutus/triplets/issues/389)): by 15% to
   polars and 18% to pandas on RealGrid (Linux wheel, against 0.3.0). The compiler now inlines the pugixml calls of the
   loop over the rows.
