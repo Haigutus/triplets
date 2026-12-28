@@ -954,7 +954,7 @@ def diff_triplets(old_data, new_data):
 def apply_triplets_diff(data, diff, instance_id=None):
     """Apply a diff of two triplet datasets: the triplets only in the old data are removed, those only in the new data are
     added. ``old_data.apply_triplets_diff(diff_triplets(old_data, new_data))`` has the triplets of *new_data*.
-    A diff does not count equal triplets: when *data* has one twice, both are removed or both stay.
+    A diff does not count equal triplets: when *data* has one twice in an instance, both are removed or both stay.
 
     A triplet to remove that *data* does not have is logged as a warning, a triplet to add that it has already is not
     added again.
