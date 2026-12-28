@@ -605,7 +605,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRA
             Append(id_b, graph_ids[graph])
             Append(key_b, b"Type")
             Append(val_b, graph_type)
-            nrows += 1 + append_rdf_objects(graphs[graph], rdf[0], id_b, key_b, val_b, no_graphs, NULL, NULL)
+            with nogil:
+                nrows += 1 + append_rdf_objects(graphs[graph], rdf[0], id_b, key_b, val_b, no_graphs, NULL, NULL)
             graph_rows.append(nrows)
 
         start_time = log_duration(logger, f"[{file_name}] Extraction", start_time)
