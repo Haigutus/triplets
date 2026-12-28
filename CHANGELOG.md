@@ -7,7 +7,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [0.3.1] - 2026-12-28
 
 CIM difference models are read, applied, rolled back, generated and written. The CIM XML import is faster, most of all
-with several workers, and so is the SHACL validation with `engine="polars"`.
+with several workers.
 
 ### Added
 - **`cgmes_tools.apply_difference_model`, `rollback_difference_model` and `generate_difference_model`** for CIM difference
@@ -15,7 +15,8 @@ with several workers, and so is the SHACL validation with `engine="polars"`.
   model of a difference model is found by its header. See [docs/difference_models.md](docs/difference_models.md).
 - **CIM XML export of difference models** ([#379](https://github.com/Haigutus/triplets/issues/379)): the instances of a
   difference model go to one file, the removed and the added statements inside `dm:reverseDifferences` and
-  `dm:forwardDifferences`. In Excel and CSV each instance has its own files, with the KEY in the name.
+  `dm:forwardDifferences`. In Excel and CSV each instance has its own files, those of the statements with the KEY in the
+  name.
 - **`tools.apply_triplets_diff` and `tools.rollback_triplets_diff`** on pandas, polars and DuckDB
   ([#380](https://github.com/Haigutus/triplets/issues/380)): they change triplets by the result of `diff_triplets`, and
   take it back. See [docs/difference_models.md](docs/difference_models.md).
