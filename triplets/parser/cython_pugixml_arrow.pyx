@@ -4,7 +4,8 @@
 The compiled CIM RDF/XML parser: pugixml reads the file, Arrow builders make the columns.
 
 The loop over the rows calls the Arrow C++ builders directly (StringColBuilder for ID and VALUE,
-KeyDictBuilder for KEY), without Python objects. Keep it that way: it runs once per row.
+KeyDictBuilder for KEY), without Python objects. Keep it that way: it runs once per row, and without the GIL, so the
+threads of max_workers read files at the same time.
 
 Build: pixi (see pixi.toml) or python setup_cython_parser.py build_ext --inplace
 (see setup.py / setup_cython_parser.py for Extension + vendor/pugixml).
@@ -58,7 +59,7 @@ cdef extern from "arrow/type.h" namespace "arrow":
 # KeyDictBuilder forwards to arrow::StringDictionary32Builder, which looks up the string in
 # the dictionary and appends its int32 index. So KEY is dictionary-encoded while the rows
 # are read, and no pa.compute.dictionary_encode is needed after it.
-cdef extern from *:
+cdef extern from * nogil:
     """
     #include <stdexcept>
     #include <string_view>
@@ -181,7 +182,7 @@ cdef extern from *:
     CStatus Append(KeyDictBuilder* b, const char* s, int len)
 
 # pugixml C++ types (compiled from source via setup_cython_parser.py)
-cdef extern from "pugixml.hpp" namespace "pugi":
+cdef extern from "pugixml.hpp" namespace "pugi" nogil:
     const unsigned int parse_minimal
     const unsigned int parse_embed_pcdata
     const unsigned int parse_escapes
@@ -220,7 +221,7 @@ cdef extern from "pugixml.hpp" namespace "pugi":
 
 
 # ── C++ helpers for string processing (all happen without Python objects) ─────
-cdef extern from *:
+cdef extern from * nogil:
     """
     #include <cstring>
     #include <string>
@@ -391,7 +392,7 @@ cdef int64_t append_metadata(xml_node root, str file_name, str base, str contain
 
 cdef int64_t append_rdf_objects(xml_node parent, const RdfNames& rdf, StringColBuilder* id_b, KeyDictBuilder* key_b,
                                 StringColBuilder* val_b, const vector[string]& graph_keys,
-                                vector[xml_node]* graphs, vector[string]* graph_ids):
+                                vector[xml_node]* graphs, vector[string]* graph_ids) nogil:
     """Append the rows of the RDF objects in *parent*, the root or the property of a named graph; returns how many.
 
     The hot loop, every row is processed here: no Python objects, no std::string for KEY
@@ -438,7 +439,8 @@ cdef int64_t append_rdf_objects(xml_node parent, const RdfNames& rdf, StringColB
                 Append(key_b, key)
                 if holds_graph(key, text, graph_keys):   # named graph: a reference to it
                     graphs.push_back(element)
-                    graph_ids.push_back(new_id())
+                    with gil:
+                        graph_ids.push_back(new_id())
                     Append(val_b, graph_ids.back())
                 else:                                    # literal
                     Append(val_b, text)
@@ -512,7 +514,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRA
             _mm_view = mm
             buf = <const char*>&_mm_view[0]
             buf_len = len(_mm_view)
-            result = doc.load_buffer(buf, buf_len, PARSE_FLAGS)
+            with nogil:
+                result = doc.load_buffer(buf, buf_len, PARSE_FLAGS)
         except Exception:
             # fallback
             if _mmap_keepalive is not None:
@@ -528,7 +531,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRA
                 content_bytes = ff.read()
             buf = content_bytes
             buf_len = len(content_bytes)
-            result = doc.load_buffer(buf, buf_len, PARSE_FLAGS)
+            with nogil:
+                result = doc.load_buffer(buf, buf_len, PARSE_FLAGS)
     else:
         # file-like: read into memory
         path_or_fileobject.seek(0)
@@ -539,7 +543,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRA
             content_bytes = content
         buf = content_bytes
         buf_len = len(content_bytes)
-        result = doc.load_buffer(buf, buf_len, PARSE_FLAGS)
+        with nogil:
+            result = doc.load_buffer(buf, buf_len, PARSE_FLAGS)
 
     if not <bool>result:
         raise ValueError(f"Failed to parse XML: {file_name}")
@@ -590,7 +595,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRA
         # ── The graph of the file: metadata, then its RDF objects ─────────
         nrows = append_metadata(root, file_name, base, container, &rdf_prefix, id_b, key_b, val_b)
         rdf = new RdfNames(rdf_prefix)
-        nrows += append_rdf_objects(root, rdf[0], id_b, key_b, val_b, graph_names, &graphs, &graph_ids)
+        with nogil:
+            nrows += append_rdf_objects(root, rdf[0], id_b, key_b, val_b, graph_names, &graphs, &graph_ids)
         graph_rows = [nrows]             # the number of rows of each graph
 
         # ── Each named graph: metadata, the object with its ID, then its RDF objects
