@@ -91,7 +91,8 @@ def parse(
         file is skipped with a warning.
     max_workers : int, optional
         Number of threads that parse the files. None = one file after the other. It helps with the
-        cython_pugixml_arrow engine; the lxml engines hold the GIL.
+        cython_pugixml_arrow engine, the lxml engines make the rows in Python. Each thread has a
+        whole XML file in memory.
     engine : str, default "auto"
         Parser engine. "auto" picks best available.
         Options: "python_lxml_pandas", "python_lxml_arrow", "cython_pugixml_arrow".

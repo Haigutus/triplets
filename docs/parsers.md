@@ -375,7 +375,7 @@ RDF/XML can give the type of an object in two ways. They get two different KEYs:
 | `default_base` | `"http://triplets#"` | the base for `local_resources=False` when the file has no absolute `xml:base` |
 | `categorical_columns` | `("INSTANCE_ID", "KEY")` | columns to encode, which saves memory. `None`: no column. The other columns are plain strings, on every engine |
 | `string_type` | `"auto"` | see [String layout](#string-layout--parse-string_type) |
-| `max_workers` | `None` | number of threads. Each thread parses one file. The lxml engines gain little, they hold the GIL |
+| `max_workers` | `None` | number of threads. Each thread parses one file and has it in memory. The lxml engines gain little: they make the rows in Python |
 | `graph_keys` | `GRAPH_KEYS` | the KEYs with objects inside them, each read as its own instance, see [CIM difference models](#cim-difference-models) |
 
 **`local_resources=False`** gives full IRIs for IDs and references, for example to read an RDFS schema. The base is the
