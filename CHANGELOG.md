@@ -6,13 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-28
+
+CIM difference models are read, applied, rolled back, generated and written. The CIM XML import is faster, most of all
+with several workers.
+
 ### Added
 - **`cgmes_tools.apply_difference_model`, `rollback_difference_model` and `generate_difference_model`** for CIM difference
   models ([#380](https://github.com/Haigutus/triplets/issues/380)): `dm:DifferenceModel` and `dcatcim:DifferenceSet`. The
   model of a difference model is found by its header. See [docs/difference_models.md](docs/difference_models.md).
 - **CIM XML export of difference models** ([#379](https://github.com/Haigutus/triplets/issues/379)): the instances of a
   difference model go to one file, the removed and the added statements inside `dm:reverseDifferences` and
-  `dm:forwardDifferences`. In Excel and CSV each instance has its own files, with the KEY in the name.
+  `dm:forwardDifferences`. In Excel and CSV each instance has its own files, those of the statements with the KEY in the
+  name.
 - **`tools.apply_triplets_diff` and `tools.rollback_triplets_diff`** on pandas, polars and DuckDB
   ([#380](https://github.com/Haigutus/triplets/issues/380)): they change triplets by the result of `diff_triplets`, and
   take it back. See [docs/difference_models.md](docs/difference_models.md).
@@ -2213,6 +2219,7 @@ See [docs/migration_0.0_to_0.1.md](docs/migration_0.0_to_0.1.md) for full upgrad
   modules. Several `tools` and `cgmes_tools` functions were renamed; the old names keep
   working with a warning. All of these will be removed in 0.2.
 
+[0.3.1]: https://github.com/Haigutus/triplets/releases/tag/0.3.1
 [0.3.0]: https://github.com/Haigutus/triplets/releases/tag/0.3.0
 [0.3.0rc3]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc3
 [0.3.0rc2]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc2
