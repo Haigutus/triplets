@@ -3,6 +3,8 @@
 Uses minimal_cim.xml (committed) + RealGrid when present.
 """
 import shutil
+import subprocess
+import sys
 import zipfile
 
 import pytest
@@ -472,6 +474,37 @@ def test_workers_give_the_rows_of_one_thread(tmp_path, parser_engine):
     one_thread = rows(parse(paths, engine=parser_engine))
     assert len(one_thread[0]) == 4 + 20 * 3
     assert rows(parse(paths, engine=parser_engine, max_workers=8)) == one_thread
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs RLIMIT_AS")
+def test_compiled_parser_without_enough_memory(tmp_path):
+    """A MemoryError, whether the XML or the rows do not fit: no crash and no missing rows."""
+    pytest.importorskip("triplets.parser.cython_pugixml_arrow")
+    objects = "".join(f'<cim:Line rdf:ID="_{i}"><cim:IdentifiedObject.name>a name that is long enough {i}'
+                      '</cim:IdentifiedObject.name></cim:Line>' for i in range(100_000))
+    path = tmp_path / "big.xml"
+    path.write_text('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+                    f'xmlns:cim="http://iec.ch/TC57/CIM100#">{objects}</rdf:RDF>')
+    script = tmp_path / "limits.py"      # another process: the limit is for all of it
+    script.write_text("""
+import resource, sys
+from triplets.parser.cython_pugixml_arrow import load_rdf_to_dataframe
+result = None
+for megabytes in range(2, 400, 2):
+    used = int(open("/proc/self/statm").read().split()[0]) * resource.getpagesize()
+    resource.setrlimit(resource.RLIMIT_AS, (used + megabytes * 2**20, resource.RLIM_INFINITY))
+    try:
+        result = "all rows" if load_rdf_to_dataframe(sys.argv[1]).num_rows > 200_000 else "missing rows"
+    except MemoryError as error:
+        result = "no memory for the XML" if "parse XML" in str(error) else "no memory for the rows"
+    resource.setrlimit(resource.RLIMIT_AS, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+    print(result)
+    if result == "all rows":
+        break
+""")
+    run = subprocess.run([sys.executable, str(script), str(path)], capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stderr
+    assert set(run.stdout.splitlines()) == {"no memory for the XML", "no memory for the rows", "all rows"}
 
 
 def test_load_rdf_to_list_gives_the_rows_of_the_engines(tmp_path):
