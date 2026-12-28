@@ -477,11 +477,14 @@ def test_workers_give_the_rows_of_one_thread(tmp_path, parser_engine):
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="needs RLIMIT_AS")
-def test_compiled_parser_without_enough_memory(tmp_path):
-    """A MemoryError, whether the XML or the rows do not fit: no crash and no missing rows."""
+@pytest.mark.parametrize("count, name", [(100_000, "a name that is long enough"),
+                                         (1, "split by a comment <!-- -->" + "long " * 4_000_000)],
+                         ids=["many_rows", "long_text"])
+def test_compiled_parser_without_enough_memory(tmp_path, count, name):
+    """A MemoryError, whether the XML or the rows (ArrowMemoryError) do not fit: no crash and no missing rows."""
     pytest.importorskip("triplets.parser.cython_pugixml_arrow")
-    objects = "".join(f'<cim:Line rdf:ID="_{i}"><cim:IdentifiedObject.name>a name that is long enough {i}'
-                      '</cim:IdentifiedObject.name></cim:Line>' for i in range(100_000))
+    objects = "".join(f'<cim:Line rdf:ID="_{i}"><cim:IdentifiedObject.name>{name}</cim:IdentifiedObject.name></cim:Line>'
+                      for i in range(count))
     path = tmp_path / "big.xml"
     path.write_text('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
                     f'xmlns:cim="http://iec.ch/TC57/CIM100#">{objects}</rdf:RDF>')
@@ -489,22 +492,23 @@ def test_compiled_parser_without_enough_memory(tmp_path):
     script.write_text("""
 import resource, sys
 from triplets.parser.cython_pugixml_arrow import load_rdf_to_dataframe
-result = None
-for megabytes in range(2, 400, 2):
+no_limit = resource.getrlimit(resource.RLIMIT_AS)
+for megabytes in range(16, 400):
     used = int(open("/proc/self/statm").read().split()[0]) * resource.getpagesize()
-    resource.setrlimit(resource.RLIMIT_AS, (used + megabytes * 2**20, resource.RLIM_INFINITY))
+    resource.setrlimit(resource.RLIMIT_AS, (used + megabytes * 2**20, no_limit[1]))
     try:
-        result = "all rows" if load_rdf_to_dataframe(sys.argv[1]).num_rows > 200_000 else "missing rows"
+        result = "all rows" if load_rdf_to_dataframe(sys.argv[1]).num_rows > 2 * int(sys.argv[2]) else "missing rows"
     except MemoryError as error:
-        result = "no memory for the XML" if "parse XML" in str(error) else "no memory for the rows"
-    resource.setrlimit(resource.RLIMIT_AS, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+        result = type(error).__name__
+    resource.setrlimit(resource.RLIMIT_AS, no_limit)
     print(result)
     if result == "all rows":
         break
 """)
-    run = subprocess.run([sys.executable, str(script), str(path)], capture_output=True, text=True, timeout=120)
+    run = subprocess.run([sys.executable, str(script), str(path), str(count)],
+                         capture_output=True, text=True, timeout=120)
     assert run.returncode == 0, run.stderr
-    assert set(run.stdout.splitlines()) == {"no memory for the XML", "no memory for the rows", "all rows"}
+    assert set(run.stdout.splitlines()) == {"MemoryError", "ArrowMemoryError", "all rows"}
 
 
 def test_load_rdf_to_list_gives_the_rows_of_the_engines(tmp_path):
