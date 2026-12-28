@@ -453,6 +453,10 @@ def test_parse_batches_parallel_prefetch(tmp_path):
 @pytest.mark.parametrize("engine", ["python_lxml_pandas", "python_lxml_arrow", "cython_pugixml_arrow"])
 def test_workers_give_the_rows_of_one_thread(tmp_path, engine):
     """In file order, also for files with named graphs."""
+    if engine != "python_lxml_pandas":
+        pytest.importorskip("pyarrow")
+    if engine == "cython_pugixml_arrow":
+        pytest.importorskip("triplets.parser.cython_pugixml_arrow")
     from triplets._header import without_graph_ids, without_metadata
     names = " ".join(f"<cim:Line rdf:ID='_{i}'><cim:IdentifiedObject.name>FILE {i}</cim:IdentifiedObject.name></cim:Line>"
                      for i in range(500))
