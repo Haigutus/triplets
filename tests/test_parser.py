@@ -450,6 +450,31 @@ def test_parse_batches_parallel_prefetch(tmp_path):
     assert [b.num_rows for b in parallel] == [b.num_rows for b in sequential]
 
 
+@pytest.mark.parametrize("engine", ["python_lxml_pandas", "python_lxml_arrow", "cython_pugixml_arrow"])
+def test_workers_give_the_rows_of_one_thread(tmp_path, engine):
+    """In file order, also for files with named graphs."""
+    from triplets._header import without_graph_ids, without_metadata
+    names = " ".join(f"<cim:Line rdf:ID='_{i}'><cim:IdentifiedObject.name>FILE {i}</cim:IdentifiedObject.name></cim:Line>"
+                     for i in range(500))
+    content = ('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cim="http://iec.ch/TC57/CIM100#" '
+               'xmlns:dm="http://iec.ch/TC57/61970-552/DifferenceModel/1#"><dm:DifferenceModel rdf:about="urn:uuid:FILE">'
+               f'<dm:reverseDifferences rdf:parseType="Statements">{names}</dm:reverseDifferences>'
+               f'<dm:forwardDifferences rdf:parseType="Statements">{names}</dm:forwardDifferences>'
+               f'</dm:DifferenceModel>{names}</rdf:RDF>')
+    paths = [MINIMAL] * 4
+    for file in range(20):
+        paths.append(tmp_path / f"{file}.xml")
+        paths[-1].write_text(content.replace("FILE", str(file)))
+
+    def rows(data):
+        sizes = data.groupby("INSTANCE_ID", sort=False, observed=True).size().tolist()
+        return sizes, without_graph_ids(without_metadata(data))[["ID", "KEY", "VALUE"]].astype(str).to_numpy().tolist()
+
+    one_thread = rows(parse(paths, engine=engine))
+    assert len(one_thread[0]) == 4 + 20 * 3
+    assert rows(parse(paths, engine=engine, max_workers=8)) == one_thread
+
+
 def test_load_rdf_to_list_gives_the_rows_of_the_engines(tmp_path):
     """A default namespace has the KEY "" and a Path its whole text as the label."""
     from triplets import rdf_parser
