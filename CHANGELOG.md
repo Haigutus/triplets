@@ -48,6 +48,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - `content_hash` also leaves out the `DifferenceModel` and `DifferenceSet` headers and the `Statements` objects.
 
 ### Fixed
+- The compiled parser raises `MemoryError` when memory runs out
+  ([#398](https://github.com/Haigutus/triplets/issues/398)). Python could crash.
 - **`remove_triplets_from_triplets` on a pandas table with repeated index values**, such as the result of a plain
   `pandas.concat`, removed rows of other objects too ([#378](https://github.com/Haigutus/triplets/issues/378)).
 - **`sh:in` and `sh:hasValue` compare numbers as numbers** ([#354](https://github.com/Haigutus/triplets/issues/354)) when
