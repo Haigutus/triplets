@@ -278,8 +278,8 @@ def get_graph_relations(data):
     import pandas
     if flavor(data) == "polars":
         import polars
-        key, value = polars.col("KEY").cast(polars.Utf8), polars.col("VALUE").cast(polars.Utf8)
-        graphs = data.filter((key == TYPE_KEY) & (value == GRAPH_TYPE))
+        value = polars.col("VALUE").cast(polars.Utf8)
+        graphs = data.filter((polars.col("KEY") == TYPE_KEY) & (value == GRAPH_TYPE))
         references = data.filter(value.is_in(graphs["ID"].implode())) if len(graphs) else graphs
         graphs, references = graphs.to_pandas(), references.to_pandas()
     else:
