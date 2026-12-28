@@ -330,7 +330,7 @@ cdef extern from * nogil:
     string_view clean_ref_value(string_view sv) noexcept
     const char* local_name(const char* name) noexcept
     bint holds_graph(const char* key, const char* text, const vector[string]& graph_keys) noexcept
-    const char* element_text(const xml_node& element, string& joined) noexcept
+    const char* element_text(const xml_node& element, string& joined) except +   # copies a split text
     xml_node to_element(xml_node node) noexcept
 
 
