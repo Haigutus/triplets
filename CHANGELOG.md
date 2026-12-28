@@ -4,7 +4,10 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.1] - 2026-12-28
+
+CIM difference models are read, applied, rolled back, generated and written. The CIM XML import is faster, most of all
+with several workers, and so is the SHACL validation with `engine="polars"`.
 
 ### Added
 - **`cgmes_tools.apply_difference_model`, `rollback_difference_model` and `generate_difference_model`** for CIM difference
@@ -2213,6 +2216,7 @@ See [docs/migration_0.0_to_0.1.md](docs/migration_0.0_to_0.1.md) for full upgrad
   modules. Several `tools` and `cgmes_tools` functions were renamed; the old names keep
   working with a warning. All of these will be removed in 0.2.
 
+[0.3.1]: https://github.com/Haigutus/triplets/releases/tag/0.3.1
 [0.3.0]: https://github.com/Haigutus/triplets/releases/tag/0.3.0
 [0.3.0rc3]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc3
 [0.3.0rc2]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc2
