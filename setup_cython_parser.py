@@ -54,10 +54,10 @@ include_dirs = [PUGIXML_SRC, pa_include, TRIPLETS_ARROW_INCLUDE] + ([np_include]
 # Parser extension
 parser_ext = Extension(
     "triplets.parser.cython_pugixml_arrow",
-    sources=[
-        "triplets/parser/cython_pugixml_arrow.pyx",
-        os.path.join(PUGIXML_SRC, "pugixml.cpp"),
-    ],
+    sources=["triplets/parser/cython_pugixml_arrow.pyx"],
+    # pugixml in the header, so the compiler can inline its calls: the parser makes several per row
+    define_macros=[("PUGIXML_HEADER_ONLY", "1")],
+    depends=[os.path.join(PUGIXML_SRC, "pugixml.cpp")],
     include_dirs=include_dirs,
     library_dirs=pa_lib_dirs,
     libraries=libraries,

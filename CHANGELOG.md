@@ -32,6 +32,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `sh:closed` on a property shape whose path has alternatives of different KEYs.
 
 ### Changed
+- **CIM XML import with the default parser is faster** ([#389](https://github.com/Haigutus/triplets/issues/389)): by 15% to
+  polars and 18% to pandas on RealGrid (Linux wheel, against 0.3.0). The compiler now inlines the pugixml calls of the
+  loop over the rows.
 - **A CIM difference model is read as named graphs** ([#379](https://github.com/Haigutus/triplets/issues/379)). Each of
   `dm:forwardDifferences`, `dm:reverseDifferences` and `dm:preconditions` (network codes: `forwardDifference`,
   `reverseDifference`) is an instance with its own `INSTANCE_ID`, metadata rows and a `Statements` object, whose ID is the
