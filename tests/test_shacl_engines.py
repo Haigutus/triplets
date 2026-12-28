@@ -2404,6 +2404,17 @@ def test_sparql_target_rejected_by_strict_engine(engine):
     assert "the SPARQL target WAS still evaluated" in notes["MESSAGE"].iloc[0]
 
 
+def test_sparql_loads_the_data_once(engine):
+    """The SPARQL target (sh:maxLength) and the rules of the pandas fallback (sh:or) use one store."""
+    from triplets import sparql
+    if sparql.get_engine("auto")[0] != "oxigraph":
+        pytest.skip("counts the stores of oxigraph")
+    triplets.clear_caches()
+    violations = run(TRANSFORMER_ROWS, sparql_target(TWO_WINDING, NAME_RULES), engine)
+    assert {"sh:maxLength", "sh:or"} <= set(violations["VIOLATION_TYPE"])
+    assert len(sparql.sparql_oxigraph._STORES) == 1
+
+
 @pytest.mark.parametrize("engine_name", ENGINES)
 def test_sparql_target_deactivated(engine_name):
     pytest.importorskip(engine_name)

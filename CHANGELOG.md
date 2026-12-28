@@ -61,6 +61,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with `sh:targetObjectsOf` an Attribute, where a text that is equal to an ID was a finding.
 - **A range limit beyond the range of a float** (an integer of more than 308 digits) stopped the run, as did
   `"sNaN"^^xsd:decimal`. The first is now compared as `INF`, the second is listed in `skipped_shapes`.
+- **`engine="polars"` loads the data into the SPARQL engine once** ([#387](https://github.com/Haigutus/triplets/issues/387)).
+  Shapes with a SPARQL target and rules that the pandas engine runs loaded it twice. RealGrid 2.4.15 with two such rules:
+  8.1 s before, 4.2 s now, and 1.8 GB of memory at the peak in place of 2.5 GB.
 
 ## [0.3.0] - 2026-12-25
 
