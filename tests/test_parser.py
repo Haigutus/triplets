@@ -3,6 +3,8 @@
 Uses minimal_cim.xml (committed) + RealGrid when present.
 """
 import shutil
+import subprocess
+import sys
 import zipfile
 
 import pytest
@@ -472,6 +474,41 @@ def test_workers_give_the_rows_of_one_thread(tmp_path, parser_engine):
     one_thread = rows(parse(paths, engine=parser_engine))
     assert len(one_thread[0]) == 4 + 20 * 3
     assert rows(parse(paths, engine=parser_engine, max_workers=8)) == one_thread
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs RLIMIT_AS")
+@pytest.mark.parametrize("count, name", [(100_000, "a name that is long enough"),
+                                         (1, "split by a comment <!-- -->" + "long " * 4_000_000)],
+                         ids=["many_rows", "long_text"])
+def test_compiled_parser_without_enough_memory(tmp_path, count, name):
+    """A MemoryError, whether the XML or the rows (ArrowMemoryError) do not fit: no crash and no missing rows."""
+    pytest.importorskip("triplets.parser.cython_pugixml_arrow")
+    objects = "".join(f'<cim:Line rdf:ID="_{i}"><cim:IdentifiedObject.name>{name}</cim:IdentifiedObject.name></cim:Line>'
+                      for i in range(count))
+    path = tmp_path / "big.xml"
+    path.write_text('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+                    f'xmlns:cim="http://iec.ch/TC57/CIM100#">{objects}</rdf:RDF>')
+    script = tmp_path / "limits.py"      # another process: the limit is for all of it
+    script.write_text("""
+import resource, sys
+from triplets.parser.cython_pugixml_arrow import load_rdf_to_dataframe
+no_limit = resource.getrlimit(resource.RLIMIT_AS)
+for megabytes in range(16, 400):
+    used = int(open("/proc/self/statm").read().split()[0]) * resource.getpagesize()
+    resource.setrlimit(resource.RLIMIT_AS, (used + megabytes * 2**20, no_limit[1]))
+    try:
+        result = "all rows" if load_rdf_to_dataframe(sys.argv[1]).num_rows > 2 * int(sys.argv[2]) else "missing rows"
+    except MemoryError as error:
+        result = type(error).__name__
+    resource.setrlimit(resource.RLIMIT_AS, no_limit)
+    print(result)
+    if result == "all rows":
+        break
+""")
+    run = subprocess.run([sys.executable, str(script), str(path), str(count)],
+                         capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stderr
+    assert set(run.stdout.splitlines()) == {"MemoryError", "ArrowMemoryError", "all rows"}
 
 
 def test_load_rdf_to_list_gives_the_rows_of_the_engines(tmp_path):

@@ -32,7 +32,7 @@ from pyarrow.includes.libarrow cimport (
     CMemoryPool,
     c_default_memory_pool,
 )
-from pyarrow.lib cimport pyarrow_wrap_batch, pyarrow_wrap_array
+from pyarrow.lib cimport check_status, pyarrow_wrap_batch, pyarrow_wrap_array
 
 from cpython.buffer cimport PyObject_GetBuffer, PyBuffer_Release, PyBUF_SIMPLE
 
@@ -71,17 +71,21 @@ cdef extern from * nogil:
     // arrow::StringViewBuilder exists since Arrow C++ 16.
     #define TRIPLETS_HAS_STRING_VIEW (ARROW_VERSION_MAJOR >= 16)
 
+    // The builders keep the first error: after it Append does nothing, and Finish returns it.
+    // So the loop over the rows needs no check.
+
     // Dictionary builder of the KEY column.
     class KeyDictBuilder {
     public:
         explicit KeyDictBuilder(arrow::MemoryPool* pool) : inner_(pool) {}
-        arrow::Status Append(const char* value, int length) {
-            return inner_.Append(value, length);
+        void Append(const char* value, int length) {
+            if (status_.ok()) status_ = inner_.Append(value, length);
         }
         arrow::Status Finish(std::shared_ptr<arrow::Array>* out) {
-            return inner_.Finish(out);
+            return status_.ok() ? inner_.Finish(out) : status_;
         }
     private:
+        arrow::Status status_;
         arrow::StringDictionary32Builder inner_;
     };
 
@@ -103,16 +107,16 @@ cdef extern from * nogil:
             }
     #endif
         }
-        arrow::Status Append(const char* s, int len) {
-            if (layout_ == 0) return utf8_.Append(s, len);
-            if (layout_ == 1) return large_.Append(s, (int64_t)len);
+        void Append(const char* s, int len) {
+            if (!status_.ok()) return;
+            if (layout_ == 0) status_ = utf8_.Append(s, len);
+            else if (layout_ == 1) status_ = large_.Append(s, (int64_t)len);
     #if TRIPLETS_HAS_STRING_VIEW
-            return view_.Append(std::string_view(s, (size_t)len));
-    #else
-            return arrow::Status::NotImplemented("string_view");
+            else status_ = view_.Append(std::string_view(s, (size_t)len));
     #endif
         }
         arrow::Status Finish(std::shared_ptr<arrow::Array>* out) {
+            if (!status_.ok()) return status_;
             if (layout_ == 0) return utf8_.Finish(out);
             if (layout_ == 1) return large_.Finish(out);
     #if TRIPLETS_HAS_STRING_VIEW
@@ -122,6 +126,7 @@ cdef extern from * nogil:
     #endif
         }
     private:
+        arrow::Status status_;
         int layout_;
         arrow::StringBuilder utf8_;
         arrow::LargeStringBuilder large_;
@@ -137,49 +142,49 @@ cdef extern from * nogil:
     // ------------------------------------------------------------------
 
     // std::string version - length comes from the string itself
-    inline arrow::Status Append(StringColBuilder* b, const std::string& s) {
-        return b->Append(s.c_str(), (int)s.size());
+    inline void Append(StringColBuilder* b, const std::string& s) {
+        b->Append(s.c_str(), (int)s.size());
     }
-    inline arrow::Status Append(KeyDictBuilder* b, const std::string& s) {
-        return b->Append(s.c_str(), (int)s.size());
+    inline void Append(KeyDictBuilder* b, const std::string& s) {
+        b->Append(s.c_str(), (int)s.size());
     }
 
     // const char* version - for C string literals (b"Type" etc.).
-    inline arrow::Status Append(StringColBuilder* b, const char* s) {
-        return b->Append(s, (int)strlen(s));
+    inline void Append(StringColBuilder* b, const char* s) {
+        b->Append(s, (int)strlen(s));
     }
-    inline arrow::Status Append(KeyDictBuilder* b, const char* s) {
-        return b->Append(s, (int)strlen(s));
+    inline void Append(KeyDictBuilder* b, const char* s) {
+        b->Append(s, (int)strlen(s));
     }
 
     // Explicit length version - when we already know the length
     // (dynamic names from XML, Python bytes objects, etc.)
-    inline arrow::Status Append(StringColBuilder* b, const char* s, int len) {
-        return b->Append(s, len);
+    inline void Append(StringColBuilder* b, const char* s, int len) {
+        b->Append(s, len);
     }
-    inline arrow::Status Append(KeyDictBuilder* b, const char* s, int len) {
-        return b->Append(s, len);
+    inline void Append(KeyDictBuilder* b, const char* s, int len) {
+        b->Append(s, len);
     }
     """
     cdef cppclass KeyDictBuilder:
         KeyDictBuilder(CMemoryPool* pool) except +
-        CStatus Append(const char* value, int length)
+        void Append(const char* value, int length)
         CStatus Finish(shared_ptr[CArray]* out)
 
     cdef cppclass StringColBuilder:
         StringColBuilder(CMemoryPool* pool, int layout) except +
-        CStatus Append(const char* value, int length)
+        void Append(const char* value, int length)
         CStatus Finish(shared_ptr[CArray]* out)
 
     # Overloads of the Append helpers defined above.
-    CStatus Append(StringColBuilder* b, const string& s)
-    CStatus Append(KeyDictBuilder* b, const string& s)
+    void Append(StringColBuilder* b, const string& s)
+    void Append(KeyDictBuilder* b, const string& s)
 
-    CStatus Append(StringColBuilder* b, const char* s)
-    CStatus Append(KeyDictBuilder* b, const char* s)
+    void Append(StringColBuilder* b, const char* s)
+    void Append(KeyDictBuilder* b, const char* s)
 
-    CStatus Append(StringColBuilder* b, const char* s, int len)
-    CStatus Append(KeyDictBuilder* b, const char* s, int len)
+    void Append(StringColBuilder* b, const char* s, int len)
+    void Append(KeyDictBuilder* b, const char* s, int len)
 
 # pugixml C++ types (compiled from source via setup_cython_parser.py)
 cdef extern from "pugixml.hpp" namespace "pugi" nogil:
@@ -191,7 +196,11 @@ cdef extern from "pugixml.hpp" namespace "pugi" nogil:
     const unsigned int parse_cdata
     const unsigned int parse_doctype
 
+    cdef enum xml_parse_status:
+        status_out_of_memory
+
     cdef cppclass xml_parse_result:
+        xml_parse_status status
         bool operator bool() const
 
     cdef cppclass xml_attribute:
@@ -321,7 +330,7 @@ cdef extern from * nogil:
     string_view clean_ref_value(string_view sv) noexcept
     const char* local_name(const char* name) noexcept
     bint holds_graph(const char* key, const char* text, const vector[string]& graph_keys) noexcept
-    const char* element_text(const xml_node& element, string& joined) noexcept
+    const char* element_text(const xml_node& element, string& joined) except +   # copies a split text
     xml_node to_element(xml_node node) noexcept
 
 
@@ -546,6 +555,8 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRA
         with nogil:
             result = doc.load_buffer(buf, buf_len, PARSE_FLAGS)
 
+    if result.status == status_out_of_memory:
+        raise MemoryError(f"Not enough memory to parse XML: {file_name}")
     if not <bool>result:
         raise ValueError(f"Failed to parse XML: {file_name}")
 
@@ -612,9 +623,9 @@ def load_rdf_to_dataframe(path_or_fileobject, string_type="utf8", graph_keys=GRA
         start_time = log_duration(logger, f"[{file_name}] Extraction", start_time)
 
         # ── Build Arrow RecordBatch ──────────────────────────────────────
-        id_b.Finish(&id_arr)
-        key_b.Finish(&key_arr)      # already dictionary-encoded via KeyDictBuilder (int32 indices)
-        val_b.Finish(&val_arr)
+        check_status(id_b.Finish(&id_arr))
+        check_status(key_b.Finish(&key_arr))      # already dictionary-encoded via KeyDictBuilder (int32 indices)
+        check_status(val_b.Finish(&val_arr))
 
         # Wrap the three C++-built arrays (ID, KEY dict, VALUE) into pyarrow objects.
         # We use the low-level pyarrow_wrap_array so we stay zero-copy from the
