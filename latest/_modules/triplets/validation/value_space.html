@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.value_space - triplets 0.3.0 documentation</title>
+        <title>triplets.validation.value_space - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -199,6 +199,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
@@ -404,17 +405,18 @@
     <span class="k">return</span> <span class="p">(</span><span class="n">moment</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">moment</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">_EPOCH</span><span class="p">)</span> <span class="o">//</span> <span class="n">_MICROSECOND</span>
 
 
-<span class="c1"># space → Python's reading of a comparable form (rdflib's, for pyshacl) as an integer</span>
-<span class="c1"># ordered like the values: the day's ordinal; microseconds since the epoch, an</span>
-<span class="c1"># unzoned dateTime read as UTC</span>
-<span class="n">_KEYS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"date"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">text</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">date</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">text</span><span class="p">[:</span><span class="mi">10</span><span class="p">])</span><span class="o">.</span><span class="n">toordinal</span><span class="p">(),</span> <span class="s2">"dateTime"</span><span class="p">:</span> <span class="n">_instant</span><span class="p">}</span>
+<span class="c1"># space → Python's reading of a text (rdflib's, for pyshacl) as a number ordered like the</span>
+<span class="c1"># values: the float (INF for a number beyond its range); of a comparable form the day's</span>
+<span class="c1"># ordinal, or the microseconds since the epoch, an unzoned dateTime read as UTC</span>
+<span class="n">_KEYS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"number"</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="s2">"date"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">text</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">date</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">text</span><span class="p">[:</span><span class="mi">10</span><span class="p">])</span><span class="o">.</span><span class="n">toordinal</span><span class="p">(),</span> <span class="s2">"dateTime"</span><span class="p">:</span> <span class="n">_instant</span><span class="p">}</span>
 
 
 <div class="viewcode-block" id="key">
 <a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.value_space.key">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">key</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""*text*, in a comparable form of *space*, as an integer ordered like the</span>
-<span class="sd">    values; None for a day the calendar does not have (``2020-02-30``)."""</span>
+<span class="w">    </span><span class="sd">"""*text*, a number or in a comparable form of *space*, as a number ordered like the</span>
+<span class="sd">    values; None for a day the calendar does not have (``2020-02-30``) and for a number</span>
+<span class="sd">    no float reads (``sNaN``)."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_KEYS</span><span class="p">[</span><span class="n">space</span><span class="p">](</span><span class="n">text</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
@@ -429,7 +431,7 @@
 <span class="sd">    holds: under rdflib's default literal normalisation an ill-typed literal rdflib</span>
 <span class="sd">    can read arrives as its value's text (``"2020-06-01T12:00:00Z"^^xsd:date`` as</span>
 <span class="sd">    ``2020-06-01``) and is valid. None when the literal is in no space or its text</span>
-<span class="sd">    is not a valid value of its datatype: a number rdflib cannot read, a date or</span>
+<span class="sd">    is not a valid value of its datatype: a number rdflib or a float cannot read, a date or</span>
 <span class="sd">    dateTime outside its lexical and comparable form or the calendar."""</span>
     <span class="n">name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">literal</span><span class="o">.</span><span class="n">datatype</span><span class="p">)</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="n">XSD_NS</span><span class="p">)</span>
     <span class="n">space</span><span class="p">,</span> <span class="n">lexical</span> <span class="o">=</span> <span class="n">SPACES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">literal</span><span class="p">)</span>
@@ -437,8 +439,8 @@
         <span class="n">valid</span> <span class="o">=</span> <span class="n">literal</span><span class="o">.</span><span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">valid</span> <span class="o">=</span> <span class="p">(</span><span class="n">space</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">DATATYPES</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">lexical</span><span class="p">)</span>
-                 <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">comparable</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">lexical</span><span class="p">),</span> <span class="n">lexical</span><span class="p">)</span> <span class="ow">and</span> <span class="n">key</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">lexical</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="k">return</span> <span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">lexical</span><span class="p">)</span> <span class="k">if</span> <span class="n">valid</span> <span class="k">else</span> <span class="kc">None</span></div>
+                 <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">comparable</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">lexical</span><span class="p">),</span> <span class="n">lexical</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">lexical</span><span class="p">)</span> <span class="k">if</span> <span class="n">valid</span> <span class="ow">and</span> <span class="n">key</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">lexical</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 
 
@@ -541,7 +543,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

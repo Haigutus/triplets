@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Terminology" href="guides/terminology.html"><link rel="prev" title="triplets" href="index.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Quickstart - triplets 0.3.0 documentation</title>
+        <title>Quickstart - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -200,6 +200,7 @@
 <li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
@@ -297,7 +298,8 @@
 <li><p>The table is a pandas or polars DataFrame, or a table in DuckDB</p></li>
 <li><p>Works with every CIM version and namespace</p></li>
 <li><p>Reads XML files and zip files (with one or more XML files inside)</p></li>
-<li><p>All files go into the same table. <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> tells which file a row comes from: filter on it to get one file</p></li>
+<li><p>All files go into the same table. <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> tells which file a row comes from: filter on it to get one file. A CIM difference model
+has three: for the header, the removed statements and the added statements</p></li>
 </ul>
 <p>The words used in the documentation are explained in <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/terminology.md">docs/terminology.md</a>.</p>
 </section>
@@ -528,6 +530,22 @@ object you call them on: a pandas DataFrame gives a pandas DataFrame, a polars D
 </div>
 <p>qlever is the fastest and rdflib the slowest. Details: <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/sparql.md">docs/sparql.md</a>.</p>
 </section>
+<section id="differences-between-two-versions">
+<h2>Differences between two versions<a class="headerlink" href="#differences-between-two-versions" title="Link to this heading">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+
+<span class="c1"># any triplets: which ones were removed and which ones were added</span>
+<span class="n">diff</span> <span class="o">=</span> <span class="n">old_data</span><span class="o">.</span><span class="n">diff_triplets</span><span class="p">(</span><span class="n">new_data</span><span class="p">)</span>
+<span class="n">new_data</span> <span class="o">=</span> <span class="n">old_data</span><span class="o">.</span><span class="n">apply_triplets_diff</span><span class="p">(</span><span class="n">diff</span><span class="p">)</span>
+<span class="n">old_data</span> <span class="o">=</span> <span class="n">new_data</span><span class="o">.</span><span class="n">rollback_triplets_diff</span><span class="p">(</span><span class="n">diff</span><span class="p">)</span>
+
+<span class="c1"># CIM difference models: the model is found by the header</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">cgmes_tools</span><span class="o">.</span><span class="n">apply_difference_model</span><span class="p">(</span><span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="s2">"EQ.xml"</span><span class="p">),</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="s2">"EQ_diff.xml"</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>Details: <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/difference_models.md">docs/difference_models.md</a>.</p>
+</section>
 <section id="shacl-validation">
 <h2>SHACL validation<a class="headerlink" href="#shacl-validation" title="Link to this heading">¶</a></h2>
 <p>Check the data against SHACL shape files or against an export schema. The result is a DataFrame with one row per
@@ -604,8 +622,11 @@ cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml
 cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml<span class="w"> </span>--keep-metadata<span class="w">            </span><span class="c1"># also diff NamespaceMap, Distribution</span>
 cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml<span class="w"> </span>--include<span class="w"> </span>ACLineSegment<span class="w"> </span>--context<span class="w"> </span>IdentifiedObject.name
 cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml<span class="w"> </span>--stat<span class="w">                     </span><span class="c1"># counts per type only</span>
+cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml<span class="w"> </span>-o<span class="w"> </span>diff.xml<span class="w"> </span>--rdf-map<span class="w"> </span>ENTSOE_CGMES_3.0.0_552_ED1<span class="w">   </span><span class="c1"># also write a CIM difference model</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">--rdf-map</span></code> is the path of an <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/export_schemas.md">export schema</a>, or the
+name of a bundled one.</p>
 <p>Options of both tools:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -630,6 +651,8 @@ cim-diff<span class="w"> </span>original.xml<span class="w"> </span>modified.xml
 <p>Give several classes with commas, or repeat the option.</p>
 <p><code class="docutils literal notranslate"><span class="pre">cim-diff</span> <span class="pre">--context</span> <span class="pre">KEY</span></code> also shows KEY for every changed object. <code class="docutils literal notranslate"><span class="pre">cim-diff</span></code> exits with 0 when the models are the
 same, 1 when they differ and 2 on an error.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cim-diff</span> <span class="pre">--output</span></code> also writes the changes as <a class="reference external" href="https://github.com/Haigutus/triplets/blob/main/docs/difference_models.md#cim-diff">CIM difference models</a>:
+one to an XML file, those of several models to a <code class="docutils literal notranslate"><span class="pre">.zip</span></code> archive.</p>
 <p><code class="docutils literal notranslate"><span class="pre">cim-spreadsheet</span></code> back to CIM XML:</p>
 <ul class="simple">
 <li><p>The result is one zip, <code class="docutils literal notranslate"><span class="pre">Export.zip</span></code>, in <code class="docutils literal notranslate"><span class="pre">-o</span></code>. <code class="docutils literal notranslate"><span class="pre">--no-zip</span></code> writes the XML files themselves. They are named <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;.xml</span></code>.</p></li>
@@ -747,6 +770,7 @@ absolute path overwrites the source file, and a relative path is created under <
 <li><a class="reference internal" href="#polars">Polars</a></li>
 <li><a class="reference internal" href="#duckdb">DuckDB</a></li>
 <li><a class="reference internal" href="#sparql-queries">SPARQL queries</a></li>
+<li><a class="reference internal" href="#differences-between-two-versions">Differences between two versions</a></li>
 <li><a class="reference internal" href="#shacl-validation">SHACL validation</a></li>
 <li><a class="reference internal" href="#accessor-namespace">Accessor namespace</a></li>
 <li><a class="reference internal" href="#cache-lifecycle">Cache lifecycle</a></li>
@@ -763,7 +787,7 @@ absolute path overwrites the source file, and a relative path is created under <
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="_static/documentation_options.js?v=5869b996"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

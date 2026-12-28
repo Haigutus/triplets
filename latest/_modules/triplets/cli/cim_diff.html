@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.cli.cim_diff - triplets 0.3.0 documentation</title>
+        <title>triplets.cli.cim_diff - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -199,6 +199,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
@@ -344,6 +345,7 @@
 <span class="sd">- Only some object types with ``--include``, more left out with ``-ex``</span>
 <span class="sd">- Unchanged values shown for orientation with ``--context KEY``</span>
 <span class="sd">- Counts per type only with ``--stat``</span>
+<span class="sd">- CIM difference models of the changes with ``--output``</span>
 <span class="sd">- Exit code 0 when equal, 1 when different, 2 on error (as ``diff``)</span>
 <span class="sd">- Handles large CIM files efficiently</span>
 
@@ -371,6 +373,11 @@
 
 <span class="sd">    $ cim-diff original.zip modified.zip</span>
 
+<span class="sd">Also write the changes as a CIM difference model, or those of all models to one ZIP archive::</span>
+
+<span class="sd">    $ cim-diff original.xml modified.xml --output diff.xml --rdf-map ENTSOE_CGMES_3.0.0_552_ED1</span>
+<span class="sd">    $ cim-diff original.zip modified.zip --output diff.zip --rdf-map ENTSOE_CGMES_3.0.0_552_ED1</span>
+
 <span class="sd">Output Format</span>
 <span class="sd">-------------</span>
 <span class="sd">Counts of removed, added and changed objects per type, then one hunk per</span>
@@ -395,6 +402,12 @@
 <span class="sd">``-`` lines are only in the original, ``+`` lines only in the modified file,</span>
 <span class="sd">`` `` lines are unchanged values asked for with ``--context``.</span>
 
+<span class="sd">With ``--output`` the changes are also written as CIM difference models (``dm:DifferenceModel``, for a ``dcat:Dataset``</span>
+<span class="sd">header ``dcatcim:DifferenceSet``). When both inputs have one model, the difference model is between these two. With more</span>
+<span class="sd">models, each one is compared with the model that its header refers to: the same profile, and the same header ID or the one</span>
+<span class="sd">that it supersedes. A model without its old version is left out, with a warning. So is a class or KEY that the schema does</span>
+<span class="sd">not have. A model that is only in the original is left out: a difference model cannot say that a model is removed.</span>
+
 <span class="sd">Default Exclusions</span>
 <span class="sd">------------------</span>
 <span class="sd">By default, the following object types are excluded from comparison as they</span>
@@ -409,15 +422,74 @@
 <span class="sd">--------</span>
 <span class="sd">cim-spreadsheet : Tool for converting between CIM XML and spreadsheet formats</span>
 <span class="sd">triplets.tools.print_triplets_diff : Core diff function</span>
+<span class="sd">triplets.cgmes_tools.generate_difference_model : Makes the difference models</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._header</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_graph_relations</span><span class="p">,</span> <span class="n">without_graph_ids</span><span class="p">,</span> <span class="n">without_metadata</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..cgmes_tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_difference_model</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..export</span><span class="w"> </span><span class="kn">import</span> <span class="n">export_to_cimxml</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_rdf_map</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">print_triplets_diff</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_common_arguments</span><span class="p">,</span> <span class="n">excluded_types</span><span class="p">,</span> <span class="n">names</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_common_arguments</span><span class="p">,</span> <span class="n">excluded_types</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">schema_path</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="write_difference_models">
+<a class="viewcode-back" href="../../../triplets.cli.html#triplets.cli.cim_diff.write_difference_models">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">write_difference_models</span><span class="p">(</span><span class="n">original_data</span><span class="p">,</span> <span class="n">changed_data</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Write the CIM difference models between two versions to *path*.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    original_data, changed_data : pandas.DataFrame</span>
+<span class="sd">        Triplets of the two versions. When each has one model, these two are compared, else each model with the one that</span>
+<span class="sd">        its header refers to (:func:`triplets.cgmes_tools.generate_difference_model`).</span>
+<span class="sd">    path : str</span>
+<span class="sd">        A ``.zip`` archive with one XML file for each difference model, any other name is the XML file of the only one.</span>
+<span class="sd">    rdf_map : dict</span>
+<span class="sd">        Export schema.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    bool</span>
+<span class="sd">        False when there is no difference model. Then no file is written.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If there are several difference models and *path* is not a ``.zip`` archive, or if the schema does not have the</span>
+<span class="sd">        class of a header.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">original_data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span> <span class="o">==</span> <span class="n">changed_data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">changed_data</span> <span class="o">=</span> <span class="n">changed_data</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">INSTANCE_ID</span><span class="o">=</span><span class="n">original_data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">difference</span> <span class="o">=</span> <span class="n">generate_difference_model</span><span class="p">(</span><span class="n">original_data</span><span class="p">,</span> <span class="n">changed_data</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">difference</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">export_type</span> <span class="o">=</span> <span class="s2">"xml_per_instance_zip_per_all"</span> <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".zip"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"xml_per_instance"</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="n">export_to_cimxml</span><span class="p">(</span><span class="n">difference</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">export_type</span><span class="o">=</span><span class="n">export_type</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">files</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">files</span><span class="p">)</span><span class="si">}</span><span class="s2"> difference models do not fit in one XML file: give --output a .zip name"</span><span class="p">)</span>
+
+    <span class="c1"># the export leaves out what the schema does not have</span>
+    <span class="n">written</span> <span class="o">=</span> <span class="n">parse</span><span class="p">(</span><span class="n">files</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">get_graph_relations</span><span class="p">(</span><span class="n">written</span><span class="p">))</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">get_graph_relations</span><span class="p">(</span><span class="n">difference</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the schema does not have the class of the difference model header"</span><span class="p">)</span>
+    <span class="n">left_out</span> <span class="o">=</span> <span class="n">without_metadata</span><span class="p">(</span><span class="n">without_graph_ids</span><span class="p">(</span><span class="n">difference</span><span class="p">))</span><span class="o">.</span><span class="n">remove_triplets_from_triplets</span><span class="p">(</span><span class="n">without_graph_ids</span><span class="p">(</span><span class="n">written</span><span class="p">))</span>
+    <span class="n">left_out</span> <span class="o">=</span> <span class="n">left_out</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">left_out</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"</span><span class="si">%d</span><span class="s2"> triplets are not in </span><span class="si">%s</span><span class="s2">, the schema does not have their class, KEY or enumeration value: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+                       <span class="nb">len</span><span class="p">(</span><span class="n">left_out</span><span class="p">),</span> <span class="n">path</span><span class="p">,</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">left_out</span><span class="p">[</span><span class="s2">"KEY"</span><span class="p">]))))</span>
+    <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="n">files</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">getvalue</span><span class="p">())</span>
+    <span class="k">return</span> <span class="kc">True</span></div>
+
+
 
 <div class="viewcode-block" id="main">
 <a class="viewcode-back" href="../../../triplets.cli.html#triplets.cli.cim_diff.main">[docs]</a>
@@ -442,6 +514,10 @@
 
 <span class="sd">        cim-diff original.xml modified.xml --keep-metadata</span>
 
+<span class="sd">    Also write a CIM difference model::</span>
+
+<span class="sd">        cim-diff original.xml modified.xml -o diff.xml -r ENTSOE_CGMES_3.0.0_552_ED1</span>
+
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    original_file : str (positional)</span>
@@ -459,12 +535,17 @@
 <span class="sd">        Keys whose unchanged values are shown in each changed object.</span>
 <span class="sd">    --stat : flag</span>
 <span class="sd">        Only the Removed / Added / Changed counts per type.</span>
+<span class="sd">    -o, --output : str</span>
+<span class="sd">        Also write the changes as a CIM difference model to this XML file, or to a ``.zip`` archive when there are more.</span>
+<span class="sd">        Not with ``--include``, ``-ex`` and ``--keep-metadata``: a difference model has every change.</span>
+<span class="sd">    -r, --rdf-map : str</span>
+<span class="sd">        Export schema for ``--output``: path of a JSON file or name of a bundled one.</span>
 
 <span class="sd">    Exit Codes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    0 : No differences</span>
 <span class="sd">    1 : Differences (shown on stdout)</span>
-<span class="sd">    2 : Error (bad arguments, unreadable file)</span>
+<span class="sd">    2 : Error (bad arguments, unreadable file, no difference model to write)</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -494,13 +575,24 @@
                         <span class="n">help</span><span class="o">=</span><span class="s1">'Also show the unchanged values of these keys in each changed object, '</span>
                              <span class="s1">'e.g. --context IdentifiedObject.name. Repeat or comma-separate for more'</span><span class="p">)</span>
     <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'--stat'</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="s1">'store_true'</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s1">'Only the removed / added / changed counts per type'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'-o'</span><span class="p">,</span> <span class="s1">'--output'</span><span class="p">,</span> <span class="n">metavar</span><span class="o">=</span><span class="s1">'FILE'</span><span class="p">,</span>
+                        <span class="n">help</span><span class="o">=</span><span class="s1">'Also write the changes as a CIM difference model to this XML file, or those of several '</span>
+                             <span class="s1">'models to a .zip archive. Needs --rdf-map'</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s1">'-r'</span><span class="p">,</span> <span class="s1">'--rdf-map'</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">schema_path</span><span class="p">,</span> <span class="n">metavar</span><span class="o">=</span><span class="s1">'SCHEMA'</span><span class="p">,</span>
+                        <span class="n">help</span><span class="o">=</span><span class="s1">'Export schema for --output: path of a JSON file or name of a bundled one, '</span>
+                             <span class="s1">'such as ENTSOE_CGMES_3.0.0_552_ED1'</span><span class="p">)</span>
 
     <span class="n">args</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">output</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">args</span><span class="o">.</span><span class="n">rdf_map</span><span class="p">:</span>
+        <span class="n">parser</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"--output needs --rdf-map"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">output</span> <span class="ow">and</span> <span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">include</span> <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">exclude_objects</span> <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">keep_metadata</span><span class="p">):</span>
+        <span class="n">parser</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"--include, -ex and --keep-metadata do not go with --output: a difference model has every change"</span><span class="p">)</span>
     <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">)</span>
 
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">original_data</span> <span class="o">=</span> <span class="n">parse</span><span class="p">([</span><span class="n">args</span><span class="o">.</span><span class="n">original_file</span><span class="p">])</span>
-        <span class="n">changed_data</span> <span class="o">=</span> <span class="n">parse</span><span class="p">([</span><span class="n">args</span><span class="o">.</span><span class="n">changed_file</span><span class="p">])</span>
+        <span class="n">original_data</span> <span class="o">=</span> <span class="n">without_graph_ids</span><span class="p">(</span><span class="n">parse</span><span class="p">([</span><span class="n">args</span><span class="o">.</span><span class="n">original_file</span><span class="p">]))</span>
+        <span class="n">changed_data</span> <span class="o">=</span> <span class="n">without_graph_ids</span><span class="p">(</span><span class="n">parse</span><span class="p">([</span><span class="n">args</span><span class="o">.</span><span class="n">changed_file</span><span class="p">]))</span>
+        <span class="n">rdf_map</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">rdf_map</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
@@ -513,6 +605,17 @@
     <span class="n">differences</span> <span class="o">=</span> <span class="n">print_triplets_diff</span><span class="p">(</span><span class="n">original_data</span><span class="p">,</span> <span class="n">changed_data</span><span class="p">,</span> <span class="n">file_id_object</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                                       <span class="n">exclude_objects</span><span class="o">=</span><span class="n">excluded_types</span><span class="p">(</span><span class="n">args</span><span class="p">),</span> <span class="n">include_objects</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">include</span><span class="p">,</span>
                                       <span class="n">context_keys</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">context</span><span class="p">,</span> <span class="n">stat</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">write_difference_models</span><span class="p">(</span><span class="n">original_data</span><span class="p">,</span> <span class="n">changed_data</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">):</span>
+                <span class="n">differences</span> <span class="o">=</span> <span class="kc">True</span>             <span class="c1"># also when the changes of several models cancel out in the report</span>
+            <span class="k">elif</span> <span class="n">differences</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"no difference model: only header values differ, a file has no full model header, or no "</span>
+                                 <span class="s2">"changed model is a version of an original one (the same profile, and the same header ID "</span>
+                                 <span class="s2">"or the one that it supersedes)"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+            <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">differences</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span></div>
 
 
@@ -550,7 +653,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.sparql package" href="triplets.sparql.html"><link rel="prev" title="triplets.tools" href="triplets.tools.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.export - triplets 0.3.0 documentation</title>
+        <title>triplets.export - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -200,6 +200,7 @@
 <li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
@@ -367,7 +368,7 @@ content. Both engines agree. Treated as True when no <code class="docutils liter
 <li><p><strong>undefined_namespace</strong> (str, default “<a class="reference external" href="http:/">http:/</a>/triplets#”) – Namespace for the undefined names <code class="docutils literal notranslate"><span class="pre">export_undefined</span></code> writes; the
 <code class="docutils literal notranslate"><span class="pre">triplets</span></code> xmlns prefix is kept for a custom URI.</p></li>
 <li><p><strong>export_type</strong> (<a class="reference internal" href="#triplets.export.ExportType" title="triplets.export.ExportType"><em>ExportType</em></a><em> or </em><em>str</em><em>, </em><em>default ExportType.XML_PER_INSTANCE_ZIP_PER_XML</em>) – Export format:
-- <code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE</span></code>: One XML file per instance.
+- <code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE</span></code>: One XML file per instance. The instances of a CIM difference model are one file.
 - <code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE_ZIP_PER_ALL</span></code>: All XMLs in a single ZIP.
 - <code class="docutils literal notranslate"><span class="pre">XML_PER_INSTANCE_ZIP_PER_XML</span></code>: Each XML in its own ZIP.
 Any other value raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
@@ -380,7 +381,8 @@ Any other value raises <code class="docutils literal notranslate"><span class="p
 compression runs in parallel, the XML is generated under the GIL.</p></li>
 <li><p><strong>engine</strong> (<em>str</em><em>, </em><em>default &quot;auto&quot;</em>) – XML generation engine. “auto” picks best available.
 Options: “python_lxml” (lxml, always available), “cython_pugixml” (compiled, fastest).
-Aliases: “performance”/”pugixml” → cython_pugixml, “lxml”/”pandas” → python_lxml.</p></li>
+Aliases: “performance”/”pugixml” → cython_pugixml, “lxml”/”pandas” → python_lxml.
+A CIM difference model is always written by python_lxml.</p></li>
 <li><p><strong>datatypes</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, annotate literal elements with rdf:datatype from the schema’s
 xsd:type, like the N-Quads export (“44.84” → rdf:datatype xsd#float;
 xsd:string stays plain). Both engines. A schema <code class="docutils literal notranslate"><span class="pre">language</span></code> writes
@@ -1073,7 +1075,7 @@ flat maps (the machine fields); this pulls the human ones.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="_static/documentation_options.js?v=5869b996"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

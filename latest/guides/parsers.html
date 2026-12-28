@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Exports" href="exports.html"><link rel="prev" title="Terminology" href="terminology.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Parsers - triplets 0.3.0 documentation</title>
+        <title>Parsers - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -200,6 +200,7 @@
 <li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
@@ -345,7 +346,7 @@ the zip).</p>
 </section>
 <section id="metadata-rows">
 <h2>Metadata rows<a class="headerlink" href="#metadata-rows" title="Link to this heading">¶</a></h2>
-<p>The parser adds two objects to every file, under the <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> of the file:</p>
+<p>The parser adds two objects to every instance: a file, or a named graph of a <a class="reference internal" href="#cim-difference-models">difference model</a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -395,7 +396,7 @@ the zip).</p>
 <td><p>left out. <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code> keeps them</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">content_hash</span></code></p></td>
-<td><p>left out, and the <code class="docutils literal notranslate"><span class="pre">FullModel</span></code> header too, unless you change <code class="docutils literal notranslate"><span class="pre">ignore_types</span></code></p></td>
+<td><p>left out, and the headers <code class="docutils literal notranslate"><span class="pre">FullModel</span></code>, <code class="docutils literal notranslate"><span class="pre">DifferenceModel</span></code> and <code class="docutils literal notranslate"><span class="pre">DifferenceSet</span></code> too, unless you change <code class="docutils literal notranslate"><span class="pre">ignore_types</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>N-Quads export, SPARQL</p></td>
 <td><p>kept, with names in the <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code>, such as <code class="docutils literal notranslate"><span class="pre">http://triplets#belongsToContainer</span></code></p></td>
@@ -404,10 +405,106 @@ the zip).</p>
 </table>
 </div>
 </section>
+<section id="cim-difference-models">
+<h2>CIM difference models<a class="headerlink" href="#cim-difference-models" title="Link to this heading">¶</a></h2>
+<p>A CIM difference model has two properties in its header with objects inside them, not a value: <code class="docutils literal notranslate"><span class="pre">dm:reverseDifferences</span></code>, the
+statements that were removed, and <code class="docutils literal notranslate"><span class="pre">dm:forwardDifferences</span></code>, the statements that were added. <code class="docutils literal notranslate"><span class="pre">dm:preconditions</span></code> can be a
+third.</p>
+<p>The file is read as three instances, each with its own <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> and <a class="reference internal" href="#metadata-rows">metadata rows</a>: the header, the
+removed statements and the added statements. The instance of a property has a <code class="docutils literal notranslate"><span class="pre">Statements</span></code> object, which stands for all
+statements of this instance. The property in the header refers to it by its ID:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>ID</p></th>
+<th class="head"><p>KEY</p></th>
+<th class="head"><p>VALUE</p></th>
+<th class="head"><p>INSTANCE_ID</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">05edbf91</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DifferenceModel</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i0</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">05edbf91</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Model.Supersedes</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">52a409c9</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i0</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">05edbf91</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">reverseDifferences</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">h1</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i0</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">05edbf91</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">forwardDifferences</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">h2</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i0</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">h1</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Statements</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i1</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fc908c16</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Description</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i1</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fc908c16</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AnalogLimit.value</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">99</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i1</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">h2</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Statements</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i2</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fc908c16</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Description</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i2</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fc908c16</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AnalogLimit.value</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">i2</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Statements</span></code> is the class of these properties in the RDFS of the headers. The file has no such object, so its ID is new in
+each parse. <code class="docutils literal notranslate"><span class="pre">cim-diff</span></code> and <code class="docutils literal notranslate"><span class="pre">content_hash</span></code> leave it out. <code class="docutils literal notranslate"><span class="pre">content_hash</span></code> still has the row that refers to it, if this row is
+not in the header of a difference model: add the class of your object to <code class="docutils literal notranslate"><span class="pre">ignore_types</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Description</span></code> is the <code class="docutils literal notranslate"><span class="pre">Type</span></code> of an <code class="docutils literal notranslate"><span class="pre">rdf:Description</span></code>: the file does not say the class of the object.</p></li>
+<li><p>An empty property is an instance with the <code class="docutils literal notranslate"><span class="pre">Statements</span></code> object only.</p></li>
+<li><p>An object next to the header, outside these properties, is in the instance of the header.</p></li>
+</ul>
+<p>The KEY decides which properties are read like this, not <code class="docutils literal notranslate"><span class="pre">rdf:parseType=&quot;Statements&quot;</span></code>: the CGMES 2.4.15 files of ENTSO-E
+write it without the <code class="docutils literal notranslate"><span class="pre">rdf</span></code> prefix. The option <code class="docutils literal notranslate"><span class="pre">graph_keys</span></code> has the list. Its default is <code class="docutils literal notranslate"><span class="pre">triplets.parser.GRAPH_KEYS</span></code>, the
+KEYs of CGMES and of the network codes. To add your own:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">triplets</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">triplets.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">GRAPH_KEYS</span>
+
+<span class="n">data</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="s2">"model.xml"</span><span class="p">,</span> <span class="n">graph_keys</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">GRAPH_KEYS</span><span class="p">,</span> <span class="s2">"myGraph"</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>A KEY is the name without its prefix. The property is one of an object of the file, it is not inside another named graph. A
+property with a text or a reference is read as always. The objects inside a property that is not in the list are not read,
+so keep <code class="docutils literal notranslate"><span class="pre">GRAPH_KEYS</span></code> for difference models.</p>
+<p>A KEY that you add is read and <a class="reference internal" href="exports.html#cim-difference-models"><span class="std std-ref">written</span></a> like the others. <code class="docutils literal notranslate"><span class="pre">apply_difference_model</span></code> and
+<code class="docutils literal notranslate"><span class="pre">rollback_difference_model</span></code> use only the KEYs of <code class="docutils literal notranslate"><span class="pre">GRAPH_KEYS</span></code>.</p>
+<p>How to apply, roll back and make difference models: <a class="reference internal" href="difference_models.html"><span class="std std-doc">difference_models.md</span></a>.</p>
+</section>
 <section id="persistent-instance-ids">
 <h2>Persistent instance IDs<a class="headerlink" href="#persistent-instance-ids" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> names one parsed file. It is on every row of the file, on the validation findings, and it is the graph name
-in N-Quads and SPARQL.</p>
+<p><code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> names one parsed file, or one named graph of a <a class="reference internal" href="#cim-difference-models">CIM difference model</a>. It is on
+every row of the file, on the validation findings, and it is the graph name in N-Quads and SPARQL.</p>
 <section id="why-a-parse-gives-random-ids">
 <h3>Why a parse gives random IDs<a class="headerlink" href="#why-a-parse-gives-random-ids" title="Link to this heading">¶</a></h3>
 <p>Every parse gives each file a new random UUID, so the same file read twice gets two IDs. Other IDs can be the same for two
@@ -443,8 +540,9 @@ header ID of each file:</p>
 <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">new_id</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>A file without a header gets no ID here. Add <code class="docutils literal notranslate"><span class="pre">.fillna(data[&quot;INSTANCE_ID&quot;])</span></code> to keep its random one. Other rules work the
-same way, with a dict from the random ID to the new one:</p>
+<p>An instance without such a header gets no ID here: a file without one, and the three instances of a difference model.
+Add <code class="docutils literal notranslate"><span class="pre">.fillna(data[&quot;INSTANCE_ID&quot;])</span></code> to keep their random ones. Other rules work the same way, with a dict from the random
+ID to the new one:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -478,6 +576,8 @@ same way, with a dict from the random ID to the new one:</p>
 </tbody>
 </table>
 </div>
+<p>A named graph of a difference model has the label of its file and no header, and its <code class="docutils literal notranslate"><span class="pre">Statements</span></code> object has a new ID in
+each parse. For it make the ID from the header ID of the file and the KEY that refers to it, such as <code class="docutils literal notranslate"><span class="pre">forwardDifferences</span></code>.</p>
 <p>With every rule, check that no two instances get the same ID:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
@@ -677,7 +777,7 @@ place of <code class="docutils literal notranslate"><span class="pre">digest</sp
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code></p></td>
 <td><p>bare UUID</p></td>
-<td><p>new for each file and each parse, see <a class="reference internal" href="#persistent-instance-ids">Persistent instance IDs</a></p></td>
+<td><p>new for each file (or <a class="reference internal" href="#cim-difference-models">named graph</a>) and each parse, see <a class="reference internal" href="#persistent-instance-ids">Persistent instance IDs</a></p></td>
 </tr>
 </tbody>
 </table>
@@ -713,7 +813,7 @@ place of <code class="docutils literal notranslate"><span class="pre">digest</sp
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Type</span></code> with the VALUE <code class="docutils literal notranslate"><span class="pre">Description</span></code></p></td>
 <td><p>an <code class="docutils literal notranslate"><span class="pre">rdf:Description</span></code> element: not a class</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&lt;rdf:Description</span> <span class="pre">…&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code>, else left out</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;rdf:Description</span> <span class="pre">…&gt;</span></code> in a difference model or with <code class="docutils literal notranslate"><span class="pre">export_undefined=True</span></code>, else left out</p></td>
 <td><p>no <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">type</span></code></p></td>
@@ -792,7 +892,11 @@ exports put a namespace back only under a KEY that the schema has as an enumerat
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_workers</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
-<td><p>number of threads. Each thread parses one file</p></td>
+<td><p>number of threads. Each thread parses one file and has it in memory. The lxml engines gain little: they make the rows in Python</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">graph_keys</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GRAPH_KEYS</span></code></p></td>
+<td><p>the KEYs with objects inside them, each read as its own instance, see <a class="reference internal" href="#cim-difference-models">CIM difference models</a></p></td>
 </tr>
 </tbody>
 </table>
@@ -890,6 +994,7 @@ when an arrow engine parsed it. <code class="docutils literal notranslate"><span
 <li><a class="reference internal" href="#engines">Engines</a></li>
 <li><a class="reference internal" href="#streaming-parse-batches">Streaming — <code class="docutils literal notranslate"><span class="pre">parse_batches()</span></code></a></li>
 <li><a class="reference internal" href="#metadata-rows">Metadata rows</a></li>
+<li><a class="reference internal" href="#cim-difference-models">CIM difference models</a></li>
 <li><a class="reference internal" href="#persistent-instance-ids">Persistent instance IDs</a><ul>
 <li><a class="reference internal" href="#why-a-parse-gives-random-ids">Why a parse gives random IDs</a></li>
 <li><a class="reference internal" href="#keep-an-id-you-already-have">Keep an ID you already have</a></li>
@@ -918,7 +1023,7 @@ when an arrow engine parsed it. <code class="docutils literal notranslate"><span
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../_static/documentation_options.js?v=5869b996"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.export" href="triplets.export.html"><link rel="prev" title="triplets.iri package" href="triplets.iri.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.tools - triplets 0.3.0 documentation</title>
+        <title>triplets.tools - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -200,6 +200,7 @@
 <li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
@@ -305,8 +306,42 @@ and is collected first in the others. Methods registered on DataFrames and conne
 triplets._accessor) bind the engine functions directly — the object a method
 is called on already determines the engine.</p>
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.tools.apply_triplets_diff">
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">apply_triplets_diff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.apply_triplets_diff" title="Link to this definition">¶</a></dt>
+<dd><p>Apply a diff of two triplet datasets: the triplets only in the old data are removed, those only in the new data are
+added. <code class="docutils literal notranslate"><span class="pre">old_data.apply_triplets_diff(diff_triplets(old_data,</span> <span class="pre">new_data))</span></code> has the triplets of <em>new_data</em>.
+A diff does not count equal triplets: when <em>data</em> has one twice in an instance, both are removed or both stay.</p>
+<p>A triplet to remove that <em>data</em> does not have is logged as a warning, a triplet to add that it has already is not
+added again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset to change.</p></li>
+<li><p><strong>diff</strong> (<em>pandas.DataFrame</em>) – The result of <a class="reference internal" href="#triplets.tools.diff_triplets" title="triplets.tools.diff_triplets"><code class="xref py py-func docutils literal notranslate"><span class="pre">diff_triplets()</span></code></a>: columns ID, KEY, VALUE and <code class="docutils literal notranslate"><span class="pre">_merge</span></code>, <code class="docutils literal notranslate"><span class="pre">left_only</span></code> for the triplets to
+remove and <code class="docutils literal notranslate"><span class="pre">right_only</span></code> for the triplets to add. INSTANCE_ID_OLD and INSTANCE_ID_NEW are read only when <em>data</em>
+has several instances and <em>instance_id</em> is None.</p></li>
+<li><p><strong>instance_id</strong> (<em>str</em><em>, </em><em>optional</em>) – The instance to change. With None it is the only instance of <em>data</em>. When <em>data</em> has several, the triplets are
+removed from each of them, and the added ones keep the INSTANCE_ID that the diff has for them
+(<code class="docutils literal notranslate"><span class="pre">INSTANCE_ID_NEW</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Changed triplet dataset.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">diff</span> <span class="o">=</span> <span class="n">old_data</span><span class="o">.</span><span class="n">diff_triplets</span><span class="p">(</span><span class="n">new_data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">old_data</span><span class="o">.</span><span class="n">apply_triplets_diff</span><span class="p">(</span><span class="n">diff</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.content_hash">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">content_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Distribution',</span> <span class="pre">'NamespaceMap',</span> <span class="pre">'FullModel')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('ID',</span> <span class="pre">'KEY',</span> <span class="pre">'VALUE')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order_sensitive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.content_hash" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">content_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Distribution',</span> <span class="pre">'NamespaceMap',</span> <span class="pre">'FullModel',</span> <span class="pre">'DifferenceModel',</span> <span class="pre">'DifferenceSet',</span> <span class="pre">'Statements')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('ID',</span> <span class="pre">'KEY',</span> <span class="pre">'VALUE')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order_sensitive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.content_hash" title="Link to this definition">¶</a></dt>
 <dd><p>Deterministic identity hash of the triplet content (blake2b hex).</p>
 <p>Row-order-invariant by default: vectorized row hashes (hash_pandas_object)
 combined with commutative count/sum/xor — no sort, single pass. With
@@ -1057,6 +1092,19 @@ bounded by the data for any <code class="docutils literal notranslate"><span cla
 </dl>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">remove_triplets_from_triplets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">to_remove</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.tools.rollback_triplets_diff">
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.</span></span><span class="sig-name descname"><span class="pre">rollback_triplets_diff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#triplets.tools.rollback_triplets_diff" title="Link to this definition">¶</a></dt>
+<dd><p>Take a diff of two triplet datasets back: the opposite of <a class="reference internal" href="#triplets.tools.apply_triplets_diff" title="triplets.tools.apply_triplets_diff"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_triplets_diff()</span></code></a>, with the same parameters.
+<code class="docutils literal notranslate"><span class="pre">new_data.rollback_triplets_diff(diff_triplets(old_data,</span> <span class="pre">new_data))</span></code> has the triplets of <em>old_data</em>. Added triplets
+without an <em>instance_id</em> keep <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID_OLD</span></code>.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">diff</span> <span class="o">=</span> <span class="n">old_data</span><span class="o">.</span><span class="n">diff_triplets</span><span class="p">(</span><span class="n">new_data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">old_data</span> <span class="o">=</span> <span class="n">new_data</span><span class="o">.</span><span class="n">rollback_triplets_diff</span><span class="p">(</span><span class="n">diff</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -2296,6 +2344,53 @@ indicating ‘left_only’ (in old_data) or ‘right_only’ (in new_data). A mi
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.tools.pandas_engine.apply_triplets_diff">
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">apply_triplets_diff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#apply_triplets_diff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.apply_triplets_diff" title="Link to this definition">¶</a></dt>
+<dd><p>Apply a diff of two triplet datasets: the triplets only in the old data are removed, those only in the new data are
+added. <code class="docutils literal notranslate"><span class="pre">old_data.apply_triplets_diff(diff_triplets(old_data,</span> <span class="pre">new_data))</span></code> has the triplets of <em>new_data</em>.
+A diff does not count equal triplets: when <em>data</em> has one twice in an instance, both are removed or both stay.</p>
+<p>A triplet to remove that <em>data</em> does not have is logged as a warning, a triplet to add that it has already is not
+added again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em>) – Triplet dataset to change.</p></li>
+<li><p><strong>diff</strong> (<em>pandas.DataFrame</em>) – The result of <a class="reference internal" href="#triplets.tools.pandas_engine.diff_triplets" title="triplets.tools.pandas_engine.diff_triplets"><code class="xref py py-func docutils literal notranslate"><span class="pre">diff_triplets()</span></code></a>: columns ID, KEY, VALUE and <code class="docutils literal notranslate"><span class="pre">_merge</span></code>, <code class="docutils literal notranslate"><span class="pre">left_only</span></code> for the triplets to
+remove and <code class="docutils literal notranslate"><span class="pre">right_only</span></code> for the triplets to add. INSTANCE_ID_OLD and INSTANCE_ID_NEW are read only when <em>data</em>
+has several instances and <em>instance_id</em> is None.</p></li>
+<li><p><strong>instance_id</strong> (<em>str</em><em>, </em><em>optional</em>) – The instance to change. With None it is the only instance of <em>data</em>. When <em>data</em> has several, the triplets are
+removed from each of them, and the added ones keep the INSTANCE_ID that the diff has for them
+(<code class="docutils literal notranslate"><span class="pre">INSTANCE_ID_NEW</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Changed triplet dataset.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>pandas.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">diff</span> <span class="o">=</span> <span class="n">old_data</span><span class="o">.</span><span class="n">diff_triplets</span><span class="p">(</span><span class="n">new_data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">updated_data</span> <span class="o">=</span> <span class="n">old_data</span><span class="o">.</span><span class="n">apply_triplets_diff</span><span class="p">(</span><span class="n">diff</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.tools.pandas_engine.rollback_triplets_diff">
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">rollback_triplets_diff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#rollback_triplets_diff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.rollback_triplets_diff" title="Link to this definition">¶</a></dt>
+<dd><p>Take a diff of two triplet datasets back: the opposite of <a class="reference internal" href="#triplets.tools.pandas_engine.apply_triplets_diff" title="triplets.tools.pandas_engine.apply_triplets_diff"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_triplets_diff()</span></code></a>, with the same parameters.
+<code class="docutils literal notranslate"><span class="pre">new_data.rollback_triplets_diff(diff_triplets(old_data,</span> <span class="pre">new_data))</span></code> has the triplets of <em>old_data</em>. Added triplets
+without an <em>instance_id</em> keep <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID_OLD</span></code>.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">diff</span> <span class="o">=</span> <span class="n">old_data</span><span class="o">.</span><span class="n">diff_triplets</span><span class="p">(</span><span class="n">new_data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">old_data</span> <span class="o">=</span> <span class="n">new_data</span><span class="o">.</span><span class="n">rollback_triplets_diff</span><span class="p">(</span><span class="n">diff</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.pandas_engine.diff_triplets_by_instance">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">diff_triplets_by_instance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#diff_triplets_by_instance"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.diff_triplets_by_instance" title="Link to this definition">¶</a></dt>
 <dd><p>Identify differences between two loaded instances, by their INSTANCE_ID in the same triplet DataFrame.</p>
@@ -2357,7 +2452,7 @@ e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;Identif
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.pandas_engine.content_hash">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">content_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Distribution',</span> <span class="pre">'NamespaceMap',</span> <span class="pre">'FullModel')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('ID',</span> <span class="pre">'KEY',</span> <span class="pre">'VALUE')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order_sensitive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#content_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.content_hash" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.pandas_engine.</span></span><span class="sig-name descname"><span class="pre">content_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Distribution',</span> <span class="pre">'NamespaceMap',</span> <span class="pre">'FullModel',</span> <span class="pre">'DifferenceModel',</span> <span class="pre">'DifferenceSet',</span> <span class="pre">'Statements')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('ID',</span> <span class="pre">'KEY',</span> <span class="pre">'VALUE')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order_sensitive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/pandas_engine.html#content_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.pandas_engine.content_hash" title="Link to this definition">¶</a></dt>
 <dd><p>Deterministic identity hash of the triplet content (blake2b hex).</p>
 <p>Row-order-invariant by default: vectorized row hashes (hash_pandas_object)
 combined with commutative count/sum/xor — no sort, single pass. With
@@ -2604,6 +2699,18 @@ A missing VALUE comes back as “”.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.tools.polars_engine.apply_triplets_diff">
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">apply_triplets_diff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#apply_triplets_diff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.apply_triplets_diff" title="Link to this definition">¶</a></dt>
+<dd><p>Remove the <code class="docutils literal notranslate"><span class="pre">left_only</span></code> triplets of a diff and add the <code class="docutils literal notranslate"><span class="pre">right_only</span></code> ones, as on the pandas engine.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.tools.polars_engine.rollback_triplets_diff">
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">rollback_triplets_diff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#rollback_triplets_diff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.rollback_triplets_diff" title="Link to this definition">¶</a></dt>
+<dd><p>The opposite of <a class="reference internal" href="#triplets.tools.polars_engine.apply_triplets_diff" title="triplets.tools.polars_engine.apply_triplets_diff"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_triplets_diff()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.diff_triplets_by_instance">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">diff_triplets_by_instance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#diff_triplets_by_instance"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.diff_triplets_by_instance" title="Link to this definition">¶</a></dt>
 <dd><p>Triplets that differ between two instances in the dataset (symmetric difference
@@ -2619,7 +2726,7 @@ differing triplets. Same output and options as the pandas engine.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.polars_engine.content_hash">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">content_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Distribution',</span> <span class="pre">'NamespaceMap',</span> <span class="pre">'FullModel')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('ID',</span> <span class="pre">'KEY',</span> <span class="pre">'VALUE')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order_sensitive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#content_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.content_hash" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.polars_engine.</span></span><span class="sig-name descname"><span class="pre">content_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Distribution',</span> <span class="pre">'NamespaceMap',</span> <span class="pre">'FullModel',</span> <span class="pre">'DifferenceModel',</span> <span class="pre">'DifferenceSet',</span> <span class="pre">'Statements')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('ID',</span> <span class="pre">'KEY',</span> <span class="pre">'VALUE')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order_sensitive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/polars_engine.html#content_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.polars_engine.content_hash" title="Link to this definition">¶</a></dt>
 <dd><p>Deterministic identity hash of the triplet content (blake2b hex) —
 row-order-invariant by default via native row hashes (hash_rows) combined
 with commutative count/sum/xor — no sort, single pass. With
@@ -2827,6 +2934,21 @@ _merge column. Returns DuckDBPyRelation.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.tools.duckdb_engine.apply_triplets_diff">
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">apply_triplets_diff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#apply_triplets_diff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.apply_triplets_diff" title="Link to this definition">¶</a></dt>
+<dd><p>Remove the <code class="docutils literal notranslate"><span class="pre">left_only</span></code> triplets of a diff and add the <code class="docutils literal notranslate"><span class="pre">right_only</span></code> ones, as on the pandas engine. Mutates
+the table; returns self.</p>
+<p>The relation of <a class="reference internal" href="#triplets.tools.duckdb_engine.diff_triplets" title="triplets.tools.duckdb_engine.diff_triplets"><code class="xref py py-func docutils literal notranslate"><span class="pre">diff_triplets()</span></code></a> reads the table again each time. To use a diff after the table has changed,
+get its rows first: <code class="docutils literal notranslate"><span class="pre">diff</span> <span class="pre">=</span> <span class="pre">con.diff_triplets(new_data).df()</span></code> (or <code class="docutils literal notranslate"><span class="pre">.pl()</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.tools.duckdb_engine.rollback_triplets_diff">
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">rollback_triplets_diff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#rollback_triplets_diff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.rollback_triplets_diff" title="Link to this definition">¶</a></dt>
+<dd><p>The opposite of <a class="reference internal" href="#triplets.tools.duckdb_engine.apply_triplets_diff" title="triplets.tools.duckdb_engine.apply_triplets_diff"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_triplets_diff()</span></code></a>, for the rows of a diff. Mutates the table; returns self.</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.duckdb_engine.diff_triplets_by_instance">
 <span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">diff_triplets_by_instance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">INSTANCE_ID_2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#diff_triplets_by_instance"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.diff_triplets_by_instance" title="Link to this definition">¶</a></dt>
 <dd><p>Triplets that differ between two instances in the table. Returns DuckDBPyRelation.</p>
@@ -2851,7 +2973,7 @@ Pass <code class="docutils literal notranslate"><span class="pre">instance_id</s
 
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.tools.duckdb_engine.content_hash">
-<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">content_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Distribution',</span> <span class="pre">'NamespaceMap',</span> <span class="pre">'FullModel')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('ID',</span> <span class="pre">'KEY',</span> <span class="pre">'VALUE')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order_sensitive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#content_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.content_hash" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">triplets.tools.duckdb_engine.</span></span><span class="sig-name descname"><span class="pre">content_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Distribution',</span> <span class="pre">'NamespaceMap',</span> <span class="pre">'FullModel',</span> <span class="pre">'DifferenceModel',</span> <span class="pre">'DifferenceSet',</span> <span class="pre">'Statements')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('ID',</span> <span class="pre">'KEY',</span> <span class="pre">'VALUE')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order_sensitive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/tools/duckdb_engine.html#content_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.tools.duckdb_engine.content_hash" title="Link to this definition">¶</a></dt>
 <dd><p>Deterministic identity hash of the triplet content (blake2b hex) —
 row-order-invariant by default via in-database hash() combined with
 streaming count/sum/xor aggregates (no sort, no materialization — works
@@ -2920,6 +3042,7 @@ not comparable across engines (see pandas_engine).</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">triplets.tools</a><ul>
+<li><a class="reference internal" href="#triplets.tools.apply_triplets_diff"><code class="docutils literal notranslate"><span class="pre">apply_triplets_diff()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.content_hash"><code class="docutils literal notranslate"><span class="pre">content_hash()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.diff_between_INSTANCE"><code class="docutils literal notranslate"><span class="pre">diff_between_INSTANCE()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.diff_between_triplet"><code class="docutils literal notranslate"><span class="pre">diff_between_triplet()</span></code></a></li>
@@ -2947,6 +3070,7 @@ not comparable across engines (see pandas_engine).</p>
 <li><a class="reference internal" href="#triplets.tools.references_to_simple"><code class="docutils literal notranslate"><span class="pre">references_to_simple()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.remove_triplet_from_triplet"><code class="docutils literal notranslate"><span class="pre">remove_triplet_from_triplet()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.remove_triplets_from_triplets"><code class="docutils literal notranslate"><span class="pre">remove_triplets_from_triplets()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.tools.rollback_triplets_diff"><code class="docutils literal notranslate"><span class="pre">rollback_triplets_diff()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.set_VALUE_at_KEY"><code class="docutils literal notranslate"><span class="pre">set_VALUE_at_KEY()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.set_VALUE_at_KEY_and_ID"><code class="docutils literal notranslate"><span class="pre">set_VALUE_at_KEY_and_ID()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.set_value_at_key"><code class="docutils literal notranslate"><span class="pre">set_value_at_key()</span></code></a></li>
@@ -2992,6 +3116,8 @@ not comparable across engines (see pandas_engine).</p>
 <li><a class="reference internal" href="#triplets.tools.pandas_engine.filter_triplets"><code class="docutils literal notranslate"><span class="pre">filter_triplets()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.pandas_engine.filter_triplets_by_value"><code class="docutils literal notranslate"><span class="pre">filter_triplets_by_value()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.pandas_engine.diff_triplets"><code class="docutils literal notranslate"><span class="pre">diff_triplets()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.tools.pandas_engine.apply_triplets_diff"><code class="docutils literal notranslate"><span class="pre">apply_triplets_diff()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.tools.pandas_engine.rollback_triplets_diff"><code class="docutils literal notranslate"><span class="pre">rollback_triplets_diff()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.pandas_engine.diff_triplets_by_instance"><code class="docutils literal notranslate"><span class="pre">diff_triplets_by_instance()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.pandas_engine.print_triplets_diff"><code class="docutils literal notranslate"><span class="pre">print_triplets_diff()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.pandas_engine.content_hash"><code class="docutils literal notranslate"><span class="pre">content_hash()</span></code></a></li>
@@ -3023,6 +3149,8 @@ not comparable across engines (see pandas_engine).</p>
 <li><a class="reference internal" href="#triplets.tools.polars_engine.update_triplets_from_tableview"><code class="docutils literal notranslate"><span class="pre">update_triplets_from_tableview()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.polars_engine.remove_triplets_from_triplets"><code class="docutils literal notranslate"><span class="pre">remove_triplets_from_triplets()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.polars_engine.diff_triplets"><code class="docutils literal notranslate"><span class="pre">diff_triplets()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.tools.polars_engine.apply_triplets_diff"><code class="docutils literal notranslate"><span class="pre">apply_triplets_diff()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.tools.polars_engine.rollback_triplets_diff"><code class="docutils literal notranslate"><span class="pre">rollback_triplets_diff()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.polars_engine.diff_triplets_by_instance"><code class="docutils literal notranslate"><span class="pre">diff_triplets_by_instance()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.polars_engine.print_triplets_diff"><code class="docutils literal notranslate"><span class="pre">print_triplets_diff()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.polars_engine.content_hash"><code class="docutils literal notranslate"><span class="pre">content_hash()</span></code></a></li>
@@ -3053,6 +3181,8 @@ not comparable across engines (see pandas_engine).</p>
 <li><a class="reference internal" href="#triplets.tools.duckdb_engine.update_triplets_from_tableview"><code class="docutils literal notranslate"><span class="pre">update_triplets_from_tableview()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.duckdb_engine.remove_triplets_from_triplets"><code class="docutils literal notranslate"><span class="pre">remove_triplets_from_triplets()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.duckdb_engine.diff_triplets"><code class="docutils literal notranslate"><span class="pre">diff_triplets()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.tools.duckdb_engine.apply_triplets_diff"><code class="docutils literal notranslate"><span class="pre">apply_triplets_diff()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.tools.duckdb_engine.rollback_triplets_diff"><code class="docutils literal notranslate"><span class="pre">rollback_triplets_diff()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.duckdb_engine.diff_triplets_by_instance"><code class="docutils literal notranslate"><span class="pre">diff_triplets_by_instance()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.duckdb_engine.print_triplets_diff"><code class="docutils literal notranslate"><span class="pre">print_triplets_diff()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.tools.duckdb_engine.tableview_to_triplets"><code class="docutils literal notranslate"><span class="pre">tableview_to_triplets()</span></code></a></li>
@@ -3070,7 +3200,7 @@ not comparable across engines (see pandas_engine).</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="_static/documentation_options.js?v=5869b996"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

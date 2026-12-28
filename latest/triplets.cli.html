@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.cgmes_tools module" href="triplets.cgmes_tools.html"><link rel="prev" title="triplets.validation package" href="triplets.validation.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.cli - triplets 0.3.0 documentation</title>
+        <title>triplets.cli - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -200,6 +200,7 @@
 <li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
@@ -302,6 +303,12 @@
 <span class="sig-prename descclassname"><span class="pre">triplets.cli.</span></span><span class="sig-name descname"><span class="pre">excluded_types</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">args</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cli.html#excluded_types"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cli.excluded_types" title="Link to this definition">¶</a></dt>
 <dd><p>Types to leave out: the <code class="docutils literal notranslate"><span class="pre">-ex</span></code> names, plus the metadata unless <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code>
 or <code class="docutils literal notranslate"><span class="pre">--include</span></code> (which keeps only the types it names).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cli.schema_path">
+<span class="sig-prename descclassname"><span class="pre">triplets.cli.</span></span><span class="sig-name descname"><span class="pre">schema_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cli.html#schema_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cli.schema_path" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">--rdf-map</span></code> value -&gt; path: a bundled export schema by its name (<code class="docutils literal notranslate"><span class="pre">ENTSOE_CGMES_3.0.0_552_ED1</span></code>), else the value.</p>
 </dd></dl>
 
 <section id="module-triplets.cli.cim_spreadsheet">
@@ -672,6 +679,7 @@ or ordering differences.</p>
 <li><p>Only some object types with <code class="docutils literal notranslate"><span class="pre">--include</span></code>, more left out with <code class="docutils literal notranslate"><span class="pre">-ex</span></code></p></li>
 <li><p>Unchanged values shown for orientation with <code class="docutils literal notranslate"><span class="pre">--context</span> <span class="pre">KEY</span></code></p></li>
 <li><p>Counts per type only with <code class="docutils literal notranslate"><span class="pre">--stat</span></code></p></li>
+<li><p>CIM difference models of the changes with <code class="docutils literal notranslate"><span class="pre">--output</span></code></p></li>
 <li><p>Exit code 0 when equal, 1 when different, 2 on error (as <code class="docutils literal notranslate"><span class="pre">diff</span></code>)</p></li>
 <li><p>Handles large CIM files efficiently</p></li>
 </ul>
@@ -698,6 +706,11 @@ $ cim-diff original.xml modified.xml --stat
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>$ cim-diff original.zip modified.zip
 </pre></div>
 </div>
+<p>Also write the changes as a CIM difference model, or those of all models to one ZIP archive:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>$ cim-diff original.xml modified.xml --output diff.xml --rdf-map ENTSOE_CGMES_3.0.0_552_ED1
+$ cim-diff original.zip modified.zip --output diff.zip --rdf-map ENTSOE_CGMES_3.0.0_552_ED1
+</pre></div>
+</div>
 </section>
 <section id="output-format">
 <h4>Output Format<a class="headerlink" href="#output-format" title="Link to this heading">¶</a></h4>
@@ -722,6 +735,11 @@ object (sorted by type and ID), keys sorted, <code class="docutils literal notra
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">-</span></code> lines are only in the original, <code class="docutils literal notranslate"><span class="pre">+</span></code> lines only in the modified file,
 `` `` lines are unchanged values asked for with <code class="docutils literal notranslate"><span class="pre">--context</span></code>.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">--output</span></code> the changes are also written as CIM difference models (<code class="docutils literal notranslate"><span class="pre">dm:DifferenceModel</span></code>, for a <code class="docutils literal notranslate"><span class="pre">dcat:Dataset</span></code>
+header <code class="docutils literal notranslate"><span class="pre">dcatcim:DifferenceSet</span></code>). When both inputs have one model, the difference model is between these two. With more
+models, each one is compared with the model that its header refers to: the same profile, and the same header ID or the one
+that it supersedes. A model without its old version is left out, with a warning. So is a class or KEY that the schema does
+not have. A model that is only in the original is left out: a difference model cannot say that a model is removed.</p>
 </section>
 <section id="default-exclusions">
 <h4>Default Exclusions<a class="headerlink" href="#default-exclusions" title="Link to this heading">¶</a></h4>
@@ -739,10 +757,40 @@ typically contain auto-generated metadata that changes between exports:</p>
 </dd>
 <dt><a class="reference internal" href="triplets.tools.html#triplets.tools.print_triplets_diff" title="triplets.tools.print_triplets_diff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triplets.tools.print_triplets_diff</span></code></a></dt><dd><p>Core diff function</p>
 </dd>
+<dt><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.generate_difference_model" title="triplets.cgmes_tools.generate_difference_model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triplets.cgmes_tools.generate_difference_model</span></code></a></dt><dd><p>Makes the difference models</p>
+</dd>
 </dl>
 </div>
 </section>
 </section>
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cli.cim_diff.write_difference_models">
+<span class="sig-prename descclassname"><span class="pre">triplets.cli.cim_diff.</span></span><span class="sig-name descname"><span class="pre">write_difference_models</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">original_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changed_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cli/cim_diff.html#write_difference_models"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cli.cim_diff.write_difference_models" title="Link to this definition">¶</a></dt>
+<dd><p>Write the CIM difference models between two versions to <em>path</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>original_data</strong> (<em>pandas.DataFrame</em>) – Triplets of the two versions. When each has one model, these two are compared, else each model with the one that
+its header refers to (<a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.generate_difference_model" title="triplets.cgmes_tools.generate_difference_model"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.cgmes_tools.generate_difference_model()</span></code></a>).</p></li>
+<li><p><strong>changed_data</strong> (<em>pandas.DataFrame</em>) – Triplets of the two versions. When each has one model, these two are compared, else each model with the one that
+its header refers to (<a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.generate_difference_model" title="triplets.cgmes_tools.generate_difference_model"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.cgmes_tools.generate_difference_model()</span></code></a>).</p></li>
+<li><p><strong>path</strong> (<em>str</em>) – A <code class="docutils literal notranslate"><span class="pre">.zip</span></code> archive with one XML file for each difference model, any other name is the XML file of the only one.</p></li>
+<li><p><strong>rdf_map</strong> (<em>dict</em>) – Export schema.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>False when there is no difference model. Then no file is written.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>bool</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If there are several difference models and <em>path</em> is not a <code class="docutils literal notranslate"><span class="pre">.zip</span></code> archive, or if the schema does not have the
+    class of a header.</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.cli.cim_diff.main">
 <span class="sig-prename descclassname"><span class="pre">triplets.cli.cim_diff.</span></span><span class="sig-name descname"><span class="pre">main</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cli/cim_diff.html#main"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cli.cim_diff.main" title="Link to this definition">¶</a></dt>
@@ -761,6 +809,10 @@ displaying differences in unified diff format.</p>
 </div>
 <p>Without exclusions:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">cim</span><span class="o">-</span><span class="n">diff</span> <span class="n">original</span><span class="o">.</span><span class="n">xml</span> <span class="n">modified</span><span class="o">.</span><span class="n">xml</span> <span class="o">--</span><span class="n">keep</span><span class="o">-</span><span class="n">metadata</span>
+</pre></div>
+</div>
+<p>Also write a CIM difference model:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">cim</span><span class="o">-</span><span class="n">diff</span> <span class="n">original</span><span class="o">.</span><span class="n">xml</span> <span class="n">modified</span><span class="o">.</span><span class="n">xml</span> <span class="o">-</span><span class="n">o</span> <span class="n">diff</span><span class="o">.</span><span class="n">xml</span> <span class="o">-</span><span class="n">r</span> <span class="n">ENTSOE_CGMES_3</span><span class="mf">.0.0_552</span><span class="n">_ED1</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -814,6 +866,32 @@ repeat or comma-separate for more.</p>
 <dt class="field-even">type –stat<span class="colon">:</span></dt>
 <dd class="field-even"><p>flag</p>
 </dd>
+<dt class="field-odd">param -o<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Also write the changes as a CIM difference model to this XML file, or to a <code class="docutils literal notranslate"><span class="pre">.zip</span></code> archive when there are more.
+Not with <code class="docutils literal notranslate"><span class="pre">--include</span></code>, <code class="docutils literal notranslate"><span class="pre">-ex</span></code> and <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code>: a difference model has every change.</p>
+</dd>
+<dt class="field-even">type -o<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+<dt class="field-odd">param –output<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Also write the changes as a CIM difference model to this XML file, or to a <code class="docutils literal notranslate"><span class="pre">.zip</span></code> archive when there are more.
+Not with <code class="docutils literal notranslate"><span class="pre">--include</span></code>, <code class="docutils literal notranslate"><span class="pre">-ex</span></code> and <code class="docutils literal notranslate"><span class="pre">--keep-metadata</span></code>: a difference model has every change.</p>
+</dd>
+<dt class="field-even">type –output<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+<dt class="field-odd">param -r<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Export schema for <code class="docutils literal notranslate"><span class="pre">--output</span></code>: path of a JSON file or name of a bundled one.</p>
+</dd>
+<dt class="field-even">type -r<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+<dt class="field-odd">param –rdf-map<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Export schema for <code class="docutils literal notranslate"><span class="pre">--output</span></code>: path of a JSON file or name of a bundled one.</p>
+</dd>
+<dt class="field-even">type –rdf-map<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
 <dt class="field-odd">param Exit Codes<span class="colon">:</span></dt>
 <dd class="field-odd"><p></p></dd>
 <dt class="field-even">param ———-<span class="colon">:</span></dt>
@@ -831,7 +909,7 @@ repeat or comma-separate for more.</p>
 <dt class="field-odd">param 2<span class="colon">:</span></dt>
 <dd class="field-odd"><p></p></dd>
 <dt class="field-even">type 2<span class="colon">:</span></dt>
-<dd class="field-even"><p>Error (bad arguments, unreadable file)</p>
+<dd class="field-even"><p>Error (bad arguments, unreadable file, no difference model to write)</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
@@ -916,6 +994,7 @@ not on raw XML text. This means:</p>
 <li><a class="reference internal" href="#">triplets.cli</a><ul>
 <li><a class="reference internal" href="#triplets.cli.add_common_arguments"><code class="docutils literal notranslate"><span class="pre">add_common_arguments()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.cli.excluded_types"><code class="docutils literal notranslate"><span class="pre">excluded_types()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cli.schema_path"><code class="docutils literal notranslate"><span class="pre">schema_path()</span></code></a></li>
 <li><a class="reference internal" href="#module-triplets.cli.cim_spreadsheet">triplets.cli.cim_spreadsheet</a><ul>
 <li><a class="reference internal" href="#cim-spreadsheet-converter-cli-tool">CIM Spreadsheet Converter CLI Tool</a><ul>
 <li><a class="reference internal" href="#installation">Installation</a></li>
@@ -938,6 +1017,7 @@ not on raw XML text. This means:</p>
 <li><a class="reference internal" href="#default-exclusions">Default Exclusions</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#triplets.cli.cim_diff.write_difference_models"><code class="docutils literal notranslate"><span class="pre">write_difference_models()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.cli.cim_diff.main"><code class="docutils literal notranslate"><span class="pre">main()</span></code></a></li>
 </ul>
 </li>
@@ -952,7 +1032,7 @@ not on raw XML text. This means:</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="_static/documentation_options.js?v=5869b996"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.cli.cim_spreadsheet - triplets 0.3.0 documentation</title>
+        <title>triplets.cli.cim_spreadsheet - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -199,6 +199,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
@@ -419,7 +420,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..parser.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">RDF_XML_SUFFIXES</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">filter_triplets_by_type</span><span class="p">,</span> <span class="n">tableviews_to_triplets</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_common_arguments</span><span class="p">,</span> <span class="n">excluded_types</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_common_arguments</span><span class="p">,</span> <span class="n">excluded_types</span><span class="p">,</span> <span class="n">schema_path</span>
 
 <span class="c1"># read options of every csv / excel cell: only an empty cell is no value — the texts</span>
 <span class="c1"># pandas reads as missing by default (NA, NaN, null, None, N/A, nan, …) are values</span>
@@ -801,7 +802,7 @@
     <span class="n">add_common_arguments</span><span class="p">(</span><span class="n">parser</span><span class="p">,</span> <span class="s2">"the output"</span><span class="p">)</span>
 
     <span class="c1"># Spreadsheet to CIM specific arguments</span>
-    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--rdf-map"</span><span class="p">,</span> <span class="s2">"-r"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to RDF map JSON (for to-cim conversion)"</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--rdf-map"</span><span class="p">,</span> <span class="s2">"-r"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">schema_path</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to RDF map JSON or name of a bundled one, such as ENTSOE_CGMES_3.0.0_552_ED1 (for to-cim conversion)"</span><span class="p">)</span>
     <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--export-type"</span><span class="p">,</span> <span class="s2">"-e"</span><span class="p">,</span> <span class="n">choices</span><span class="o">=</span><span class="p">[</span><span class="s2">"xml_per_instance"</span><span class="p">,</span> <span class="s2">"xml_per_instance_zip_per_all"</span><span class="p">,</span> <span class="s2">"xml_per_instance_zip_per_xml"</span><span class="p">],</span> <span class="n">help</span><span class="o">=</span><span class="s2">"How to package CIM XML export (for to-cim conversion)"</span><span class="p">)</span>
     <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--sheets"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="n">nargs</span><span class="o">=</span><span class="s1">'+'</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Specific sheet/file names to convert (Excel sheet names or CSV base filenames)"</span><span class="p">)</span>
     <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--triplets-sheet"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Sheet/file name containing raw triplets (ID, KEY, VALUE) to include (Excel sheet name or CSV base filename)"</span><span class="p">)</span>
@@ -882,7 +883,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

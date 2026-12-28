@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.shacl_report - triplets 0.3.0 documentation</title>
+        <title>triplets.validation.shacl_report - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -199,6 +199,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
@@ -320,6 +321,9 @@
 <span class="n">VALIDATION_FAILURE</span> <span class="o">=</span> <span class="s2">"triplets:validationFailure"</span>   <span class="c1"># the run stopped: the pyshacl engine's ValidationFailure</span>
 <span class="c1"># VIOLATION_TYPEs of rows about a shape the run could not evaluate, never about the data</span>
 <span class="n">SHAPE_NOTES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"triplets:invalidSparql"</span><span class="p">,</span> <span class="n">VALIDATION_FAILURE</span><span class="p">)</span>
+<span class="c1"># a rule the pandas engine left out because of the data (shacl_ir.evaluable_rows): shacl.validate moves</span>
+<span class="c1"># these rows to skipped_shapes, no frame that it returns has them</span>
+<span class="n">NOT_EVALUATED</span> <span class="o">=</span> <span class="s2">"triplets:notEvaluated"</span>
 
 
 <div class="viewcode-block" id="run_language">
@@ -595,7 +599,10 @@
 <span class="sd">    Report-level metadata (always): ``prov:generatedAtTime``,</span>
 <span class="sd">    ``dcterms:creator`` (tool + version). Optional: ``dcterms:source`` /</span>
 <span class="sd">    ``dcterms:references`` from ``report_source`` / ``report_references``</span>
-<span class="sd">    (str or sequence — validated file name(s) / shape file name(s)).</span>
+<span class="sd">    (str or sequence — validated file name(s) / shape file name(s)), and an</span>
+<span class="sd">    ``rdfs:comment`` for each entry of ``skipped_shapes`` / ``skipped_components``</span>
+<span class="sd">    (``[skipped_shapes] …``): ``sh:conforms`` is true when there is no finding, also</span>
+<span class="sd">    when a shape was not evaluated.</span>
 
 <span class="sd">    Defaults come from ``violations.attrs["validation"]`` — the metadata</span>
 <span class="sd">    the validation functions stamp on the frame (timestamp of the validation run, tool</span>
@@ -676,6 +683,9 @@
         <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">report</span><span class="p">,</span> <span class="n">dcterms</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="n">value</span><span class="p">)))</span>
     <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">names</span><span class="p">[</span><span class="s2">"references"</span><span class="p">]:</span>
         <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">report</span><span class="p">,</span> <span class="n">dcterms</span><span class="o">.</span><span class="n">references</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="n">value</span><span class="p">)))</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"skipped_shapes"</span><span class="p">,</span> <span class="s2">"skipped_components"</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">()):</span>
+            <span class="n">graph</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">report</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">RDFS</span><span class="o">.</span><span class="n">comment</span><span class="p">,</span> <span class="n">rdflib</span><span class="o">.</span><span class="n">Literal</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">)))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">predicate</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1000,7 +1010,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

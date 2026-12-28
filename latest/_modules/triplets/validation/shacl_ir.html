@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.shacl_ir - triplets 0.3.0 documentation</title>
+        <title>triplets.validation.shacl_ir - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -199,6 +199,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
@@ -317,6 +318,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">product</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">isfinite</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimpleNamespace</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
@@ -325,7 +327,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">require</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="n">SH_NS</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">XSD_NS</span><span class="p">,</span> <span class="n">absolute_name</span><span class="p">,</span> <span class="n">absolute_value</span><span class="p">,</span> <span class="n">decode_iri</span><span class="p">,</span>
                    <span class="n">is_absolute</span><span class="p">,</span> <span class="n">is_iri</span><span class="p">,</span> <span class="n">local_id</span><span class="p">,</span> <span class="n">local_key</span><span class="p">,</span> <span class="n">local_value</span><span class="p">,</span> <span class="n">split_iri</span><span class="p">,</span> <span class="n">value_kind</span><span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.value_space</span><span class="w"> </span><span class="kn">import</span> <span class="n">bound_space</span><span class="p">,</span> <span class="n">datatype_patterns</span><span class="p">,</span> <span class="n">pair_operands</span><span class="p">,</span> <span class="n">pair_params</span><span class="p">,</span> <span class="n">range_bound</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.value_space</span><span class="w"> </span><span class="kn">import</span> <span class="n">bound_space</span><span class="p">,</span> <span class="n">datatype_patterns</span><span class="p">,</span> <span class="n">key_space</span><span class="p">,</span> <span class="n">pair_operands</span><span class="p">,</span> <span class="n">pair_params</span><span class="p">,</span> <span class="n">range_bound</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -518,6 +520,17 @@
 
 
 
+<div class="viewcode-block" id="closed_on_a_path">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.shacl.closed_on_a_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">closed_on_a_path</span><span class="p">(</span><span class="n">ir</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The ids of the shapes in *ir* with sh:closed on the value nodes of a path, the nested ones</span>
+<span class="sd">    included: KEY and VALUE of their findings are not of the object in ID."""</span>
+    <span class="n">walked</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">ir</span><span class="p">[</span><span class="s2">"component"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">({</span><span class="s2">"sh:closed"</span><span class="p">,</span> <span class="o">*</span><span class="n">_NESTED</span><span class="p">})]</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">row</span><span class="p">[</span><span class="s2">"shape_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">every_row</span><span class="p">(</span><span class="n">walked</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="s2">"records"</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"component"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"sh:closed"</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"path"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_components_in</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Every component in *rows*, the nested ones included."""</span>
     <span class="k">return</span> <span class="p">{</span><span class="n">row</span><span class="p">[</span><span class="s2">"component"</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">every_row</span><span class="p">(</span><span class="n">rows</span><span class="p">)}</span>
@@ -621,27 +634,40 @@
 <span class="sd">    - a path with a step that does not fit the values it starts from (``_unfit_step``).</span>
 
 <span class="sd">    A logical operator over a member holding one and a sh:node target with nothing left go too, as</span>
-<span class="sd">    at compile time (``_logical_rows``). The same object when there is none."""</span>
+<span class="sd">    at compile time (``_logical_rows``). The same object when there is none. What only the data can</span>
+<span class="sd">    tell is left out in the run (``evaluable_rows`` in the pandas engine, which runs every sh:sparql)."""</span>
     <span class="n">schema</span> <span class="o">=</span> <span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">value_types</span><span class="o">.</span><span class="n">items</span><span class="p">()),</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">value_prefixes</span><span class="o">.</span><span class="n">items</span><span class="p">()))</span>
     <span class="k">if</span> <span class="n">schema</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">compiled</span><span class="o">.</span><span class="n">_evaluable</span><span class="p">:</span>
-        <span class="n">skipped</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-        <span class="n">walked</span> <span class="o">=</span> <span class="n">compiled</span><span class="o">.</span><span class="n">ir</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">compiled</span><span class="o">.</span><span class="n">ir</span><span class="p">[</span><span class="s2">"component"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">({</span><span class="s2">"sh:sparql"</span><span class="p">,</span> <span class="o">*</span><span class="n">_NESTED</span><span class="p">})</span> <span class="o">|</span> <span class="n">compiled</span><span class="o">.</span><span class="n">ir</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)]</span>
-        <span class="n">rows</span> <span class="o">=</span> <span class="p">{</span><span class="n">index</span><span class="p">:</span> <span class="n">_evaluable</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">skipped</span><span class="p">)</span>
-                <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">walked</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">walked</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="s2">"records"</span><span class="p">))}</span>
-        <span class="n">compiled</span><span class="o">.</span><span class="n">_evaluable</span><span class="p">[</span><span class="n">schema</span><span class="p">]</span> <span class="o">=</span> <span class="n">_with_rows</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">skipped</span><span class="p">)</span> <span class="k">if</span> <span class="n">skipped</span> <span class="k">else</span> <span class="n">compiled</span>
+        <span class="n">ir</span><span class="p">,</span> <span class="n">skipped</span> <span class="o">=</span> <span class="n">evaluable_rows</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">ir</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">skipped</span><span class="p">:</span>
+            <span class="n">skipped</span> <span class="o">|=</span> <span class="n">compiled</span><span class="o">.</span><span class="n">_skipped</span>
+            <span class="n">compiled</span><span class="o">.</span><span class="n">_evaluable</span><span class="p">[</span><span class="n">schema</span><span class="p">]</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="n">compiled</span><span class="p">,</span> <span class="n">ir</span><span class="o">=</span><span class="n">ir</span><span class="p">,</span> <span class="n">stats</span><span class="o">=</span><span class="n">_shape_stats</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">graph</span><span class="p">,</span> <span class="n">ir</span><span class="p">,</span> <span class="n">skipped</span><span class="p">,</span> <span class="n">compiled</span><span class="o">.</span><span class="n">deactivated</span><span class="p">),</span>
+                <span class="n">plans</span><span class="o">=</span><span class="p">{},</span> <span class="n">_skipped</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">skipped</span><span class="p">),</span> <span class="n">_evaluable</span><span class="o">=</span><span class="p">{})</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">compiled</span><span class="o">.</span><span class="n">_evaluable</span><span class="p">[</span><span class="n">schema</span><span class="p">]</span> <span class="o">=</span> <span class="n">compiled</span>
     <span class="k">return</span> <span class="n">compiled</span><span class="o">.</span><span class="n">_evaluable</span><span class="p">[</span><span class="n">schema</span><span class="p">]</span></div>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_with_rows</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">skipped</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""*compiled* with the *rows* ({index: row, or None for one that goes}) in place of its own."""</span>
-    <span class="n">ir</span> <span class="o">=</span> <span class="n">compiled</span><span class="o">.</span><span class="n">ir</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="n">index</span> <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">row</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">])</span>
+<div class="viewcode-block" id="evaluable_rows">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.shacl.evaluable_rows">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluable_rows</span><span class="p">(</span><span class="n">ir</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">gives_texts</span><span class="o">=</span><span class="k">lambda</span> <span class="n">target_by</span><span class="p">,</span> <span class="n">target_on</span><span class="p">:</span> <span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The rows of *ir* without what ``evaluable`` leaves out, and the skipped entries that name it.</span>
+<span class="sd">    *gives_texts*: whether the focus nodes of a sh:sparql hold a text where the schema does not tell:</span>
+<span class="sd">    those of a SPARQL target (``"SPARQL"``, its query) and the VALUEs of a KEY that the schema lacks</span>
+<span class="sd">    (``"VALUE"``, the KEY). By the schema alone they count as objects."""</span>
+    <span class="n">skipped</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="n">walked</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">ir</span><span class="p">[</span><span class="s2">"component"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">({</span><span class="s2">"sh:sparql"</span><span class="p">,</span> <span class="o">*</span><span class="n">_NESTED</span><span class="p">})</span> <span class="o">|</span> <span class="n">ir</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)]</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">{</span><span class="n">index</span><span class="p">:</span> <span class="n">_evaluable</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">gives_texts</span><span class="p">,</span> <span class="n">skipped</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">walked</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">walked</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="s2">"records"</span><span class="p">))}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">skipped</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ir</span><span class="p">,</span> <span class="n">skipped</span>
+    <span class="n">ir</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="n">index</span> <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">row</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">])</span>
     <span class="n">ir</span><span class="p">[</span><span class="s2">"params"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">Series</span><span class="p">([</span><span class="n">rows</span><span class="p">[</span><span class="n">index</span><span class="p">][</span><span class="s2">"params"</span><span class="p">]</span> <span class="k">if</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">else</span> <span class="n">params</span>
                                   <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">params</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">ir</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">ir</span><span class="p">[</span><span class="s2">"params"</span><span class="p">])],</span> <span class="n">index</span><span class="o">=</span><span class="n">ir</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
-    <span class="n">ir</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">skipped</span> <span class="o">=</span> <span class="n">skipped</span> <span class="o">|</span> <span class="n">compiled</span><span class="o">.</span><span class="n">_skipped</span>
-    <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">ir</span><span class="o">=</span><span class="n">ir</span><span class="p">,</span> <span class="n">stats</span><span class="o">=</span><span class="n">_shape_stats</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">graph</span><span class="p">,</span> <span class="n">ir</span><span class="p">,</span> <span class="n">skipped</span><span class="p">,</span> <span class="n">compiled</span><span class="o">.</span><span class="n">deactivated</span><span class="p">),</span>
-                   <span class="n">plans</span><span class="o">=</span><span class="p">{},</span> <span class="n">_skipped</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">skipped</span><span class="p">),</span> <span class="n">_evaluable</span><span class="o">=</span><span class="p">{})</span>
+    <span class="k">return</span> <span class="n">ir</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">skipped</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_unfit_step</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">):</span>
@@ -663,15 +689,16 @@
     <span class="k">return</span> <span class="kc">None</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_evaluable</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">skipped</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_evaluable</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">gives_texts</span><span class="p">,</span> <span class="n">skipped</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""*row* without what ``evaluable`` leaves out, None when it goes itself. *focus*: the</span>
-<span class="sd">    (path, steps) whose value nodes are *row*'s focus nodes, None for the target's."""</span>
+<span class="sd">    (path, steps) whose value nodes are *row*'s focus nodes, None for the target's.</span>
+<span class="sd">    *gives_texts*: as for ``evaluable_rows``."""</span>
     <span class="n">component</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"component"</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"path"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">step</span> <span class="o">:=</span> <span class="n">_unfit_step</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">)):</span>
         <span class="n">_skip</span><span class="p">(</span><span class="n">skipped</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"shapes"</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'shape_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">: sh:path step </span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2"> not evaluated"</span><span class="p">)</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">component</span> <span class="o">==</span> <span class="s2">"sh:sparql"</span><span class="p">:</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">_on_values</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_on_values</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">gives_texts</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">row</span>
         <span class="n">_skip</span><span class="p">(</span><span class="n">skipped</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"shapes"</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'shape_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">SPARQL_ON_VALUES</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="kc">None</span>
@@ -684,7 +711,7 @@
     <span class="k">for</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">lists</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"params"</span><span class="p">]):</span>
         <span class="n">found</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">new</span> <span class="k">for</span> <span class="n">nested</span> <span class="ow">in</span> <span class="n">rows</span>
-                     <span class="k">if</span> <span class="p">(</span><span class="n">new</span> <span class="o">:=</span> <span class="n">_evaluable</span><span class="p">(</span><span class="n">nested</span><span class="p">,</span> <span class="n">inner</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">found</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">])</span>
+                     <span class="k">if</span> <span class="p">(</span><span class="n">new</span> <span class="o">:=</span> <span class="n">_evaluable</span><span class="p">(</span><span class="n">nested</span><span class="p">,</span> <span class="n">inner</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">gives_texts</span><span class="p">,</span> <span class="n">found</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">])</span>
         <span class="n">skipped</span> <span class="o">|=</span> <span class="n">found</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
             <span class="k">continue</span>
@@ -699,20 +726,22 @@
     <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">reasons</span> <span class="k">else</span> <span class="p">{</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="n">rebuild</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"params"</span><span class="p">],</span> <span class="n">kept</span><span class="p">)}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_on_values</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_on_values</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">,</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">gives_texts</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Whether a sh:sparql *row*'s focus nodes — on a *focus* path, or the VALUEs of a</span>
 <span class="sd">    ``sh:targetObjectsOf`` KEY — are values of a literal, enumeration or class kind</span>
 <span class="sd">    (``value_text``): an Attribute or Enumeration KEY, ``rdf:type`` and ``( assoc rdf:type )``</span>
 <span class="sd">    (with or without a schema), an Association whose values are names (value prefix ``""``).</span>
-<span class="sd">    A KEY the schema does not type holds objects. A target's class and enumeration names are</span>
-<span class="sd">    the IRIs they stand for (``holds_names``), bound as such."""</span>
+<span class="sd">    *gives_texts* decides for a KEY the schema lacks and for a SPARQL target. A target's class and</span>
+<span class="sd">    enumeration names are the IRIs they stand for (``holds_names``), bound as such."""</span>
     <span class="k">if</span> <span class="n">focus</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"target_by"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"SPARQL"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">gives_texts</span><span class="p">(</span><span class="s2">"SPARQL"</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"target_on"</span><span class="p">])</span>
         <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"target_by"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"VALUE"</span> <span class="ow">or</span> <span class="n">holds_names</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"target_on"</span><span class="p">],</span> <span class="n">value_types</span><span class="p">):</span>
-            <span class="k">return</span> <span class="kc">False</span>   <span class="c1"># objects (a class's instances, subjects, a sh:targetNode, a SPARQL target) or name IRIs</span>
+            <span class="k">return</span> <span class="kc">False</span>   <span class="c1"># objects (a class's instances, subjects, a sh:targetNode) or name IRIs</span>
         <span class="n">focus</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"target_on"</span><span class="p">],</span> <span class="p">())</span>
     <span class="n">path</span><span class="p">,</span> <span class="n">steps</span> <span class="o">=</span> <span class="n">focus</span>
     <span class="n">kind</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">value_text</span><span class="p">(</span><span class="n">SimpleNamespace</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span> <span class="n">steps</span><span class="o">=</span><span class="n">steps</span><span class="p">),</span> <span class="n">value_types</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">LITERAL</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">CLASS</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">gives_texts</span><span class="p">(</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">last_step</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">steps</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="n">LITERAL</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">CLASS</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_prune</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">off</span><span class="p">):</span>
@@ -927,16 +956,23 @@
     <span class="c1"># split_rules hands the engines one of them.</span>
     <span class="n">signature</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="n">ir</span><span class="p">[</span><span class="s2">"params"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">))</span>
     <span class="n">ir</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="o">~</span><span class="n">signature</span><span class="o">.</span><span class="n">duplicated</span><span class="p">()]</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="c1"># DataFrame construction turns None into NaN — which is TRUTHY, so the</span>
-    <span class="c1"># engines' `rule.message or default` would emit NaN instead of the default</span>
-    <span class="c1"># and `rule.path is None` (a focus-level operator) would never hold</span>
-    <span class="c1"># (object dtype: the str dtype would coerce the None straight back to NaN)</span>
-    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"message"</span><span class="p">,</span> <span class="s2">"path"</span><span class="p">):</span>
-        <span class="n">ir</span><span class="p">[</span><span class="n">column</span><span class="p">]</span> <span class="o">=</span> <span class="n">ir</span><span class="p">[</span><span class="n">column</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">ir</span><span class="p">[</span><span class="n">column</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">nulls_as_none</span><span class="p">(</span><span class="n">ir</span><span class="p">)</span>
     <span class="n">unknown</span> <span class="o">=</span> <span class="n">_unknown_components</span><span class="p">(</span><span class="n">ir</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"IR contains components no vectorized engine implements yet: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">ir</span></div>
+
+
+
+<div class="viewcode-block" id="nulls_as_none">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.shacl.nulls_as_none">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">nulls_as_none</span><span class="p">(</span><span class="n">ir</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Write None for a rule without a message or a path. DataFrame construction turns None into NaN —</span>
+<span class="sd">    which is TRUTHY, so the engines' ``rule.message or default`` would emit NaN instead of the default</span>
+<span class="sd">    and ``rule.path is None`` would never hold (object dtype: the str dtype would coerce the None</span>
+<span class="sd">    straight back to NaN)."""</span>
+    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"message"</span><span class="p">,</span> <span class="s2">"path"</span><span class="p">):</span>
+        <span class="n">ir</span><span class="p">[</span><span class="n">column</span><span class="p">]</span> <span class="o">=</span> <span class="n">ir</span><span class="p">[</span><span class="n">column</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">ir</span><span class="p">[</span><span class="n">column</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span></div>
 
 
 
@@ -1006,14 +1042,15 @@
             <span class="s2">"focus_path"</span><span class="p">:</span> <span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span> <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">focus_path</span><span class="p">,</span>
             <span class="s2">"literal_focus"</span><span class="p">:</span> <span class="n">literal_focus</span> <span class="ow">and</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"unusable"</span><span class="p">:</span> <span class="n">unusable</span><span class="p">}</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">_component_rows</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">SH</span><span class="p">,</span> <span class="n">shape_uri</span><span class="p">,</span> <span class="n">meta</span><span class="p">,</span> <span class="n">unknown_focus</span> <span class="ow">and</span> <span class="n">focus_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">,</span> <span class="n">skipped</span><span class="p">,</span> <span class="n">unusable</span><span class="p">),</span>
+            <span class="o">*</span><span class="n">_closed_rows</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">SH</span><span class="p">,</span> <span class="n">shape_uri</span><span class="p">,</span> <span class="n">meta</span><span class="p">),</span>
             <span class="o">*</span><span class="n">_sparql_rows</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">SH</span><span class="p">,</span> <span class="n">shape_uri</span><span class="p">,</span> <span class="n">meta</span><span class="p">,</span> <span class="n">literal_focus</span><span class="p">,</span> <span class="n">skipped</span><span class="p">),</span>
             <span class="o">*</span><span class="n">_logical_rows</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">SH</span><span class="p">,</span> <span class="n">shape_uri</span><span class="p">,</span> <span class="n">meta</span><span class="p">,</span> <span class="o">**</span><span class="n">walk</span><span class="p">),</span>
             <span class="o">*</span><span class="n">_node_rows</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">SH</span><span class="p">,</span> <span class="n">shape_uri</span><span class="p">,</span> <span class="n">meta</span><span class="p">,</span> <span class="o">**</span><span class="n">walk</span><span class="p">)]</span>
 
-    <span class="c1"># the shape's own property shapes (and sh:closed over them): a NodeShape —</span>
-    <span class="c1"># targeted, referenced or a logical member — judges its focus with them; a</span>
-    <span class="c1"># shape with a path runs them on its value nodes (see *judged*)</span>
-    <span class="n">own</span> <span class="o">=</span> <span class="n">_closed_rows</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">SH</span><span class="p">,</span> <span class="n">shape_uri</span><span class="p">,</span> <span class="n">meta</span><span class="p">)</span>
+    <span class="c1"># the shape's own property shapes: a NodeShape — targeted, referenced or a logical</span>
+    <span class="c1"># member — judges its focus with them; a shape with a path runs them on its value</span>
+    <span class="c1"># nodes (see *judged*)</span>
+    <span class="n">own</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">property_shape</span> <span class="ow">in</span> <span class="n">graph</span><span class="o">.</span><span class="n">objects</span><span class="p">(</span><span class="n">shape_uri</span><span class="p">,</span> <span class="n">SH</span><span class="o">.</span><span class="n">property</span><span class="p">):</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">shape_uri</span><span class="p">,</span> <span class="n">SH</span><span class="o">.</span><span class="n">property</span><span class="p">,</span> <span class="n">property_shape</span><span class="p">)</span> <span class="ow">in</span> <span class="n">unusable</span><span class="p">:</span>
             <span class="k">continue</span>
@@ -1031,7 +1068,7 @@
 
 
 <span class="c1"># the components that run on alternatives of different KEYs: they do not compare a VALUE</span>
-<span class="n">_OF_ANY_KEYS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sh:minCount"</span><span class="p">,</span> <span class="s2">"sh:maxCount"</span><span class="p">,</span> <span class="s2">"sh:sparql"</span><span class="p">}</span>
+<span class="n">_OF_ANY_KEYS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sh:minCount"</span><span class="p">,</span> <span class="s2">"sh:maxCount"</span><span class="p">,</span> <span class="s2">"sh:sparql"</span><span class="p">,</span> <span class="s2">"sh:closed"</span><span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_component_rows</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">SH</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">meta</span><span class="p">,</span> <span class="n">unknown_focus</span><span class="p">,</span> <span class="n">skipped</span><span class="p">,</span> <span class="n">unusable</span><span class="p">):</span>
@@ -1046,7 +1083,7 @@
             <span class="n">_skip</span><span class="p">(</span><span class="n">skipped</span><span class="p">,</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"shapes"</span><span class="p">],</span> <span class="n">unusable</span><span class="p">[</span><span class="n">triple</span><span class="p">],</span> <span class="n">triple</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">term</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">transform</span> <span class="ow">in</span> <span class="n">_components</span><span class="p">(</span><span class="n">SH</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
         <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">graph</span><span class="o">.</span><span class="n">objects</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">term</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span> <span class="k">if</span> <span class="n">term</span> <span class="ow">in</span> <span class="n">stated</span> <span class="k">else</span> <span class="p">():</span>
-            <span class="k">if</span> <span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">term</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="ow">in</span> <span class="n">unusable</span><span class="p">:</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">term</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="ow">in</span> <span class="n">unusable</span> <span class="ow">or</span> <span class="n">_always_conforms</span><span class="p">(</span><span class="n">SH</span><span class="p">,</span> <span class="n">term</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"path"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">component</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">NODE_LEVEL</span> <span class="ow">or</span> <span class="n">unknown_focus</span><span class="p">):</span>
                 <span class="n">skipped</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">meta</span><span class="p">[</span><span class="s2">"shapes"</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shape</span><span class="si">}</span><span class="s2">: node-level </span><span class="si">{</span><span class="n">component</span><span class="si">}</span><span class="s2"> not evaluated"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
@@ -1095,7 +1132,9 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_closed_rows</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">SH</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">meta</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""sh:closed — params = the complete allowed list, resolved at compile time:</span>
+<span class="w">    </span><span class="sd">"""sh:closed on the value nodes of the shape (the focus node without a path): the ID of a finding</span>
+<span class="sd">    is the focus node, KEY and VALUE are those of the value node's property that is not allowed.</span>
+<span class="sd">    params = the complete allowed list, resolved at compile time:</span>
 <span class="sd">    every sh:ignoredProperties list (pyshacl unions them) + every sh:path value</span>
 <span class="sd">    of THIS shape's sh:property shapes that is an IRI: a property shape skipped</span>
 <span class="sd">    for two sh:path values keeps both declared."""</span>
@@ -1338,8 +1377,7 @@
         <span class="p">(</span><span class="n">SH</span><span class="o">.</span><span class="n">pattern</span><span class="p">,</span> <span class="s2">"sh:pattern"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">,</span> <span class="n">v</span><span class="p">:</span> <span class="n">_regex</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">g</span><span class="o">.</span><span class="n">value</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">SH</span><span class="o">.</span><span class="n">flags</span><span class="p">))),</span>
         <span class="p">(</span><span class="n">SH</span><span class="o">.</span><span class="n">minLength</span><span class="p">,</span> <span class="s2">"sh:minLength"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">,</span> <span class="n">v</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">)),</span>
         <span class="p">(</span><span class="n">SH</span><span class="o">.</span><span class="n">maxLength</span><span class="p">,</span> <span class="s2">"sh:maxLength"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">,</span> <span class="n">v</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">)),</span>
-        <span class="c1"># triplets hold no blank nodes: sh:BlankNode and the *Or* kinds are not evaluated</span>
-        <span class="p">(</span><span class="n">SH</span><span class="o">.</span><span class="n">nodeKind</span><span class="p">,</span> <span class="s2">"sh:nodeKind"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">,</span> <span class="n">v</span><span class="p">:</span> <span class="n">split_iri</span><span class="p">(</span><span class="n">v</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">split_iri</span><span class="p">(</span><span class="n">v</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"IRI"</span><span class="p">,</span> <span class="s2">"Literal"</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">SH</span><span class="o">.</span><span class="n">nodeKind</span><span class="p">,</span> <span class="s2">"sh:nodeKind"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">,</span> <span class="n">v</span><span class="p">:</span> <span class="n">_NODE_KINDS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">split_iri</span><span class="p">(</span><span class="n">v</span><span class="p">)[</span><span class="mi">1</span><span class="p">])),</span>
         <span class="p">(</span><span class="n">SH</span><span class="o">.</span><span class="n">hasValue</span><span class="p">,</span> <span class="s2">"sh:hasValue"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">,</span> <span class="n">v</span><span class="p">:</span> <span class="n">v</span><span class="p">),</span>
         <span class="p">(</span><span class="n">SH</span><span class="p">[</span><span class="s2">"in"</span><span class="p">],</span> <span class="s2">"sh:in"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">,</span> <span class="n">v</span><span class="p">:</span> <span class="n">_rdf_list</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">v</span><span class="p">)),</span>
         <span class="p">(</span><span class="n">SH</span><span class="o">.</span><span class="n">equals</span><span class="p">,</span> <span class="s2">"sh:equals"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">,</span> <span class="n">v</span><span class="p">:</span> <span class="n">local_key</span><span class="p">(</span><span class="n">v</span><span class="p">)),</span>
@@ -1350,6 +1388,16 @@
     <span class="p">]</span>
 
 
+<span class="c1"># sh:nodeKind → the kind of VALUE that has it. No VALUE is a blank node (the N-Quads parser reads one as</span>
+<span class="c1"># an ID), so sh:BlankNode is not evaluated</span>
+<span class="n">_NODE_KINDS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"IRI"</span><span class="p">:</span> <span class="s2">"IRI"</span><span class="p">,</span> <span class="s2">"BlankNodeOrIRI"</span><span class="p">:</span> <span class="s2">"IRI"</span><span class="p">,</span> <span class="s2">"Literal"</span><span class="p">:</span> <span class="s2">"Literal"</span><span class="p">,</span> <span class="s2">"BlankNodeOrLiteral"</span><span class="p">:</span> <span class="s2">"Literal"</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_always_conforms</span><span class="p">(</span><span class="n">SH</span><span class="p">,</span> <span class="n">term</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""sh:nodeKind sh:IRIOrLiteral: every VALUE is one of the two, so the constraint gives no row."""</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">term</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="n">SH</span><span class="o">.</span><span class="n">nodeKind</span><span class="p">,</span> <span class="n">SH</span><span class="o">.</span><span class="n">IRIOrLiteral</span><span class="p">)</span>
+
+
 <span class="c1"># components that judge each value node on its own: on a shape without a path the value</span>
 <span class="c1"># node is the focus node; the counts and the property pairs need a path</span>
 <span class="n">NODE_LEVEL</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sh:datatype"</span><span class="p">,</span> <span class="s2">"sh:class"</span><span class="p">,</span> <span class="s2">"sh:minInclusive"</span><span class="p">,</span> <span class="s2">"sh:maxInclusive"</span><span class="p">,</span> <span class="s2">"sh:minExclusive"</span><span class="p">,</span> <span class="s2">"sh:maxExclusive"</span><span class="p">,</span>
@@ -1357,11 +1405,11 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_bound</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""A range bound as the engines compare it: the float of a number, the (space,</span>
+<span class="w">    </span><span class="sd">"""A range bound as the engines compare it: the float of a number (INF beyond its range), the (space,</span>
 <span class="sd">    lexical form) pair of a date or dateTime, else None — a string, an xsd:time or</span>
 <span class="sd">    a bound value_space.bound_space rejects."""</span>
     <span class="n">typed</span> <span class="o">=</span> <span class="n">bound_space</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">typed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">value</span><span class="p">)</span> <span class="k">if</span> <span class="n">typed</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"number"</span> <span class="k">else</span> <span class="n">typed</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">typed</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">if</span> <span class="n">typed</span> <span class="ow">and</span> <span class="n">typed</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"number"</span> <span class="k">else</span> <span class="n">typed</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_regex</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">flags</span><span class="p">):</span>
@@ -1518,7 +1566,7 @@
     <span class="s2">"sh:disjoint"</span><span class="p">:</span> <span class="s2">"</span><span class="si">{path}</span><span class="s2"> shares a value with </span><span class="si">{params}</span><span class="s2">"</span><span class="p">,</span>
     <span class="s2">"sh:lessThan"</span><span class="p">:</span> <span class="s2">"</span><span class="si">{path}</span><span class="s2"> is not less than </span><span class="si">{other}</span><span class="s2">"</span><span class="p">,</span>
     <span class="s2">"sh:lessThanOrEquals"</span><span class="p">:</span> <span class="s2">"</span><span class="si">{path}</span><span class="s2"> is not less than or equal to </span><span class="si">{other}</span><span class="s2">"</span><span class="p">,</span>
-    <span class="s2">"sh:closed"</span><span class="p">:</span> <span class="s2">"property is not allowed on a closed shape"</span><span class="p">,</span>
+    <span class="s2">"sh:closed"</span><span class="p">:</span> <span class="s2">"property of an object at </span><span class="si">{path}</span><span class="s2"> is not allowed on a closed shape"</span><span class="p">,</span>
     <span class="s2">"sh:or"</span><span class="p">:</span> <span class="s2">"no sh:or alternative is satisfied"</span><span class="p">,</span>
     <span class="s2">"sh:and"</span><span class="p">:</span> <span class="s2">"not every sh:and member is satisfied"</span><span class="p">,</span>
     <span class="s2">"sh:xone"</span><span class="p">:</span> <span class="s2">"not exactly one sh:xone alternative is satisfied"</span><span class="p">,</span>
@@ -1530,6 +1578,7 @@
 <span class="p">}</span>
 <span class="c1"># … of a rule without a path, where it judges the focus node itself</span>
 <span class="n">_NODE_MESSAGES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"sh:closed"</span><span class="p">:</span> <span class="s2">"property is not allowed on a closed shape"</span><span class="p">,</span>
     <span class="s2">"sh:hasValue"</span><span class="p">:</span> <span class="s2">"node is not '</span><span class="si">{params}</span><span class="s2">'"</span><span class="p">,</span>
     <span class="s2">"sh:not"</span><span class="p">:</span> <span class="s2">"node conforms to the negated shape"</span><span class="p">,</span>
     <span class="s2">"sh:node"</span><span class="p">:</span> <span class="s2">"node does not conform to shape </span><span class="si">{params[shape]}</span><span class="s2">"</span><span class="p">,</span>
@@ -1562,12 +1611,17 @@
     <span class="k">return</span> <span class="n">SimpleNamespace</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="o">**</span><span class="nb">vars</span><span class="p">(</span><span class="n">rule</span><span class="p">),</span> <span class="s2">"path"</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span> <span class="s2">"steps"</span><span class="p">:</span> <span class="n">steps</span><span class="p">})</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_last_steps</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">steps</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The (KEY, inverse) of each step that gives value nodes of a path (``_resolve_path``)."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">alternative</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">alternative</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">}</span> <span class="ow">or</span> <span class="p">{(</span><span class="n">path</span><span class="p">,</span> <span class="kc">False</span><span class="p">)}</span>
+
+
 <div class="viewcode-block" id="last_step">
 <a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.shacl.last_step">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">last_step</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">steps</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""The (KEY, inverse) of the step that gives the value nodes of a path (``_resolve_path``),</span>
 <span class="sd">    None when its alternatives end in different ones."""</span>
-    <span class="n">last</span> <span class="o">=</span> <span class="p">{</span><span class="n">alternative</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">alternative</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">}</span> <span class="ow">or</span> <span class="p">{(</span><span class="n">path</span><span class="p">,</span> <span class="kc">False</span><span class="p">)}</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="n">_last_steps</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">last</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">last</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 
@@ -1585,6 +1639,19 @@
         <span class="k">return</span> <span class="n">focus_kind</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">value_types</span><span class="p">)</span>
     <span class="n">key</span><span class="p">,</span> <span class="n">inverse</span> <span class="o">=</span> <span class="n">last_step</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">REFERENCE</span> <span class="k">if</span> <span class="n">inverse</span> <span class="k">else</span> <span class="n">CLASS</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="n">TYPE_KEY</span> <span class="k">else</span> <span class="n">value_types</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="judges_texts">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.shacl.judges_texts">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">judges_texts</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">value_types</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Whether the schema makes every value node of *rule* a text (the VALUE of an Attribute KEY, for</span>
+<span class="sd">    each alternative of its path). A text has no properties: it conforms to sh:closed, also when it</span>
+<span class="sd">    is equal to the ID of an object."""</span>
+    <span class="n">rule</span> <span class="o">=</span> <span class="n">_on_focus_path</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">focus_kind</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">value_types</span><span class="p">)</span> <span class="o">==</span> <span class="n">LITERAL</span>
+    <span class="k">return</span> <span class="nb">all</span><span class="p">(</span><span class="ow">not</span> <span class="n">inverse</span> <span class="ow">and</span> <span class="n">value_types</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="n">LITERAL</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">inverse</span> <span class="ow">in</span> <span class="n">_last_steps</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">steps</span><span class="p">))</span></div>
 
 
 
@@ -1623,7 +1690,7 @@
 <div class="viewcode-block" id="name_key">
 <a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.shacl.name_key">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">name_key</span><span class="p">(</span><span class="n">rule</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""The KEY whose VALUEs *rule*'s ``class`` / ``enum`` value nodes (``value_text``) are:</span>
+<span class="w">    </span><span class="sd">"""The KEY whose VALUEs *rule*'s value nodes are, when they are no objects:</span>
 <span class="sd">    that of the ``last_step`` of the path, without a path the ``sh:targetObjectsOf`` KEY; below a</span>
 <span class="sd">    property shape, that of its path (``focus_path``)."""</span>
     <span class="n">rule</span> <span class="o">=</span> <span class="n">_on_focus_path</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
@@ -1706,6 +1773,21 @@
     <span class="k">return</span> <span class="n">kind</span><span class="p">,</span> <span class="n">member_values</span><span class="p">(</span><span class="n">members</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">namespaces</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">undefined_namespace</span><span class="p">,</span>
                                <span class="n">path_prefix</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">value_prefixes</span><span class="p">))</span></div>
 
+
+
+<div class="viewcode-block" id="number_members">
+<a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.shacl.number_members">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">number_members</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">context</span><span class="p">,</span> <span class="n">members</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The numbers among the sh:in / sh:hasValue *members*, as floats, when the schema gives the KEY</span>
+<span class="sd">    of *rule*'s value nodes a number type (``value_space.key_space``), else []. A VALUE conforms when</span>
+<span class="sd">    its text is a member (``rule_members``) or its number is one of these. NaN equals no number, and a member beyond the</span>
+<span class="sd">    range of a float is not INF: only its own text is equal to it."""</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">path_kind</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">value_types</span><span class="p">)</span> <span class="o">!=</span> <span class="n">LITERAL</span>
+            <span class="ow">or</span> <span class="n">key_space</span><span class="p">(</span><span class="n">name_key</span><span class="p">(</span><span class="n">rule</span><span class="p">),</span> <span class="n">context</span><span class="o">.</span><span class="n">entries</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">prefixes</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"number"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">bounds</span> <span class="o">=</span> <span class="p">[(</span><span class="n">_bound</span><span class="p">(</span><span class="n">member</span><span class="p">),</span> <span class="n">member</span><span class="o">.</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">members</span> <span class="k">if</span> <span class="n">is_literal</span><span class="p">(</span><span class="n">member</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">bound</span> <span class="k">for</span> <span class="n">bound</span><span class="p">,</span> <span class="n">number</span> <span class="ow">in</span> <span class="n">bounds</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">bound</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">isfinite</span><span class="p">(</span><span class="n">bound</span><span class="p">)</span> <span class="ow">or</span> <span class="n">bound</span> <span class="o">==</span> <span class="n">number</span><span class="p">)]</span></div>
+
 </pre></div>
         </article>
       </div>
@@ -1738,7 +1820,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

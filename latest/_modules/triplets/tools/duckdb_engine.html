@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.tools.duckdb_engine - triplets 0.3.0 documentation</title>
+        <title>triplets.tools.duckdb_engine - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -199,6 +199,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
@@ -311,7 +312,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="kn">import</span> <span class="n">WeakKeyDictionary</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._diff_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">print_diff</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">any_pattern</span><span class="p">,</span> <span class="n">as_list</span><span class="p">,</span> <span class="n">types_containing</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">any_pattern</span><span class="p">,</span> <span class="n">as_list</span><span class="p">,</span> <span class="n">types_containing</span><span class="p">,</span> <span class="n">warn_not_in_data</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -1026,6 +1027,55 @@
 
 
 
+<div class="viewcode-block" id="apply_triplets_diff">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.apply_triplets_diff">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_triplets_diff</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diff</span><span class="p">,</span> <span class="n">instance_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Remove the ``left_only`` triplets of a diff and add the ``right_only`` ones, as on the pandas engine. Mutates</span>
+<span class="sd">    the table; returns self.</span>
+
+<span class="sd">    The relation of :func:`diff_triplets` reads the table again each time. To use a diff after the table has changed,</span>
+<span class="sd">    get its rows first: ``diff = con.diff_triplets(new_data).df()`` (or ``.pl()``)."""</span>
+    <span class="k">return</span> <span class="n">_replace_triplets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diff</span><span class="p">,</span> <span class="s2">"left_only"</span><span class="p">,</span> <span class="s2">"right_only"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID_NEW"</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span>
+                             <span class="n">_resolve_table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="rollback_triplets_diff">
+<a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.rollback_triplets_diff">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">rollback_triplets_diff</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diff</span><span class="p">,</span> <span class="n">instance_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The opposite of :func:`apply_triplets_diff`, for the rows of a diff. Mutates the table; returns self."""</span>
+    <span class="k">return</span> <span class="n">_replace_triplets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diff</span><span class="p">,</span> <span class="s2">"right_only"</span><span class="p">,</span> <span class="s2">"left_only"</span><span class="p">,</span> <span class="s2">"INSTANCE_ID_OLD"</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span>
+                             <span class="n">_resolve_table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">))</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_replace_triplets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diff</span><span class="p">,</span> <span class="n">removed</span><span class="p">,</span> <span class="n">added</span><span class="p">,</span> <span class="n">added_instance</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">table_name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Delete the triplets *removed* of a diff and insert the triplets *added*. A missing VALUE is "", as in the diff."""</span>
+    <span class="k">if</span> <span class="n">instance_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">instances</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT DISTINCT INSTANCE_ID FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> LIMIT 2"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+        <span class="n">instance_id</span> <span class="o">=</span> <span class="n">instances</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">instances</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">scope</span><span class="p">,</span> <span class="n">instance</span> <span class="o">=</span> <span class="p">((</span><span class="s2">"TRUE"</span><span class="p">,</span> <span class="n">added_instance</span><span class="p">)</span> <span class="k">if</span> <span class="n">instance_id</span> <span class="ow">is</span> <span class="kc">None</span>
+                       <span class="k">else</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"t.INSTANCE_ID = </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">instance_id</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">_lit</span><span class="p">(</span><span class="n">instance_id</span><span class="p">)))</span>
+    <span class="n">_materialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diff</span><span class="p">,</span> <span class="s2">"_diff"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">side</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"_removed"</span><span class="p">,</span> <span class="n">removed</span><span class="p">),</span> <span class="p">(</span><span class="s2">"_added"</span><span class="p">,</span> <span class="n">added</span><span class="p">)):</span>       <span class="c1"># before the table changes</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"""CREATE OR REPLACE TEMP TABLE </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> AS</span>
+<span class="s2">            SELECT ID, KEY, VALUE, </span><span class="si">{</span><span class="n">instance</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">side</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">added</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'NULL'</span><span class="si">}</span><span class="s2"> AS INSTANCE_ID FROM _diff WHERE _merge = '</span><span class="si">{</span><span class="n">side</span><span class="si">}</span><span class="s2">'"""</span><span class="p">)</span>
+
+    <span class="n">same</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"""t.ID IS NOT DISTINCT FROM d.ID AND t.KEY IS NOT DISTINCT FROM d.KEY</span>
+<span class="s2">               AND COALESCE(t.VALUE, '') = COALESCE(d.VALUE, '') AND </span><span class="si">{</span><span class="n">scope</span><span class="si">}</span><span class="s2">"""</span>
+    <span class="n">count</span><span class="p">,</span> <span class="n">missing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"""</span>
+<span class="s2">        SELECT COUNT(*), COUNT(*) FILTER (NOT EXISTS (SELECT 1 FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t WHERE </span><span class="si">{</span><span class="n">same</span><span class="si">}</span><span class="s2">))</span>
+<span class="s2">        FROM (SELECT DISTINCT ID, KEY, COALESCE(VALUE, '') AS VALUE FROM _removed) d</span>
+<span class="s2">    """</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+    <span class="n">warn_not_in_data</span><span class="p">(</span><span class="n">missing</span><span class="p">,</span> <span class="n">count</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DELETE FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t WHERE EXISTS (SELECT 1 FROM _removed d WHERE </span><span class="si">{</span><span class="n">same</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"""</span>
+<span class="s2">        INSERT INTO </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> (ID, KEY, VALUE, INSTANCE_ID)</span>
+<span class="s2">        SELECT * FROM _added d WHERE NOT EXISTS (SELECT 1 FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t WHERE </span><span class="si">{</span><span class="n">same</span><span class="si">}</span><span class="s2">)</span>
+<span class="s2">    """</span><span class="p">)</span>
+    <span class="k">return</span> <span class="bp">self</span>
+
+
 <div class="viewcode-block" id="diff_triplets_by_instance">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.diff_triplets_by_instance">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">diff_triplets_by_instance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">INSTANCE_ID_1</span><span class="p">,</span> <span class="n">INSTANCE_ID_2</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -1106,7 +1156,7 @@
 
 <div class="viewcode-block" id="content_hash">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.content_hash">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">content_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ignore_types</span><span class="o">=</span><span class="p">(</span><span class="s2">"Distribution"</span><span class="p">,</span> <span class="s2">"NamespaceMap"</span><span class="p">,</span> <span class="s2">"FullModel"</span><span class="p">),</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">content_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ignore_types</span><span class="o">=</span><span class="p">(</span><span class="s2">"Distribution"</span><span class="p">,</span> <span class="s2">"NamespaceMap"</span><span class="p">,</span> <span class="s2">"FullModel"</span><span class="p">,</span> <span class="s2">"DifferenceModel"</span><span class="p">,</span> <span class="s2">"DifferenceSet"</span><span class="p">,</span> <span class="s2">"Statements"</span><span class="p">),</span>
                  <span class="n">columns</span><span class="o">=</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">),</span> <span class="n">order_sensitive</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                  <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Deterministic identity hash of the triplet content (blake2b hex) —</span>
@@ -1168,7 +1218,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

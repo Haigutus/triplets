@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Building" href="building.html"><link rel="prev" title="SPARQL" href="sparql.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Validation - triplets 0.3.0 documentation</title>
+        <title>Validation - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -200,6 +200,7 @@
 <li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Validation</a></li>
@@ -608,7 +609,7 @@ rules that they leave out.</p>
 </div>
 <ul class="simple">
 <li><p>A value that is found in two ways counts once.</p></li>
-<li><p>On <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> of different KEYs only <code class="docutils literal notranslate"><span class="pre">sh:minCount</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:maxCount</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> run: “one of these KEYs is
+<li><p>On <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> of different KEYs only <code class="docutils literal notranslate"><span class="pre">sh:minCount</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:maxCount</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:closed</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> run: “one of these KEYs is
 required”, “only one of them is allowed”. For a rule on the VALUEs write a property shape for each KEY.</p></li>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">KEY</span></code> of a finding is the first KEY of the path. With <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> it is the first KEY that is not inverse:
 a missing value has the KEY that you can add to the object. The default message has the whole path as text.</p></li>
@@ -651,7 +652,7 @@ rules still run:</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>evaluates it, and finds no value</p></td>
 </tr>
-<tr class="row-even"><td><p>a rule on <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> of different KEYs, other than <code class="docutils literal notranslate"><span class="pre">sh:minCount</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:maxCount</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code></p></td>
+<tr class="row-even"><td><p>a rule on <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> of different KEYs, other than <code class="docutils literal notranslate"><span class="pre">sh:minCount</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:maxCount</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:closed</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>evaluates it</p></td>
 </tr>
@@ -667,9 +668,9 @@ rules still run:</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>evaluates it. A limit that is not valid reports every VALUE</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:nodeKind</span></code> other than <code class="docutils literal notranslate"><span class="pre">sh:IRI</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:Literal</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:nodeKind</span> <span class="pre">sh:BlankNode</span></code>: no VALUE is a blank node</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
-<td><p>evaluates it</p></td>
+<td><p>evaluates it. Every VALUE is a finding</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:equals</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:disjoint</span></code> without <code class="docutils literal notranslate"><span class="pre">sh:path</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
@@ -687,41 +688,40 @@ rules still run:</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>evaluates them</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> where <code class="docutils literal notranslate"><span class="pre">$this</span></code> is a text, a number, an enumeration value or a class: with <code class="docutils literal notranslate"><span class="pre">sh:targetObjectsOf</span></code>, or in the <code class="docutils literal notranslate"><span class="pre">sh:node</span></code> of a KEY</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> where <code class="docutils literal notranslate"><span class="pre">$this</span></code> is a text, a number, an enumeration value or a class: with <code class="docutils literal notranslate"><span class="pre">sh:targetObjectsOf</span></code>, with a SPARQL target, or in the <code class="docutils literal notranslate"><span class="pre">sh:node</span></code> of a KEY</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>evaluates it</p></td>
 </tr>
-<tr class="row-even"><td><p>the same for a text from a SPARQL target, or under a KEY that the <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> does not have: the text is read as an ID</p></td>
-<td><p><strong>nowhere</strong></p></td>
-<td><p>evaluates it</p></td>
-</tr>
-<tr class="row-odd"><td><p>a shape with <code class="docutils literal notranslate"><span class="pre">sh:flags</span></code> other than <code class="docutils literal notranslate"><span class="pre">i</span></code>, <code class="docutils literal notranslate"><span class="pre">m</span></code>, <code class="docutils literal notranslate"><span class="pre">s</span></code>, <code class="docutils literal notranslate"><span class="pre">q</span></code></p></td>
+<tr class="row-even"><td><p>a shape with <code class="docutils literal notranslate"><span class="pre">sh:flags</span></code> other than <code class="docutils literal notranslate"><span class="pre">i</span></code>, <code class="docutils literal notranslate"><span class="pre">m</span></code>, <code class="docutils literal notranslate"><span class="pre">s</span></code>, <code class="docutils literal notranslate"><span class="pre">q</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>evaluates it</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:qualifiedValueShape</span></code> and its counts, <code class="docutils literal notranslate"><span class="pre">sh:uniqueLang</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:languageIn</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:qualifiedValueShape</span></code> and its counts, <code class="docutils literal notranslate"><span class="pre">sh:uniqueLang</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:languageIn</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_components</span></code></p></td>
 <td><p>evaluates them</p></td>
 </tr>
-<tr class="row-odd"><td><p>a reference from a shape back to itself</p></td>
+<tr class="row-even"><td><p>a reference from a shape back to itself</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>leaves it out too inside <code class="docutils literal notranslate"><span class="pre">sh:or</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:and</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:xone</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:not</span></code>, and lists it. Evaluates it in <code class="docutils literal notranslate"><span class="pre">sh:node</span></code> and <code class="docutils literal notranslate"><span class="pre">sh:property</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:expression</span></code>, your own kinds of rules (<code class="docutils literal notranslate"><span class="pre">sh:ConstraintComponent</span></code>)</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:expression</span></code>, your own kinds of rules (<code class="docutils literal notranslate"><span class="pre">sh:ConstraintComponent</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>evaluates them</p></td>
 </tr>
-<tr class="row-odd"><td><p>a query with <code class="docutils literal notranslate"><span class="pre">$currentShape</span></code></p></td>
+<tr class="row-even"><td><p>a query with <code class="docutils literal notranslate"><span class="pre">$currentShape</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>evaluates it</p></td>
 </tr>
-<tr class="row-even"><td><p>a query with <code class="docutils literal notranslate"><span class="pre">$shapesGraph</span></code>, or with <code class="docutils literal notranslate"><span class="pre">$PATH</span></code> on a node shape</p></td>
+<tr class="row-odd"><td><p>a query with <code class="docutils literal notranslate"><span class="pre">$shapesGraph</span></code>, or with <code class="docutils literal notranslate"><span class="pre">$PATH</span></code> on a node shape</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code></p></td>
 <td><p>leaves it out too, and lists it</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>For a KEY that the <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> does not have, and for a SPARQL target, the data decides. A VALUE that is no IRI, no UUID in
+lower case and no ID in the data is a text, also when it is meant as a reference to an object that is missing. With one such
+text the <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> rule is left out for the whole KEY or target.</p>
 <p>Instead of a <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> rule on a text, number, enumeration value or class, use <code class="docutils literal notranslate"><span class="pre">sh:pattern</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:in</span></code> or <code class="docutils literal notranslate"><span class="pre">sh:class</span></code>, or write
 the query for the object that has it.</p>
 <p>Every engine lists malformed shapes in <code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code> (see <a class="reference internal" href="#malformed-shapes">Malformed shapes</a>), and each <code class="docutils literal notranslate"><span class="pre">sh:pattern</span></code>
@@ -760,35 +760,39 @@ that it cannot read. pyshacl cannot read <code class="docutils literal notransla
 <td><p>compare texts: <code class="docutils literal notranslate"><span class="pre">1</span></code> is not <code class="docutils literal notranslate"><span class="pre">01</span></code> and not <code class="docutils literal notranslate"><span class="pre">1.0</span></code></p></td>
 <td><p>compares numbers: <code class="docutils literal notranslate"><span class="pre">1</span></code> is <code class="docutils literal notranslate"><span class="pre">01</span></code>. <code class="docutils literal notranslate"><span class="pre">1</span></code> is <code class="docutils literal notranslate"><span class="pre">1.0</span></code> for <code class="docutils literal notranslate"><span class="pre">xsd:float</span></code> and <code class="docutils literal notranslate"><span class="pre">xsd:double</span></code>, not for <code class="docutils literal notranslate"><span class="pre">xsd:decimal</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:in</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:hasValue</span></code> with numbers</p></td>
-<td><p>compare the VALUE with the text that rdflib writes for the member. <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;^^xsd:float</span></code> is <code class="docutils literal notranslate"><span class="pre">1.0</span></code>, so the VALUE <code class="docutils literal notranslate"><span class="pre">1</span></code> is a finding. The datatype of a <code class="docutils literal notranslate"><span class="pre">sh:in</span></code> member is ignored</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:in</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:hasValue</span></code> with a number, on a KEY of a number type</p></td>
+<td><p>compare floating-point numbers: <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">01</span></code> and <code class="docutils literal notranslate"><span class="pre">1.0</span></code> are the same, also on an <code class="docutils literal notranslate"><span class="pre">xsd:integer</span></code> KEY. The datatype of the member is ignored</p></td>
 <td><p>compares numbers, as above. An <code class="docutils literal notranslate"><span class="pre">xsd:float</span></code> is never an <code class="docutils literal notranslate"><span class="pre">xsd:decimal</span></code> member</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code> of a finding</p></td>
+<tr class="row-even"><td><p>the same on another KEY, or on a KEY without a datatype</p></td>
+<td><p>compare the VALUE with the text that rdflib writes for the member: <code class="docutils literal notranslate"><span class="pre">1.0</span></code> for <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;^^xsd:float</span></code></p></td>
+<td><p>no VALUE is equal to a number</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">VALUE</span></code> of a finding</p></td>
 <td><p>the text in the data</p></td>
 <td><p>can be rewritten (<code class="docutils literal notranslate"><span class="pre">5</span></code> to <code class="docutils literal notranslate"><span class="pre">5.0</span></code>). <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> is then empty, and the lexical check can add the VALUE as written</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:closed</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:closed</span></code></p></td>
 <td><p>always allows <code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
 <td><p>reports <code class="docutils literal notranslate"><span class="pre">Type</span></code>, unless <code class="docutils literal notranslate"><span class="pre">sh:ignoredProperties</span></code> has <code class="docutils literal notranslate"><span class="pre">rdf:type</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:closed</span></code> on a property shape</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ID</span></code> is the referenced object</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ID</span></code> is the object with the reference</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:closed</span></code> on <code class="docutils literal notranslate"><span class="pre">sh:alternativePath</span></code> of an Attribute and an Association</p></td>
+<td><p>a text that is equal to an ID is read as this object</p></td>
+<td><p>a text is no object</p></td>
 </tr>
-<tr class="row-odd"><td><p>a class in <code class="docutils literal notranslate"><span class="pre">sh:targetClass</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:class</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:in</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:hasValue</span></code>, or a KEY in <code class="docutils literal notranslate"><span class="pre">sh:path</span></code></p></td>
+<tr class="row-even"><td><p>a class in <code class="docutils literal notranslate"><span class="pre">sh:targetClass</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:class</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:in</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:hasValue</span></code>, or a KEY in <code class="docutils literal notranslate"><span class="pre">sh:path</span></code></p></td>
 <td><p>matches by local name: <code class="docutils literal notranslate"><span class="pre">cim16:ACLineSegment</span></code> is every <code class="docutils literal notranslate"><span class="pre">ACLineSegment</span></code></p></td>
 <td><p>matches with the namespace. The data has the namespace from the schema, else <code class="docutils literal notranslate"><span class="pre">undefined_namespace</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:nodeKind</span></code> on a KEY that the schema does not have</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:nodeKind</span></code> on a KEY that the schema does not have</p></td>
 <td><p>IRI: a UUID, <code class="docutils literal notranslate"><span class="pre">urn:…</span></code>, <code class="docutils literal notranslate"><span class="pre">scheme://…</span></code>, <code class="docutils literal notranslate"><span class="pre">Name.attr</span></code>, an ID in the data</p></td>
 <td><p>IRI: <code class="docutils literal notranslate"><span class="pre">http://…</span></code>, <code class="docutils literal notranslate"><span class="pre">https://…</span></code>, <code class="docutils literal notranslate"><span class="pre">urn:…</span></code>, a UUID in lower case</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">$</span></code> in a <code class="docutils literal notranslate"><span class="pre">sh:pattern</span></code>, without the <code class="docutils literal notranslate"><span class="pre">m</span></code> flag</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">$</span></code> in a <code class="docutils literal notranslate"><span class="pre">sh:pattern</span></code>, without the <code class="docutils literal notranslate"><span class="pre">m</span></code> flag</p></td>
 <td><p>the end of the text</p></td>
 <td><p>also before a last line break</p></td>
 </tr>
-<tr class="row-even"><td><p>a class that is also a shape, without <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">sh:NodeShape</span></code> and without <code class="docutils literal notranslate"><span class="pre">sh:property</span></code>: only rules such as <code class="docutils literal notranslate"><span class="pre">sh:class</span></code></p></td>
+<tr class="row-odd"><td><p>a class that is also a shape, without <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">sh:NodeShape</span></code> and without <code class="docutils literal notranslate"><span class="pre">sh:property</span></code>: only rules such as <code class="docutils literal notranslate"><span class="pre">sh:class</span></code></p></td>
 <td><p>evaluated</p></td>
 <td><p>not evaluated</p></td>
 </tr>
@@ -850,6 +854,10 @@ is checked.</p>
 <tr class="row-odd"><td><p>a limit with the type <code class="docutils literal notranslate"><span class="pre">xsd:dateTimeStamp</span></code></p></td>
 <td><p>read as a dateTime</p></td>
 <td><p>every VALUE is a finding</p></td>
+</tr>
+<tr class="row-even"><td><p>an integer of more than 308 digits, as VALUE or limit</p></td>
+<td><p>read as <code class="docutils literal notranslate"><span class="pre">INF</span></code>: two of them are equal, and equal to <code class="docutils literal notranslate"><span class="pre">INF</span></code></p></td>
+<td><p>compared with all digits</p></td>
 </tr>
 </tbody>
 </table>
@@ -1051,7 +1059,7 @@ parsed again.</p>
 <td><p>str: the other KEY. With an XSD <code class="docutils literal notranslate"><span class="pre">sh:datatype</span></code> on the shape a pair: <code class="docutils literal notranslate"><span class="pre">(&quot;Switch.retiredDate&quot;,</span> <span class="pre">&quot;date&quot;)</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:in</span></code> (a list), <code class="docutils literal notranslate"><span class="pre">sh:hasValue</span></code> (one)</p></td>
-<td><p>rdflib terms. <code class="docutils literal notranslate"><span class="pre">shacl_ir.member_values</span></code> gives the VALUEs they stand for</p></td>
+<td><p>rdflib terms. <code class="docutils literal notranslate"><span class="pre">shacl_ir.member_values</span></code> gives the VALUEs they stand for, <code class="docutils literal notranslate"><span class="pre">shacl_ir.number_members</span></code> the numbers to compare on a KEY of a number type</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:closed</span></code></p></td>
 <td><p>list[str]: the allowed KEYs, from <code class="docutils literal notranslate"><span class="pre">sh:ignoredProperties</span></code> and the <code class="docutils literal notranslate"><span class="pre">sh:property</span></code> shapes whose <code class="docutils literal notranslate"><span class="pre">sh:path</span></code> is one IRI. The engines add <code class="docutils literal notranslate"><span class="pre">Type</span></code></p></td>
@@ -1101,7 +1109,11 @@ rule. It judges each VALUE of that path.</p>
 <td><p>object that fails</p></td>
 <td><p>empty</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:property</span></code> inside a property shape</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:closed</span></code></p></td>
+<td><p>KEY that is not allowed</p></td>
+<td><p>that KEY and its VALUE. On a property shape they are of the referenced object, and <code class="docutils literal notranslate"><span class="pre">ID</span></code> is the object with the reference. A text (the VALUE of an Attribute) has no properties, so it gives no finding</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:property</span></code> inside a property shape</p></td>
 <td><p>finding of the inner shape</p></td>
 <td><p>those of the inner shape. <code class="docutils literal notranslate"><span class="pre">ID</span></code> is the referenced object</p></td>
 </tr>
@@ -1225,6 +1237,20 @@ every object.</p></li>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">triplets.clear_caches()</span></code> removes compiled shapes from memory, and <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">triplets.cache_scope():</span></code> those that were compiled
 inside the block (see <a class="reference internal" href="sparql.html#loaded-data"><span class="std std-ref">Loaded data</span></a>).</p>
+</section>
+<section id="free-memory-between-runs">
+<h3>Free memory between runs<a class="headerlink" href="#free-memory-between-runs" title="Link to this heading">¶</a></h3>
+<p>Shapes with SPARQL load the data into the SPARQL engine, and it stays in memory until the process ends. Each <code class="docutils literal notranslate"><span class="pre">data_scope</span></code>
+and each <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code> loads its own copy. With oxigraph a copy takes about 0.65 GB for one million triplets. When you
+validate many files or scopes in one process, free the copy after each run:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">compiled</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"equipment.ttl"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">instances</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">triplets</span><span class="o">.</span><span class="n">cache_scope</span><span class="p">():</span>   <span class="c1"># frees the data that was loaded inside the block</span>
+        <span class="n">violations</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">],</span>
+                                                        <span class="n">data_scope</span><span class="o">=</span><span class="p">[</span><span class="n">instance</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>A later run on the same data loads it again: about 4 seconds for one million triplets with oxigraph. The result is the same.</p>
 </section>
 </section>
 <section id="engine-contract">
@@ -1496,9 +1522,11 @@ the <code class="docutils literal notranslate"><span class="pre">ID</span></code
 <ul class="simple">
 <li><p>a missing KEY, too many values, or a rule about the object itself</p></li>
 <li><p>a value found over a <a class="reference internal" href="#paths">path</a> that is more than one KEY</p></li>
+<li><p>a <code class="docutils literal notranslate"><span class="pre">sh:closed</span></code> finding of a property shape</p></li>
 <li><p>a number that <code class="docutils literal notranslate"><span class="pre">pyshacl</span></code> rewrites (<code class="docutils literal notranslate"><span class="pre">1.50</span></code> to <code class="docutils literal notranslate"><span class="pre">1.5</span></code>). This is one row, also when two files have the value</p></li>
 </ul>
-<p><a class="reference internal" href="#context-enrichment-validation-context-py"><code class="docutils literal notranslate"><span class="pre">enrich</span></code></a> fills it.</p>
+<p><a class="reference internal" href="#context-enrichment-validation-context-py"><code class="docutils literal notranslate"><span class="pre">enrich</span></code></a> fills it. For a <code class="docutils literal notranslate"><span class="pre">sh:closed</span></code> finding of a property shape, <code class="docutils literal notranslate"><span class="pre">enrich</span></code> and
+<code class="docutils literal notranslate"><span class="pre">locate</span></code> show the row of the object with the reference when it has the same <code class="docutils literal notranslate"><span class="pre">KEY</span></code> and <code class="docutils literal notranslate"><span class="pre">VALUE</span></code>.</p>
 </section>
 <section id="exports">
 <h3>Exports<a class="headerlink" href="#exports" title="Link to this heading">¶</a></h3>
@@ -1514,7 +1542,7 @@ the <code class="docutils literal notranslate"><span class="pre">ID</span></code
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">to_shacl_report</span></code></p></td>
 <td><p>a standard <code class="docutils literal notranslate"><span class="pre">sh:ValidationReport</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prov:generatedAtTime</span></code>, <code class="docutils literal notranslate"><span class="pre">dcterms:creator</span></code> (version and engine), <code class="docutils literal notranslate"><span class="pre">dcterms:source</span></code>, <code class="docutils literal notranslate"><span class="pre">dcterms:references</span></code>. No counts and no skipped shapes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">prov:generatedAtTime</span></code>, <code class="docutils literal notranslate"><span class="pre">dcterms:creator</span></code> (version and engine), <code class="docutils literal notranslate"><span class="pre">dcterms:source</span></code>, <code class="docutils literal notranslate"><span class="pre">dcterms:references</span></code>, and <code class="docutils literal notranslate"><span class="pre">rdfs:comment</span></code> with <code class="docutils literal notranslate"><span class="pre">[skipped_shapes]</span> <span class="pre">…</span></code> or <code class="docutils literal notranslate"><span class="pre">[skipped_components]</span> <span class="pre">…</span></code> for each skipped item. No counts</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">report.ttl</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">to_sarif</span></code></p></td>
@@ -1680,7 +1708,8 @@ same file name and member give one name. A zip in a zip gives the name of the in
 </tbody>
 </table>
 </div>
-<p>A run without findings can still have skipped rules: read <code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code> and <code class="docutils literal notranslate"><span class="pre">skipped_components</span></code>.</p>
+<p>A run without findings can still have skipped rules: read <code class="docutils literal notranslate"><span class="pre">skipped_shapes</span></code> and <code class="docutils literal notranslate"><span class="pre">skipped_components</span></code>. The SHACL report then has
+<code class="docutils literal notranslate"><span class="pre">sh:conforms</span> <span class="pre">true</span></code>, and an <code class="docutils literal notranslate"><span class="pre">rdfs:comment</span></code> for each skipped item.</p>
 <p><code class="docutils literal notranslate"><span class="pre">concat_violations(frames)</span></code> joins several runs and their metadata: earliest start, latest end, lists joined, the same rules
 counted once. Other values that differ become a list. A joined frame can be joined again. SHACL and schema frames do not
 join (<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>): give them to <a class="reference internal" href="#sarif-2-1-0-export-validation-sarif-py"><code class="docutils literal notranslate"><span class="pre">to_sarif</span></code></a> as a list.</p>
@@ -2348,6 +2377,7 @@ these warnings. The <code class="docutils literal notranslate"><span class="pre"
 <li><a class="reference internal" href="#switched-off-shapes">Switched-off shapes</a></li>
 <li><a class="reference internal" href="#component-coverage-per-engine">Component coverage per engine</a></li>
 <li><a class="reference internal" href="#use-compiled-shapes-again">Use compiled shapes again</a></li>
+<li><a class="reference internal" href="#free-memory-between-runs">Free memory between runs</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#engine-contract">Engine Contract</a><ul>
@@ -2393,7 +2423,7 @@ these warnings. The <code class="docutils literal notranslate"><span class="pre"
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../_static/documentation_options.js?v=5869b996"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

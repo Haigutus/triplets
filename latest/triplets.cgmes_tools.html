@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.rdfs_tools package" href="triplets.rdfs_tools.html"><link rel="prev" title="triplets.cli" href="triplets.cli.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.cgmes_tools module - triplets 0.3.0 documentation</title>
+        <title>triplets.cgmes_tools module - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -200,6 +200,7 @@
 <li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
@@ -462,6 +463,83 @@ the keywords it takes; a keyword none of them takes raises TypeError before
 any run.</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.generate_difference_model">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">generate_difference_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">old_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">new_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cgmes_tools/difference_models.html#generate_difference_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cgmes_tools.generate_difference_model" title="Link to this definition">¶</a></dt>
+<dd><p>The difference model of each model that differs between two versions.</p>
+<p>A model of <em>new_data</em> is compared with the model of <em>old_data</em> that has the same INSTANCE_ID (a changed copy), else
+with the one that its header refers to: a profile in common, and the same header ID or the superseded one. A model
+with the same objects and header ID gives no difference model, one without its old version is logged as a warning. A
+model that only <em>old_data</em> has gives none.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>old_data</strong> (<em>pandas.DataFrame</em><em>, </em><em>polars.DataFrame</em><em>, </em><em>pyarrow.Table</em><em> or </em><em>duckdb connection</em>) – The two versions, each model with a <code class="docutils literal notranslate"><span class="pre">FullModel</span></code> or <code class="docutils literal notranslate"><span class="pre">Dataset</span></code> header.</p></li>
+<li><p><strong>new_data</strong> (<em>pandas.DataFrame</em><em>, </em><em>polars.DataFrame</em><em>, </em><em>pyarrow.Table</em><em> or </em><em>duckdb connection</em>) – The two versions, each model with a <code class="docutils literal notranslate"><span class="pre">FullModel</span></code> or <code class="docutils literal notranslate"><span class="pre">Dataset</span></code> header.</p></li>
+<li><p><strong>metadata</strong> (<em>dict</em><em>, </em><em>optional</em>) – KEY → VALUE to set in the header, for example <code class="docutils literal notranslate"><span class="pre">{&quot;Model.version&quot;:</span> <span class="pre">&quot;2&quot;}</span></code>. The other values are those of the new
+header. The difference model has the ID of the new header, or a new ID when it is the ID of the old header. It
+supersedes the ID of the old header.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Triplets of the difference models, as the parsers read them: three instances for each. The first has the header.
+Its <code class="docutils literal notranslate"><span class="pre">reverseDifferences</span></code> (the removed statements) and <code class="docutils literal notranslate"><span class="pre">forwardDifferences</span></code> (the added ones) are the IDs of the
+<code class="docutils literal notranslate"><span class="pre">Statements</span></code> objects of the other two. An object that has no <code class="docutils literal notranslate"><span class="pre">Type</span></code> statement in an instance has the <code class="docutils literal notranslate"><span class="pre">Type</span></code>
+<code class="docutils literal notranslate"><span class="pre">Description</span></code>. <code class="docutils literal notranslate"><span class="pre">export_to_cimxml</span></code> writes the three instances to one file.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>same type as <em>new_data</em> (pandas for duckdb)</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">changed</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">.</span><span class="n">set_value_at_key_and_id</span><span class="p">(</span><span class="s2">"ACLineSegment.r"</span><span class="p">,</span> <span class="s2">"0.5"</span><span class="p">,</span> <span class="n">line_id</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">difference</span> <span class="o">=</span> <span class="n">generate_difference_model</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">changed</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.apply_difference_model">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">apply_difference_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">difference</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cgmes_tools/difference_models.html#apply_difference_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cgmes_tools.apply_difference_model" title="Link to this definition">¶</a></dt>
+<dd><p>Apply difference models to the full models that they supersede.</p>
+<p>The model of a difference model is the one with the header ID that its header supersedes (<code class="docutils literal notranslate"><span class="pre">Model.Supersedes</span></code>,
+<code class="docutils literal notranslate"><span class="pre">previousVersion</span></code>) and with one of its profiles. Its triplets change by <a class="reference internal" href="triplets.tools.html#triplets.tools.apply_triplets_diff" title="triplets.tools.apply_triplets_diff"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.tools.apply_triplets_diff()</span></code></a>, its
+header gets the ID and the values of the difference model, and keeps its own profiles. So <em>difference</em> can hold a chain, in any order: a
+difference model comes after those that it supersedes. <code class="docutils literal notranslate"><span class="pre">preconditions</span></code> are not checked.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>pandas.DataFrame</em><em>, </em><em>polars.DataFrame</em><em>, </em><em>pyarrow.Table</em><em> or </em><em>duckdb connection</em>) – Triplets of the full models.</p></li>
+<li><p><strong>difference</strong> (<em>pandas.DataFrame</em><em>, </em><em>polars.DataFrame</em><em> or </em><em>pyarrow.Table</em>) – Triplets of the difference models, as the parsers or <a class="reference internal" href="#triplets.cgmes_tools.generate_difference_model" title="triplets.cgmes_tools.generate_difference_model"><code class="xref py py-func docutils literal notranslate"><span class="pre">generate_difference_model()</span></code></a> give them.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Changed triplets. A duckdb table is changed in place. A difference model is left out, with a warning in the log,
+when <em>data</em> does not have exactly one model for it.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>same type as <em>data</em></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">apply_difference_model</span><span class="p">(</span><span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="s2">"EQ.xml"</span><span class="p">),</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="s2">"EQ_diff.xml"</span><span class="p">))</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.cgmes_tools.rollback_difference_model">
+<span class="sig-prename descclassname"><span class="pre">triplets.cgmes_tools.</span></span><span class="sig-name descname"><span class="pre">rollback_difference_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">difference</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/cgmes_tools/difference_models.html#rollback_difference_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.cgmes_tools.rollback_difference_model" title="Link to this definition">¶</a></dt>
+<dd><p>Take difference models back: the opposite of <a class="reference internal" href="#triplets.cgmes_tools.apply_difference_model" title="triplets.cgmes_tools.apply_difference_model"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_difference_model()</span></code></a>, with the same parameters and result.</p>
+<p>The model of a difference model is the one with its header ID and one of its profiles. The header gets the ID of the
+superseded model back and loses the reference to it. The other header values of the superseded model are not in a
+difference model: those of the difference model stay. A difference model that supersedes several models is left out.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">rollback_difference_model</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">pandas</span><span class="o">.</span><span class="n">read_RDF</span><span class="p">(</span><span class="s2">"EQ_diff.xml"</span><span class="p">))</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py function">
@@ -1232,6 +1310,9 @@ HTML (if notebook=True).</p>
 <li><a class="reference internal" href="#triplets.cgmes_tools.get_metadata_from_xml"><code class="docutils literal notranslate"><span class="pre">get_metadata_from_xml()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.cgmes_tools.declared_profiles"><code class="docutils literal notranslate"><span class="pre">declared_profiles()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.cgmes_tools.validate_by_header"><code class="docutils literal notranslate"><span class="pre">validate_by_header()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.generate_difference_model"><code class="docutils literal notranslate"><span class="pre">generate_difference_model()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.apply_difference_model"><code class="docutils literal notranslate"><span class="pre">apply_difference_model()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.cgmes_tools.rollback_difference_model"><code class="docutils literal notranslate"><span class="pre">rollback_difference_model()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.cgmes_tools.count_GeneratingUnit_types"><code class="docutils literal notranslate"><span class="pre">count_GeneratingUnit_types()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.cgmes_tools.draw_references"><code class="docutils literal notranslate"><span class="pre">draw_references()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.cgmes_tools.draw_references_from"><code class="docutils literal notranslate"><span class="pre">draw_references_from()</span></code></a></li>
@@ -1268,7 +1349,7 @@ HTML (if notebook=True).</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="_static/documentation_options.js?v=5869b996"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

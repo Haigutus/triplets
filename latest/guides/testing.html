@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Development Notes" href="development.html"><link rel="prev" title="Building" href="building.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Testing - triplets 0.3.0 documentation</title>
+        <title>Testing - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -200,6 +200,7 @@
 <li class="toctree-l1"><a class="reference internal" href="terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="validation.html">Validation</a></li>
@@ -330,7 +331,7 @@ pytest<span class="w"> </span>tests/test_parser.py<span class="w"> </span>tests/
 <td><p><code class="docutils literal notranslate"><span class="pre">tests/data</span></code>; RealGrid when present</p></td>
 </tr>
 <tr class="row-odd"><td><p>Tools, CGMES tools</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">test_import.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_cgmes_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_duckdb_table.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_lazyframe.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_api_surface.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">test_import.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_cgmes_tools.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_difference_models.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_duckdb_table.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_lazyframe.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_api_surface.py</span></code></p></td>
 <td><p>relicapgrid</p></td>
 </tr>
 <tr class="row-even"><td><p>Same result on every engine</p></td>
@@ -379,6 +380,14 @@ pytest<span class="w"> </span>tests/test_parser.py<span class="w"> </span>tests/
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">tests/data/minimal_cim.xml</span></code> — a small CIM file with 5 objects</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">tests/data/sarif-schema-2.1.0.json</span></code> — the SARIF 2.1.0 schema, to check the SARIF export</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">test_data/TestConfigurations_packageCASv2.0/MicroGrid</span></code>, <code class="docutils literal notranslate"><span class="pre">…/MiniGrid</span></code> and
+<code class="docutils literal notranslate"><span class="pre">test_data/CGMES_ConformityAssessmentScheme_TestConfigurations_v3-0-3</span></code> — CGMES 2.4.15 and 3.0 models with their
+difference models. They are unchanged files of the ENTSO-E conformity assessment, owned by ENTSO-E and provided “as it is”.
+The official source are the packages
+<a class="reference external" href="https://www.entsoe.eu/Documents/CIM_documents/Grid_Model_CIM/TestConfigurations_packageCASv2.0.zip">2.0</a> and
+<a class="reference external" href="https://www.entsoe.eu/Documents/CIM_documents/Grid_Model_CIM/CGMES_ConformityAssessmentScheme_TestConfigurations_v3-0-3.zip">3.0.3</a>
+on the <a class="reference external" href="https://www.entsoe.eu/data/cim/cim-conformity-and-interoperability/">ENTSO-E website</a>. The folders are those of
+the packages, a zip file in a package is a folder with its name</p></li>
 </ul>
 <p><strong>Submodules</strong> (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">submodule</span> <span class="pre">update</span> <span class="pre">--init</span> <span class="pre">test_data/relicapgrid</span> <span class="pre">test_data/CGMES-AP</span> <span class="pre">test_data/application-profiles-library-cgmes-v2-4</span></code>):</p>
 <ul class="simple">
@@ -650,7 +659,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="nv">tripl
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../_static/documentation_options.js?v=5869b996"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

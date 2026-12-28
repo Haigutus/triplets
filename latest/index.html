@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Quickstart" href="quickstart.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets 0.3.0 documentation</title>
+        <title>triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="#"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="#"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="#">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -200,6 +200,7 @@
 <li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
@@ -306,6 +307,7 @@ exports.</p>
 <li class="toctree-l1"><a class="reference internal" href="guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="guides/validation.html">Validation</a></li>
@@ -381,6 +383,7 @@ exports.</p>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="triplets.tools.html">Tools</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.apply_triplets_diff"><code class="docutils literal notranslate"><span class="pre">apply_triplets_diff()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.content_hash"><code class="docutils literal notranslate"><span class="pre">content_hash()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.diff_between_INSTANCE"><code class="docutils literal notranslate"><span class="pre">diff_between_INSTANCE()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.diff_between_triplet"><code class="docutils literal notranslate"><span class="pre">diff_between_triplet()</span></code></a></li>
@@ -408,6 +411,7 @@ exports.</p>
 <li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.references_to_simple"><code class="docutils literal notranslate"><span class="pre">references_to_simple()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.remove_triplet_from_triplet"><code class="docutils literal notranslate"><span class="pre">remove_triplet_from_triplet()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.remove_triplets_from_triplets"><code class="docutils literal notranslate"><span class="pre">remove_triplets_from_triplets()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.rollback_triplets_diff"><code class="docutils literal notranslate"><span class="pre">rollback_triplets_diff()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.set_VALUE_at_KEY"><code class="docutils literal notranslate"><span class="pre">set_VALUE_at_KEY()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.set_VALUE_at_KEY_and_ID"><code class="docutils literal notranslate"><span class="pre">set_VALUE_at_KEY_and_ID()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.tools.html#triplets.tools.set_value_at_key"><code class="docutils literal notranslate"><span class="pre">set_value_at_key()</span></code></a></li>
@@ -484,6 +488,7 @@ exports.</p>
 <li class="toctree-l1"><a class="reference internal" href="triplets.cli.html">CLI</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cli.html#triplets.cli.add_common_arguments"><code class="docutils literal notranslate"><span class="pre">add_common_arguments()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cli.html#triplets.cli.excluded_types"><code class="docutils literal notranslate"><span class="pre">excluded_types()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="triplets.cli.html#triplets.cli.schema_path"><code class="docutils literal notranslate"><span class="pre">schema_path()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cli.html#module-triplets.cli.cim_spreadsheet">triplets.cli.cim_spreadsheet</a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cli.html#module-triplets.cli.cim_diff">triplets.cli.cim_diff</a></li>
 </ul>
@@ -495,6 +500,9 @@ exports.</p>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.get_metadata_from_xml"><code class="docutils literal notranslate"><span class="pre">get_metadata_from_xml()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.declared_profiles"><code class="docutils literal notranslate"><span class="pre">declared_profiles()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.validate_by_header"><code class="docutils literal notranslate"><span class="pre">validate_by_header()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.generate_difference_model"><code class="docutils literal notranslate"><span class="pre">generate_difference_model()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.apply_difference_model"><code class="docutils literal notranslate"><span class="pre">apply_difference_model()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.rollback_difference_model"><code class="docutils literal notranslate"><span class="pre">rollback_difference_model()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.count_GeneratingUnit_types"><code class="docutils literal notranslate"><span class="pre">count_GeneratingUnit_types()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.draw_references"><code class="docutils literal notranslate"><span class="pre">draw_references()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="triplets.cgmes_tools.html#triplets.cgmes_tools.draw_references_from"><code class="docutils literal notranslate"><span class="pre">draw_references_from()</span></code></a></li>
@@ -588,7 +596,7 @@ exports.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="_static/documentation_options.js?v=5869b996"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

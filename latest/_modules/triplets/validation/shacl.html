@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.shacl - triplets 0.3.0 documentation</title>
+        <title>triplets.validation.shacl - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -199,6 +199,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../guides/validation.html">Validation</a></li>
@@ -300,7 +301,7 @@
                     <span class="n">_scope</span><span class="p">,</span> <span class="n">_table_ref</span><span class="p">,</span> <span class="n">get_engine</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.schema_scope</span><span class="w"> </span><span class="kn">import</span> <span class="n">SCOPE_KEY</span><span class="p">,</span> <span class="n">_class_ancestors</span><span class="p">,</span> <span class="n">require_entries</span><span class="p">,</span> <span class="n">scoped_rdf_map</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">CompiledShapes</span><span class="p">,</span> <span class="nb">compile</span><span class="p">,</span> <span class="n">evaluable</span>  <span class="c1"># noqa: A001 — public API name</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">VALIDATION_FAILURE</span><span class="p">,</span> <span class="n">has_violation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">NOT_EVALUATED</span><span class="p">,</span> <span class="n">VALIDATION_FAILURE</span><span class="p">,</span> <span class="n">has_violation</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"validate"</span><span class="p">,</span> <span class="s2">"compile"</span><span class="p">,</span> <span class="s2">"CompiledShapes"</span><span class="p">]</span>
 
@@ -421,6 +422,8 @@
         <span class="n">violations</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">stepped</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">engine_name</span><span class="p">,</span> <span class="n">engine_mod</span><span class="p">,</span> <span class="n">scoped</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">lexical</span><span class="p">,</span>
                           <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">undefined_namespace</span><span class="p">,</span> <span class="n">ancestors</span><span class="o">=</span><span class="n">ancestors</span><span class="p">,</span>
                           <span class="n">abort_on_first</span><span class="o">=</span><span class="n">abort_on_first</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">noted</span> <span class="o">=</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span> <span class="o">==</span> <span class="n">NOT_EVALUATED</span>   <span class="c1"># what the data showed that the engine cannot evaluate</span>
+        <span class="n">left_out</span><span class="p">,</span> <span class="n">violations</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">violations</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">noted</span><span class="p">,</span> <span class="s2">"MESSAGE"</span><span class="p">])),</span> <span class="n">violations</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="o">~</span><span class="n">noted</span><span class="p">]</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">violations</span> <span class="o">=</span> <span class="n">_focus_kinds</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">compiled</span><span class="o">.</span><span class="n">ir</span><span class="p">,</span> <span class="n">types</span><span class="p">,</span>
                                   <span class="k">lambda</span> <span class="n">ids</span><span class="p">:</span> <span class="nb">set</span><span class="p">(</span><span class="n">_rows</span><span class="p">(</span><span class="n">stepped</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">_table_ref</span><span class="p">(</span><span class="n">stepped</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))[</span><span class="s2">"ID"</span><span class="p">]))</span>
         <span class="n">violations</span> <span class="o">=</span> <span class="n">_per_instance</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">compiled</span><span class="o">.</span><span class="n">ir</span><span class="p">,</span> <span class="n">stepped</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">_table_ref</span><span class="p">(</span><span class="n">stepped</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
@@ -428,8 +431,8 @@
     <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_report_metadata</span><span class="p">(</span>
         <span class="n">violations</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">engine_name</span><span class="p">,</span> <span class="n">started</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span> <span class="n">table_ref</span><span class="p">,</span> <span class="n">notes</span><span class="p">)</span>
     <span class="c1"># a run the engine gave up on (pyshacl's ValidationFailure) is partial: said where the coverage is read</span>
-    <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">][</span><span class="s2">"skipped_shapes"</span><span class="p">]</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span>
-        <span class="n">violations</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span> <span class="o">==</span> <span class="n">VALIDATION_FAILURE</span><span class="p">,</span> <span class="s2">"MESSAGE"</span><span class="p">])</span>
+    <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">][</span><span class="s2">"skipped_shapes"</span><span class="p">]</span> <span class="o">+=</span> <span class="p">[</span>
+        <span class="o">*</span><span class="n">left_out</span><span class="p">,</span> <span class="o">*</span><span class="n">violations</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">violations</span><span class="p">[</span><span class="s2">"VIOLATION_TYPE"</span><span class="p">]</span> <span class="o">==</span> <span class="n">VALIDATION_FAILURE</span><span class="p">,</span> <span class="s2">"MESSAGE"</span><span class="p">]]</span>
     <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">][</span><span class="s2">"aborted"</span><span class="p">]</span> <span class="o">=</span> <span class="n">abort_on_first</span> <span class="ow">and</span> <span class="n">has_violation</span><span class="p">(</span><span class="n">violations</span><span class="p">)</span>
     <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">][</span><span class="s2">"inheritance"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ancestors</span><span class="p">)</span>   <span class="c1"># applied: an rdf_map with classes, the flag on</span>
     <span class="n">violations</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">][</span><span class="s2">"profiles"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">scoped</span><span class="p">[</span><span class="n">SCOPE_KEY</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ProfileMetadata"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sections"</span><span class="p">)</span>
@@ -468,7 +471,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

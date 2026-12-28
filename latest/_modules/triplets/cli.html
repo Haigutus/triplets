@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.cli - triplets 0.3.0 documentation</title>
+        <title>triplets.cli - triplets 0.3.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">triplets 0.3.0 documentation</div></a>
+      <a href="../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.0 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -199,6 +199,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../guides/terminology.html">Terminology</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/parsers.html">Parsers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/exports.html">Exports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guides/difference_models.html">Differences and CIM Difference Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/export_schemas.html">Export Schemas</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/sparql.html">SPARQL</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../guides/validation.html">Validation</a></li>
@@ -287,14 +288,25 @@
 <span class="sd">CLI tools for the triplets package.</span>
 <span class="sd">"""</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'cim_spreadsheet'</span><span class="p">,</span> <span class="s1">'cim_diff'</span><span class="p">,</span> <span class="s1">'METADATA_TYPES'</span><span class="p">,</span> <span class="s1">'add_common_arguments'</span><span class="p">,</span> <span class="s1">'excluded_types'</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'cim_spreadsheet'</span><span class="p">,</span> <span class="s1">'cim_diff'</span><span class="p">,</span> <span class="s1">'METADATA_TYPES'</span><span class="p">,</span> <span class="s1">'add_common_arguments'</span><span class="p">,</span> <span class="s1">'excluded_types'</span><span class="p">,</span> <span class="s1">'schema_path'</span><span class="p">]</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">..export_schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">METADATA_TYPES</span>  <span class="c1"># the classes the parser adds to every file: not model content</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">names</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Comma-separated option value -&gt; list, so a flag takes one argument and never swallows positionals."""</span>
     <span class="k">return</span> <span class="p">[</span><span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">','</span><span class="p">)</span> <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+
+
+<div class="viewcode-block" id="schema_path">
+<a class="viewcode-back" href="../../triplets.cli.html#triplets.cli.schema_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">schema_path</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""``--rdf-map`` value -&gt; path: a bundled export schema by its name (``ENTSOE_CGMES_3.0.0_552_ED1``), else the value."""</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">schemas</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\W"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">,</span> <span class="n">value</span><span class="p">),</span> <span class="n">value</span><span class="p">))</span></div>
+
 
 
 <div class="viewcode-block" id="add_common_arguments">
@@ -353,7 +365,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=f129cdf0"></script>
+</div><script src="../../_static/documentation_options.js?v=5869b996"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
