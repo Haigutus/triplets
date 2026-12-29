@@ -54,6 +54,8 @@ class _Terms:
     """The terms of the SHACL namespace, each made once: ``SH.path``, ``SH["in"]``."""
 
     def __getattr__(self, name):   # only for a term that is not made yet
+        if name.startswith("__"):
+            raise AttributeError(name)
         import rdflib
 
         setattr(self, name, rdflib.URIRef(SH_NS + name))
@@ -214,7 +216,8 @@ def _shape_stats(graph, ir, skipped, off=frozenset()):
 
 
 def _unknown_components(ir):
-    return sorted(_components_in(ir.to_dict("records")) - KNOWN_COMPONENTS)
+    nested = ir.loc[ir["component"].isin(_NESTED)]
+    return sorted({*ir["component"], *_components_in(nested.to_dict("records"))} - KNOWN_COMPONENTS)
 
 
 def every_row(rows):
@@ -581,16 +584,19 @@ def _distinct(ir):
 
 class _ShapeIndex:
     """The triples of a shapes *graph* in two dicts, with the lookups of ``rdflib.Graph`` that the
-    compile uses. It makes about 25 lookups per triple, each much faster than in the graph."""
+    compile uses: it makes many of them for each triple, and one in the dicts is much faster than in the graph."""
 
     def __init__(self, graph):
         self.namespace_manager = graph.namespace_manager
         self.values = {}      # ID → KEY → VALUEs
         self.ids = {}         # KEY → VALUE → IDs
         self.malformed = cache(partial(_malformed, self, SH))   # a shape is asked for several times
-        for KEY in set(graph.predicates()):   # KEY by KEY: only then the graph gives the triples in the order it got them
-            for ID, VALUE in graph.subject_objects(KEY):
+        # ID by ID and KEY by KEY, as the compile would ask the graph: the same VALUE and the same ID come first
+        for ID in set(graph.subjects()):
+            for KEY, VALUE in graph.predicate_objects(ID):
                 self.values.setdefault(ID, {}).setdefault(KEY, []).append(VALUE)
+        for KEY in set(graph.predicates()):
+            for ID, VALUE in graph.subject_objects(KEY):
                 self.ids.setdefault(KEY, {}).setdefault(VALUE, []).append(ID)
 
     def __contains__(self, triple):
