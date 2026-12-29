@@ -31,6 +31,7 @@ import os
 import re
 
 from dataclasses import dataclass, field, replace
+from functools import cache, partial
 from itertools import product
 from math import isfinite
 from types import SimpleNamespace
@@ -47,6 +48,25 @@ logger = logging.getLogger(__name__)
 
 IR_COLUMNS = ["shape_id", "shapes", "target_on", "target_by", "path", "steps",
               "component", "params", "severity", "message", "name", "description"]
+
+
+class _Terms:
+    """The terms of the SHACL namespace, each made once: ``SH.path``, ``SH["in"]``."""
+
+    def __getattr__(self, name):   # only for a term that is not made yet
+        import rdflib
+
+        setattr(self, name, rdflib.URIRef(SH_NS + name))
+        return getattr(self, name)
+
+    def __getitem__(self, name):
+        return getattr(self, name)
+
+    def __contains__(self, term):
+        return term.startswith(SH_NS)
+
+
+SH = _Terms()
 
 _SHAPE_FORMATS = {".ttl": "turtle", ".rdf": "xml", ".xml": "xml", ".nt": "nt", ".jsonld": "json-ld"}
 
@@ -142,18 +162,17 @@ def _compiled(graph, content, sources, unusable=None):
     """The compile of a shapes *graph*; *unusable*: ``parse_ir``'s."""
     skipped = set()
     ir = parse_ir(graph, skipped, unusable)
+    stats = _shape_stats(graph, ir, skipped)
     logger.debug("compiled %d constraint rows from %d shape triples", len(ir), len(graph))
-    return CompiledShapes(graph=graph, ir=ir, hash=content, sources=sources,
-                          stats=_shape_stats(graph, ir, skipped), deactivated=_declared_deactivated(graph),
-                          _skipped=frozenset(skipped))
+    if stats["unknown_components"]:
+        logger.info("IR contains components no vectorized engine implements yet: %s", ", ".join(stats["unknown_components"]))
+    return CompiledShapes(graph=graph, ir=ir, hash=content, sources=sources, stats=stats,
+                          deactivated=_declared_deactivated(graph), _skipped=frozenset(skipped))
 
 
 def _unusable_patterns(compiled, engine_name, pattern_error):
     """{sh:pattern triple of the shapes graph: the skip reason} for each one the engine cannot run
     (``CompiledShapes.runnable``)."""
-    import rdflib
-
-    SH = rdflib.Namespace(SH_NS)
     nested = {inner["params"] for row in compiled.ir.to_dict("records") for member in _nested(row["component"], row["params"])
               for inner in every_row(member) if inner["component"] == "sh:pattern"}
     errors, unusable = {}, {}
@@ -185,7 +204,6 @@ def _shape_stats(graph, ir, skipped, off=frozenset()):
     what its graph loses). *off*: the shapes switched off."""
     import rdflib
 
-    SH = rdflib.Namespace(SH_NS)
     return {
         "node_shapes": sum(1 for shape in graph.subjects(rdflib.RDF.type, SH.NodeShape) if str(shape) not in off),
         "constraints": len(_distinct(ir)),
@@ -234,7 +252,6 @@ def _declared_deactivated(graph):
     malformed: the compile skips it (_malformed)."""
     import rdflib
 
-    SH = rdflib.Namespace(SH_NS)
     off = set()
     for shape in set(graph.subjects(SH.deactivated)):
         flags = set(graph.objects(shape, SH.deactivated))
@@ -562,6 +579,53 @@ def _distinct(ir):
 
 # ── shapes graph → constraint table ──────────────────────────────────────────
 
+class _ShapeIndex:
+    """The triples of a shapes *graph* in two dicts, with the lookups of ``rdflib.Graph`` that the
+    compile uses. It makes about 25 lookups per triple, each much faster than in the graph."""
+
+    def __init__(self, graph):
+        self.namespace_manager = graph.namespace_manager
+        self.values = {}      # ID → KEY → VALUEs
+        self.ids = {}         # KEY → VALUE → IDs
+        self.malformed = cache(partial(_malformed, self, SH))   # a shape is asked for several times
+        for KEY in set(graph.predicates()):   # KEY by KEY: only then the graph gives the triples in the order it got them
+            for ID, VALUE in graph.subject_objects(KEY):
+                self.values.setdefault(ID, {}).setdefault(KEY, []).append(VALUE)
+                self.ids.setdefault(KEY, {}).setdefault(VALUE, []).append(ID)
+
+    def __contains__(self, triple):
+        ID, KEY, VALUE = triple
+        return VALUE in self.objects(ID, KEY)
+
+    def objects(self, ID, KEY):
+        return self.values.get(ID, {}).get(KEY, ())
+
+    def value(self, ID, KEY):
+        return next(iter(self.objects(ID, KEY)), None)
+
+    def predicates(self, ID):
+        return self.values.get(ID, ())
+
+    def triples(self, triple):
+        ID, wanted, _ = triple   # no VALUE is asked for
+        return [(ID, KEY, VALUE) for KEY in ([wanted] if wanted else self.predicates(ID)) for VALUE in self.objects(ID, KEY)]
+
+    def subjects(self, KEY, VALUE=None):
+        found = self.ids.get(KEY, {})
+        return found.get(VALUE, ()) if VALUE is not None else [ID for IDs in found.values() for ID in IDs]
+
+    def subject_objects(self, KEY):
+        return [(ID, VALUE) for VALUE, IDs in self.ids.get(KEY, {}).items() for ID in IDs]
+
+    def subject_predicates(self):
+        return [(ID, KEY) for ID, KEYs in self.values.items() for KEY in KEYs]
+
+    def items(self, head):
+        """The members of an RDF list."""
+        import rdflib
+        return rdflib.Graph.items(self, head)
+
+
 def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
     """Walk the targeted shapes → one IR row per constraint component.
 
@@ -581,7 +645,7 @@ def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
     """
     import rdflib
 
-    SH = rdflib.Namespace(SH_NS)
+    graph = _ShapeIndex(graph)
     skipped = set() if skipped is None else skipped
     unusable = {**_without_path(graph, SH), **_incomplete_qualified(graph, SH), **(unusable or {})}
     classes = [(shape, shape) for kind in (rdflib.RDFS.Class, rdflib.OWL.Class)
@@ -615,7 +679,7 @@ def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
     # a malformed shape the walk never reaches still makes pyshacl refuse the whole graph
     walked = {drop for _, _, drop in skipped}
     for shape in {subject for subject, predicate in graph.subject_predicates() if predicate in SH} - walked:
-        if reason := _malformed(graph, SH, shape):
+        if reason := graph.malformed(shape):
             skipped.add(((str(shape),), f"{shape}: {reason}", shape))
             walked.add(shape)
     skipped |= {((str(triple[0]),), reason, triple) for triple, reason in unusable.items()
@@ -633,9 +697,6 @@ def parse_ir(graph, skipped=None, unusable=None) -> pandas.DataFrame:
     signature = ir.assign(params=ir["params"].astype(str))
     ir = ir.loc[~signature.duplicated()].reset_index(drop=True)
     nulls_as_none(ir)
-    unknown = _unknown_components(ir)
-    if unknown:
-        logger.info("IR contains components no vectorized engine implements yet: %s", ", ".join(unknown))
     return ir
 
 
@@ -683,7 +744,7 @@ def _shape_rows(graph, SH, shape_uri, target_on, visited=frozenset(), parent=Non
         _skip(skipped, (*shapes, str(shape_uri)), f"{shape_uri}: shape reference cycle, the reference back is not evaluated")
         return []
     visited = visited | {str(shape_uri)}
-    reason = _malformed(graph, SH, shape_uri)
+    reason = graph.malformed(shape_uri)
     if reason:
         logger.warning("%s: %s — shape skipped", shape_uri, reason)
         skipped.add(((*shapes, str(shape_uri)), f"{shape_uri}: {reason}", shape_uri))
@@ -857,7 +918,7 @@ def _inexpressible(graph, item, rows, lineage, skipped):
     """Why a logical member cannot be judged: it has no shape triples (a bare
     IRI in the list), a component no engine implements sits anywhere in it, or
     a part of it was already skipped (an entry under its *lineage*)."""
-    if not any(True for _ in graph.predicate_objects(item)):
+    if not graph.predicates(item):
         return "has no shape — not evaluated"
     unknown = sorted(_components_in(rows) - KNOWN_COMPONENTS)
     if unknown:
@@ -1137,7 +1198,7 @@ def _incomplete_qualified(graph, SH):
     terms = (SH.qualifiedValueShape, SH.qualifiedMinCount, SH.qualifiedMaxCount, SH.qualifiedValueShapesDisjoint)
     for shape in {shape for term in terms for shape in graph.subjects(term)}:
         values, *counts, _ = stated = [list(graph.triples((shape, term, None))) for term in terms]
-        if not any(counts) or all(_malformed(graph, SH, value) for _, _, value in values):
+        if not any(counts) or all(graph.malformed(value) for _, _, value in values):
             missing = "well-formed shape" if any(counts) else "count"
             unusable |= dict.fromkeys(sum(stated, []), f"{shape}: sh:qualifiedValueShape without a {missing} not evaluated")
     return unusable
