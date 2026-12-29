@@ -360,8 +360,8 @@ def test_shape_index_finds_what_the_graph_finds():
     """The compile looks the shapes up in dicts: the answers, and their order, are those of the rdflib graph."""
     from triplets.validation.shacl_ir import SH, _ShapeIndex
     graph = _graph("""cim:Shape a sh:NodeShape ; sh:targetClass cim:Breaker, cim:Switch ; sh:property cim:Name, cim:Kind .
-        cim:Name sh:path cim:IdentifiedObject.name ; sh:minCount 1 .
-        cim:Kind sh:path ( cim:Switch.kind cim:Kind.name ) ; sh:in ( "a" "b" "c" ) .""")
+        cim:Name sh:path cim:IdentifiedObject.name ; sh:minCount 1 ; sh:severity sh:Warning .
+        cim:Kind sh:path ( cim:Switch.kind cim:Kind.name ) ; sh:in ( "a" "b" "c" ) ; sh:severity sh:Info, sh:Warning .""")
     index = _ShapeIndex(graph)
     for KEY in set(graph.predicates()):
         assert index.subject_objects(KEY) == list(graph.subject_objects(KEY))
