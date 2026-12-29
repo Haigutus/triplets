@@ -356,6 +356,28 @@ def _graph(turtle):
         {turtle}""", format="turtle")
 
 
+def test_shape_index_finds_what_the_graph_finds():
+    """The compile looks the shapes up in dicts: the answers, and their order, are those of the rdflib graph."""
+    from triplets.validation.shacl_ir import SH, _ShapeIndex
+    graph = _graph("""cim:Shape a sh:NodeShape ; sh:targetClass cim:Breaker, cim:Switch ; sh:property cim:Name, cim:Kind .
+        cim:Name sh:path cim:IdentifiedObject.name ; sh:minCount 1 .
+        cim:Kind sh:path ( cim:Switch.kind cim:Kind.name ) ; sh:in ( "a" "b" "c" ) .""")
+    index = _ShapeIndex(graph)
+    for KEY in set(graph.predicates()):
+        assert index.subject_objects(KEY) == list(graph.subject_objects(KEY))
+        assert index.subjects(KEY) == list(graph.subjects(KEY))
+    for ID, KEY, VALUE in graph:
+        assert (ID, KEY, VALUE) in index and (ID, KEY, SH.absent) not in index
+        assert index.objects(ID, KEY) == list(graph.objects(ID, KEY)) and index.value(ID, KEY) == graph.value(ID, KEY)
+        assert set(index.subjects(KEY, VALUE)) == set(graph.subjects(KEY, VALUE))
+        assert set(index.predicates(ID)) == set(graph.predicates(ID))
+        assert set(index.triples((ID, None, None))) == set(graph.triples((ID, None, None)))
+        assert index.triples((ID, KEY, None)) == list(graph.triples((ID, KEY, None)))
+        assert list(index.items(VALUE)) == list(graph.items(VALUE))
+    assert set(index.subject_predicates()) == set(graph.subject_predicates())
+    assert index.objects(SH.absent, SH.path) == index.predicates(SH.absent) == () and index.value(SH.absent, SH.path) is None
+
+
 @pytest.mark.parametrize("flag, off", [
     ("true", True),
     ('"false"^^xsd:boolean', False),
