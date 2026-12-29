@@ -1,4 +1,5 @@
 """Tests for the SHACL IR compiler (triplets.validation.shacl_ir)."""
+import io
 import os
 import sys
 import importlib.util
@@ -363,11 +364,10 @@ def _graph(turtle):
     ('"abc"^^xsd:integer', False),   # ill-typed: no value
 ])
 def test_deactivated_shapes_compile_and_filter(flag, off):
-    from triplets.validation.shacl_ir import parse_ir
     graph = _graph(f"""cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:deactivated {flag} ;
         sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] .""")
-    assert len(parse_ir(graph)) == 1
     compiled = compile_shapes(graph)
+    assert len(compiled.ir) == 1
     assert compiled.deactivated == ({CIM + "BreakerShape"} if off else frozenset())
     assert compiled.active().ir.empty is off
     assert compiled.active().stats["node_shapes"] == int(not off)
@@ -916,7 +916,7 @@ def test_repeating_path_is_skipped(path, caplog):
                                      f"cim:P sh:minCount 1 ; sh:path {path} ."))
     assert compiled.ir.empty
     assert compiled.stats["skipped_shapes"] == [CIM + "P: unsupported sh:path form"]
-    assert "no fixed number of steps" in caplog.text
+    assert "unsupported sh:path form" in caplog.text
 
 
 def test_alternatives_of_different_keys_run_the_counts():
@@ -1005,3 +1005,124 @@ def test_member_values():
     assert member_values(enums, "enum", namespaces, CIM) == ["SwitchKind.open", other + "SwitchKind.open", "SwitchKind.open"]
     nodes = [rdflib.URIRef("urn:uuid:b1"), rdflib.URIRef("http://example.org/x#b2")]
     assert member_values(nodes, "reference", namespaces, CIM) == ["b1", "http://example.org/x#b2"]
+
+
+# ── the shapes as a table, the compile as joins on it ────────────────────────
+
+JOINED_SHAPES = """
+cim:A a sh:NodeShape ; sh:targetClass cim:Breaker, cim:Switch ; sh:property cim:P ; sh:name "a"@en .
+cim:B a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:P ; sh:not cim:N ; sh:node cim:A .
+cim:P a sh:PropertyShape ; sh:path ( cim:A.b [ sh:inversePath cim:C.d ] ) ; sh:minCount 1 ;
+    sh:in ( cim:x "x"@en "x"@EN "1"^^xsd:integer "x" ) ; sh:property cim:Q .
+cim:Q sh:path cim:E.f ; sh:minCount 2 ; sh:name "q" .
+cim:N sh:class cim:Bay ; sh:not cim:B ."""
+
+
+def _shapes_table(graph):
+    from triplets.validation.shacl_ir import _ordered, shapes_table
+    return shapes_table(_ordered(graph), graph.identifier)
+
+
+def _skipped_texts(compiled):
+    return [text.replace(CIM, "") for text in compiled.stats["skipped_shapes"]]
+
+
+def test_shapes_table_is_the_graph():
+    """One row for each triple: the texts, and in CONTEXT the kind, datatype and language of the VALUE. As n3: in rdflib
+    "x"@en and "x"@EN are equal, and only a look-up by ID gives each its own spelling."""
+    from rdflib import BNode, Literal, URIRef
+    graph = _graph(JOINED_SHAPES)
+    table = _shapes_table(graph)
+    assert list(table.columns) == ["ID", "KEY", "VALUE", "INSTANCE_ID", "CONTEXT"]
+    assert table["INSTANCE_ID"].unique().tolist() == [str(graph.identifier)]
+    assert {tuple(context) for context in table["CONTEXT"]} == {("rdf_value_kind", "rdf_datatype", "rdf_language")}
+    node = lambda text: BNode(text[2:]) if text.startswith("_:") else URIRef(text)  # noqa: E731
+    triples = [(node(row.ID), URIRef(row.KEY),
+                Literal(row.VALUE, datatype=row.CONTEXT["rdf_datatype"], lang=row.CONTEXT["rdf_language"])
+                if row.CONTEXT["rdf_value_kind"] == "literal" else node(row.VALUE)) for row in table.itertuples()]
+    texts = lambda triples: sorted(tuple(term.n3() for term in triple) for triple in triples)   # noqa: E731
+    assert texts(triples) == texts((ID, KEY, VALUE) for ID in set(graph.subjects()) for KEY, VALUE in graph.predicate_objects(ID))
+    kinds = table["VALUE"].str.startswith("_:").map({True: "blank", False: "iri"})
+    assert {(kind, context["rdf_value_kind"]) for kind, context in zip(kinds, table["CONTEXT"])} == {
+        ("blank", "blank"), ("iri", "iri"), ("iri", "literal")}
+
+
+def test_first_row_of_the_shapes_table_counts():
+    """Of two VALUEs of a KEY that takes one, the compile reads the first row."""
+    from triplets.validation.shacl_ir import SH_NS, _unpacked, parse_ir
+    graph = _graph("""cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:severity sh:Info, sh:Warning ;
+        sh:property [ sh:path cim:A.b ; sh:minCount 1 ; sh:severity sh:Warning, sh:Info ; sh:name "a", "b" ] .""")
+    table = _shapes_table(graph)
+    for rows in (table, table[::-1]):
+        first = rows.drop_duplicates(["ID", "KEY"]).set_index("KEY")["VALUE"]
+        (rule,) = parse_ir(_unpacked(rows), graph.namespace_manager)[0].itertuples()
+        severity = rows[(rows["KEY"] == SH_NS + "severity") & rows["ID"].str.startswith("_:")]["VALUE"].iloc[0]
+        assert (rule.severity, rule.name) == (severity.removeprefix(SH_NS), first[SH_NS + "name"])
+
+
+def test_compile_of_an_arrow_shapes_table():
+    """The same rules when the texts are Arrow strings and CONTEXT is an Arrow struct."""
+    pyarrow = pytest.importorskip("pyarrow")
+    from triplets.validation.shacl_ir import _unpacked, parse_ir
+    graph = _graph(JOINED_SHAPES)
+    table = _shapes_table(graph)
+    arrow = pyarrow.Table.from_pandas(table, preserve_index=False)
+    assert pyarrow.types.is_struct(arrow.schema.field("CONTEXT").type)
+    (ir, skipped), (arrow_ir, arrow_skipped) = (parse_ir(_unpacked(shapes), graph.namespace_manager)
+                                                for shapes in (table, arrow.to_pandas(types_mapper=pandas.ArrowDtype)))
+    assert len(ir) and skipped and arrow_skipped == skipped
+    pandas.testing.assert_frame_equal(arrow_ir, ir)
+
+
+COMPILE_WITHOUT_ARROW = """
+import sys
+sys.modules["pyarrow"] = sys.modules["polars"] = None   # their import raises, as when they are not installed
+from triplets.validation.shacl import compile
+print(compile(sys.argv[1]).ir.astype(str).to_csv(index=False), end="")
+"""
+
+
+def test_compile_without_pyarrow_and_polars(shape_file):
+    import subprocess
+    run = subprocess.run([sys.executable, "-c", COMPILE_WITHOUT_ARROW, shape_file], capture_output=True, text=True,
+                         cwd=Path(triplets.__file__).parents[1])   # -c imports from the working directory first
+    assert run.returncode == 0, run.stderr
+    components = compile_shapes(shape_file).ir["component"].tolist()
+    assert pandas.read_csv(io.StringIO(run.stdout))["component"].tolist() == components
+
+
+def test_every_way_to_a_shape_has_its_rules():
+    """A shape gives its rules once for each way a target reaches it, with the shapes of that way as lineage: target by
+    target in the order of the rows, a shape before its property shapes, its own rules before its operators."""
+    compiled = compile_shapes(_graph(JOINED_SHAPES))
+    rows = lambda rules: [(rule["target_on"], " ".join(rule["shapes"]).replace(CIM, ""), rule["component"]) for rule in rules]  # noqa: E731
+    rules = compiled.ir.to_dict("records")
+    assert rows(rules) == [
+        ("Breaker", "A P", "sh:minCount"), ("Breaker", "A P", "sh:in"), ("Breaker", "A P", "sh:property"),
+        ("Switch", "A P", "sh:minCount"), ("Switch", "A P", "sh:in"), ("Switch", "A P", "sh:property"),
+        ("Breaker", "B", "sh:node"), ("Breaker", "B P", "sh:minCount"), ("Breaker", "B P", "sh:in"), ("Breaker", "B P", "sh:property")]
+    path = ("A.b", ((("A.b", False), ("C.d", True)),))
+    assert {(rule["path"], rule["steps"]) for rule in rules if rule["component"] != "sh:node"} == {path}
+
+    # sh:property below a path: the rules on its value nodes, as nested rows
+    nested = rules[2]["params"]["rows"]
+    assert rows(nested) == [("Breaker", "A P Q", "sh:minCount")]
+    assert (nested[0]["path"], nested[0]["params"], nested[0]["name"]) == ("E.f", 2, "q")
+    # below sh:node the same property shape is judged: its own sh:property is a sh:node on each value node
+    node = rules[6]["params"]
+    assert node["shape"] == "A"
+    assert rows(node["rows"]) == [("Breaker", "B A P", "sh:minCount"), ("Breaker", "B A P", "sh:in"), ("Breaker", "B A P", "sh:node")]
+    assert rows(node["rows"][2]["params"]["rows"]) == [("Breaker", "B A P Q", "sh:minCount")]
+    # the name of the shape around is that of a property shape without one
+    assert compiled.ir["name"].isna().tolist() == [False] * 6 + [True] * 4
+    assert _skipped_texts(compiled) == ["B: sh:not member N holds a part that was not evaluated",
+                                        "B: shape reference cycle, the reference back is not evaluated",
+                                        "N: sh:not member B holds a part that was not evaluated"]
+
+
+@pytest.mark.parametrize("targets", ['"a" , cim:x', 'cim:x , "a"', 'cim:x ; sh:targetNode "a"'])
+def test_each_target_is_judged_by_itself(targets):
+    """A constraint that cannot be judged on a literal sh:targetNode is left out for that target only."""
+    compiled = compile_shapes(_graph(f"cim:S a sh:NodeShape ; sh:targetNode {targets} ; sh:not [ sh:datatype xsd:string ] ."))
+    assert list(zip(compiled.ir["target_on"], compiled.ir["component"])) == [(CIM + "x", "sh:not")]
+    assert [text.split(": ")[1].split(" ")[0] for text in _skipped_texts(compiled)].count("node-level") == 1
