@@ -301,6 +301,7 @@ parsed again.
 ```
 shapes.ttl ──rdflib──► CompiledShapes
                         ├── graph        the shapes as rdflib Graph: what pyshacl reads
+                        ├── table        the shapes as a triplets table: what the compile reads
                         ├── ir           the rules as a table: what pandas, polars and duckdb read
                         ├── hash         hash of the file contents
                         ├── sources      the shape file names
@@ -308,6 +309,22 @@ shapes.ttl ──rdflib──► CompiledShapes
                         ├── plans        what each engine prepared from the rules, kept for the next run
                         └── active(deactivated_shapes) ──► CompiledShapes without these shapes
 ```
+
+### From shapes to rules
+
+`shacl_ir.shapes_table` gives the shapes as a triplets table with one row for each triple: `ID`, `KEY`, `VALUE`,
+`INSTANCE_ID` and `CONTEXT`. IRIs are written in full and blank nodes as `_:label`. `CONTEXT` holds what the text of a VALUE
+does not tell: `rdf_value_kind` (`iri`, `blank`, `literal`), `rdf_datatype` and `rdf_language`. It is a dict or an Arrow
+struct. pandas is enough for the compile, it does not need pyarrow or polars. `parse_ir` makes the rules in three steps:
+
+1. Each shape by itself: why it is malformed, its path, severity and message, its rules, and which shapes it refers to.
+2. The shapes as the targets reach them. A join of the targets with the references between the shapes gives the next level,
+   until nothing follows. A join with the rules gives the rules of each target.
+3. The rules below `sh:node`, `sh:or`, `sh:and`, `sh:xone`, `sh:not`, and below a `sh:property` on the values of a path, go
+   into the `params` of that rule, the innermost first.
+
+The order of the rules depends only on the order of the rows, which is the same in every run. A KEY that takes one VALUE,
+such as `sh:severity`, has the VALUE of its first row.
 
 ### The rule table (`compiled.ir`)
 
@@ -378,6 +395,7 @@ shape is skipped alone, a node shape together with its property shapes. The othe
 |---|---|
 | two values where one is allowed: `sh:path`, `sh:minCount`, `sh:maxCount`, `sh:datatype`, `sh:nodeKind`, `sh:in`, `sh:minLength`, `sh:maxLength`, `sh:closed`, `sh:deactivated`, `sh:uniqueLang`, `sh:languageIn`, `sh:qualifiedMinCount`, `sh:qualifiedMaxCount` | `two sh:path values`, `two sh:in lists` |
 | an empty `sh:or`, `sh:and` or `sh:xone` | `empty sh:or list` |
+| a list that never ends, its `rdf:rest` leads back into it | `endless list in sh:in` |
 | `sh:deactivated`, `sh:pattern` or a range limit that is an IRI or a blank node | `the sh:pattern value … is not a literal` |
 | a count or length that is not a whole number of 0 or more | `the sh:minCount value … is not a non-negative xsd:integer` |
 | `sh:ignoredProperties` without `sh:closed` | `sh:ignoredProperties without sh:closed` |
@@ -792,7 +810,7 @@ For contributors:
 
 ```
 shacl.validate(data, shapes, rdf_map=..., rdf_map_scope=["EQ"])
-|-> shacl.compile(shapes)                   # rdflib reads the shapes once, cached
+|-> shacl.compile(shapes)                   # rdflib reads the shapes once, shapes_table, parse_ir; cached
 |-> compiled.runnable(engine)               # without the sh:pattern values the engine cannot run
 |-> compiled.active(deactivated_shapes)     # without the shapes that are switched off
 |-> scoped_rdf_map(rdf_map, rdf_map_scope)  # merged schema; class ancestors with inheritance=True

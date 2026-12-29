@@ -6,6 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **`shacl.compile` is faster** ([#403](https://github.com/Haigutus/triplets/issues/403)): 1.5 to 2.3 times on shape files
+  with 18 000 to 65 000 triples, the reading of the file included. Below about 600 triples it takes up to 10 ms longer. The
+  shapes are now a triplets table with a `CONTEXT` column, and the compile joins it. See
+  [docs/validation.md](docs/validation.md#from-shapes-to-rules).
+- The rules of the same shape files come in the same order in every run.
+- The log names each part of the shapes that is not evaluated once per compile, with the text of `skipped_shapes`.
+
+### Fixed
+- SHACL: with a literal and an IRI as `sh:targetNode`, a `sh:not`, `sh:or`, `sh:and`, `sh:xone` or `sh:node` that cannot be
+  judged on the literal was left out for the IRI too when the literal came first.
+- SHACL: an RDF list that never ends stopped the whole compile. Its shape is now a malformed one, in `skipped_shapes`.
+
 ## [0.3.1] - 2026-12-28
 
 CIM difference models are read, applied, rolled back, generated and written. The CIM XML import is faster, most of all
