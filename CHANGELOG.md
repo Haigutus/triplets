@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **`validation.shacl.compile` needs about half the work** ([#403](https://github.com/Haigutus/triplets/issues/403)): the
+  shapes are looked up in dicts, no longer in the rdflib graph. Most of the time left is rdflib reading the shape files.
+
 ## [0.3.1] - 2026-12-28
 
 CIM difference models are read, applied, rolled back, generated and written. The CIM XML import is faster, most of all
