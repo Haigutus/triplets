@@ -6,7 +6,6 @@ exact violating (ID, VALUE) set. pyshacl agreement is covered by
 tests/test_parity_shacl_matrix.py; this file pins the shared engine semantics.
 """
 import contextlib
-import logging
 import re
 
 import pytest
@@ -628,26 +627,24 @@ def test_sparql_skips_a_null_id(engine):
 
 
 def test_sparql_max_workers_matches_sequential(engine):
-    """max_workers runs every sh:sparql rule after the first on the thread pool
-    (one by one on rdflib) with the sequential result."""
-    shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
-        sh:property [ sh:path cim:Switch.state ;
+    """The sh:sparql rules run on 4 threads by default (one by one on rdflib), with the
+    result of max_workers=1 or None."""
+    shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:StateShape .
+        cim:StateShape sh:path cim:Switch.state ;
             sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "bad") }' ] ;
             sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "broken") }' ] ;
-            sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "stuck") }' ] ;
-        ] ."""
+            sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "stuck") }' ] ."""
     rows = (breaker("b1", ("Switch.state", "bad")) + breaker("b2", ("Switch.state", "broken"))
             + breaker("b3", ("Switch.state", "stuck")) + breaker("b4", ("Switch.state", "open")))
-    sequential = run(rows, shape, engine)
-    parallel = run(rows, shape, engine, max_workers=2)
-    assert (violating(parallel, "sh:sparql") == violating(sequential, "sh:sparql")
-            == {("b1", "bad"), ("b2", "broken"), ("b3", "stuck")})
+    parallel = run(rows, shape, engine)
+    assert violating(parallel, "sh:sparql") == {("b1", "bad"), ("b2", "broken"), ("b3", "stuck")}
     assert "triplets:invalidSparql" not in set(parallel["VIOLATION_TYPE"])
+    for max_workers in (1, None, 2):
+        pandas.testing.assert_frame_equal(run(rows, shape, engine, max_workers=max_workers), parallel)
 
 
-def test_sparql_max_workers_on_rdflib_runs_one_by_one(engine, monkeypatch, caplog):
-    """rdflib gives the sequential result with max_workers, says that it has no effect, and
-    reports a defective query as a row (#304)."""
+def test_sparql_rules_on_rdflib(engine, monkeypatch):
+    """rdflib gives the findings of the queries it can run, and reports a defective query as a row (#304)."""
     monkeypatch.setattr(REGISTRIES["sparql"], "override", "rdflib")
     shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
         sh:property [ sh:path cim:Switch.state ;
@@ -655,11 +652,9 @@ def test_sparql_max_workers_on_rdflib_runs_one_by_one(engine, monkeypatch, caplo
             sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this undeclared:key ?value }' ] ;
         ] ."""
     rows = breaker("b1", ("Switch.state", "bad")) + breaker("b2", ("Switch.state", "open"))
-    with caplog.at_level(logging.WARNING, logger="triplets.validation.shacl_pandas"):
-        v = run(rows, shape, engine, max_workers=2)
+    v = run(rows, shape, engine)
     assert violating(v, "sh:sparql") == {("b1", "bad")}
     assert (v["VIOLATION_TYPE"] == "triplets:invalidSparql").sum() == 1
-    assert sum("max_workers has no effect" in record.message for record in caplog.records) == 1
 
 
 ABORT_SHAPES = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;

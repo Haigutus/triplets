@@ -165,8 +165,9 @@ def _frame():
 
 def _expected_key(data, schema_bytes):
     import hashlib
+    schema = hashlib.sha256(schema_bytes).digest() if schema_bytes else b""
     content = data.content_hash(ignore_types=(), columns=("ID", "KEY", "VALUE", "INSTANCE_ID"))
-    return hashlib.sha256(SALT + content.encode() + schema_bytes).hexdigest()[:24]
+    return hashlib.sha256(SALT + content.encode() + schema).hexdigest()[:24]
 
 
 @pytest.fixture
@@ -182,8 +183,8 @@ def dumps_calls(monkeypatch):
 
 
 def test_content_key_formula(tmp_path):
-    """The key is sha256(salt + data digest + schema bytes): JSON of a dict
-    (sorted keys), the raw bytes of a path, nothing for no schema — with and
+    """The key is sha256(salt + data digest + schema digest): of the JSON of a dict
+    (sorted keys) or the raw bytes of a path, nothing for no schema — with and
     without data_unchanged, first call and reuse alike."""
     import json
     from triplets._content_key import content_key
