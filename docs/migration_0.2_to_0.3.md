@@ -236,7 +236,7 @@ alerts do not match the new results: make the baseline again.
 ## Requirements
 
 - The `polars` extra needs polars 1.28 or later.
-- pandas 3.0.1 or later. (0.3.0 and 0.3.1 also install with pandas 2.0 and 2.1, but parts of them do not work there.)
+- pandas 3.0.1 or later.
 
 ## Helpers that moved
 
