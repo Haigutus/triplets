@@ -7,6 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- **pandas 3.0.1 or later is required.** With pandas 2.0 and 2.1, which 0.3.1 still allowed, `read_nquads`, SPARQL
+  `CONSTRUCT` and the functions of `triplets.iri` failed on Arrow text columns. With 3.0.0, a `sh:pattern` with `\p{L}` was
+  not evaluated. The tests on GitHub now also run with the oldest pandas allowed.
 - **`shacl.compile` is faster** ([#403](https://github.com/Haigutus/triplets/issues/403)): 1.5 to 2.3 times on shape files
   with 18 000 to 65 000 triples, the reading of the file included. Below about 600 triples it takes up to 10 ms longer, and
   each level of a long `sh:node` chain 3 ms. The shapes are now a triplets table with a `CONTEXT` column, and the compile
@@ -20,6 +23,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - SHACL: an RDF list that never ends stopped the whole compile. Its shape is now a malformed one, in `skipped_shapes`.
 - SHACL: a `sh:PropertyShape` without anything else stopped pyshacl. It is now named in `skipped_shapes` and the others run.
 - `shacl.compile` of an rdflib Graph keeps its own copy. A later change of the graph no longer reaches the compiled rules.
+- **`filter_triplets` with a list of regular expressions**: `(?i)` at the start of one of them raised an error
+  without pyarrow.
 
 ## [0.3.1] - 2026-12-28
 

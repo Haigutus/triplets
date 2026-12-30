@@ -17,6 +17,9 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.13", "3.14"]
+        include:             # the oldest Python with the oldest pandas that pyproject.toml allows
+          - python-version: "3.11"
+            pandas: pandas==3.0.1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,7 +34,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install with test extras
-        run: pip install -e .[dev,validation,oxigraph,duckdb,excel,networkx]
+        run: pip install -e .[dev,validation,oxigraph,duckdb,excel,networkx] ${{ matrix.pandas }}
 
       - name: Run tests
         run: pytest -n auto -q
