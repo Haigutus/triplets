@@ -758,7 +758,7 @@ def sparql_targets(data, rules, rdf_map=None, undefined_namespace=CIM_NS):
     return _sparql_targets(_Context(data, rdf_map, undefined_namespace), rules)
 
 
-def _sparql_parallel(context, rules, max_workers):
+def _sparql_rules(context, rules, max_workers):
     """Run the sh:sparql constraint queries on *max_workers* threads, one task per query.
 
     The embedded engines release the GIL while evaluating (oxigraph: in
@@ -766,22 +766,13 @@ def _sparql_parallel(context, rules, max_workers):
     read-share one loaded store. The first query runs alone: it settles
     ``context.data_hashed`` and a cold store cache before the pool starts
     (accepted or rejected), so the threads never hash the data or load the
-    store concurrently. rdflib is GIL-bound pure Python: as the auto engine it
-    runs the queries one by one, and the queries a strict engine rejects gain
-    nothing from the threads.
+    store concurrently. rdflib is GIL-bound pure Python: its queries run one by one.
     """
     from .. import sparql
-    if sparql.get_engine("auto")[0] == "rdflib":
-        logger.warning("max_workers has no effect on sh:sparql with rdflib — its queries run one by one; "
-                       "the oxigraph (triplets[oxigraph]) and qlever SPARQL engines run them on threads")
-        return [_sparql(context, rule) for rule in rules]
-    tasks = [rule for rule in rules if len(context.focus(rule))]
-    if not tasks:
-        return []
-    frames = [_sparql(context, tasks[0])]
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        frames += pool.map(lambda rule: _sparql(context, rule), tasks[1:])
-    return frames
+    rules = [rule for rule in rules if len(context.focus(rule))]
+    one_by_one = not max_workers or sparql.get_engine("auto")[0] == "rdflib"
+    with ThreadPoolExecutor(1 if one_by_one else max_workers) as pool:
+        return [*(_sparql(context, rule) for rule in rules[:1]), *pool.map(lambda rule: _sparql(context, rule), rules[1:])]
 
 
 # ── logical operators (params: nested IR row-dict lists) ────────────────────
@@ -938,7 +929,7 @@ CONSTRAINT_VALIDATORS = {
 }
 
 
-def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max_workers=None,
+def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max_workers=4,
              undefined_namespace=CIM_NS, ancestors=None, lexical=True, abort_on_first=False, **kwargs):
     """Validate triplet data against the compiled constraint table.
 
@@ -956,9 +947,9 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         every file (``iri.METADATA_TYPES``) are never validated.
     components : iterable of component names, optional
         Run only these (``shacl.validate`` also takes a single name). None = everything implemented.
-    max_workers : int, optional
-        Run the sh:sparql constraint queries on that many threads (oxigraph /
-        qlever; rdflib runs them one by one and logs a warning). None = sequential.
+    max_workers : int, default 4
+        Threads for the sh:sparql constraint queries (oxigraph / qlever; rdflib runs
+        them one by one). 1 or None = one by one.
     ancestors : dict, optional
         ``schema_scope.class_ancestors`` map: class targets and sh:class also
         match subclass instances. None = exact rdf:type only.
@@ -999,10 +990,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
             if abort_on_first and has_violation(frames[-1]):
                 break
     else:   # the sh:sparql phase runs only when no rule stopped the run
-        if sparql_rules and max_workers:
-            frames += _sparql_parallel(context, sparql_rules, max_workers)
-        else:
-            frames += [_sparql(context, rule) for rule in sparql_rules]
+        frames += _sparql_rules(context, sparql_rules, max_workers)
 
     violations = pandas.concat([*frames, *context.nested_notes], ignore_index=True)
     # a defective shape fans out to one rule per sh:targetClass — flag it once
