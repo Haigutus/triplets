@@ -52,7 +52,7 @@ DIFFERENCE_KEYS = {"reverseDifferences": "left_only", "reverseDifference": "left
                    "forwardDifferences": "right_only", "forwardDifference": "right_only", "preconditions": "both"}
 # KEYs whose value is a graph, the objects inside the property: the default ``graph_keys`` of the parsers.
 GRAPH_KEYS = tuple(DIFFERENCE_KEYS)
-# Class of the object that stands for all statements of its instance, the target of a KEY of GRAPH_KEYS.
+# Class of the object that stands for all statements of its instance, the target of a KEY of GRAPH_KEYS, in CIM XML.
 # ``rdf:parseType="Statements"`` in the file, the class of these properties in the RDFS of the headers.
 GRAPH_TYPE = "Statements"
 
@@ -209,9 +209,10 @@ def _merge_entry(name, merged, found, notes, bound):
 def parser_metadata_ids(data):
     """The IDs of the objects the parsers added to *data* (pandas or polars), by what
     the parsers write and nothing in a file can be: a ``METADATA_TYPES`` object that no
-    row references — the parsers give it a new ID — and, for a ``Distribution``, one
-    with a ``label`` and no KEY outside ``DISTRIBUTION_KEYS``. A ``dcat:Distribution``
-    of the data (a manifest) has other properties or is referenced: it is data."""
+    row references — the parsers give it a new ID, or the name of a graph — and, for a
+    ``Distribution``, one with a ``label`` and no KEY outside ``DISTRIBUTION_KEYS``, for a
+    ``Graph``, one with its ``Type`` only. A ``dcat:Distribution`` of the data (a manifest)
+    has other properties or is referenced: it is data."""
     if flavor(data) == "polars":
         import polars
         key, value = polars.col("KEY"), polars.col("VALUE")
@@ -219,22 +220,22 @@ def parser_metadata_ids(data):
         if types.is_empty():
             return []
         rows = data.filter(polars.col("ID").is_in(types["ID"].implode()))
-        distributions = set(types.filter(value == "Distribution")["ID"])
+        IDs = {metadata_type: set(types.filter(value == metadata_type)["ID"]) for metadata_type in METADATA_TYPES}
         labelled = set(rows.filter(key == "label")["ID"])
         foreign = set(rows.filter(~key.is_in(DISTRIBUTION_KEYS))["ID"])
-        own = [identifier for identifier in types["ID"].unique()
-               if identifier not in distributions or (identifier in labelled and identifier not in foreign)]
+        described = set(rows.filter(key != TYPE_KEY)["ID"])
+        own = [*IDs["NamespaceMap"], *(IDs["Distribution"] & labelled) - foreign, *IDs["Graph"] - described]
         referenced = set(data.filter(value.is_in(own))["VALUE"])
         return [identifier for identifier in own if identifier not in referenced]
     types = data.loc[(data["KEY"] == TYPE_KEY) & data["VALUE"].isin(METADATA_TYPES) & data["ID"].notna()]
     if types.empty:
         return []
     rows = data.loc[data["ID"].isin(types["ID"].tolist())]
-    distributions = set(types.loc[types["VALUE"] == "Distribution", "ID"])
+    IDs = {metadata_type: set(types.loc[types["VALUE"] == metadata_type, "ID"]) for metadata_type in METADATA_TYPES}
     labelled = set(rows.loc[rows["KEY"] == "label", "ID"])
     foreign = set(rows.loc[~rows["KEY"].isin(DISTRIBUTION_KEYS), "ID"])
-    own = [identifier for identifier in types["ID"].unique()
-           if identifier not in distributions or (identifier in labelled and identifier not in foreign)]
+    described = set(rows.loc[rows["KEY"] != TYPE_KEY, "ID"])
+    own = [*IDs["NamespaceMap"], *(IDs["Distribution"] & labelled) - foreign, *IDs["Graph"] - described]
     referenced = set(data.loc[data["VALUE"].isin(own), "VALUE"])
     return [identifier for identifier in own if identifier not in referenced]
 
@@ -274,17 +275,20 @@ def distribution_labels(data, label_key="label"):
 def get_graph_relations(data):
     """The named graphs that an object of another instance refers to (*data*: pandas or polars), a pandas table with one
     row for each: ``ID_FROM | KEY | ID_TO | INSTANCE_ID_FROM | INSTANCE_ID_TO``, as ``cgmes_tools.get_model_relations``
-    gives the references between models. ID_TO is the ``GRAPH_TYPE`` object of the named graph."""
+    gives the references between models. ID_TO is the object that stands for the named graph: one of the ``GRAPH_TYPE``, or
+    one that a KEY of ``GRAPH_KEYS`` refers to, whatever its Type (``Graph`` for a graph of TriG or N-Quads)."""
     import pandas
     if flavor(data) == "polars":
         import polars
-        value = polars.col("VALUE").cast(polars.Utf8)
-        graphs = data.filter((polars.col("KEY") == TYPE_KEY) & (value == GRAPH_TYPE))
+        key, value = polars.col("KEY"), polars.col("VALUE").cast(polars.Utf8)
+        referred = data.filter(key.is_in(GRAPH_KEYS))["VALUE"].cast(polars.Utf8)
+        graphs = data.filter((key == TYPE_KEY) & ((value == GRAPH_TYPE) | polars.col("ID").is_in(referred.implode())))
         references = data.filter(value.is_in(graphs["ID"].implode())) if len(graphs) else graphs
         graphs, references = graphs.to_pandas(), references.to_pandas()
     else:
         types = data.loc[data["KEY"] == TYPE_KEY]
-        graphs = types.loc[types["VALUE"] == GRAPH_TYPE]
+        referred = data.loc[data["KEY"].isin(GRAPH_KEYS), "VALUE"].tolist()
+        graphs = types.loc[(types["VALUE"] == GRAPH_TYPE) | types["ID"].isin(referred)]
         references = data.loc[data["VALUE"].isin(graphs["ID"].tolist())] if len(graphs) else graphs
     columns = {"ID": "ID_FROM", "VALUE": "ID_TO", "INSTANCE_ID": "INSTANCE_ID_FROM"}
     references = references[["ID", "KEY", "VALUE", "INSTANCE_ID"]].astype(object).rename(columns=columns)
@@ -293,15 +297,17 @@ def get_graph_relations(data):
     for column in ("INSTANCE_ID_FROM", "INSTANCE_ID_TO"):
         relations[column] = pandas.Series(map(instance_text, relations[column]), dtype=object)
     is_other = relations["INSTANCE_ID_FROM"].fillna("") != relations["INSTANCE_ID_TO"].fillna("")
-    if not is_other.all():
+    relations, not_other = relations[is_other], relations.loc[~is_other, "ID_TO"]
+    not_other = not_other[~not_other.isin(relations["ID_TO"])]           # a file can also describe a graph outside of it
+    if len(not_other):
         logger.warning("%d named graphs have the INSTANCE_ID of the object that refers to them: their statements are read as "
-                       "those of the file. Each graph needs its own INSTANCE_ID, as the parsers give it", (~is_other).sum())
-    return relations[is_other]
+                       "those of the file. Each graph needs its own INSTANCE_ID, as the parsers give it", len(not_other))
+    return relations
 
 
 def without_graph_ids(data):
-    """*data* (pandas) without the ``GRAPH_TYPE`` objects, and with the VALUE ``""`` in the rows that refer to them: the
-    parsers give them new IDs, so they differ between two reads of the same file."""
+    """*data* (pandas) without the objects that stand for a named graph, and with the VALUE ``""`` in the rows that refer to
+    them: the CIM XML parsers give them new IDs, so they differ between two reads of the same file."""
     graph_IDs = get_graph_relations(data)["ID_TO"].tolist()
     data = data.loc[~data["ID"].isin(graph_IDs)]
     return data.assign(VALUE=data["VALUE"].mask(data["VALUE"].isin(graph_IDs), ""))

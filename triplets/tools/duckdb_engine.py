@@ -781,7 +781,7 @@ def tableview_to_triplets(self, table=None, schema=None, table_name=None, multiv
     """)
 
 
-def content_hash(self, ignore_types=("Distribution", "NamespaceMap", "FullModel", "DifferenceModel", "DifferenceSet", "Statements"),
+def content_hash(self, ignore_types=("Distribution", "NamespaceMap", "FullModel", "DifferenceModel", "DifferenceSet", "Statements", "Graph"),
                  columns=("ID", "KEY", "VALUE"), order_sensitive=False,
                  table=None, schema=None, table_name=None):
     """Deterministic identity hash of the triplet content (blake2b hex) —

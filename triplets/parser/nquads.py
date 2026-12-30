@@ -106,7 +106,7 @@ def _split_terms(lines):
     })
 
 
-def terms_to_triplets(frame, type_key=TYPE_KEY, is_literal=None, graph_names=()):
+def terms_to_triplets(frame, type_key=TYPE_KEY):
     """N-Triples-form term columns → triplet values, converted in place.
 
     frame carries columns [ID, KEY, VALUE] and optionally INSTANCE_ID (the
@@ -115,34 +115,38 @@ def terms_to_triplets(frame, type_key=TYPE_KEY, is_literal=None, graph_names=())
     with a ``^^<datatype>`` / ``@lang`` suffix — dropped, the value keeps its
     lexical form; string escapes decoded), or bare turtle-shorthand
     numbers/booleans. IRI escapes the exporter wrote (``%20``) are decoded once,
-    then the triplets.iri column rules apply: ``local_id`` for ID / INSTANCE_ID,
-    ``local_key`` for KEY (``rdf:type`` → *type_key*), ``local_value`` for VALUE —
-    kind ``class`` on type rows, else guessed. No schema: the export applies it. A
-    guessed http#… VALUE that is a subject of the same frame shortens like its ID, so
-    the reference still joins it.
-
-    *is_literal*: which VALUEs are literals, when VALUE holds their text and not a term (``triplets.parser.turtle``);
-    IRIs then have no brackets. *graph_names*: IRIs of named graphs, a reference to one is kept as one to a subject.
+    then ``shorten_names`` applies.
     """
-    subjects = iri_pandas.decode_iri(_term(frame["ID"]))
-    frame["ID"] = iri_pandas.local_id(subjects)
-    frame["KEY"] = iri_pandas.by_distinct(frame["KEY"], lambda keys: iri_pandas.local_key(
-        iri_pandas.decode_iri(_term(keys)), type_key))
     value = frame["VALUE"]
-    if is_literal is None:
-        is_literal, value = value.str.startswith('"', na=False).astype(bool), _lexical(value)
-    objects = iri_pandas.decode_iri(_term(frame["VALUE"]).where(~is_literal))
-    kind = pandas.Series(None, index=frame.index, dtype=object).where(frame["KEY"] != type_key, CLASS)
-    local = iri_pandas.local_value(objects, kind)
-    # the guess cannot tell an enum from a reference to an http#… object
-    local = local.mask(_subject_references(objects, subjects, kind, graph_names), iri_pandas.local_id(objects))
-    frame["VALUE"] = value.where(is_literal, local)
+    is_literal = value.str.startswith('"', na=False).astype(bool)
+    frame["ID"] = iri_pandas.decode_iri(_term(frame["ID"]))
+    frame["KEY"] = iri_pandas.by_distinct(frame["KEY"], lambda keys: iri_pandas.decode_iri(_term(keys)))
+    frame["VALUE"] = _lexical(value).where(is_literal, iri_pandas.decode_iri(_term(value).where(~is_literal)))
+    shorten_names(frame, is_literal, type_key)
     graphs = iri_pandas.by_distinct(frame["INSTANCE_ID"], lambda graphs: iri_pandas.local_id(
         iri_pandas.decode_iri(_term(graphs)))) if "INSTANCE_ID" in frame.columns else None
     # no graph term anywhere (N-Triples, CONSTRUCT results) → plain None column,
     # the same shape every SPARQL engine returns for a constructed graph
     frame["INSTANCE_ID"] = graphs if graphs is not None and graphs.notna().any() else None
     return frame
+
+
+def shorten_names(frame, is_literal, type_key=TYPE_KEY, graph_names=()):
+    """Full IRIs in the columns [ID, KEY, VALUE] → the names of ``triplets.iri``, converted in place: ``local_id`` for ID,
+    ``local_key`` for KEY (``rdf:type`` → *type_key*), ``local_value`` for VALUE — kind ``class`` on type rows, else
+    guessed. No schema: the export applies it. *is_literal*: the VALUEs that are texts, they stay.
+
+    A guessed http#… VALUE shortens like an ID, so the reference still joins its object, when it is a subject of the same
+    frame, one of *graph_names* (the IRIs of named graphs), or ends with ``#_…`` as the IDs of RDF/XML."""
+    subjects, value = frame["ID"], frame["VALUE"]
+    frame["ID"] = iri_pandas.local_id(subjects)
+    frame["KEY"] = iri_pandas.by_distinct(frame["KEY"], lambda keys: iri_pandas.local_key(keys, type_key))
+    objects = value.where(~is_literal)
+    kind = pandas.Series(None, index=frame.index, dtype=object).where(frame["KEY"] != type_key, CLASS)
+    local = iri_pandas.local_value(objects, kind)
+    # the guess cannot tell an enum from a reference to an http#… object
+    local = local.mask(_subject_references(objects, subjects, kind, graph_names), iri_pandas.local_id(objects))
+    frame["VALUE"] = value.where(is_literal, local)
 
 
 def _lexical(literals):
@@ -167,8 +171,8 @@ def is_node(terms):
 
 
 def _subject_references(objects, subjects, kind, graph_names):
-    """Guessed rows the guess took as a name (http + "#") yet are a subject of this frame or one of *graph_names* —
-    looked up in Arrow only on those rows (pandas ``isin`` on arrow strings is slow)."""
+    """Guessed rows the guess took as a name (http + "#") yet have an ID (``#_…``), or are a subject of this frame or one of
+    *graph_names* — looked up in Arrow only on those rows (pandas ``isin`` on arrow strings is slow)."""
     import pyarrow
     import pyarrow.compute as pc
     candidates = (kind.isna() & objects.str.startswith("http", na=False)
@@ -177,7 +181,8 @@ def _subject_references(objects, subjects, kind, graph_names):
     if candidates.any():
         known = pyarrow.concat_arrays([pc.unique(pyarrow.array(subjects, type=pyarrow.string())),
                                        pyarrow.array([*graph_names], type=pyarrow.string())])
-        found = pc.is_in(pyarrow.array(objects[candidates], type=pyarrow.string()), value_set=known)
+        names = pyarrow.array(objects[candidates], type=pyarrow.string())
+        found = pc.or_(pc.is_in(names, value_set=known), pc.match_substring(names, "#_"))
         hit[candidates] = found.to_numpy(zero_copy_only=False)
     return hit
 

@@ -78,6 +78,11 @@ cdef extern from "serd/serd.h" nogil:
     void serd_reader_add_blank_prefix(SerdReader* reader, const uint8_t* prefix)
     SerdStatus serd_reader_read_source(SerdReader* reader, SerdSource source, int (*error)(void*), void* stream,
                                        const uint8_t* name, size_t page_size)
+    SerdStatus serd_reader_start_source_stream(SerdReader* reader, SerdSource source, int (*error)(void*), void* stream,
+                                               const uint8_t* name, size_t page_size)
+    SerdStatus serd_reader_read_chunk(SerdReader* reader)
+    SerdStatus serd_reader_skip_until_byte(SerdReader* reader, uint8_t byte)
+    SerdStatus serd_reader_end_stream(SerdReader* reader)
 
 cdef extern from * nogil:
     """
@@ -123,6 +128,7 @@ cdef struct Reading:
     Column[COLUMNS] columns
     Memory kinds
     const char* stack            # where it was when the reading started
+    bint has_base                # the file declares one
     bint no_memory
     char[ERROR_ROOM] error
 
@@ -162,9 +168,6 @@ cdef SerdStatus append_node(Reading* reading, int position, const SerdNode* node
         done = append(&column.texts, namespace.buf, namespace.len) and append(&column.texts, name.buf, name.len)
     elif node.type == SERD_URI and not serd_uri_string_has_scheme(node.buf):
         iri = serd_env_expand_node(reading.env, node)
-        if iri.buf == NULL:
-            snprintf(reading.error, ERROR_ROOM, "<%s> is relative and there is no base", <const char*>node.buf)
-            return SERD_ERR_BAD_CURIE
         done = append(&column.texts, iri.buf, iri.n_bytes)
         serd_node_free(&iri)
     else:
@@ -199,6 +202,7 @@ cdef SerdStatus on_error(void* handle, const SerdError* error) noexcept nogil:
 
 
 cdef SerdStatus on_base(void* handle, const SerdNode* iri) noexcept nogil:
+    (<Reading*>handle).has_base = True
     return serd_env_set_base_uri((<Reading*>handle).env, iri)
 
 
@@ -217,6 +221,9 @@ cdef SerdStatus on_statement(void* handle, SerdStatementFlags flags, const SerdN
     if reading.stack - &kind > DEEPEST:
         snprintf(reading.error, ERROR_ROOM, "too many brackets inside each other")
         return SERD_ERR_INTERNAL
+    if graph != NULL and graph.buf != NULL and not graph.n_bytes and serd_env_get_base_uri(reading.env, NULL).buf == NULL:
+        snprintf(reading.error, ERROR_ROOM, "the graph <> has no name: the file declares no base")
+        return SERD_ERR_INTERNAL
     nodes[ID], nodes[KEY], nodes[VALUE], nodes[DATATYPE], nodes[LANGUAGE] = id_node, key, value, datatype, language
     nodes[GRAPH] = graph
     for position in range(COLUMNS):
@@ -230,8 +237,20 @@ cdef SerdStatus on_statement(void* handle, SerdStatementFlags flags, const SerdN
 
 
 cdef SerdStatus keep_prefix(void* handle, const SerdNode* name, const SerdNode* iri) noexcept with gil:
-    (<dict>handle)[name.buf[:name.n_bytes].decode()] = iri.buf[:iri.n_bytes].decode()
+    (<list>handle).append((name.buf[:name.n_bytes], iri.buf[:iri.n_bytes]))
     return SERD_SUCCESS
+
+
+cdef SerdStatus read_nquads(SerdReader* reader, Reading* reading) noexcept nogil:
+    """The statements one by one: serd_reader_read_source does not end at text that starts no statement. The content ends
+    with a new line."""
+    cdef SerdStatus status = serd_reader_start_source_stream(reader, next_bytes, no_error, reading, NULL, PAGE)
+    while status == SERD_SUCCESS:
+        status = serd_reader_read_chunk(reader)
+    if status == SERD_FAILURE and serd_reader_skip_until_byte(reader, b"\n") == SERD_SUCCESS:     # not the end of the file
+        snprintf(reading.error, ERROR_ROOM, "no statement starts after statement %zu", reading.kinds.size)
+    serd_reader_end_stream(reader)
+    return status
 
 
 # ── Arrow arrays ──────────────────────────────────────────────────────────────
@@ -265,7 +284,7 @@ def read_file(bytes content, str syntax, str base, str blank_prefix):
 
     - a pyarrow.RecordBatch with the columns ID, KEY, VALUE, INSTANCE_ID, CONTEXT (``triplets.parser.turtle``)
     - {prefix: namespace}
-    - the base that the file declares (its last one), else *base*
+    - the base that the file declares (its last one), None without one
     - {INSTANCE_ID: name}, for each graph with statements in the order of the file. The name is an IRI in full or
       ``_:label``, None for the default graph. A file without statements has the default graph.
 
@@ -273,13 +292,15 @@ def read_file(bytes content, str syntax, str base, str blank_prefix):
     written until the file declares a base. *blank_prefix*: put before the label of each blank node (serd names them
     b1, b2, … in every file).
 
-    ValueError when the file is wrong, with line and column."""
+    ValueError when the file is wrong, with line and column for a syntax error."""
     import pyarrow
     import pyarrow.compute
 
     if (syntax in ("turtle", "trig") and b"_:B" in content       # first what is fast on a large file
             and re.search(rb"_:B\d", content) and re.search(rb"_:b\d", content)):
         raise ValueError("blank nodes named as _:b1 and as _:B1 in one file: serd would make them one")
+    if syntax == "nq" and not content.endswith(b"\n"):
+        content += b"\n"
 
     cdef bytes base_text = (base or "").encode(), prefix_text = blank_prefix.encode()
     cdef SerdSyntax serd_syntax = _SYNTAXES[syntax]
@@ -291,7 +312,7 @@ def read_file(bytes content, str syntax, str base, str blank_prefix):
     cdef int position
     memset(&reading, 0, sizeof(Reading))
     reading.content, reading.left, reading.stack = content, len(content), <const char*>&reading
-    prefixes = {}
+    prefixes = []
     try:
         reading.env = serd_env_new(&base_node) if base_text else serd_env_new(NULL)
         reader = serd_reader_new(serd_syntax, &reading, NULL, on_base, on_prefix, on_statement, NULL)
@@ -301,16 +322,19 @@ def read_file(bytes content, str syntax, str base, str blank_prefix):
             reading.no_memory = not append(&reading.kinds, b"", 0)
             for position in range(COLUMNS):   # an Arrow array starts with the offset 0
                 reading.no_memory |= not (append(&reading.columns[position].texts, b"", 0) and end_text(&reading.columns[position]))
-            status = serd_reader_read_source(reader, next_bytes, no_error, &reading, NULL, PAGE)
+            if serd_syntax == SERD_NQUADS:
+                status = read_nquads(reader, &reading)
+            else:
+                status = serd_reader_read_source(reader, next_bytes, no_error, &reading, NULL, PAGE)
         if reading.no_memory:
             raise MemoryError("Not enough memory to read the statements")
         if status > SERD_FAILURE or reading.error[0]:
             reason = <bytes>reading.error if reading.error[0] else <bytes><const char*>serd_strerror(status)
             raise ValueError(reason.decode(errors="replace").strip())
         serd_env_foreach(reading.env, keep_prefix, <void*>prefixes)
+        prefixes = {name.decode(): iri.decode() for name, iri in prefixes}
         declared_base = serd_env_get_base_uri(reading.env, NULL)
-        if declared_base.buf != NULL:
-            base = declared_base.buf[:declared_base.n_bytes].decode()
+        base = declared_base.buf[:declared_base.n_bytes].decode() if reading.has_base else None
 
         rows = reading.kinds.size
         texts = []
@@ -335,4 +359,5 @@ def read_file(bytes content, str syntax, str base, str blank_prefix):
     instance = pyarrow.DictionaryArray.from_arrays(graphs.indices, [*names])
     batch = pyarrow.RecordBatch.from_arrays([texts[ID], texts[KEY].dictionary_encode(), texts[VALUE], instance, context],
                                             names=["ID", "KEY", "VALUE", "INSTANCE_ID", "CONTEXT"])
+    batch.validate(full=True)                     # serd does not check all of UTF-8
     return batch, prefixes, base, names

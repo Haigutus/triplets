@@ -516,13 +516,15 @@ class _Context:
 def _metadata_sql(table, scoped):
     """The IDs of the objects the parsers added, among the *scoped* rows — the rule of
     ``_header.parser_metadata_ids``: a METADATA_TYPES object no row references, a
-    ``Distribution`` only with a ``label`` and no KEY outside DISTRIBUTION_KEYS."""
+    ``Distribution`` only with a ``label`` and no KEY outside DISTRIBUTION_KEYS, a
+    ``Graph`` only with no KEY but ``Type``."""
     quoted = lambda names: ", ".join(f"'{name}'" for name in names)   # noqa: E731
     rows = f"(SELECT * FROM {table} WHERE {scoped})"
     return (f"SELECT DISTINCT t.ID FROM {rows} t WHERE t.KEY = '{TYPE_KEY}' AND t.VALUE IN ({quoted(METADATA_TYPES)}) "
             f"AND NOT EXISTS (SELECT 1 FROM {rows} r WHERE r.VALUE = t.ID) "
             f"AND (t.VALUE <> 'Distribution' OR (EXISTS (SELECT 1 FROM {rows} l WHERE l.ID = t.ID AND l.KEY = 'label') "
-            f"AND NOT EXISTS (SELECT 1 FROM {rows} k WHERE k.ID = t.ID AND k.KEY NOT IN ({quoted(DISTRIBUTION_KEYS)}))))")
+            f"AND NOT EXISTS (SELECT 1 FROM {rows} k WHERE k.ID = t.ID AND k.KEY NOT IN ({quoted(DISTRIBUTION_KEYS)})))) "
+            f"AND (t.VALUE <> 'Graph' OR NOT EXISTS (SELECT 1 FROM {rows} k WHERE k.ID = t.ID AND k.KEY <> '{TYPE_KEY}'))")
 
 
 def _create_types_table(connection, table, ancestors):

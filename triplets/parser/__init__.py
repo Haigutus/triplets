@@ -157,10 +157,6 @@ def parse(
     is_arrow_engine = engine_name in _ARROW_ENGINES
     string_type = _resolve_string_type(string_type, return_type)
 
-    if not local_resources and engine_name == "cython_pugixml_arrow":
-        raise ValueError("local_resources=False is not supported by the cython_pugixml_arrow engine, "
-                         "use engine='python_lxml_pandas' or 'python_lxml_arrow'")
-
     parse_one = getattr(engine_mod, "load_rdf_to_dataframe", None)
     if parse_one is None:
         raise RuntimeError(f"Engine {engine_name} missing load_rdf_to_dataframe entrypoint")
@@ -184,14 +180,10 @@ def parse(
 
     def _one(f: Any):
         if _has_statements(f):
-            batch = _load_statements(f, local_resources, default_base, graph_keys, context)
-            return batch if is_arrow_engine else batch.to_pandas()
+            batch = _load_statements(f, local_resources, default_base, context)
+            return batch if is_arrow_engine else _plain_strings(batch).to_pandas()
         one_kwargs = {"string_type": string_type} if native_string_type else {}
-        if graph_keys != GRAPH_KEYS:
-            one_kwargs["graph_keys"] = graph_keys
-        if not local_resources:
-            one_kwargs.update(local_resources=False, default_base=default_base)
-        rows = parse_one(f, **one_kwargs)
+        rows = parse_one(f, **one_kwargs, **_rdfxml_options(engine_name, graph_keys, local_resources, default_base))
         return with_empty_context(rows) if context else rows
 
     if max_workers and len(rdf_files) > 1:
@@ -244,19 +236,12 @@ def parse_batches(
     if engine_name not in _ARROW_ENGINES:
         raise ValueError(f"parse_batches requires an arrow parser engine, got {engine_name!r}. "
                          f"Install with: pip install triplets[arrow].")
-    if not local_resources and engine_name == "cython_pugixml_arrow":
-        raise ValueError("local_resources=False is not supported by the cython_pugixml_arrow engine, "
-                         "use engine='python_lxml_arrow'")
     parse_one = engine_mod.load_rdf_to_dataframe
-
     schema = pa.schema([(c, pa.string()) for c in ("ID", "KEY", "VALUE", "INSTANCE_ID")])
-    one_kwargs = {} if local_resources else {"local_resources": False, "default_base": default_base}
-    if graph_keys != GRAPH_KEYS:
-        one_kwargs["graph_keys"] = graph_keys
 
     def one(rdf_file):
-        batch = (_load_statements(rdf_file, local_resources, default_base, graph_keys) if _has_statements(rdf_file)
-                 else parse_one(rdf_file, **one_kwargs))
+        batch = (_load_statements(rdf_file, local_resources, default_base) if _has_statements(rdf_file)
+                 else parse_one(rdf_file, **_rdfxml_options(engine_name, graph_keys, local_resources, default_base)))
         return batch if batch.schema == schema else batch.cast(schema)
 
     def batches():
@@ -326,13 +311,27 @@ def _empty(return_type, categorical_columns=(), string_type="utf8", context=Fals
     return table
 
 
+def _rdfxml_options(engine_name, graph_keys, local_resources, default_base):
+    """What an RDF/XML engine gets besides the file: only what is not its default."""
+    if not local_resources and engine_name == "cython_pugixml_arrow":
+        raise ValueError("local_resources=False is not supported by the cython_pugixml_arrow engine, "
+                         "use engine='python_lxml_pandas' or 'python_lxml_arrow'")
+    return ({} if graph_keys == GRAPH_KEYS else {"graph_keys": graph_keys}) | (
+        {} if local_resources else {"local_resources": False, "default_base": default_base})
+
+
+def _plain_strings(batch):
+    """An Arrow *batch* with its texts as utf8, not as large_string or dictionary."""
+    import pyarrow as pa
+    return batch.cast(pa.schema([field if field.name == "CONTEXT" else pa.field(field.name, pa.string()) for field in batch.schema]))
+
+
 def _finalize_arrow(batches, return_type, categorical_columns, string_type="utf8"):
     """Combine Arrow RecordBatches, dictionary-encode, and convert to return_type."""
     import pyarrow as pa
 
     if any(batch.schema != batches[0].schema for batch in batches):    # RDF/XML and Turtle files: plain strings in common
-        plain = pa.schema([field if field.name == "CONTEXT" else pa.field(field.name, pa.string()) for field in batches[0].schema])
-        batches = [batch.cast(plain) for batch in batches]
+        batches = [_plain_strings(batch) for batch in batches]
     table = pa.Table.from_batches(batches)
 
     # Dictionary-encode repetitive columns
@@ -340,7 +339,8 @@ def _finalize_arrow(batches, return_type, categorical_columns, string_type="utf8
         for col_name in categorical_columns:
             if col_name in table.column_names:
                 try:
-                    dict_arr = pa.compute.dictionary_encode(table[col_name])
+                    texts = table[col_name]
+                    dict_arr = pa.compute.dictionary_encode(texts.cast(pa.string()) if texts.type == pa.large_string() else texts)
                     table = table.set_column(table.schema.get_field_index(col_name), col_name, dict_arr)
                 except Exception as e:
                     logger.debug("Could not dictionary-encode %s: %s", col_name, e)

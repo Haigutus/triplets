@@ -17,11 +17,10 @@ import time
 import uuid
 
 from .._engine_detect import flavor
-from .._header import GRAPH_KEYS, GRAPH_TYPE
 from .._registry import EngineRegistry, require
 from .._timing import log_duration
-from ..iri import CLASS, TRIPLETS_NS, TYPE_KEY, decode_iri, local_id
-from .nquads import terms_to_triplets
+from ..iri import CLASS, TRIPLETS_NS, TYPE_KEY, iri_pandas, local_id
+from .nquads import shorten_names
 from .utils import STATEMENT_SYNTAXES, metadata_rows
 
 logger = logging.getLogger(__name__)
@@ -56,17 +55,13 @@ def read_statements(content, syntax, base, blank_prefix, engine="auto"):
     return table, prefixes
 
 
-def load_rdf_to_dataframe(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS, graph_keys=GRAPH_KEYS,
-                          context=False):
+def load_rdf_to_dataframe(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS, context=False):
     """One Turtle, TriG, N-Triples or N-Quads file (the end of its name says which) as a pyarrow.RecordBatch, with the
     names of ``triplets.iri`` as from RDF/XML. serd reads it: it needs the compiled extension.
 
     Each graph with statements is an instance with a new INSTANCE_ID and its own ``Distribution`` and ``NamespaceMap``
-    object. The name of a named graph is the ID of an object in it, with the Type:
-
-    - ``Statements`` when an object refers to the graph with a KEY in *graph_keys*, as in a CIM difference model
-    - the Type that the graph states for this ID, such as ``FullModel`` when the graph has the name of its header
-    - else ``Graph``
+    object. The name of a named graph is the ID of an object in it, with the Type ``Graph``, or the one that the graph states
+    for this ID, such as ``FullModel`` when the graph has the name of its header.
 
     *local_resources*, *default_base*, *context*: as in ``triplets.parser.parse``."""
     import pandas
@@ -87,11 +82,10 @@ def load_rdf_to_dataframe(path_or_fileobject, local_resources=True, default_base
         content = path_or_fileobject.read()
 
     # Statements with full IRIs. For short names a relative IRI stays as written, as in RDF/XML
-    base = None if local_resources else default_base
+    syntax = STATEMENT_SYNTAXES["." + file_name.lower().rpartition(".")[2]]
     try:
-        batch, prefixes, last_base, graphs = reader.read_file(
-            content if isinstance(content, bytes) else content.encode(),
-            STATEMENT_SYNTAXES[os.path.splitext(file_name)[1].lower()], base, f"{uuid.uuid4()}-")
+        batch, prefixes, declared_base, graphs = reader.read_file(content if isinstance(content, bytes) else content.encode(), syntax,
+                                                                  None if local_resources else default_base, f"{uuid.uuid4()}-")
     except ValueError as error:
         raise ValueError(f"{file_name}: {error}") from error
     start_time = log_duration(logger, f"[{file_name}] serd parse", start_time)
@@ -103,21 +97,27 @@ def load_rdf_to_dataframe(path_or_fileobject, local_resources=True, default_base
                               "VALUE": pandas.Series(batch["VALUE"], dtype=text)})
     is_literal = pandas.Series(batch["CONTEXT"].field("rdf_value_kind").indices.to_numpy() == reader.VALUE_KINDS.index("literal"))
     graph_IDs = {INSTANCE_ID: name.removeprefix("_:") for INSTANCE_ID, name in graphs.items() if name}
+    frame["ID"] = frame["ID"].str.removeprefix("_:")
+    frame["VALUE"] = frame["VALUE"].where(is_literal, frame["VALUE"].str.removeprefix("_:"))
     if local_resources:
-        terms_to_triplets(frame, is_literal=is_literal, graph_names=graph_IDs.values())
-        graph_IDs = {INSTANCE_ID: local_id(decode_iri(name)) for INSTANCE_ID, name in graph_IDs.items()}
-    else:
-        _shorten_names(frame, is_literal)
+        shorten_names(frame, is_literal, graph_names=graph_IDs.values())
+        graph_IDs = {INSTANCE_ID: local_id(name) for INSTANCE_ID, name in graph_IDs.items()}
+    else:                            # an ID and a reference stay full IRIs, a KEY and a class are names
+        frame["KEY"] = iri_pandas.by_distinct(frame["KEY"], iri_pandas.local_key)
+        is_class = (frame["KEY"] == TYPE_KEY) & ~is_literal
+        classes = iri_pandas.by_distinct(frame["VALUE"].where(is_class), lambda names: iri_pandas.local_value(names, CLASS))
+        frame["VALUE"] = frame["VALUE"].where(~is_class, classes)
     frame["INSTANCE_ID"] = pandas.Series(batch["INSTANCE_ID"], dtype=pandas.ArrowDtype(batch["INSTANCE_ID"].type))
 
     # The rows that the parser adds to each graph
-    declared_base = last_base if last_base != base else None
-    graph_types = _graph_types(frame, graph_IDs, graph_keys)
+    typed = frame[(frame["KEY"] == TYPE_KEY) & frame["ID"].isin([*graph_IDs.values()])]
+    typed = set(zip(typed["INSTANCE_ID"], typed["ID"]))
     rows = []
     for INSTANCE_ID in graphs:
         rows += [(*row, INSTANCE_ID) for row in metadata_rows(prefixes, declared_base, file_name, container)]
-        if INSTANCE_ID in graph_types:
-            rows.append((graph_IDs[INSTANCE_ID], TYPE_KEY, graph_types[INSTANCE_ID], INSTANCE_ID))
+        ID = graph_IDs.get(INSTANCE_ID)
+        if ID and (INSTANCE_ID, ID) not in typed:
+            rows.append((ID, TYPE_KEY, "Graph", INSTANCE_ID))
 
     # One table. What repeats is a dictionary
     IDs, KEYs, VALUEs, INSTANCE_IDs = (pyarrow.array(column, pyarrow.large_string()) for column in zip(*rows))
@@ -141,35 +141,3 @@ def with_empty_context(rows):
     texts = pyarrow.dictionary(pyarrow.int32(), pyarrow.large_string())
     kind = pyarrow.dictionary(pyarrow.int8(), pyarrow.string())
     return rows.append_column("CONTEXT", pyarrow.nulls(rows.num_rows, pyarrow.struct([*zip(CONTEXT_FIELDS, (kind, texts, texts))])))
-
-
-def _graph_types(frame, graph_IDs, graph_keys):
-    """{INSTANCE_ID: Type} of the objects to add for the named graphs of a file, *graph_IDs* is {INSTANCE_ID: ID}. A graph
-    that a KEY in *graph_keys* refers to needs the Type ``Statements``, another one any Type. None where the graph states it."""
-    if not graph_IDs:
-        return {}
-    referred = set(frame.loc[frame["KEY"].isin(graph_keys), "VALUE"])
-    typed = frame[(frame["KEY"] == TYPE_KEY) & frame["ID"].isin([*graph_IDs.values()])]
-    stated = {}
-    for INSTANCE_ID, ID, VALUE in zip(typed["INSTANCE_ID"], typed["ID"], typed["VALUE"]):
-        stated.setdefault((INSTANCE_ID, ID), set()).add(VALUE)
-    graph_types = {}
-    for INSTANCE_ID, ID in graph_IDs.items():
-        types = stated.get((INSTANCE_ID, ID), set())
-        if ID in referred and GRAPH_TYPE not in types:
-            graph_types[INSTANCE_ID] = GRAPH_TYPE
-        elif not types:
-            graph_types[INSTANCE_ID] = "Graph"
-    return graph_types
-
-
-def _shorten_names(frame, is_literal):
-    """The columns of *frame* with ``local_resources=False``: an ID and a reference stay full IRIs, a KEY and the VALUE of
-    ``Type`` are names. Converted in place."""
-    from ..iri import iri_pandas
-
-    frame["ID"] = frame["ID"].str.removeprefix("_:")
-    frame["KEY"] = iri_pandas.by_distinct(frame["KEY"], iri_pandas.local_key)
-    is_class = (frame["KEY"] == TYPE_KEY) & ~is_literal
-    classes = iri_pandas.by_distinct(frame["VALUE"].where(is_class), lambda names: iri_pandas.local_value(names, CLASS))
-    frame["VALUE"] = frame["VALUE"].where(is_literal, frame["VALUE"].str.removeprefix("_:")).where(~is_class, classes)
