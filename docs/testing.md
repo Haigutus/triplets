@@ -145,7 +145,7 @@ Linux with all the test data:
 
 | Job | Python | Engines |
 |---|---|---|
-| `pytest` | 3.11, 3.13, 3.14 | without the compiled engines |
+| `pytest` | 3.11, 3.13, 3.14 | without the compiled engines. 3.11 with the oldest pandas that `pyproject.toml` allows, the others with the newest |
 | `pytest-compiled` | 3.13 | with the compiled parsers and CIM XML export |
 
 The qlever engine is not tested in the CI.
