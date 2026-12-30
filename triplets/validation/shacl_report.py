@@ -119,6 +119,13 @@ def shape_triples(text, graph=None):
     return graph.parse(data=text, format="nt", bnode_context=labels)
 
 
+def _graph_path(graph, path):
+    """``shacl_ir._resolve_path`` of a sh:path term in an rdflib *graph*."""
+    from .shacl_ir import _as_term, _iri, _ref, _resolve_path, _texts
+    ref = lambda term: None if term is None else _ref(*_texts(term))   # noqa: E731
+    return _resolve_path(lambda ID, KEY: ref(graph.value(_as_term(ID), _as_term(_iri(KEY)))), ref(path))
+
+
 def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefined_namespace=CIM_NS):
     """ValidationReport rdflib graph → violations DataFrame (single columnar pass).
 
@@ -140,7 +147,7 @@ def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefine
     ``sh:sparql`` result keeps the term kind (:data:`~triplets.iri.TERM_KINDS`) of its
     ``sh:value`` in VALUE_KIND, as the engines write it; a report with a literal
     ``sh:focusNode`` has ID_KIND (``literal``, ``reference`` on the other rows)."""
-    from .shacl_ir import _resolve_path, last_step
+    from .shacl_ir import last_step
 
     rdflib = require("rdflib", "validation")
     sh = rdflib.Namespace(SH_NS)
@@ -156,7 +163,7 @@ def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefine
         key, steps = local_key(decode_iri(path)), ()
         if path is not None and not isinstance(path, rdflib.URIRef):
             described = shapes_graph is not None and (path, None, None) in shapes_graph
-            resolved, steps = _resolve_path(shapes_graph if described else report_graph, sh, path)
+            resolved, steps = _graph_path(shapes_graph if described else report_graph, path)
             key = resolved or key
         value_key, inverse = last_step(key, steps) or (key, False)
         focus = report_graph.value(result, sh.focusNode)
@@ -313,7 +320,7 @@ def violations_to_report_graph(violations, report_source=None, report_references
     """
     import triplets
     rdflib = require("rdflib", "validation")
-    from .shacl_ir import _resolve_path, _term as _shape_term, last_step
+    from .shacl_ir import _term as _shape_term, last_step
 
     meta = violations.attrs.get("validation", {})
     if report_source is None:
@@ -337,7 +344,7 @@ def violations_to_report_graph(violations, report_source=None, report_references
         of the VALUE and the KEY whose ``value_prefix`` spells it. The shape's own path decides
         when the KEY is that path (``sh:closed`` reports another property), else the schema entry."""
         path = None if shape is None else graph.value(_shape_term(str(shape)), sh.path)
-        own_key, steps = _resolve_path(graph, sh, path)
+        own_key, steps = _graph_path(graph, path)
         name = local_key(key)                         # a KEY given as an IRI has the entry of its name
         if path is None or own_key not in (None, name):
             path, steps = key and rdflib.URIRef(expand(key)), ()

@@ -1559,6 +1559,25 @@ def test_malformed_shape_skipped(engine_name, owner, flaw, reason):
     assert violations.attrs["validation"]["skipped_shapes"] == [f"{CIM}X: {reason}"]
 
 
+@pytest.mark.parametrize("engine_name", [*ENGINES, "pyshacl"])
+@pytest.mark.parametrize("stated", [
+    *(f"sh:path cim:IdentifiedObject.name ; {KEY} _:list" for KEY in ("sh:in", "sh:languageIn", "sh:or", "sh:and", "sh:xone")),
+    "sh:path cim:IdentifiedObject.name ; sh:closed true ; sh:ignoredProperties _:list",
+    "sh:path _:list", "sh:path [ sh:alternativePath _:list ]",
+    "sh:path ( cim:A.b [ sh:inversePath [ sh:zeroOrMorePath _:list ] ] )"])
+def test_endless_list_is_malformed(engine_name, stated):
+    """A list whose rdf:rest leads back into it: its shape is malformed, the shape beside it is validated."""
+    pytest.importorskip(engine_name)
+    compiled = compiled_shapes(f"""cim:X a sh:PropertyShape ; sh:targetClass cim:Breaker ; sh:minCount 1 ; {stated} .
+        _:list rdf:first cim:A ; rdf:rest [ rdf:first cim:B ; rdf:rest _:list ] .
+        cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
+            sh:property [ sh:path cim:IdentifiedObject.description ; sh:minCount 1 ] .""")
+    violations = switched_off(breaker("b1"), compiled, engine_name)
+    assert set(zip(violations["ID"], violations["KEY"])) == {("b1", "IdentifiedObject.description")}
+    KEY = re.findall(r"sh:(?:in|languageIn|or|and|xone|ignoredProperties)\b", stated) or ["sh:path"]
+    assert violations.attrs["validation"]["skipped_shapes"] == [f"{CIM}X: endless list in {KEY[0]}"]
+
+
 DATED = {"EQ": {
     "Breaker": {"type": "Class", "namespace": CIM, "inheritance": [CIM + "Breaker"]},
     "IdentifiedObject.description": {"type": "Attribute", "xsd:type": "xsd:string", "namespace": CIM},
