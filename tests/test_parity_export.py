@@ -520,7 +520,11 @@ NQUADS_ROWS = [("b1", "Type", "Breaker", "i1"), ("b1", "IdentifiedObject.name", 
                ("b1", "IdentifiedObject.description", None, "i1"), ("b2", "Type", "Breaker", None)]
 NQUADS_WITHOUT_PYARROW = """
 import sys
-sys.modules["pyarrow"] = None                      # import pyarrow raises, as when it is not installed
+class NotInstalled:
+    def find_spec(self, name, *_):
+        if name == "pyarrow":
+            raise ModuleNotFoundError(name)
+sys.meta_path.insert(0, NotInstalled())
 import pandas
 from triplets.export import export_to_nquads
 data = pandas.DataFrame({rows!r}, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
