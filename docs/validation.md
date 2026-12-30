@@ -285,7 +285,8 @@ then loads the table into memory. `triplets.set_engine(validation="pandas")` cha
   `sh:or`, `sh:and`, `sh:xone`, `sh:not`, `sh:node`, `sh:property` inside a property shape, and a `sh:pattern` that DuckDB
   cannot read.
 - The `sh:sparql` queries run on 4 threads with the SPARQL engine qlever or oxigraph, and one by one with rdflib.
-  `max_workers=N` changes the number, `max_workers=1` runs them one by one.
+  `max_workers=N` changes the number, `max_workers=1` runs them one by one in your own thread. Use 1 in a thread that
+  still validates when the main program ends: Python starts no new threads then.
 - `components="sh:minCount"` or `components=("sh:minCount", "sh:in")` runs only these kinds of rules. The schema validations
   use the same names. A name that the engines do not have raises `ValueError`.
 
