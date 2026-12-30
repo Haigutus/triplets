@@ -529,6 +529,7 @@ import pandas
 from triplets.export import export_to_nquads
 data = pandas.DataFrame({rows!r}, columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
 sys.stdout.write(export_to_nquads(data, engine="pandas", export_to_memory=True).getvalue().decode())
+assert "pyarrow" not in sys.modules
 """
 
 
