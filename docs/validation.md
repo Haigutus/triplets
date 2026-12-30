@@ -129,9 +129,9 @@ one finding. Two property shapes with the same rule give two.
 A `sh:sparql` rule gives one finding for each row of its query result. `{?name}` or `{$name}` in its `sh:message` is replaced
 by the value of that variable.
 
-The parser adds two objects to every file: `Distribution` (the file name) and `NamespaceMap` (the namespaces). They are
-never validated. A `Distribution` that is part of your data (a `dcat:Distribution` with other KEYs, or one that something
-refers to) is validated as any other object.
+The parser adds two objects to every file: `Distribution` (the file name) and `NamespaceMap` (the namespaces), and the
+object `Graph` to a named graph of TriG or N-Quads. They are never validated. A `Distribution` or `Graph` that is part of your
+data (it has other KEYs, or something refers to it) is validated as any other object.
 
 ## Status & known limitations
 

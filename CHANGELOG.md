@@ -9,14 +9,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - **`parse`, `pandas.read_RDF` and `polars.read_rdf` read Turtle, TriG, N-Triples and N-Quads files**
   ([#404](https://github.com/Haigutus/triplets/issues/404)): `.ttl`, `.trig`, `.nt` and `.nq`, also in zips, with the rows and
-  names of RDF/XML. Each named graph is an instance, and its name is the ID of a `Graph` object in it, or of the `Statements`
-  object of a CIM difference model ([#391](https://github.com/Haigutus/triplets/issues/391)). It needs the compiled extension.
+  names of RDF/XML. Each named graph is an instance, and its name is the ID of a `Graph` object in it
+  ([#391](https://github.com/Haigutus/triplets/issues/391)). It needs the compiled extension.
   See [docs/parsers.md](docs/parsers.md#turtle-trig-n-triples-and-n-quads).
 - **`parse(…, context=True)`** adds the column `CONTEXT` with the datatype, the language and the kind of each VALUE of these
   files.
 
 ### Changed
 - `parse` of a zip also reads its `.ttl`, `.trig`, `.nt` and `.nq` members, which it skipped before.
+- `apply_difference_model` and the CIM XML export find the graph of a difference model by the KEY that refers to it, whatever
+  the `Type` of its object. `apply_difference_model` no longer needs the graph of `preconditions`, which it does not check.
+- `content_hash` also leaves out the `Graph` objects.
 - **pandas 3.0.1 or later is required.** With pandas 2.0 and 2.1, which 0.3.1 still allowed, `read_nquads`, SPARQL
   `CONSTRUCT` and the functions of `triplets.iri` failed on Arrow text columns. With 3.0.0, a `sh:pattern` with `\p{L}` was
   not evaluated. The tests on GitHub now also run with the oldest pandas allowed.
@@ -34,6 +37,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The log names each part of the shapes that is not evaluated once per compile, with the text of `skipped_shapes`.
 
 ### Fixed
+- `read_nquads` and SPARQL `CONSTRUCT` keep a reference of the form `http://…#_…` whole, as its ID. They took the part after the
+  `#` when the object was not in the same data.
 - SHACL: with a literal and an IRI as `sh:targetNode`, a `sh:not`, `sh:or`, `sh:and`, `sh:xone` or `sh:node` that cannot be
   judged on the literal was left out for the IRI too when the literal came first.
 - SHACL: an RDF list that never ends stopped the whole compile. Its shape is now a malformed one, in `skipped_shapes`.

@@ -94,10 +94,11 @@ Limits:
 
 ### CIM difference models
 
-The instances of a [difference model](parsers.md#cim-difference-models) go to one file. An instance with a `Statements`
-object is written inside the property that refers to this object: `<dm:forwardDifferences rdf:parseType="Statements">`. The
-`Statements` object is not written. It is the same for every KEY that you added to
-[`graph_keys`](parsers.md#cim-difference-models). The file name and the profiles are those of the instance with the header.
+The instances of a [difference model](parsers.md#cim-difference-models) go to one file. A named graph is written inside the
+property that refers to it: `<dm:forwardDifferences rdf:parseType="Statements">`. The object that stands for the graph
+(`Statements`, or `Graph` from TriG and N-Quads) is not written. It is the same for the `Statements` object of every KEY that
+you added to [`graph_keys`](parsers.md#cim-difference-models). The file name and the profiles are those of the instance with
+the header.
 
 An object with the `Type` `Description` is written as `rdf:Description` with `rdf:about`:
 `"#_<ID>"` with an `ED1` schema, `"urn:uuid:<ID>"` with an `ED2` schema. An object without a `Type` row, as `read_nquads`

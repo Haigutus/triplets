@@ -3,7 +3,7 @@
  - Reads CIM RDF/XML, Turtle, TriG, N-Triples and N-Quads into one table with four columns: `ID`, `KEY`, `VALUE`, `INSTANCE_ID`
  - The table is a pandas or polars DataFrame, or a table in DuckDB
  - Works with every CIM version and namespace
- - Reads XML files and zip files (with one or more XML files inside)
+ - Reads files and zip files (with one or more files inside)
  - All files go into the same table. `INSTANCE_ID` tells which file a row comes from: filter on it to get one file. A CIM difference model
    has three: for the header, the removed statements and the added statements
 
@@ -281,7 +281,7 @@ cim-spreadsheet -i model.xml -o output.xlsx                  # one sheet per cla
 cim-spreadsheet -i output.xlsx -o out/ --rdf-map schema.json  # back to CIM XML
 cim-diff original.xml modified.xml
 cim-diff original.xml modified.xml -ex Terminal,ConnectivityNode   # also leave out these classes
-cim-diff original.xml modified.xml --keep-metadata            # also diff NamespaceMap, Distribution
+cim-diff original.xml modified.xml --keep-metadata            # also diff NamespaceMap, Distribution, Graph
 cim-diff original.xml modified.xml --include ACLineSegment --context IdentifiedObject.name
 cim-diff original.xml modified.xml --stat                     # counts per type only
 cim-diff original.xml modified.xml -o diff.xml --rdf-map ENTSOE_CGMES_3.0.0_552_ED1   # also write a CIM difference model
@@ -296,7 +296,7 @@ Options of both tools:
 |--------|---------|
 | `--include TYPE` | keep only these classes |
 | `-ex TYPE` | leave out these classes |
-| `--keep-metadata` | keep `NamespaceMap` and `Distribution`, the rows the parser adds (namespaces, file path and name) |
+| `--keep-metadata` | keep `NamespaceMap`, `Distribution` and `Graph`, the rows the parser adds (namespaces, file path and name, name of a graph) |
 
 Give several classes with commas, or repeat the option.
 

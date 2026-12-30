@@ -40,7 +40,9 @@ data = pandas.read_RDF(["EQ.xml", "SSH.ttl", "models.trig"])
 
 They give the same rows and names as RDF/XML. [serd](https://github.com/drobilla/serd) reads them, in the compiled extension:
 it needs `pip install triplets[arrow]`, and without it `parse()` raises `ImportError`. `engine=` chooses the engine for the
-RDF/XML files only. A wrong file raises `ValueError` with its name, the line and the column. An IRI with a space is an error.
+RDF/XML files only. A wrong file raises `ValueError` with its name, and with the line and the column when the syntax of
+Turtle, TriG or N-Triples is wrong. An IRI with a space is an error, and so is a file with blank nodes named both as `_:b1`
+and as `_:B1`.
 
 **Each graph with statements is one instance**, with its own `INSTANCE_ID` and [metadata rows](#metadata-rows), as if it came
 from its own file:
@@ -56,26 +58,27 @@ GRAPH <urn:uuid:model-1> { <urn:uuid:line> cim:ACLineSegment.r 2 }
 | `model-1` | `Type` | `Graph` | `i1` |
 | `line` | `ACLineSegment.r` | `2` | `i1` |
 
-The name of a graph is the ID of an object in this graph, so a reference to the graph finds it. The `Type` of this object is:
+The name of a graph is the ID of an object in this graph, so a reference to the graph finds it. Its `Type` is `Graph`, or what
+the graph states: a graph with the name of its header has the object `FullModel`, and no row is added.
 
-| Type | When |
-|---|---|
-| what the graph states | the graph has the name of an object in it, such as its header: no row is added |
-| `Statements` | an object refers to the graph with a KEY of `graph_keys`, as the header of a [CIM difference model](#cim-difference-models). `cgmes_tools.apply_difference_model` and the CIM XML export use it like one from CIM XML |
-| `Graph` | else |
+A [CIM difference model](#cim-difference-models) can be one file with a graph for each of its KEYs, or have its graphs in
+separate files. `cgmes_tools.apply_difference_model` and the CIM XML export use it like one from CIM XML.
 
 - Every `rdf:type` is the KEY `Type`. These formats have no element name, so an object with two types has two `Type` rows
-  (see [Types](#types-type-vs-rdftype)).
-- A reference to an `http://…#…` IRI that is an ID in the same file or the name of a graph stays whole, so it finds this
-  object. CIM XML always takes the part after the `#`.
+  (see [Types](#types-type-vs-rdftype)). An object without `rdf:type` has no `Type` row. In CIM XML the same object is an
+  `rdf:Description`, with the VALUE `Description`.
+- A reference to an `http://…#…` IRI stays whole, so it finds its object, when the IRI is an ID in the same file, is the name
+  of a graph, or has the form `http://…#_…`. CIM XML always takes the part after the `#`.
 - A converter can write the `#_<ID>` of a CIM XML file as `http://base#_<ID>`. Such an ID stays whole and does not match the
-  `<ID>` of another file. Convert to `urn:uuid:<ID>` or keep the relative form.
-- A graph without statements is not read, so a reference to it finds nothing. `cgmes_tools.apply_difference_model` then leaves
-  the difference model out, with a warning. A difference model without removed statements needs no KEY `reverseDifferences`,
-  or a graph that states `<name of the graph> a dm:Statements`, as `export_to_nquads` writes it.
+  `<ID>` of another file. Convert to `urn:uuid:<ID>`, or write `<#_<ID>>` in a file without `@base`: with one it is the same
+  as `http://base#_<ID>`.
+- A `%XX` in an IRI stays as written, as in CIM XML. `read_nquads` reads `%20` as a space.
+- A graph without statements is not read, so a reference to it finds nothing. When a header refers to such a graph with
+  `reverseDifferences` or `forwardDifferences`, `cgmes_tools.apply_difference_model` leaves this difference model out, with a
+  warning. For a difference model without removed statements leave out the KEY.
 - `read_nquads` is the reverse of `export_to_nquads`: it takes the name of the graph as `INSTANCE_ID` and adds no rows.
 - An ID that is a blank node gets a new name in each parse, so blank nodes of two files are never the same.
-- `context=True` adds the column `CONTEXT` with what the text of a VALUE does not tell: `rdf_value_kind` (`iri`, `blank` or
+- `context=True` of `parse()`, `pandas.read_RDF` and `polars.read_rdf` adds the column `CONTEXT` with what the text of a VALUE does not tell: `rdf_value_kind` (`iri`, `blank` or
   `literal`), `rdf_datatype` and `rdf_language`. It is empty for the rows that the parser adds, and for RDF/XML files. The
   exports do not use it.
 
@@ -94,7 +97,8 @@ the zip).
 
 ## Metadata rows
 
-The parser adds two objects to every instance: a file, or a named graph.
+The parser adds two objects to every instance: a file, or a named graph. An instance from a named graph of TriG or N-Quads
+also gets the object `Graph`.
 
 | Type | KEY | VALUE |
 |---|---|---|
@@ -103,16 +107,19 @@ The parser adds two objects to every instance: a file, or a named graph.
 | `Distribution` | `belongsToContainer` | only for a file from a zip: the file name of the zip, by the same rule. For a zip inside a zip, the inner one |
 | `NamespaceMap` | a prefix of the root element or of the Turtle file, `""` for the default namespace | its namespace |
 | `NamespaceMap` | `xml_base` | the `xml:base` of the root element, only if it is an absolute IRI. The last `@base` of a Turtle file |
+| `Graph` | | only the `Type` row. Its ID is the name of the graph. Not added if the graph states a `Type` for this ID |
 
 `fileName` and `belongsToContainer` stay the same when `update_filename_from_FullModel` changes the `label`.
 
-The two objects get new IDs in every parse. They are not part of the model:
+`Distribution` and `NamespaceMap` get new IDs in every parse. The objects are not part of the model. A `Graph` object is, if
+something refers to it or if it has other statements:
 
 | Where | What happens to them |
 |---|---|
 | CIM XML export | written only with `export_undefined=True` or without an `rdf_map`. The `""` row is never written: it is the `xmlns` of the root element |
 | `cim-diff`, `cim-spreadsheet` | left out. `--keep-metadata` keeps them |
-| `content_hash` | left out, and the headers `FullModel`, `DifferenceModel` and `DifferenceSet` too, unless you change `ignore_types` |
+| `content_hash` | left out, and the headers `FullModel`, `DifferenceModel` and `DifferenceSet` and the object `Statements` too, unless you change `ignore_types` |
+| SHACL validation | left out |
 | N-Quads export, SPARQL | kept, with names in the `undefined_namespace`, such as `http://triplets#belongsToContainer` |
 
 ## CIM difference models
@@ -168,7 +175,8 @@ How to apply, roll back and make difference models: [difference_models.md](diffe
 
 ## Persistent instance IDs
 
-`INSTANCE_ID` names one parsed file, or one named graph of a [CIM difference model](#cim-difference-models). It is on
+`INSTANCE_ID` names one parsed file, or one named graph: of a [CIM difference model](#cim-difference-models), or of a
+[TriG or N-Quads file](#turtle-trig-n-triples-and-n-quads). It is on
 every row of the file, on the validation findings, and it is the graph name in N-Quads and SPARQL.
 
 ### Why a parse gives random IDs
@@ -376,7 +384,7 @@ All engines write the same short names. `triplets.iri` has one function for each
 
 N-Quads, SPARQL and SHACL reports use full IRIs, made with the export schema: see
 [terminology.md](terminology.md#local-and-absolute). They write a character that an IRI cannot hold as `%XX` (`a b` becomes
-`urn:uuid:a%20b`), and the readers change it back.
+`urn:uuid:a%20b`), and `read_nquads` and SPARQL change it back.
 
 ### Types: `Type` vs `rdf:type`
 
@@ -412,7 +420,7 @@ RDF/XML can give the type of an object in two ways. They get two different KEYs:
 - **`read_nquads` reads `%20` as a space**, also when the ID or reference had the text `%20` before the export.
 - **`http(s)` IRIs as IDs do not join in CIM XML.** `rdf:about="http://x#L1"` gives the ID `http://x#L1`, but
   `rdf:resource="http://x#L1"` gives the VALUE `L1`. `read_nquads` and SPARQL `CONSTRUCT` keep the reference whole when an
-  object with this ID is in the same data.
+  object with this ID is in the same data, or when it has the form `http://…#_…`.
 - **The parsers do not use a schema.** They read `http://iec.ch/TC57/CIM100#RotatingMachine.p` as `RotatingMachine.p`. The
   exports put a namespace back only under a KEY that the schema has as an enumeration, or as an Association with
   `value_prefix` `""`.

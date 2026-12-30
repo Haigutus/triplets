@@ -132,7 +132,8 @@ supersedes.
   removed and which are added: a difference model and its opposite are the same to them. Apply the difference models and
   compare the results.
 - `dm:preconditions` are read and exported. `apply_difference_model` does not check them.
-- A difference model needs all its instances. Without one of them it is left out, with a warning.
+- A difference model needs its instances for `reverseDifferences` and `forwardDifferences`. If the header refers to one that
+  the data does not have, the difference model is left out, with a warning.
 - A difference model for two models, such as EQ and SSH in one file, is left out: it does not say which statement is for
   which model. If the data has only one of the two, that one gets all the statements. There is a warning when its
   profiles are not those of the difference model.
@@ -148,4 +149,4 @@ supersedes.
   `skipped_shapes`. For CGMES the header always has findings: the RDFS calls the KEYs `DifferenceModel.forwardDifferences`,
   the files have `forwardDifferences`. Validate the new version of the model.
 - The RDFS of the network codes has `forwardDifference` and `reverseDifference` as attributes. So N-Quads and SPARQL have a
-  text there, not a reference to the `Statements` object.
+  text there, not a reference to the graph.
