@@ -1,6 +1,6 @@
 ### About:
 
- - Reads CIM RDF/XML into one table with four columns: `ID`, `KEY`, `VALUE`, `INSTANCE_ID`
+ - Reads CIM RDF/XML, Turtle, TriG, N-Triples and N-Quads into one table with four columns: `ID`, `KEY`, `VALUE`, `INSTANCE_ID`
  - The table is a pandas or polars DataFrame, or a table in DuckDB
  - Works with every CIM version and namespace
  - Reads XML files and zip files (with one or more XML files inside)

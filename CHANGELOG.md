@@ -6,7 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **`parse`, `pandas.read_RDF` and `polars.read_rdf` read Turtle, TriG, N-Triples and N-Quads files**
+  ([#404](https://github.com/Haigutus/triplets/issues/404)): `.ttl`, `.trig`, `.nt` and `.nq`, also in zips, with the rows and
+  names of RDF/XML. Each named graph is an instance, and its name is the ID of a `Graph` object in it, or of the `Statements`
+  object of a CIM difference model ([#391](https://github.com/Haigutus/triplets/issues/391)). It needs the compiled extension.
+  See [docs/parsers.md](docs/parsers.md#turtle-trig-n-triples-and-n-quads).
+- **`parse(…, context=True)`** adds the column `CONTEXT` with the datatype, the language and the kind of each VALUE of these
+  files.
+
 ### Changed
+- `parse` of a zip also reads its `.ttl`, `.trig`, `.nt` and `.nq` members, which it skipped before.
 - **pandas 3.0.1 or later is required.** With pandas 2.0 and 2.1, which 0.3.1 still allowed, `read_nquads`, SPARQL
   `CONSTRUCT` and the functions of `triplets.iri` failed on Arrow text columns. With 3.0.0, a `sh:pattern` with `\p{L}` was
   not evaluated. The tests on GitHub now also run with the oldest pandas allowed.

@@ -17,7 +17,7 @@ All engines are chosen by `triplets._registry.EngineRegistry`. Do not write anot
 | Registry | Policy | Auto order | Needs (`requires`) |
 |------|--------|-----------|----------------------------------|
 | `parser_cimxml` | auto | `cython_pugixml_arrow`, `python_lxml_arrow`, `python_lxml_pandas` | pyarrow for the first two |
-| `parser_turtle` | auto | `cython_serd_arrow`, `python_rdflib` | the compiled extension and pyarrow; rdflib |
+| `parser_turtle` | auto | `cython_serd_arrow`, `python_rdflib` (only for SHACL shapes) | the compiled extension and pyarrow; rdflib |
 | `sparql` | auto | `qlever`, `oxigraph`, `rdflib` | the `_qlever` extension and pyarrow; pyoxigraph; rdflib |
 | `validation` | auto | `polars`, `pandas`, `pyshacl`. `duckdb` only by name | polars; duckdb; pyshacl and rdflib |
 | `exporter_nquads` | auto | `polars`, `pandas` | polars |
