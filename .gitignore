@@ -12,6 +12,7 @@ __pycache__/
 # makes CI checkouts dirty and breaks the versioneer release version)
 triplets/parser/cython_pugixml_arrow.cpp
 triplets/export/cimxml_cython_pugixml.cpp
+triplets/parser/cython_serd_arrow.c
 *.egg-info/
 # IDE
 /.idea/

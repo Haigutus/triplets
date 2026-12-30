@@ -1,5 +1,6 @@
 import os
 import sys
+from glob import glob
 from setuptools import setup, find_packages, Extension
 import versioneer
 
@@ -9,6 +10,7 @@ ext_modules = []
 
 # Use relative paths (setuptools rejects absolute paths in containers)
 PUGIXML_SRC = os.path.join("vendor", "pugixml", "src")
+SERD_SRC = os.path.join("vendor", "serd", "src")
 
 if os.path.exists(os.path.join(PUGIXML_SRC, "pugixml.cpp")):
     try:
@@ -80,6 +82,19 @@ if os.path.exists(os.path.join(PUGIXML_SRC, "pugixml.cpp")):
                 runtime_library_dirs=runtime_library_dirs,
             )
             extensions.append(export_ext)
+
+        # Turtle: cython_serd_arrow (serd → Arrow triplets). serd is C, so this extension is too, and it has none of the
+        # C++ and Arrow flags
+        if os.path.exists(os.path.join(SERD_SRC, "reader.c")):
+            extensions.append(Extension(
+                "triplets.parser.cython_serd_arrow",
+                sources=["triplets/parser/cython_serd_arrow.pyx",
+                         *sorted(set(glob(os.path.join(SERD_SRC, "*.c"))) - {os.path.join(SERD_SRC, "serdi.c")})],   # serdi: its command line
+                include_dirs=[os.path.join("vendor", "serd", "include")],
+                define_macros=[("SERD_STATIC", "1")],
+                libraries=[] if sys.platform == "win32" else ["m"],
+                extra_compile_args=["/O2"] if sys.platform == "win32" else ["-O3"],
+            ))
 
         ext_modules = cythonize(
             extensions,

@@ -17,6 +17,7 @@ on:
       - triplets/_version.py
       - .gitmodules
       - vendor/pugixml
+      - vendor/serd
       - "triplets/**/*.pyx"
       - "triplets/**/*.pxd"
       - "triplets/**/*.h"
@@ -24,6 +25,7 @@ on:
       - "triplets/**/*.cpp"
       - tests/test_compiled_modules.py
       - tests/test_parser.py
+      - tests/test_parser_turtle.py
   workflow_dispatch:      # manual trigger (no publish)
 
 concurrency:
@@ -117,7 +119,7 @@ jobs:
           # exact build version — tests the ABI pairing precisely; also: '<' in a
           # version range is shell redirection on the Windows runner (hard fail)
           CIBW_TEST_REQUIRES: "pytest pyarrow==25.0.1"
-          CIBW_TEST_COMMAND: "pytest {project}/tests/test_parser.py {project}/tests/test_compiled_modules.py -q --tb=short -k \"not realgrid\""
+          CIBW_TEST_COMMAND: "pytest {project}/tests/test_parser.py {project}/tests/test_parser_turtle.py {project}/tests/test_compiled_modules.py -q --tb=short -k \"not realgrid\""
 
       - uses: actions/upload-artifact@v7
         with:

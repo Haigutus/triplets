@@ -16,7 +16,7 @@ from .._engine_detect import flavor, instance_text, instances, to_pandas
 from .._keywords import forwards
 from .._registry import EngineRegistry
 from ..iri import CIM_NS, LITERAL, REFERENCE, absolute_ids, absolute_value, is_absolute, is_iri, local_value, split_iri
-from .shacl_ir import (KNOWN_COMPONENTS, MESSAGE_VARIABLE, _mark_switched_off, _term, closed_on_a_path, every_row,
+from .shacl_ir import (KNOWN_COMPONENTS, MESSAGE_VARIABLE, _mark_switched_off, closed_on_a_path, every_row,
                        is_literal, rows_with_steps)
 from .schema_ir import PRESENTED as _PRESENTED, schema_name
 from .shacl_report import NOT_EVALUATED, SHAPE_NOTES, VIOLATION_COLUMNS, has_violation
@@ -245,13 +245,13 @@ def _source_shapes(violations, compiled):
     """{shape id: N-Triples text} of the violated shapes' definitions (CBD) — the
     SHACL report embeds these so sh:sourceShape is never an empty node. Text, so
     the frame's attrs stay plain values; the blank-node labels in it are the
-    compiled graph's, the ones SOURCE_SHAPE names (shacl_report.shape_triples
+    compile's, the ones SOURCE_SHAPE names (shacl_report.shape_triples
     reads them back unchanged). sh:deactivated as the run used it."""
     texts = {}
-    if compiled.graph is None:           # schema-compiled IR — no shapes graph to embed
+    if compiled.shapes is None:           # schema-compiled IR — no shapes to embed
         return texts
     for shape in set(violations["SOURCE_SHAPE"].dropna().astype(str)):
-        cbd = compiled.graph.cbd(_term(shape))
+        cbd = compiled.shapes.definition(shape)
         if len(cbd):
             texts[shape] = _mark_switched_off(cbd, compiled).serialize(format="nt")
     return texts
@@ -423,7 +423,7 @@ def _anonymous_shapes(violations, compiled):
     ``BreakerShape-5c1d07aa`` without a path, ``shape-5c1d07aa`` with no named shape
     above). Two anonymous shapes of one parent and path have two names."""
     labels = {shape for shape in violations["SOURCE_SHAPE"].dropna().astype(str) if not is_absolute(shape)}
-    if not labels or compiled.graph is None:
+    if not labels or compiled.shapes is None:
         return {}
     ir = (compiled.base or compiled).ir
     rows = ir.loc[ir["shape_id"].isin(labels)].drop_duplicates("shape_id").set_index("shape_id")
@@ -434,18 +434,18 @@ def _anonymous_shapes(violations, compiled):
         path = rows.at[label, "path"] if label in rows.index else None
         named = next((shape for shape in reversed(lineage) if is_absolute(shape)), None)
         name = ".".join(filter(None, (split_iri(named)[1] if named else "shape", path if isinstance(path, str) and named else None)))
-        stable[label] = f"{name}-{_definition_digest(compiled.graph, label, named)}"
+        stable[label] = f"{name}-{_definition_digest(compiled.shapes.definition(label), named)}"
     return stable
 
 
-def _definition_digest(graph, label, parent=None):
-    """Eight hex digits of the SHA-1 of a blank-node shape's definition (CBD), its
+def _definition_digest(definition, parent=None):
+    """Eight hex digits of the SHA-1 of a blank-node shape's *definition* (``Shapes.definition``), its
     blank nodes labelled canonically, and the IRI of the named shape above it: the
     same for the same Turtle in every parse."""
     import hashlib
     from rdflib.compare import to_canonical_graph
 
-    lines = sorted(to_canonical_graph(graph.cbd(_term(label))).serialize(format="nt").splitlines())
+    lines = sorted(to_canonical_graph(definition).serialize(format="nt").splitlines())
     return hashlib.sha1("\n".join([parent or "", *lines]).encode("utf-8")).hexdigest()[:8]
 
 

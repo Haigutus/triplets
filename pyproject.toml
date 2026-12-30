@@ -5,7 +5,7 @@ description = "Parse, query and export CIM RDF/XML power-grid data as triplet Da
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "LICENSE.third-party"]
 authors = [
     { name = "Kristjan Vilgo", email = "kristjan.vilgo@gmail.com" },
 ]

@@ -22,3 +22,6 @@
 	path = test_data/application-profiles-library-cgmes-v2-4
 	url = https://github.com/entsoe/application-profiles-library
 	branch = cgmes-v2-4
+[submodule "vendor/serd"]
+	path = vendor/serd
+	url = https://github.com/drobilla/serd
