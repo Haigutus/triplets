@@ -497,14 +497,23 @@ def test_namespace_map_without_an_xml_base(engine):
 
 
 @pytest.mark.parametrize("engine", ENGINES)
-@pytest.mark.parametrize("pattern, names", [("(?i)^b[12]$", {"b1", "b2"}), (["(?i)^B1$", "^nothing$"], {"b1"})])
+@pytest.mark.parametrize("pattern, names", [("(?i)^b[12]$", {"b1", "b2"}), (["(?i)^B1$", "^nothing$"], {"b1"}),
+                                            (["^nothing$", "(?i)^B1$", "^b2$"], {"b1"})])
 def test_regex_with_a_global_flag(engine, pattern, names):
-    """A single pattern stays as written: re takes (?i) only at its start."""
+    """Of several patterns it counts for its own only."""
     pytest.importorskip(engine)
     rows = [("b1", "IdentifiedObject.name", "b1", "i1"), ("b2", "IdentifiedObject.name", "B2", "i1"), ("l", "IdentifiedObject.name", "L", "i1")]
     data = build_engine(engine, pandas.DataFrame(rows, columns=SMALL.columns, dtype=object))
     for result in (data.filter_triplets(VALUE=pattern, regex=True), data.filter_triplets_by_value(pattern, regex=True)):
         assert set(to_pandas(result)["ID"]) == names
+
+
+def test_flags_in_a_list_of_regexes_without_pyarrow():
+    """pandas without pyarrow uses Python's re, which takes a flag for the whole regex only at its start."""
+    import re
+    from triplets.tools._shared import any_pattern
+    regex = any_pattern(["^nothing$", "(?i)^B1$", "^b2$"])
+    assert [name for name in ("b1", "B1", "b2", "B2") if re.search(regex, name)] == ["b1", "B1", "b2"]
 
 
 @pytest.mark.parametrize("engine", ENGINES)
