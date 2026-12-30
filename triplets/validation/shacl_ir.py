@@ -483,16 +483,13 @@ def _load_shapes(shapes):
 
     Each file is parsed once per content (cached) — different shape unions
     sharing member files (the NC per-area unions) reuse the parsed graphs.
-    The union is always a FRESH graph: cached graphs are never handed out,
-    because pyshacl (advanced=True) may mutate the shapes graph it receives.
+    The union is always a FRESH graph: neither a cached graph nor the one of the caller,
+    because pyshacl (advanced=True) may mutate the shapes graph it receives, and the caller theirs.
     Cached bnode labels shared across unions are a feature — sh:sourceShape
     labels stay stable for the same shape file everywhere."""
     import rdflib
 
-    if isinstance(shapes, rdflib.Graph):
-        return shapes, _ordered(shapes)
-
-    files = [_parsed_graph(path) for path in _paths(shapes)]
+    files = [shapes] if isinstance(shapes, rdflib.Graph) else [_parsed_graph(path) for path in _paths(shapes)]
     graph, triples = rdflib.Graph(), dict.fromkeys(triple for cached in files for triple in _ordered(cached))
     for triple in triples:
         graph.add(triple)
@@ -583,7 +580,7 @@ def shapes_table(triples, instance):
     ID, KEY and VALUE are texts: an IRI in full, a blank node as ``_:label``. CONTEXT holds what the text of a VALUE does
     not tell, the CONTEXT_FIELDS: iri, blank or literal, the IRI of the datatype, the language. It is a dict here, and can
     be an Arrow struct. The compile keeps the order of the rows. Of several VALUEs of a KEY that takes one, the first row
-    counts."""
+    counts. A triple has one row, and no two files share the label of a blank node."""
     context = cache(lambda *fields: dict(zip(CONTEXT_FIELDS, fields)))   # one dict for all rows with the same context
     return pandas.DataFrame([(_texts(ID)[0], str(KEY), VALUE, str(instance), context(*fields))
                              for ID, KEY, term in triples for VALUE, *fields in [_texts(term)]],
@@ -632,10 +629,11 @@ def _name(REF):
 
 
 def _key(iri):
-    """The IRI of a KEY as the compile names it: ``sh:path``, ``rdf:first``, any other in full."""
+    """The IRI of a KEY as the compile names it: ``sh:path``, ``rdf:first``, any other as ``<iri>``."""
     for prefix, namespace in _NAMESPACES.items():
-        iri = prefix + iri[len(namespace):] if iri.startswith(namespace) else iri
-    return iri
+        if iri.startswith(namespace):
+            return prefix + iri[len(namespace):]
+    return f"<{iri}>"
 
 
 def _iri(KEY):
@@ -694,7 +692,7 @@ def parse_ir(table, namespaces, unusable=None):
     walked = visits[visits["stop"].isna()]
     shapes = dict(zip(walked["ID"], zip(walked["path"].notna(), walked["mixed"])))
     rules = _rules(rows, value, shapes, unusable, headers, messages, namespaces)
-    rules = walked.merge(rules, on="ID", suffixes=("_shape", ""))
+    rules = _join(walked, rules, "_shape")
     rules["shapes"] = [(*lineage, query) if query else lineage for lineage, query in zip(rules["shapes"], rules["query"])]
     rules["message"] = rules["message"].where(rules["message"].notna(), rules["message_shape"])
     # a focus node whose kind the rows cannot tell: no rule on the node itself, no query on a text
@@ -713,6 +711,13 @@ def parse_ir(table, namespaces, unusable=None):
     operators = _operators(visits, rules[rules["into"] >= 0], skipped, set(table["ID"]))
     return (_in_order(rules[rules["into"] < 0], operators, visits["root"]),
             [entry[1:] for entry in skipped] + _unvisited(rows, malformed, unusable, {drop for *_, drop in skipped}))
+
+
+def _join(left, right, suffix):
+    """The rows of *left*, each with the rows of *right* that have its ID, in the order of both. (An inner merge gives them in
+    another order in some versions of pandas.) *suffix*: for the columns of *left* that both have."""
+    joined = left.merge(right, on="ID", how="left", suffixes=(suffix, ""), indicator=True)
+    return joined[joined["_merge"] == "both"].drop(columns="_merge").reset_index(drop=True)
 
 
 def _in_order(rules, operators, roots):
@@ -750,13 +755,12 @@ def _unvisited(rows, malformed, unusable, named):
     *malformed* shapes and *unusable* rows no visit has *named*: pyshacl refuses the whole graph for them too."""
     entry = lambda ID, reason, drop=None: ((_name(ID),), f"{_name(ID)}: {reason}", drop)   # noqa: E731
     selects = _first(rows, "sh:select")
-    shapes = {ID for KEY in [*rows] if KEY.startswith("sh:") for ID in rows[KEY]["ID"]}
     # without sh:select: a SPARQLTargetType instance, a JS or custom target — pyshacl only
     return [*(entry(ID, "sh:target not walked (no sh:select)")
               for ID, query in _each(rows, "sh:target", "ID", "REF") if query not in selects),
             # pyshacl (advanced=True) applies SPARQLRule inference; the IR does not
             *(entry(ID, "sh:rule not applied") for ID in rows["sh:rule"]["ID"]),
-            *(entry(ID, reason, ID) for ID, reason in malformed.items() if ID in shapes and ID not in named),
+            *(entry(ID, reason, ID) for ID, reason in malformed.items() if ID not in named),
             *(entry(ID, reason, row) for row, (ID, reason) in unusable.items() if row not in named and ID not in malformed)]
 
 
@@ -910,14 +914,14 @@ def _visits(targets, edges, shape):
         visits.append(level)
         first += len(level)
 
-        up = level[level["stop"].isna()].merge(edges, on="ID", suffixes=("_up", ""))
+        up = _join(level[level["stop"].isna()], edges, "_up")
         visit, own, on_path = pandas.RangeIndex(first, first + len(up)), up["component"] == "sh:property", up["path"].notna()
         level = pandas.DataFrame({
             "ID": up["child"], "target_by": up["target_by"], "target_on": up["target_on"], "unknown": up["unknown"] & ~on_path,
             "root": up["root"], "visit": visit,
             "shapes": [(*lineage, _name(ID)) for lineage, ID in zip(up["shapes"], up["child"])],
             "shape_id": [*map(_name, up["child"])],
-            "judged": up["judged"] | ~own, "into": up["into"].where(own & ~on_path, visit),
+            "judged": up["judged"] | ~own, "into": up["into"].where(own & ~on_path, visit.to_numpy()),
             "focus_path": [around if path is None else (path, steps)
                            for around, path, steps in zip(up["focus_path"], up["path"], up["steps"])],
             "component": up["component"], "row": up["row"], "up": up["visit"],
