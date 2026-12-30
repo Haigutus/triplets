@@ -25,7 +25,8 @@ import pandas
 from .._engine_detect import flavor
 from .._header import instances_sql
 from .shacl_ir import (MESSAGES, datatype_spec, holds_names, judges_texts, message, name_key, number_members, path_key,
-                       path_steps, regex_error, rule_members, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
+                       path_steps, regex_error, rule_members, split_rules, target_class, value_node_kind, value_text,
+                       FALLBACK_COMPONENTS, NO_TEXT)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from ..iri import (CIM_NS, CLASS, DISTRIBUTION_KEYS, ENUM, METADATA_TYPES, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE,
@@ -85,46 +86,6 @@ _NULL_VALUE = "CAST(NULL AS VARCHAR)"
 
 
 # ── SQL builders: (rule, table, context) → (sql, params) ─────────────────────
-
-def _min_count(rule, table, context):
-    rows, rows_params = _rows_sql(rule, table, context)
-    from_sql = (f"SELECT f.ID AS FOCUS FROM ({_focus_sql(rule, table, context)}) f "
-                f"LEFT JOIN (SELECT FOCUS, {context.count} AS n FROM ({rows}) GROUP BY FOCUS) c "
-                f"ON f.ID = c.FOCUS WHERE COALESCE(c.n, 0) < ?")
-    return _wrap(rule, from_sql, [rule.target_on, *rows_params, rule.params], "TRUE", [],
-                 value_expr=_NULL_VALUE)
-
-
-def _max_count(rule, table, context):
-    rows, rows_params = _rows_sql(rule, table, context)
-    from_sql = f"SELECT FOCUS FROM ({rows}) GROUP BY FOCUS HAVING {context.count} > ?"
-    return _wrap(rule, from_sql, [*rows_params, rule.params], "TRUE", [], value_expr=_NULL_VALUE)
-
-
-def _datatype(rule, table, context):
-    """Two-level lexical check (as in the pandas and polars engines)."""
-    spec = datatype_spec(rule, context.value_types, context.lexical)
-    if spec is None:
-        return None
-    valid_pattern, warn_pattern = spec
-    rows, rows_params = _rows_sql(rule, table, context)
-
-    warn_sql = "regexp_full_match(PV, ?)" if warn_pattern else "FALSE"
-    warn_params = [warn_pattern] if warn_pattern else []
-    sql = (f"SELECT FOCUS AS ID, ? AS KEY, PV AS VALUE, "
-           f"CASE WHEN inv THEN 'sh:datatype' ELSE 'triplets:lexicalForm' END AS VIOLATION_TYPE, "
-           f"CASE WHEN inv THEN ? ELSE ? END AS MESSAGE, "
-           f"CASE WHEN inv THEN ? ELSE 'Warning' END AS SEVERITY, "
-           f"? AS SOURCE_SHAPE "
-           f"FROM (SELECT FOCUS, PV, NOT regexp_full_match(PV, ?) AS inv, {warn_sql} AS wrn "
-           f"      FROM ({rows})) WHERE inv OR wrn")
-    params = [rule.path,
-              message(rule),
-              message(rule, "triplets:lexicalForm"),
-              rule.severity, rule.shape_id,
-              valid_pattern, *warn_params, *rows_params]
-    return sql, params
-
 
 def _text(rule, context):
     """PV as the text sh:pattern / sh:minLength / sh:maxLength read (``shacl_ir.value_text``);
@@ -197,19 +158,6 @@ def _is_number(rule, context, members):
     return (f"COALESCE(list_contains(?, {_PARSE['number']('PV')}), FALSE)", [numbers]) if numbers else ("FALSE", [])
 
 
-def _in(rule, table, context):
-    """Each value against the members as the VALUEs they stand for on the path; on a KEY
-    the schema lacks, the value's local form (an IRI's local id); the datatype is ignored.
-    A number on a KEY of a number type is compared as a number."""
-    rows, rows_params = _rows_sql(rule, table, context)
-    kind, allowed = rule_members(rule, context, rule.params)
-    value = (f"CASE WHEN {iri_duckdb.is_iri('PV')} THEN {iri_duckdb.local_value('PV')} ELSE PV END"
-             if kind is None else "PV")
-    is_number, numbers = _is_number(rule, context, rule.params)
-    return _wrap(rule, rows, rows_params, f"NOT list_contains(?, {value}) AND NOT {is_number}", [allowed, *numbers],
-                 params=sorted(allowed))
-
-
 def _has_value(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
     is_number, numbers = _is_number(rule, context, [rule.params])
@@ -226,20 +174,15 @@ def _class(rule, table, context):
 
 # ── rule-table components: the rules go into _shacl_rules, one query finds the findings of all ──
 #
-# A rule of these components with a class target and a path (``_by_table``) is a row of
-# ``_shacl_rules``; one query per component (per datatype for sh:datatype) joins every row of
-# the KEYs to its object's types and rules once, instead of one subquery per rule. KEY is where
-# the values of the path are (``path_key``), PATH the KEY of the findings.
+# A rule of these components is a row of ``_shacl_rules``; one query per component (per datatype for
+# sh:datatype) joins every row of the KEYs to its object's types and rules once, instead of one subquery
+# per rule. Any other target than a class is a class of its own in ``_shacl_types`` (``target_class``).
+# KEY is where the values of the path are (``path_key``; ``_FOCUS_KEY`` without a path: the focus node),
+# PATH the KEY of the findings.
+
+_FOCUS_KEY = "^"   # no KEY of the data and no path_key
 
 _FINDING = "r.PATH AS KEY, {value} AS VALUE, r.VIOLATION_TYPE, r.MESSAGE, r.SEVERITY, r.SOURCE_SHAPE"
-
-
-def _by_table(rule, context):
-    """A rule ``_TABLE_COMPONENTS`` runs from ``_shacl_rules``: a class target and a path, no number to compare
-    (``shacl_ir.number_members``: such a sh:in is a SELECT of its own, ``_in``).
-    The reference components always have that form (``schema_ir.compile_associations``)."""
-    return (rule.component in _TABLE_COMPONENTS and rule.target_by == "Type" and rule.path is not None
-            and not (rule.component == "sh:in" and number_members(rule, context, rule.params)))
 
 
 def _rules_rows(component):
@@ -272,10 +215,11 @@ def _max_count_table(rules, table, context):
 
 def _datatype_table(rules, table, context):
     """sh:datatype — one query per datatype (PARAM), its patterns as parameters; the
-    two-level lexical check of ``_datatype``."""
+    two-level lexical check of the pandas and polars engines."""
     statements = []
-    for datatype in sorted({rule.params for rule in rules}):
-        valid_pattern, warn_pattern = value_space.datatype_patterns(datatype, context.lexical)
+    for param, datatype, (valid_pattern, warn_pattern) in sorted(
+            {(_datatype_param(rule, context), rule.params, datatype_spec(rule, context.value_types, context.lexical))
+             for rule in rules}, key=str):
         warn_sql = "regexp_full_match(t.VALUE, ?)" if warn_pattern else "FALSE"
         statements.append((
             f"SELECT ID, KEY, VALUE, "
@@ -285,23 +229,30 @@ def _datatype_table(rules, table, context):
             f"FROM (SELECT t.ID, {_FINDING.format(value='t.VALUE')}, NOT regexp_full_match(t.VALUE, ?) AS inv, "
             f"{warn_sql} AS wrn FROM {_rules_rows('sh:datatype')} WHERE r.PARAM = ?) WHERE inv OR wrn",
             [MESSAGES["triplets:lexicalForm"].format(params=datatype),
-             valid_pattern, *([warn_pattern] if warn_pattern else []), datatype]))
+             valid_pattern, *([warn_pattern] if warn_pattern else []), param]))
     return statements
 
 
+def _datatype_param(rule, context):
+    """The datatype; ``IRI`` before it for focus nodes that are IRIs: no datatype holds for them."""
+    return "IRI " * (datatype_spec(rule, context.value_types)[0] == NO_TEXT) + rule.params
+
+
 def _in_table(rules, table, context):
-    """sh:in — a value not among the rule's ``_shacl_rule_values``; on a KEY the schema lacks
-    (PARAM ``local``) an IRI value is compared as its local form, as ``_in``."""
+    """sh:in — a value not among the rule's ``_shacl_rule_values``: the members as the VALUEs they stand for on
+    the path; on a KEY the schema lacks (PARAM ``local``) an IRI value is compared as its local form; the datatype
+    is ignored. A number on a KEY of a number type is compared as a number."""
     value = (f"CASE WHEN r.PARAM = 'local' AND {iri_duckdb.is_iri('t.VALUE')} "
              f"THEN {iri_duckdb.local_value('t.VALUE')} ELSE t.VALUE END")
     return [(f"SELECT t.ID, {_FINDING.format(value='t.VALUE')} FROM {_rules_rows('sh:in')} "
              f"WHERE t.VALUE IS NOT NULL AND NOT EXISTS "
-             f"(SELECT 1 FROM _shacl_rule_values m WHERE m.RULE = r.RULE AND m.VALUE = {value})", [])]
+             f"(SELECT 1 FROM _shacl_rule_values m WHERE m.RULE = r.RULE AND m.VALUE = {value}) AND NOT EXISTS "
+             f"(SELECT 1 FROM _shacl_rule_values m WHERE m.RULE = r.RULE AND m.NUMBER = {_PARSE['number']('t.VALUE')})", [])]
 
 
 def _node_kind_table(rules, table, context):
     """sh:nodeKind — every value of a KEY whose schema kind violates (PARAM ``always``), else the
-    values whose form is not the kind PARAM names, as ``_node_kind``."""
+    values whose form is not the kind PARAM names."""
     is_iri = f"(regexp_full_match(t.VALUE, ?) OR t.VALUE IN (SELECT ID FROM {table}))"
     return [(f"SELECT t.ID, {_FINDING.format(value='t.VALUE')} FROM {_rules_rows('sh:nodeKind')} "
              f"WHERE t.VALUE IS NOT NULL AND (r.PARAM = 'always' OR {is_iri} = (r.PARAM = 'Literal'))",
@@ -328,21 +279,21 @@ def _references_table(rules, table, context):
 
 def _in_fields(rule, context):
     kind, allowed = rule_members(rule, context, rule.params)
-    return "local" if kind is None else None, message(rule, params=sorted(allowed)), allowed
+    return ("local" if kind is None else None, message(rule, params=sorted(allowed)), allowed,
+            number_members(rule, context, rule.params))
 
 
-# component → (the rule's (PARAM, default message, values), the queries of its rules); the messages
-# and the parameters are those of the per-rule builders
+# component → (the rule's (PARAM, default message, values, numbers), the queries of its rules)
 _TABLE_COMPONENTS = {
-    "sh:minCount": (lambda rule, context: (str(rule.params), message(rule), ()), _min_count_table),
-    "sh:maxCount": (lambda rule, context: (str(rule.params), message(rule), ()), _max_count_table),
-    "sh:datatype": (lambda rule, context: (rule.params, message(rule), ()), _datatype_table),
+    "sh:minCount": (lambda rule, context: (str(rule.params), message(rule), (), ()), _min_count_table),
+    "sh:maxCount": (lambda rule, context: (str(rule.params), message(rule), (), ()), _max_count_table),
+    "sh:datatype": (lambda rule, context: (_datatype_param(rule, context), message(rule), (), ()), _datatype_table),
     "sh:in": (_in_fields, _in_table),
     "sh:nodeKind": (lambda rule, context: (rule.params if value_node_kind(rule, context.value_types) is None else "always",
-                                           message(rule), ()), _node_kind_table),
-    "triplets:range": (lambda rule, context: (None, message(rule), rule.params),
+                                           message(rule), (), ()), _node_kind_table),
+    "triplets:range": (lambda rule, context: (None, message(rule), rule.params, ()),
                        _references_table),
-    "triplets:missing": (lambda rule, context: (None, message(rule), ()),
+    "triplets:missing": (lambda rule, context: (None, message(rule), (), ()),
                          _references_table),
 }
 
@@ -357,24 +308,31 @@ def _conforms(rule, context):
 
 def _table_statements(connection, rules, table, context):
     """Temp ``_shacl_rules`` (RULE, KEY, PATH, TARGET_ON, VIOLATION_TYPE: the component, PARAM, and the
-    finding columns), ``_shacl_rule_values`` (RULE, VALUE: the classes a triplets:range rule
+    finding columns), ``_shacl_rule_values`` (RULE, VALUE, NUMBER: the classes a triplets:range rule
     accepts, the members of a sh:in) and ``_shacl_known_classes`` (CLASS: ``known_classes``)
     of *rules*, and the statements that find their findings."""
     rules = [rule for rule in rules if not _conforms(rule, context)]
+    for name, rule in {target_class(rule): rule for rule in rules if rule.target_by != "Type"}.items():
+        connection.execute(f"INSERT INTO _shacl_types SELECT ID, ? FROM ({_focus_sql(rule, table, context)})",
+                           [name, rule.target_on])
+    if on_nodes := list({target_class(rule) for rule in rules if rule.path is None}):
+        connection.execute("INSERT INTO _shacl_paths SELECT DISTINCT ID, ?, ID FROM _shacl_types WHERE list_contains(?, VALUE)",
+                           [_FOCUS_KEY, on_nodes])
     rows, values = [], []
     for number, rule in enumerate(rules):
-        param, text, members = _TABLE_COMPONENTS[rule.component][0](rule, context)
-        rows.append((number, path_key(rule), rule.path, rule.target_on, rule.component, param, text,
+        param, text, members, numbers = _TABLE_COMPONENTS[rule.component][0](rule, context)
+        rows.append((number, path_key(rule) or _FOCUS_KEY, rule.path, target_class(rule), rule.component, param, text,
                      rule.severity, rule.shape_id))
-        values.extend((number, value) for value in members)
+        values += [*((number, value, None) for value in members), *((number, None, value) for value in numbers)]
     tables = {   # name → (columns, rows); the schema is explicit because an empty frame types no column
         "_shacl_rules": (("RULE", "KEY", "PATH", "TARGET_ON", "VIOLATION_TYPE", "PARAM", "MESSAGE", "SEVERITY",
                           "SOURCE_SHAPE"), rows),
-        "_shacl_rule_values": (("RULE", "VALUE"), values),
+        "_shacl_rule_values": (("RULE", "VALUE", "NUMBER"), values),
         "_shacl_known_classes": (("CLASS",), [(name,) for name in context.known_classes]),
     }
+    types_of = {"RULE": "INTEGER", "NUMBER": "DOUBLE"}
     for name, (columns, rows) in tables.items():
-        types = ", ".join(f"{column} {'INTEGER' if column == 'RULE' else 'VARCHAR'}" for column in columns)
+        types = ", ".join(f"{column} {types_of.get(column, 'VARCHAR')}" for column in columns)
         connection.execute(f"CREATE OR REPLACE TEMP TABLE {name} ({types})")
         if rows:
             connection.register("_shacl_rows", pandas.DataFrame(rows, columns=list(columns), dtype=object))
@@ -383,19 +341,6 @@ def _table_statements(connection, rules, table, context):
     for rule in rules:
         queries.setdefault(_TABLE_COMPONENTS[rule.component][1], []).append(rule)
     return [statement for query, its_rules in queries.items() for statement in query(its_rules, table, context)]
-
-
-def _node_kind(rule, table, context):
-    rows, rows_params = _rows_sql(rule, table, context)
-    if _conforms(rule, context):
-        return None
-    if value_node_kind(rule, context.value_types) is not None:   # schema decides for the whole path
-        condition, condition_params = "TRUE", []         # every value violates
-    else:                                                # value-form heuristic
-        is_iri = f"(regexp_full_match(PV, ?) OR PV IN (SELECT DISTINCT ID FROM {table}))"
-        condition = f"NOT {is_iri}" if rule.params == "IRI" else is_iri
-        condition_params = [REFERENCE_LIKE.pattern]
-    return _wrap(rule, rows, rows_params, condition, condition_params)
 
 
 def _pair_sql(rule, table, context, other_path):
@@ -467,11 +412,8 @@ def _closed(rule, table, context):
     return sql, [rule.component, message(rule), rule.severity, rule.shape_id, *rows_params, allowed]
 
 
-# component → SQL builder (FALLBACK_COMPONENTS run via shacl_pandas)
+# component → SQL builder of one rule (FALLBACK_COMPONENTS run via shacl_pandas, _TABLE_COMPONENTS from _shacl_rules)
 SQL_BUILDERS = {
-    "sh:minCount": _min_count,
-    "sh:maxCount": _max_count,
-    "sh:datatype": _datatype,
     "sh:pattern": _pattern,
     "sh:minLength": _min_length,
     "sh:maxLength": _max_length,
@@ -479,12 +421,8 @@ SQL_BUILDERS = {
     "sh:maxInclusive": _range(">"),
     "sh:minExclusive": _range("<="),
     "sh:maxExclusive": _range(">="),
-    "sh:in": _in,
     "sh:hasValue": _has_value,
     "sh:class": _class,
-    "triplets:range": None,     # every reference rule runs from _shacl_rules (_TABLE_COMPONENTS)
-    "triplets:missing": None,
-    "sh:nodeKind": _node_kind,
     "sh:equals": _equals,
     "sh:disjoint": _disjoint,
     "sh:lessThan": _pair_compare("<"),
@@ -657,7 +595,8 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     table = '"_shacl_scoped"'
 
     if "duckdb" not in compiled.plans:   # setdefault would re-split on every call
-        compiled.plans["duckdb"] = split_rules(compiled.ir, SQL_BUILDERS, FALLBACK_COMPONENTS, "duckdb", _own_regex_error)
+        compiled.plans["duckdb"] = split_rules(compiled.ir, {**SQL_BUILDERS, **_TABLE_COMPONENTS}, FALLBACK_COMPONENTS,
+                                               "duckdb", _own_regex_error)
     vectorized, fallback, _ = compiled.plans["duckdb"]
     if components is not None:
         vectorized = [rule for rule in vectorized if rule.component in components]
@@ -675,12 +614,10 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements, compiled.known_classes)
     _create_names_table(connection, table, vectorized, context)
     _create_paths_table(connection, table, vectorized, context)
-    # the rules of a class and a path run from _shacl_rules, a few queries for all; every other rule
-    # as its own SELECT
-    by_table, own = [], []
-    for rule in vectorized:
-        (by_table if _by_table(rule, context) else own).append(rule)
-    built = [statement for rule in own if (statement := SQL_BUILDERS[rule.component](rule, table, context)) is not None]
+    # the rules of the _TABLE_COMPONENTS run from _shacl_rules, a few queries for all; every other rule as its own SELECT
+    by_table = [rule for rule in vectorized if rule.component in _TABLE_COMPONENTS]
+    built = [statement for rule in vectorized if rule.component in SQL_BUILDERS
+             and (statement := SQL_BUILDERS[rule.component](rule, table, context)) is not None]
     if by_table:
         built.extend(_table_statements(connection, by_table, table, context))
 
