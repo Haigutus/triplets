@@ -22,3 +22,8 @@
 	path = test_data/application-profiles-library-cgmes-v2-4
 	url = https://github.com/entsoe/application-profiles-library
 	branch = cgmes-v2-4
+[submodule "vendor/serd"]
+	path = vendor/serd
+	# Haigutus fork: serd 0.32.10 with fixes on the branch triplets. Back to
+	# drobilla/serd once a release of serd has them.
+	url = https://github.com/Haigutus/serd.git

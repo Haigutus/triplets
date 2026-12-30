@@ -81,7 +81,7 @@ def compile(rdf_map, rdf_map_scope=None, report_undefined_keys=False, severity="
     nulls_as_none(ir)
     ir["severity"] = severity
     compiled = CompiledShapes(
-        graph=None, ir=ir, hash=content, sources=(source,), language="rdfs", count_elements=True,
+        shapes=None, ir=ir, hash=content, sources=(source,), language="rdfs", count_elements=True,
         stats={"node_shapes": int(ir["target_on"].nunique()), "constraints": len(ir),
                "skipped_shapes": notes["skipped_shapes"],
                "relaxed_constraints": notes["relaxed_constraints"], "unknown_components": []})
@@ -150,7 +150,7 @@ def compile_associations(rdf_map, rdf_map_scope, target_rdf_map_scope=(), report
     nulls_as_none(ir)
     ir["severity"] = severity
     compiled = CompiledShapes(
-        graph=None, ir=ir, hash=content, sources=(source,), language="rdfs", known_classes=frozenset(ancestors),
+        shapes=None, ir=ir, hash=content, sources=(source,), language="rdfs", known_classes=frozenset(ancestors),
         stats={"node_shapes": int(ir["target_on"].nunique()), "constraints": len(ir),
                # no cardinality or enumeration rows here: nothing the merge relaxes is checked
                "skipped_shapes": skipped, "relaxed_constraints": [], "unknown_components": [],

@@ -278,7 +278,7 @@ A limit in the wrong form is read as rdflib reads it: `"2020-06-01T12:00:00Z"^^x
 then loads the table into memory. `triplets.set_engine(validation="pandas")` changes the choice for all calls.
 `engine="reference"` is another name for `pyshacl`. With `lexical=False` you get the findings of pyshacl alone.
 
-`shacl.validate` reads the shapes with rdflib on every engine: `pip install triplets[validation]`.
+`shacl.validate` needs rdflib on every engine: `pip install triplets[validation]`.
 
 - **duckdb** runs the rules as SQL on the table. `duckdb.connect(table=..., schema=...)` or the keywords `table` and `schema`
   name it. A DataFrame works too. These rules load the rows of the `data_scope` into memory: `sh:sparql`, SPARQL targets,
@@ -298,10 +298,20 @@ shapes. The input is a path, a list of paths or an rdflib Graph. The file extens
 `.nt`, `.jsonld`; any other is read as Turtle. The result stays in memory: the same files under the same names are not
 parsed again.
 
+Turtle and N-Triples are read with serd when the compiled extension and pyarrow are there (`pip install triplets[arrow]`),
+else with rdflib, which also reads the other formats. `triplets.set_engine(parser_turtle="python_rdflib")` chooses rdflib.
+Both give the same rules for a file that both read. These files are different:
+
+- serd stops at an IRI with a space, which rdflib accepts. Its error names the line and the column.
+- serd also stops at a space next to `^^`, as in `"1"^^ xsd:integer`, and at a file that has blank nodes named as `_:b1` and
+  as `_:B1`.
+- A relative IRI with `./`, `../` or only a query (`<?a>`): serd resolves it as the standard says, rdflib keeps some of the
+  dots.
+
 ```
-shapes.ttl ──rdflib──► CompiledShapes
-                        ├── graph        the shapes as rdflib Graph: what pyshacl reads
-                        ├── table        the rows of the shapes table as the compile reads them
+shapes.ttl ──serd or rdflib──► CompiledShapes
+                        ├── shapes       the shapes as a table and their prefixes
+                        ├── graph        the shapes as rdflib Graph: what pyshacl reads. Made on first use
                         ├── ir           the rules as a table: what pandas, polars and duckdb read
                         ├── hash         hash of the file contents
                         ├── sources      the shape file names
@@ -312,7 +322,7 @@ shapes.ttl ──rdflib──► CompiledShapes
 
 ### From shapes to rules
 
-`shacl_ir.shapes_table` gives the shapes as a triplets table with one row for each triple: `ID`, `KEY`, `VALUE`,
+`triplets.parser.turtle` reads the shapes as a triplets table with one row for each triple: `ID`, `KEY`, `VALUE`,
 `INSTANCE_ID` and `CONTEXT`. IRIs are written in full and blank nodes as `_:label`. `CONTEXT` holds what the text of a VALUE
 does not tell: `rdf_value_kind` (`iri`, `blank`, `literal`), `rdf_datatype` and `rdf_language`. It is a dict or an Arrow
 struct. pandas is enough for the compile, it does not need pyarrow or polars. `parse_ir` makes the rules in three steps:
@@ -810,7 +820,7 @@ For contributors:
 
 ```
 shacl.validate(data, shapes, rdf_map=..., rdf_map_scope=["EQ"])
-|-> shacl.compile(shapes)                   # rdflib reads the shapes once, shapes_table, parse_ir; cached
+|-> shacl.compile(shapes)                   # read_statements of each file, parse_ir; both cached
 |-> compiled.runnable(engine)               # without the sh:pattern values the engine cannot run
 |-> compiled.active(deactivated_shapes)     # without the shapes that are switched off
 |-> scoped_rdf_map(rdf_map, rdf_map_scope)  # merged schema; class ancestors with inheritance=True

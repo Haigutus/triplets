@@ -47,8 +47,8 @@ jobs:
           submodules: false
           lfs: true
 
-      - name: Fetch test data and the pugixml source
-        run: git submodule update --init test_data/relicapgrid test_data/CGMES-AP test_data/application-profiles-library-cgmes-v2-4 vendor/pugixml
+      - name: Fetch test data and the pugixml and serd sources
+        run: git submodule update --init test_data/relicapgrid test_data/CGMES-AP test_data/application-profiles-library-cgmes-v2-4 vendor/pugixml vendor/serd
 
       - uses: actions/setup-python@v5
         with:

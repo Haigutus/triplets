@@ -95,8 +95,8 @@ pytest tests/test_parity_parser.py -v
 ## Compiled-Module Guard
 
 Tests of the compiled engines are skipped when the extensions are not built. Set `TRIPLETS_REQUIRE_COMPILED=1` to get a
-failure instead: `tests/test_compiled_modules.py` then checks that `triplets.parser.cython_pugixml_arrow` and
-`triplets.export.cimxml_cython_pugixml` can be imported. The CI sets it for the wheels and for the `pytest-compiled` job.
+failure instead: `tests/test_compiled_modules.py` then checks that `triplets.parser.cython_pugixml_arrow`,
+`triplets.parser.cython_serd_arrow` and `triplets.export.cimxml_cython_pugixml` can be imported. The CI sets it for the wheels and for the `pytest-compiled` job.
 
 ```shell
 TRIPLETS_REQUIRE_COMPILED=1 pytest tests/test_compiled_modules.py -v
@@ -146,7 +146,7 @@ Linux with all the test data:
 | Job | Python | Engines |
 |---|---|---|
 | `pytest` | 3.11, 3.13, 3.14 | without the compiled engines. 3.11 with the oldest pandas that `pyproject.toml` allows, the others with the newest |
-| `pytest-compiled` | 3.13 | with the compiled parser and CIM XML export |
+| `pytest-compiled` | 3.13 | with the compiled parsers and CIM XML export |
 
 The qlever engine is not tested in the CI.
 

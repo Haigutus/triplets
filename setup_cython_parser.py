@@ -1,4 +1,4 @@
-"""Build script for the cython_pugixml_arrow parser extension.
+"""Build script for the compiled extensions.
 
 Usage (local dev):
     python setup_cython_parser.py build_ext --inplace
@@ -8,17 +8,19 @@ Also invoked by cibuildwheel for cross-platform wheel builds.
 
 from setuptools import setup, Extension
 from Cython.Build import cythonize
+from glob import glob
 import os
 import sys
 import pyarrow
 import numpy
 
 PUGIXML_SRC = os.path.join("vendor", "pugixml", "src")
+SERD_SRC = os.path.join("vendor", "serd", "src")
 
-if not os.path.exists(os.path.join(PUGIXML_SRC, "pugixml.cpp")):
+if not (os.path.exists(os.path.join(PUGIXML_SRC, "pugixml.cpp")) and os.path.exists(os.path.join(SERD_SRC, "reader.c"))):
     raise RuntimeError(
-        f"pugixml source not found at {PUGIXML_SRC}. "
-        "Run: git submodule update --init vendor/pugixml"
+        f"pugixml or serd source not found at {PUGIXML_SRC} and {SERD_SRC}. "
+        "Run: git submodule update --init vendor/pugixml vendor/serd"
     )
 
 pa_include = pyarrow.get_include()
@@ -88,6 +90,17 @@ if os.path.exists(cimxml_pyx):
         depends=[os.path.join(TRIPLETS_ARROW_INCLUDE, "string_column.h")],
     )
     extensions.append(export_ext)
+
+# Turtle: serd is C, so this extension is too, and it has none of the C++ and Arrow flags
+extensions.append(Extension(
+    "triplets.parser.cython_serd_arrow",
+    sources=["triplets/parser/cython_serd_arrow.pyx",
+             *sorted(set(glob(os.path.join(SERD_SRC, "*.c"))) - {os.path.join(SERD_SRC, "serdi.c")})],   # serdi: its command line
+    include_dirs=[os.path.join("vendor", "serd", "include")],
+    define_macros=[("SERD_STATIC", "1")],
+    libraries=[] if sys.platform == "win32" else ["m"],
+    extra_compile_args=["/O2"] if sys.platform == "win32" else ["-O3"],
+))
 
 setup(
     name="triplets-cython-extensions",

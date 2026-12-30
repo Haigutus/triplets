@@ -103,7 +103,7 @@ _COMPONENT_MAP = {
 
 
 # a blank-node label in N-Triples text (rdflib's serializer: at the start of a line or after a space)
-_BLANK_NODE = re.compile(r"(?:^|\s)_:([A-Za-z0-9]+)", re.MULTILINE)
+_BLANK_NODE = re.compile(r"(?:^|\s)_:(\S+)", re.MULTILINE)
 
 
 def shape_triples(text, graph=None):
@@ -121,8 +121,9 @@ def shape_triples(text, graph=None):
 
 def _graph_path(graph, path):
     """``shacl_ir._resolve_path`` of a sh:path term in an rdflib *graph*."""
-    from .shacl_ir import _as_term, _iri, _ref, _resolve_path, _texts
-    ref = lambda term: None if term is None else _ref(*_texts(term))   # noqa: E731
+    from ..parser.python_rdflib import texts
+    from .shacl_ir import _as_term, _iri, _ref, _resolve_path
+    ref = lambda term: None if term is None else _ref(*texts(term))   # noqa: E731
     return _resolve_path(lambda ID, KEY: ref(graph.value(_as_term(ID), _as_term(_iri(KEY)))), ref(path))
 
 

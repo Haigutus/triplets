@@ -4,10 +4,11 @@
 
 ## Local Development Build
 
-Building the compiled parser and the compiled CIM XML export needs the pugixml source. Fetch it first:
+The compiled extensions are the CIM XML parser and export, made with [pugixml](https://github.com/zeux/pugixml), and the
+Turtle reader, made with [serd](https://github.com/drobilla/serd). Fetch the sources first:
 
 ```shell
-git submodule update --init vendor/pugixml
+git submodule update --init vendor/pugixml vendor/serd
 ```
 
 Then build the extensions. They use the Python and the pyarrow of the uv environment, so create it first. Build again
@@ -30,7 +31,13 @@ Check the result:
 import triplets
 engine_name, _ = triplets.parser.get_engine("auto")
 print(engine_name)  # "cython_pugixml_arrow" if built
+print(triplets.engines()["parser_turtle"]["engine"])  # "cython_serd_arrow" if built
 ```
+
+The submodule `vendor/serd` points to the branch `triplets` of the fork [Haigutus/serd](https://github.com/Haigutus/serd):
+serd 0.32.10 with [these fixes](https://github.com/Haigutus/serd/compare/drobilla:v0.32.10...triplets).
+
+`LICENSE.third-party` has the licences of pugixml and serd and goes into the wheels. Update it with the submodules.
 
 ## Local Wheel Build
 
@@ -93,7 +100,7 @@ pip install cibuildwheel
 CIBW_BUILD="cp313-manylinux_x86_64" \
 CIBW_REPAIR_WHEEL_COMMAND_LINUX="LD_LIBRARY_PATH=\$(python -c 'import pyarrow; print(pyarrow.get_library_dirs()[0])') auditwheel repair -w {dest_dir} {wheel} --exclude 'libarrow_python.so*' --exclude 'libarrow.so*'" \
 CIBW_TEST_REQUIRES="pytest pyarrow==25.0.1" \
-CIBW_TEST_COMMAND='pytest {project}/tests/test_parser.py {project}/tests/test_compiled_modules.py -q --tb=short -k "not realgrid"' \
+CIBW_TEST_COMMAND='pytest {project}/tests/test_parser.py {project}/tests/test_parser_turtle.py {project}/tests/test_compiled_modules.py -q --tb=short -k "not realgrid"' \
 cibuildwheel --platform linux --output-dir dist/
 ```
 

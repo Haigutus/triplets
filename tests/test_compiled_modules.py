@@ -12,6 +12,7 @@ pytestmark = pytest.mark.skipif(not os.environ.get("TRIPLETS_REQUIRE_COMPILED"),
 
 
 @pytest.mark.parametrize("module", ["triplets.parser.cython_pugixml_arrow",
+                                    "triplets.parser.cython_serd_arrow",
                                     "triplets.export.cimxml_cython_pugixml"])
 def test_compiled_module_imports(module):
     importlib.import_module(module)

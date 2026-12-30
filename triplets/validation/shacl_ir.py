@@ -1,10 +1,9 @@
 """Compile SHACL shapes once into an engine-agnostic IR (constraint table).
 
-rdflib is the definitive shapes parser: shapes are parsed exactly once into
-``CompiledShapes`` — the shapes graph (consumed by the pyshacl reference
-engine) plus a flat constraint table (consumed by the pandas/polars/duckdb
-executors; only their SPARQL can need rdflib). The compile reads the shapes as a
-triplets table (``shapes_table``) and joins it: each shape by itself, then the shapes
+The shapes are read once into a ``CompiledShapes``: the shapes themselves (``Shapes``,
+which gives the pyshacl reference engine its graph) plus a flat constraint table
+(consumed by the pandas/polars/duckdb executors). The shapes are a triplets table
+(``triplets.parser.turtle``), and the compile joins it: each shape by itself, then the shapes
 as the targets reach them (``parse_ir``). Compilation is cached by content hash
 and file names, and each engine caches its own compiled artifact (LazyFrame plan builders,
 SQL) in ``CompiledShapes.plans`` — re-validating new data against the same
@@ -34,9 +33,10 @@ import re
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from functools import cache
+from functools import cache, cached_property
 from itertools import chain, product, repeat
 from math import isfinite
+from pathlib import Path
 from types import SimpleNamespace
 
 import pandas
@@ -45,6 +45,7 @@ from .._caches import register_cache
 from .._registry import require
 from ..iri import (CLASS, ENUM, LITERAL, RDF_NS, RDFS_NS, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value,
                    decode_iri, is_absolute, is_iri, local_id, local_key, local_value, split_iri, value_kind)
+from ..parser.turtle import CONTEXT_FIELDS, read_statements
 from .value_space import bound_space, datatype_patterns, key_space, pair_operands, pair_params, range_bound
 
 logger = logging.getLogger(__name__)
@@ -59,7 +60,7 @@ _SHAPE_FORMATS = {".ttl": "turtle", ".rdf": "xml", ".xml": "xml", ".nt": "nt", "
 class CompiledShapes:
     """Shapes compiled once, shared by all validation engines."""
 
-    graph: object                 # rdflib.Graph — what pyshacl and the report consume
+    shapes: object                # Shapes — the shapes as read, what pyshacl and the report consume; None for a schema
     ir: pandas.DataFrame          # constraint table — what the vectorized engines consume
     hash: str                     # content hash of the shape sources (any file name; a filtered compile keeps it)
     sources: tuple = ()           # shape file basenames, sorted, each name once (report metadata; () for a Graph)
@@ -78,11 +79,15 @@ class CompiledShapes:
     _active: dict = field(default_factory=dict, repr=False, compare=False)   # switched-off set → filtered
     _runnable: dict = field(default_factory=dict, repr=False, compare=False)   # engine name → without its unusable patterns
     _evaluable: dict = field(default_factory=dict, repr=False, compare=False)   # schema → without what it cannot evaluate
-    table: object = field(default=None, repr=False)  # the shapes_table as the compile reads it (_unpacked)
     # what the IR cannot express, as (lineage, text, drop): a switched-off shape takes its entries
     # along; drop — what pyshacl's graph loses because its run would stop on it (a malformed
     # shape, a constraint), else None
     _skipped: frozenset = field(default=frozenset(), repr=False, compare=False)
+
+    @property
+    def graph(self):
+        """The shapes as an rdflib.Graph, made on first use; None for a schema compile."""
+        return self.shapes and self.shapes.graph
 
     def active(self, deactivated_shapes=None):
         """The run's rule set: *deactivated_shapes* (a shape IRI or an iterable of
@@ -99,7 +104,7 @@ class CompiledShapes:
         chosen = self.deactivated if deactivated_shapes is None else frozenset(map(str, deactivated_shapes))
         if not chosen and not base.deactivated:
             return base
-        if base.graph is None:
+        if base.shapes is None:
             raise ValueError("deactivated_shapes needs SHACL shapes — a schema compile has none")
         if chosen not in base._active:
             base._active[chosen] = _switched_off(base, chosen)
@@ -112,17 +117,17 @@ class CompiledShapes:
         engine cannot run it, or None``, *nested* for a regex that a logical operator, sh:node or
         sh:property holds."""
         base = self.base or self
-        if base.graph is None:
+        if base.shapes is None:
             return self
         if engine_name not in base._runnable:
             unusable = _unusable_patterns(base, engine_name, pattern_error)
-            base._runnable[engine_name] = (_compiled(base.graph, base.table, base.hash, base.sources, unusable) if unusable
+            base._runnable[engine_name] = (_compiled(base.shapes, base.hash, base.sources, unusable) if unusable
                                            else base)
         return base._runnable[engine_name].active(self.deactivated)
 
 
 _COMPILE_CACHE: dict = register_cache({})  # (content hash, file names) → CompiledShapes
-_GRAPH_CACHE: dict = register_cache({})    # file content digest → parsed rdflib.Graph
+_FILE_CACHE: dict = register_cache({})     # file content digest → (rows, prefixes) of the file
 
 
 def compile(shapes) -> CompiledShapes:  # noqa: A001 — the public validation.shacl.compile
@@ -139,21 +144,21 @@ def compile(shapes) -> CompiledShapes:  # noqa: A001 — the public validation.s
         logger.debug("shapes compile cache hit: %s", content[:12])
         return _COMPILE_CACHE[key]
 
-    graph, triples = _load_shapes(shapes)
-    _COMPILE_CACHE[key] = _compiled(graph, _unpacked(shapes_table(triples, graph.identifier)), content, sources)
+    _COMPILE_CACHE[key] = _compiled(_load_shapes(shapes), content, sources)
     return _COMPILE_CACHE[key]
 
 
-def _compiled(graph, table, content, sources, unusable=None):
-    """The compile of the unpacked shapes *table* of a *graph*; *unusable*: ``parse_ir``'s."""
-    ir, skipped = parse_ir(table, graph.namespace_manager, unusable)
+def _compiled(shapes, content, sources, unusable=None):
+    """The compile of the ``Shapes`` *shapes*; *unusable*: ``parse_ir``'s."""
+    table = shapes.table
+    ir, skipped = parse_ir(table, _graph(shapes.prefixes).namespace_manager, unusable)
     skipped = _dropped_terms(table, skipped)
     _warn(skipped)
     stats = _shape_stats(table, ir, skipped)
     if stats["unknown_components"]:
         logger.info("IR contains components no vectorized engine implements yet: %s", ", ".join(stats["unknown_components"]))
     logger.debug("compiled %d constraint rows from %d shape triples", len(ir), len(table))
-    return CompiledShapes(graph=graph, ir=ir, hash=content, sources=sources, stats=stats, table=table,
+    return CompiledShapes(shapes=shapes, ir=ir, hash=content, sources=sources, stats=stats,
                           deactivated=_declared_deactivated(table), _skipped=skipped)
 
 
@@ -167,7 +172,7 @@ def _dropped_terms(table, skipped):
     """``parse_ir``'s skipped entries with rdflib terms for pyshacl's graph: a dropped ID as its node, a dropped row of
     the *table* as its triple."""
     rows = table.loc[[drop for _, _, drop in skipped if drop is not None and not isinstance(drop, str)]]
-    triples = dict(zip(rows.index, zip(map(_as_term, rows["ID"]), (_as_term(_iri(KEY)) for KEY in rows["KEY"]), _terms(rows))))
+    triples = dict(zip(rows.index, _triples(rows)))
     return frozenset((lineage, text, _as_term(drop) if isinstance(drop, str) else triples.get(drop))
                      for lineage, text, drop in skipped)
 
@@ -177,7 +182,7 @@ def _unusable_patterns(compiled, engine_name, pattern_error):
     (``CompiledShapes.runnable``)."""
     nested = {inner["params"] for row in compiled.ir.to_dict("records") for member in _nested(row["component"], row["params"])
               for inner in every_row(member) if inner["component"] == "sh:pattern"}
-    rows, errors, unusable = _by_key(compiled.table), {}, {}
+    rows, errors, unusable = _by_key(compiled.shapes.table), {}, {}
     every_flags = _first(rows, "sh:flags")
     for row, ID, pattern in _each(rows, "sh:pattern", "row", "ID", "TEXT"):
         flags = every_flags.get(ID, "")
@@ -256,8 +261,12 @@ def _declared_deactivated(table):
 
 def _term(shape_id):
     """A shape id (``shape_id`` / ``shapes`` string form) → its rdflib term."""
-    import rdflib
-    return rdflib.URIRef(shape_id) if is_absolute(shape_id) else rdflib.BNode(shape_id)
+    return _as_term(_id(shape_id))
+
+
+def _id(shape_id):
+    """A shape id → the ID in the shapes table (``_name`` the other way)."""
+    return shape_id if is_absolute(shape_id) else f"_:{shape_id}"
 
 
 MESSAGE_VARIABLE = re.compile(r"\{[?$](\w+)\}")
@@ -297,17 +306,17 @@ def _switched_off(base, off):
     dropped, nested members and sh:node targets pruned the same way. Engines cache
     their split per object, so the filtered compile gets fresh ``plans``; its
     ``hash`` stays the shape files' — ``deactivated`` names what is off."""
-    unknown = sorted(off.difference(map(_name, base.table["ID"])))
+    unknown = sorted(off.difference(map(_name, base.shapes.table["ID"])))
     if unknown:
         logger.warning("deactivated_shapes names no shape in the shapes graph: %s", ", ".join(unknown))
     ir = base.ir.loc[base.ir["shapes"].map(off.isdisjoint)].reset_index(drop=True)
     ir["params"] = pandas.Series([_prune(component, params, off) for component, params in zip(ir["component"], ir["params"])],
                                  index=ir.index, dtype=object)   # object: the members keep their term kind
     skipped = frozenset(entry for entry in base._skipped if off.isdisjoint(entry[0]))
-    return CompiledShapes(graph=base.graph, ir=ir, hash=base.hash,
+    return CompiledShapes(shapes=base.shapes, ir=ir, hash=base.hash,
                           sources=base.sources, language=base.language,
-                          stats=_shape_stats(base.table, ir, skipped, off), deactivated=off, base=base,
-                          table=base.table, _skipped=skipped)
+                          stats=_shape_stats(base.shapes.table, ir, skipped, off), deactivated=off, base=base,
+                          _skipped=skipped)
 
 
 def _without(rows, off):
@@ -338,7 +347,7 @@ def evaluable(compiled, value_types, value_prefixes):
         if skipped:
             skipped |= compiled._skipped
             compiled._evaluable[schema] = replace(
-                compiled, ir=ir, stats=_shape_stats(compiled.table, ir, skipped, compiled.deactivated),
+                compiled, ir=ir, stats=_shape_stats(compiled.shapes.table, ir, skipped, compiled.deactivated),
                 plans={}, _skipped=frozenset(skipped), _evaluable={})
         else:
             compiled._evaluable[schema] = compiled
@@ -479,37 +488,42 @@ def _source_names(shapes):
 
 
 def _load_shapes(shapes):
-    """str/path | list of paths | rdflib.Graph → (one rdflib.Graph of shapes, its triples in the order of ``_ordered``).
+    """str/path | list of paths | rdflib.Graph → the ``Shapes`` of all files together.
 
-    Each file is parsed once per content (cached) — different shape unions
-    sharing member files (the NC per-area unions) reuse the parsed graphs.
-    The union is always a FRESH graph: neither a cached graph nor the one of the caller,
-    because pyshacl (advanced=True) may mutate the shapes graph it receives, and the caller theirs.
+    Each file is read once per content (cached) — different shape unions
+    sharing member files (the NC per-area unions) reuse its rows.
     Cached bnode labels shared across unions are a feature — sh:sourceShape
     labels stay stable for the same shape file everywhere."""
     import rdflib
 
-    files = [shapes] if isinstance(shapes, rdflib.Graph) else [_parsed_graph(path) for path in _paths(shapes)]
-    graph, triples = rdflib.Graph(), dict.fromkeys(triple for cached in files for triple in _ordered(cached))
-    for triple in triples:
-        graph.add(triple)
-    for cached in files:
-        for prefix, namespace in cached.namespaces():
-            graph.bind(prefix, namespace)
-    return graph, triples
+    files = [_graph_rows(shapes)] if isinstance(shapes, rdflib.Graph) else (
+        [_file_rows(path) for path in _paths(shapes)] or [_graph_rows(rdflib.Graph())])   # no files: no rules
+    table = pandas.concat([rows for rows, _ in files])
+    # a triple counts once, also when several files state it; @en and @EN are one language
+    stated = table[["ID", "KEY", "REF", "rdf_datatype", "rdf_language"]].assign(rdf_language=table["rdf_language"].str.lower())
+    return Shapes(table.loc[~stated.duplicated().to_numpy()].reset_index(drop=True),
+                  [pair for _, prefixes in files for pair in prefixes.items()])
 
 
-def _parsed_graph(path):
-    """The file's parsed graph, cached by content digest (path-independent)."""
-    import rdflib
-
+def _file_rows(path):
+    """The rows (``_unpacked``) and the prefixes of a file, cached by content digest (path-independent)."""
     key = _file_digest(path)
-    if key not in _GRAPH_CACHE:
-        suffix = str(path)[str(path).rfind("."):].lower()
-        graph = rdflib.Graph()
-        graph.parse(str(path), format=_SHAPE_FORMATS.get(suffix, "turtle"))
-        _GRAPH_CACHE[key] = graph
-    return _GRAPH_CACHE[key]
+    if key not in _FILE_CACHE:
+        with open(path, "rb") as file:
+            content = file.read()
+        syntax = _SHAPE_FORMATS.get(os.path.splitext(path)[1].lower(), "turtle")
+        table, prefixes = read_statements(content, syntax, base=Path(path).absolute().as_uri(), blank_prefix=key[:16])
+        _FILE_CACHE[key] = _unpacked(table), prefixes
+    return _FILE_CACHE[key]
+
+
+def _graph_rows(graph):
+    """As ``_file_rows``, of an rdflib *graph*. It gives its triples in the order of a set, so they are taken ID by ID."""
+    from ..parser.python_rdflib import statements
+
+    IDs = dict.fromkeys(ID for KEY in sorted(set(graph.predicates())) for ID in graph.subjects(KEY))
+    return (_unpacked(statements((ID, *stated) for ID in IDs for stated in graph.predicate_objects(ID))),
+            dict(graph.namespaces()))
 
 
 def _file_digest(path):
@@ -568,54 +582,75 @@ def _distinct(ir):
     return ir.loc[~signature.duplicated()]
 
 
-# ── shapes graph → shapes table ──────────────────────────────────────────────
+# ── the shapes as a table ────────────────────────────────────────────────────
 
-CONTEXT_FIELDS = ["rdf_value_kind", "rdf_datatype", "rdf_language"]
 _NAMESPACES = {"sh:": SH_NS, "rdf:": RDF_NS}
 
 
-def shapes_table(triples, instance):
-    """The rdflib *triples* of a shapes graph as a triplets table, one row each: ID, KEY, VALUE, INSTANCE_ID, CONTEXT.
+class Shapes:
+    """The shapes as read, shared by a compile and those filtered from it: *table*, the rows of ``_unpacked``, and *prefixes*,
+    the (prefix, namespace) of each file. What needs rdflib is made from them."""
 
-    ID, KEY and VALUE are texts: an IRI in full, a blank node as ``_:label``. CONTEXT holds what the text of a VALUE does
-    not tell, the CONTEXT_FIELDS: iri, blank or literal, the IRI of the datatype, the language. It is a dict here, and can
-    be an Arrow struct. The compile keeps the order of the rows. Of several VALUEs of a KEY that takes one, the first row
-    counts. A triple has one row, and no two files share the label of a blank node."""
-    context = cache(lambda *fields: dict(zip(CONTEXT_FIELDS, fields)))   # one dict for all rows with the same context
-    return pandas.DataFrame([(_texts(ID)[0], str(KEY), VALUE, str(instance), context(*fields))
-                             for ID, KEY, term in triples for VALUE, *fields in [_texts(term)]],
-                            columns=["ID", "KEY", "VALUE", "INSTANCE_ID", "CONTEXT"], dtype=object)
+    def __init__(self, table, prefixes):
+        self.table, self.prefixes = table, prefixes
+
+    @cached_property
+    def graph(self):
+        """All shapes as an rdflib.Graph, for pyshacl."""
+        return _graph(self.prefixes, _triples(self.table))
+
+    @cached_property
+    def _places(self):
+        return self.table.groupby("ID", sort=False).indices   # ID → the places of its rows
+
+    def definition(self, shape_id):
+        """The rows of a shape and of the blank nodes below it as an rdflib.Graph, empty for an unknown shape."""
+        places, below = {}, [_id(shape_id)]
+        while below:
+            ID = below.pop()
+            places[ID] = self._places.get(ID, [])
+            below += [REF for REF in self.table["REF"].iloc[places[ID]] if REF.startswith("_:") and REF not in places]
+        return _graph((), _triples(self.table.iloc[[*chain.from_iterable(places.values())]]))
 
 
-def _ordered(graph):
-    """The triples of a *graph* in the same order in every run, ID by ID. (rdflib gives all at once in the order of a set.)"""
-    IDs = dict.fromkeys(ID for KEY in sorted(set(graph.predicates())) for ID in graph.subjects(KEY))
-    return [(ID, *stated) for ID in IDs for stated in graph.predicate_objects(ID)]
-
-
-def _texts(term):
-    """An rdflib *term* as VALUE and the fields of its CONTEXT."""
+def _graph(prefixes, triples=()):
+    """An rdflib.Graph of the *triples* with the *prefixes*."""
     import rdflib
-    if isinstance(term, rdflib.Literal):
-        return str(term), "literal", term.datatype and str(term.datatype), term.language
-    return (f"_:{term}", "blank", None, None) if isinstance(term, rdflib.BNode) else (str(term), "iri", None, None)
+
+    graph = rdflib.Graph()
+    for prefix, namespace in prefixes:
+        graph.bind(prefix, namespace)
+    for triple in triples:
+        graph.add(triple)
+    return graph
+
+
+def _triples(rows):
+    """The *rows* of a shapes table as rdflib triples."""
+    return zip(map(cache(_as_term), rows["ID"]), map(cache(lambda KEY: _as_term(_iri(KEY))), rows["KEY"]), _terms(rows))
 
 
 def _as_term(VALUE, kind="iri", datatype=None, language=None):
-    """The rdflib term of ``_texts``; of an ID without the fields."""
+    """The rdflib term of a VALUE and its CONTEXT; of an ID without the fields."""
     import rdflib
     if kind == "literal":
-        return rdflib.Literal(VALUE, lang=language, datatype=None if language else datatype, normalize=False)
+        return rdflib.Literal(VALUE, lang=language, datatype=None if language else datatype)
     return rdflib.BNode(VALUE[2:]) if VALUE.startswith("_:") else rdflib.URIRef(VALUE)
 
 
 def _unpacked(table):
-    """The shapes *table* as the compile reads it: numbered rows, the CONTEXT as columns, the KEYs of SHACL and RDF as
-    ``sh:path`` and ``rdf:first``, REF — the ID the VALUE refers to (``_ref``) — and TEXT, the VALUE as results show it."""
-    context = {field: [context[field] for context in table["CONTEXT"].tolist()] for field in CONTEXT_FIELDS}
-    refs = [*map(_ref, table["VALUE"], context["rdf_value_kind"])]
-    return pandas.DataFrame({"row": range(len(table)), "ID": table["ID"].array, "KEY": [*map(cache(_key), table["KEY"])],
-                             "VALUE": table["VALUE"].array, "REF": refs, "TEXT": [*map(_name, refs)], **context}, dtype=object)
+    """A *table* of ``triplets.parser.turtle`` as the compile reads it: the CONTEXT as columns, the KEYs of SHACL and RDF as
+    ``sh:path`` and ``rdf:first``, REF — the ID the VALUE refers to (``_ref``) — and TEXT, the VALUE as results show it. A
+    literal is written as rdflib writes it (``01`` as ``1``), whatever read the file."""
+    listed = lambda column: column.to_numpy(object, na_value=None).tolist()   # noqa: E731
+    context, arrow = table["CONTEXT"], isinstance(table["CONTEXT"].dtype, pandas.ArrowDtype)
+    fields = {field: listed(context.struct.field(field)) if arrow else [row[field] for row in context] for field in CONTEXT_FIELDS}
+    written = cache(lambda VALUE, datatype: str(_as_term(VALUE, "literal", datatype)))
+    VALUES = [written(VALUE, datatype) if datatype else VALUE
+              for VALUE, datatype in zip(listed(table["VALUE"]), fields["rdf_datatype"])]
+    refs = [*map(_ref, VALUES, fields["rdf_value_kind"])]
+    return pandas.DataFrame({"ID": listed(table["ID"]), "KEY": [*map(cache(_key), listed(table["KEY"]))], "VALUE": VALUES,
+                             "REF": refs, "TEXT": [*map(_name, refs)], **fields}, dtype=object)
 
 
 def _ref(VALUE, kind, *_):
@@ -637,9 +672,9 @@ def _key(iri):
 
 
 def _iri(KEY):
-    """The IRI of a ``sh:`` or ``rdf:`` KEY."""
+    """The IRI of a KEY as the compile names it."""
     prefix, name = KEY.split(":", 1)
-    return _NAMESPACES[prefix + ":"] + name
+    return KEY[1:-1] if KEY.startswith("<") else _NAMESPACES[prefix + ":"] + name
 
 
 def _terms(rows):
@@ -648,8 +683,9 @@ def _terms(rows):
 
 
 def _by_key(table):
-    """KEY → {column: the values of its rows}; empty columns for a KEY the *table* does not have."""
-    columns = {column: values.to_numpy() for column, values in table.items()}
+    """KEY → {column: the values of its rows}, with ``row``, the number of the row; empty columns for a KEY the *table* does
+    not have."""
+    columns = {"row": table.index, **{column: values.to_numpy() for column, values in table.items()}}
     rows = {KEY: {column: values[places].tolist() for column, values in columns.items()}
             for KEY, places in table.groupby("KEY", sort=False).indices.items()}
     return defaultdict(lambda: dict.fromkeys(columns, ()), rows)
@@ -933,9 +969,11 @@ def _rules(rows, value, shapes, unusable, headers, messages, namespaces):
     """What each of the *shapes* states, in the order of the IR: ID, component and params of a rule; with a ``reason``, a
     part that is not evaluated instead, and with a ``drop`` (a row of the table) one that pyshacl loses too. ``query``,
     ``message``: the ID and the sh:message of a sh:sparql. *shapes*: ID → whether it has a path, one of ``MIXED_KEYS``."""
+    from ..parser.python_rdflib import texts
+
     beside = {KEY: _first(rows, other) for KEY, other in _BESIDE.items()}
     members = dict(reversed([*zip(rows["rdf:first"]["ID"], _terms(rows["rdf:first"]))]))
-    items = lambda head: [members[ID] for ID in _list_nodes(value, _ref(*_texts(head)))]   # noqa: E731
+    items = lambda head: [members[ID] for ID in _list_nodes(value, _ref(*texts(head)))]   # noqa: E731
 
     @cache   # equal parameters are read once
     def rule(KEY, other, on_path, mixed, *stated):

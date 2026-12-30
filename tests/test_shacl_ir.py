@@ -1,5 +1,6 @@
 """Tests for the SHACL IR compiler (triplets.validation.shacl_ir)."""
 import io
+import json
 import os
 import sys
 import importlib.util
@@ -427,7 +428,7 @@ def test_unknown_deactivated_shape_warns(caplog):
     assert len(active.ir) == len(compiled.ir)
 
 
-# ── per-file graph cache ──────────────────────────────────────────────────────
+# ── per-file cache ────────────────────────────────────────────────────────────
 
 SHARED_TTL = """@prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix cim: <http://iec.ch/TC57/CIM100#> .
@@ -450,26 +451,117 @@ def _shape_files(tmp_path):
 
 
 def test_unions_share_per_file_parses(tmp_path, monkeypatch):
-    """Two unions sharing a member file parse it once — the per-file graph
+    """Two unions sharing a member file parse it once — the per-file
     cache is what makes many overlapping shape unions cheap."""
-    import rdflib
     import triplets
     from triplets.validation import shacl_ir
 
     triplets.clear_caches()
     shared, other = _shape_files(tmp_path)
-    parsed = []
-    original = rdflib.Graph.parse
+    parsed, original = [], shacl_ir.read_statements
 
-    def counting_parse(self, source=None, *args, **kwargs):
-        parsed.append(str(source))
-        return original(self, source, *args, **kwargs)
+    def counting_read(content, syntax, base, blank_prefix):
+        parsed.append(base)
+        return original(content, syntax, base, blank_prefix)
 
-    monkeypatch.setattr(rdflib.Graph, "parse", counting_parse)
+    monkeypatch.setattr(shacl_ir, "read_statements", counting_read)
     shacl_ir.compile([str(shared)])
-    shacl_ir.compile([str(shared), str(other)])   # shared.ttl must not re-parse
-    assert parsed.count(str(shared)) == 1
-    assert parsed.count(str(other)) == 1
+    shacl_ir.compile([str(shared), str(other)])   # shared.ttl must not be read again
+    assert parsed == [shared.as_uri(), other.as_uri()]
+
+
+def _read_with(engine, *paths):
+    """The compile of the files, their Turtle read with this engine."""
+    import triplets
+    from triplets.parser.turtle import _REGISTRY
+    if not _REGISTRY.available(engine):
+        pytest.skip(f"{engine} is not available")
+    triplets.clear_caches()
+    triplets.set_engine(parser_turtle=engine)
+    try:
+        return compile_shapes([str(path) for path in paths])
+    finally:
+        triplets.set_engine(parser_turtle="auto")
+
+
+# numbers, booleans and times that rdflib writes in another way
+WRITTEN_SHAPES = SHARED_TTL + """@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:closed "1"^^xsd:boolean ; sh:property cim:P , cim:Q , cim:R ; cim:limit 01 .
+cim:P sh:path cim:A.b ; sh:minCount 01 ; sh:maxCount "+2"^^xsd:integer ; sh:in ( 01 1.50 1e0 "1"^^xsd:boolean "x"@en ) .
+cim:Q sh:path [ sh:inversePath cim:A.c ] ; sh:minInclusive "2020-01-01T00:00:00Z"^^xsd:dateTime ; sh:deactivated "0"^^xsd:boolean .
+cim:R sh:path cim:A.d ; sh:minCount "one"^^xsd:integer .
+cim:OwnComponent a sh:ConstraintComponent ; sh:parameter [ sh:path cim:limit ] , [ sh:path cim:own ; sh:optional "1"^^xsd:boolean ] .
+"""
+
+
+def test_both_readers_give_the_same_compile(tmp_path):
+    """Also the same as from the rdflib graph of the file, which has no order of its rows."""
+    from rdflib import Graph
+    from rdflib.compare import isomorphic
+    from triplets.validation._core import _definition_digest
+    path = tmp_path / "written.ttl"
+    path.write_text(WRITTEN_SHAPES)
+    serd, rdflib = (_read_with(engine, path) for engine in ("cython_serd_arrow", "python_rdflib"))
+    graph = Graph().parse(path)
+    given = compile_shapes(graph)
+    named = lambda compiled: compiled.ir[compiled.ir["shape_id"].str.startswith("http")].astype(str)   # noqa: E731
+    assert serd.ir["component"].tolist() == ["sh:minCount", "sh:closed", "sh:minCount", "sh:maxCount", "sh:in", "sh:minInclusive"]
+    pandas.testing.assert_frame_equal(named(serd), named(rdflib))
+    assert sorted(map(tuple, named(serd).to_numpy())) == sorted(map(tuple, named(given).to_numpy()))
+    assert serd.stats == rdflib.stats == given.stats
+    assert _skipped_texts(serd) == [
+        "R: the sh:minCount value one is not a non-negative xsd:integer", "S: constraint component OwnComponent not evaluated"]
+    for compiled in (serd, rdflib, given):
+        assert compiled.deactivated == frozenset() and isomorphic(compiled.graph, graph)
+    # the shape without an IRI has another label in each, and one name in the report
+    without_iri = [(compiled, compiled.ir["shape_id"][~compiled.ir["shape_id"].str.startswith("http")].item())
+                   for compiled in (serd, rdflib, given)]
+    assert len({label for _, label in without_iri}) == 3
+    assert len({_definition_digest(compiled.shapes.definition(label)) for compiled, label in without_iri}) == 1
+
+
+@pytest.mark.parametrize("engine", ["cython_serd_arrow", "python_rdflib"])
+def test_files_of_several_formats(tmp_path, engine):
+    """Turtle and RDF/XML in one compile. A triple that both files state counts once."""
+    from rdflib import Graph
+    turtle, xml = tmp_path / "shapes.ttl", tmp_path / "shapes.rdf"
+    turtle.write_text(SHARED_TTL + "cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:closed true .")
+    Graph().parse(data=OTHER_TTL + "cim:N a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:closed true .", format="turtle").serialize(xml, format="xml")
+    for paths in ([turtle, xml], [xml, turtle]):
+        compiled = _read_with(engine, *paths)
+        assert sorted(zip(compiled.ir["target_on"], compiled.ir["component"])) == [
+            ("Breaker", "sh:closed"), ("Breaker", "sh:minCount"), ("Switch", "sh:maxCount")]
+        assert compiled.stats["skipped_shapes"] == []
+
+
+@pytest.mark.parametrize("engine", ["cython_serd_arrow", "python_rdflib"])
+def test_files_with_one_prefix_for_two_namespaces(tmp_path, engine):
+    """The graph has a name for both."""
+    paths = [tmp_path / "one.ttl", tmp_path / "two.ttl"]
+    for path in paths:
+        path.write_text(f"@prefix ex: <http://{path.stem}#> . ex:S a ex:Shape .")
+    namespaces = {prefix: str(namespace) for prefix, namespace in _read_with(engine, *paths).graph.namespaces()}
+    assert (namespaces["ex"], namespaces["ex1"]) == ("http://one#", "http://two#")
+
+
+@pytest.mark.parametrize("engine", ["cython_serd_arrow", "python_rdflib"])
+def test_language_tags_in_other_letters_are_one(tmp_path, engine):
+    path = tmp_path / "shapes.ttl"
+    path.write_text(SHARED_TTL.replace("sh:minCount 1", 'sh:minCount 1 ; sh:message "Too few"@en , "Too few"@EN'))
+    assert _read_with(engine, path).ir["message"].tolist() == ["Too few"]
+
+
+def test_no_shape_files():
+    assert len(compile_shapes([]).ir) == 0
+
+
+def test_named_graph_in_json_ld_has_no_shapes(tmp_path):
+    """Only the statements outside the graphs with a name count."""
+    shape = lambda name: {"@id": f"http://ex#{name}", "@type": "sh:NodeShape", "sh:targetClass": {"@id": "http://ex#A"}, "sh:closed": True}   # noqa: E731
+    path = tmp_path / "shapes.jsonld"
+    path.write_text(json.dumps({"@context": {"sh": "http://www.w3.org/ns/shacl#"}, "@graph": [
+        shape("S"), {"@id": "http://ex#G", "@graph": [shape("InGraph")]}]}))
+    assert compile_shapes(str(path)).ir["shape_id"].tolist() == ["http://ex#S"]
 
 
 def test_union_key_ignores_order_and_duplicates(tmp_path):
@@ -1019,8 +1111,8 @@ cim:N sh:class cim:Bay ; sh:not cim:B ."""
 
 
 def _shapes_table(graph):
-    from triplets.validation.shacl_ir import _ordered, shapes_table
-    return shapes_table(_ordered(graph), graph.identifier)
+    from triplets.parser.python_rdflib import statements
+    return statements((ID, *stated) for ID in sorted(set(graph.subjects())) for stated in graph.predicate_objects(ID))
 
 
 def _skipped_texts(compiled):
@@ -1034,7 +1126,7 @@ def test_shapes_table_is_the_graph():
     graph = _graph(JOINED_SHAPES)
     table = _shapes_table(graph)
     assert list(table.columns) == ["ID", "KEY", "VALUE", "INSTANCE_ID", "CONTEXT"]
-    assert table["INSTANCE_ID"].unique().tolist() == [str(graph.identifier)]
+    assert table["INSTANCE_ID"].nunique() == 1
     assert {tuple(context) for context in table["CONTEXT"]} == {("rdf_value_kind", "rdf_datatype", "rdf_language")}
     node = lambda text: BNode(text[2:]) if text.startswith("_:") else URIRef(text)  # noqa: E731
     triples = [(node(row.ID), URIRef(row.KEY),
