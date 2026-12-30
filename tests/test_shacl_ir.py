@@ -1076,7 +1076,11 @@ def test_compile_of_an_arrow_shapes_table():
 
 COMPILE_WITHOUT_ARROW = """
 import sys
-sys.modules["pyarrow"] = sys.modules["polars"] = None   # their import raises, as when they are not installed
+class NotInstalled:
+    def find_spec(self, name, *_):
+        if name in ("pyarrow", "polars"):
+            raise ModuleNotFoundError(name)
+sys.meta_path.insert(0, NotInstalled())
 from triplets.validation.shacl import compile
 print(compile(sys.argv[1]).ir.astype(str).to_csv(index=False), end="")
 """
@@ -1126,3 +1130,31 @@ def test_each_target_is_judged_by_itself(targets):
     compiled = compile_shapes(_graph(f"cim:S a sh:NodeShape ; sh:targetNode {targets} ; sh:not [ sh:datatype xsd:string ] ."))
     assert list(zip(compiled.ir["target_on"], compiled.ir["component"])) == [(CIM + "x", "sh:not")]
     assert [text.split(": ")[1].split(" ")[0] for text in _skipped_texts(compiled)].count("node-level") == 1
+
+
+def test_a_key_is_shacl_by_its_namespace():
+    """The IRI <sh:minCount> is no term of SHACL (JSON-LD whose context lacks the prefix)."""
+    from rdflib import Literal, URIRef
+    graph = _graph("cim:S sh:targetClass cim:Breaker ; sh:path cim:A.b ; sh:maxCount 1 .")
+    graph.add((URIRef(CIM + "S"), URIRef("sh:minCount"), Literal(1)))
+    assert compile_shapes(graph).ir["component"].tolist() == ["sh:maxCount"]
+
+
+def test_a_graph_changed_after_the_compile_changes_nothing():
+    from rdflib import Literal, SH, URIRef
+    graph = _graph("cim:S sh:targetClass cim:Breaker ; sh:path cim:A.b ; sh:maxCount 1 .")
+    compiled = compile_shapes(graph)
+    count = len(graph)
+    graph.add((URIRef(CIM + "S"), SH.pattern, Literal("[")))
+    assert len(compiled.graph) == count
+
+
+def test_a_shape_with_a_type_only_is_named_and_the_others_run():
+    """pyshacl refuses a sh:PropertyShape without a sh:path, also one that no target reaches."""
+    pytest.importorskip("pyshacl")
+    compiled = compile_shapes(_graph("""cim:P a sh:PropertyShape .
+        cim:S sh:targetClass cim:Breaker ; sh:property [ sh:path cim:A.b ; sh:minCount 1 ] ."""))
+    assert _skipped_texts(compiled) == ["P: sh:PropertyShape without sh:path"]
+    data = pandas.DataFrame([("a", "Type", "Breaker", "x")], columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+    for engine in ("pandas", "pyshacl"):
+        assert len(triplets.validation.shacl.validate(data, compiled, engine=engine)) == 1
