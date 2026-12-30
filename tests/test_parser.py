@@ -193,7 +193,7 @@ def test_parse_without_source_is_empty_with_a_warning(source, tmp_path, caplog):
     with caplog.at_level("WARNING", logger="triplets.parser"):
         data = pandas.read_RDF(paths[source])
     assert data.empty and list(data.columns) == ["ID", "KEY", "VALUE", "INSTANCE_ID"]
-    assert "No RDF/XML file found" in caplog.text
+    assert "No RDF file found" in caplog.text
 
 
 def test_parse_skips_a_missing_file_with_a_warning(tmp_path, caplog):
@@ -208,13 +208,13 @@ def test_parse_batches_without_source_warns(caplog):
     pytest.importorskip("pyarrow")
     with caplog.at_level("WARNING", logger="triplets.parser"):
         assert triplets.parser.parse_batches([]).read_all().num_rows == 0
-    assert "No RDF/XML file found" in caplog.text
+    assert "No RDF file found" in caplog.text
 
 
 def test_parse_with_a_source_does_not_warn(caplog):
     with caplog.at_level("WARNING", logger="triplets.parser"):
         parse(MINIMAL)
-    assert "No RDF/XML file found" not in caplog.text
+    assert "No RDF file found" not in caplog.text
 
 
 # ── Distribution rows: file name (fileName), the zip it came from (belongsToContainer)
