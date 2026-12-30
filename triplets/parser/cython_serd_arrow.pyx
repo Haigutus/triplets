@@ -1,14 +1,15 @@
 # cython: language_level=3, boundscheck=False, wraparound=False
 """
-The compiled Turtle and N-Triples reader: serd reads the text, the columns are Arrow arrays.
+The compiled reader of Turtle, TriG, N-Triples and N-Quads: serd reads the text, the columns are Arrow arrays.
 
-serd calls on_statement for each triple. That runs without the GIL and without Python objects, so threads read files at the
+serd calls on_statement for each statement. That runs without the GIL and without Python objects, so threads read files at the
 same time. The columns are plain C memory that pyarrow uses without a copy: this extension does not link to Arrow.
 
 Build: pixi (see pixi.toml) or python setup_cython_parser.py build_ext --inplace
 (see setup.py / setup_cython_parser.py for Extension + vendor/serd).
 
-Exposes read_statements(...) which returns a pyarrow.RecordBatch and the prefixes.
+Exposes read_file(...) which returns a pyarrow.RecordBatch, the prefixes, the base and the names of the graphs, and
+read_statements(...) with the first two of them.
 """
 
 from cpython.buffer cimport PyBuffer_FillInfo
@@ -29,6 +30,8 @@ cdef extern from "serd/serd.h" nogil:
     ctypedef enum SerdSyntax:
         SERD_TURTLE
         SERD_NTRIPLES
+        SERD_NQUADS
+        SERD_TRIG
     ctypedef enum SerdType:
         SERD_LITERAL
         SERD_URI
@@ -62,6 +65,7 @@ cdef extern from "serd/serd.h" nogil:
     SerdEnv* serd_env_new(const SerdNode* base)
     void serd_env_free(SerdEnv* env)
     SerdStatus serd_env_set_base_uri(SerdEnv* env, const SerdNode* iri)
+    const SerdNode* serd_env_get_base_uri(const SerdEnv* env, void* parsed)
     SerdStatus serd_env_set_prefix(SerdEnv* env, const SerdNode* name, const SerdNode* iri)
     SerdStatus serd_env_expand(const SerdEnv* env, const SerdNode* node, SerdChunk* namespace, SerdChunk* name)
     SerdNode serd_env_expand_node(const SerdEnv* env, const SerdNode* node)
@@ -90,7 +94,7 @@ cdef extern from * nogil:
 # ── The columns ───────────────────────────────────────────────────────────────
 
 cdef enum:
-    ID, KEY, VALUE, DATATYPE, LANGUAGE, COLUMNS
+    ID, KEY, VALUE, DATATYPE, LANGUAGE, GRAPH, COLUMNS
     PAGE = 4096
     ERROR_ROOM = 400
     DEEPEST = 256 * 1024         # bytes of the stack: serd calls itself for each [ and ( inside another
@@ -99,7 +103,7 @@ cdef enum:   # rdf_value_kind, in the order of VALUE_KINDS
     IRI, BLANK, LITERAL
 
 VALUE_KINDS = ["iri", "blank", "literal"]
-_SYNTAXES = {"turtle": SERD_TURTLE, "nt": SERD_NTRIPLES}
+_SYNTAXES = {"turtle": SERD_TURTLE, "trig": SERD_TRIG, "nt": SERD_NTRIPLES, "nq": SERD_NQUADS}
 
 
 cdef struct Memory:
@@ -214,6 +218,7 @@ cdef SerdStatus on_statement(void* handle, SerdStatementFlags flags, const SerdN
         snprintf(reading.error, ERROR_ROOM, "too many brackets inside each other")
         return SERD_ERR_INTERNAL
     nodes[ID], nodes[KEY], nodes[VALUE], nodes[DATATYPE], nodes[LANGUAGE] = id_node, key, value, datatype, language
+    nodes[GRAPH] = graph
     for position in range(COLUMNS):
         status = append_node(reading, position, nodes[position])
         if status != SERD_SUCCESS:
@@ -250,23 +255,36 @@ cdef object taken(Memory* memory):
     return pyarrow.py_buffer(owner)
 
 
-def read_statements(bytes content, str syntax, str base, str blank_prefix):
-    """The triples of a file and its prefixes: a pyarrow.RecordBatch with the columns ID, KEY, VALUE, INSTANCE_ID, CONTEXT
-    (``triplets.parser.turtle``), and {prefix: namespace}.
+def read_statements(content, syntax, base, blank_prefix):
+    """The triples of a file and its prefixes, see read_file."""
+    return read_file(content, syntax, base, blank_prefix)[:2]
 
-    *syntax*: "turtle" or "nt". *base*: the IRI that relative IRIs start from. *blank_prefix*: put before the label of each
-    blank node (serd names them b1, b2, … in every file).
+
+def read_file(bytes content, str syntax, str base, str blank_prefix):
+    """The statements of a file, its prefixes, its base and its graphs:
+
+    - a pyarrow.RecordBatch with the columns ID, KEY, VALUE, INSTANCE_ID, CONTEXT (``triplets.parser.turtle``)
+    - {prefix: namespace}
+    - the base that the file declares (its last one), else *base*
+    - {INSTANCE_ID: name}, for each graph with statements in the order of the file. The name is an IRI in full or
+      ``_:label``, None for the default graph. A file without statements has the default graph.
+
+    *syntax*: "turtle", "trig", "nt" or "nq". *base*: the IRI that relative IRIs start from; None: a relative IRI stays as
+    written until the file declares a base. *blank_prefix*: put before the label of each blank node (serd names them
+    b1, b2, … in every file).
 
     ValueError when the file is wrong, with line and column."""
     import pyarrow
     import pyarrow.compute
 
-    if syntax == "turtle" and re.search(rb"_:b\d", content) and re.search(rb"_:B\d", content):
+    if (syntax in ("turtle", "trig") and b"_:B" in content       # first what is fast on a large file
+            and re.search(rb"_:B\d", content) and re.search(rb"_:b\d", content)):
         raise ValueError("blank nodes named as _:b1 and as _:B1 in one file: serd would make them one")
 
-    cdef bytes base_text = base.encode(), prefix_text = blank_prefix.encode()
+    cdef bytes base_text = (base or "").encode(), prefix_text = blank_prefix.encode()
     cdef SerdSyntax serd_syntax = _SYNTAXES[syntax]
     cdef SerdNode base_node = serd_node_from_string(SERD_URI, base_text)
+    cdef const SerdNode* declared_base
     cdef SerdReader* reader = NULL
     cdef SerdStatus status
     cdef Reading reading
@@ -275,7 +293,7 @@ def read_statements(bytes content, str syntax, str base, str blank_prefix):
     reading.content, reading.left, reading.stack = content, len(content), <const char*>&reading
     prefixes = {}
     try:
-        reading.env = serd_env_new(&base_node)
+        reading.env = serd_env_new(&base_node) if base_text else serd_env_new(NULL)
         reader = serd_reader_new(serd_syntax, &reading, NULL, on_base, on_prefix, on_statement, NULL)
         serd_reader_add_blank_prefix(reader, prefix_text)
         serd_reader_set_error_sink(reader, on_error, &reading)
@@ -290,6 +308,9 @@ def read_statements(bytes content, str syntax, str base, str blank_prefix):
             reason = <bytes>reading.error if reading.error[0] else <bytes><const char*>serd_strerror(status)
             raise ValueError(reason.decode(errors="replace").strip())
         serd_env_foreach(reading.env, keep_prefix, <void*>prefixes)
+        declared_base = serd_env_get_base_uri(reading.env, NULL)
+        if declared_base.buf != NULL:
+            base = declared_base.buf[:declared_base.n_bytes].decode()
 
         rows = reading.kinds.size
         texts = []
@@ -309,6 +330,9 @@ def read_statements(bytes content, str syntax, str base, str blank_prefix):
     context = pyarrow.StructArray.from_arrays(
         [pyarrow.DictionaryArray.from_arrays(kinds, VALUE_KINDS), stated(texts[DATATYPE]), stated(texts[LANGUAGE])],
         names=["rdf_value_kind", "rdf_datatype", "rdf_language"])
-    instance = pyarrow.DictionaryArray.from_arrays(pyarrow.repeat(pyarrow.scalar(0, pyarrow.int32()), rows), [str(uuid.uuid4())])
-    return pyarrow.RecordBatch.from_arrays([texts[ID], texts[KEY].dictionary_encode(), texts[VALUE], instance, context],
-                                           names=["ID", "KEY", "VALUE", "INSTANCE_ID", "CONTEXT"]), prefixes
+    graphs = texts[GRAPH].dictionary_encode()     # "" is the default graph
+    names = {str(uuid.uuid4()): name or None for name in graphs.dictionary.to_pylist() or [""]}
+    instance = pyarrow.DictionaryArray.from_arrays(graphs.indices, [*names])
+    batch = pyarrow.RecordBatch.from_arrays([texts[ID], texts[KEY].dictionary_encode(), texts[VALUE], instance, context],
+                                            names=["ID", "KEY", "VALUE", "INSTANCE_ID", "CONTEXT"])
+    return batch, prefixes, base, names

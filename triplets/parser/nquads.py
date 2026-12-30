@@ -106,7 +106,7 @@ def _split_terms(lines):
     })
 
 
-def terms_to_triplets(frame, type_key=TYPE_KEY):
+def terms_to_triplets(frame, type_key=TYPE_KEY, is_literal=None, graph_names=()):
     """N-Triples-form term columns → triplet values, converted in place.
 
     frame carries columns [ID, KEY, VALUE] and optionally INSTANCE_ID (the
@@ -120,20 +120,23 @@ def terms_to_triplets(frame, type_key=TYPE_KEY):
     kind ``class`` on type rows, else guessed. No schema: the export applies it. A
     guessed http#… VALUE that is a subject of the same frame shortens like its ID, so
     the reference still joins it.
+
+    *is_literal*: which VALUEs are literals, when VALUE holds their text and not a term (``triplets.parser.turtle``);
+    IRIs then have no brackets. *graph_names*: IRIs of named graphs, a reference to one is kept as one to a subject.
     """
     subjects = iri_pandas.decode_iri(_term(frame["ID"]))
     frame["ID"] = iri_pandas.local_id(subjects)
     frame["KEY"] = iri_pandas.by_distinct(frame["KEY"], lambda keys: iri_pandas.local_key(
         iri_pandas.decode_iri(_term(keys)), type_key))
     value = frame["VALUE"]
-    quoted = value.str.startswith('"', na=False).astype(bool)
-    unquoted = _lexical(value)
-    objects = iri_pandas.decode_iri(_term(value).where(~quoted))
+    if is_literal is None:
+        is_literal, value = value.str.startswith('"', na=False).astype(bool), _lexical(value)
+    objects = iri_pandas.decode_iri(_term(frame["VALUE"]).where(~is_literal))
     kind = pandas.Series(None, index=frame.index, dtype=object).where(frame["KEY"] != type_key, CLASS)
     local = iri_pandas.local_value(objects, kind)
     # the guess cannot tell an enum from a reference to an http#… object
-    local = local.mask(_subject_references(objects, subjects, kind), iri_pandas.local_id(objects))
-    frame["VALUE"] = unquoted.where(quoted, local)
+    local = local.mask(_subject_references(objects, subjects, kind, graph_names), iri_pandas.local_id(objects))
+    frame["VALUE"] = value.where(is_literal, local)
     graphs = iri_pandas.by_distinct(frame["INSTANCE_ID"], lambda graphs: iri_pandas.local_id(
         iri_pandas.decode_iri(_term(graphs)))) if "INSTANCE_ID" in frame.columns else None
     # no graph term anywhere (N-Triples, CONSTRUCT results) → plain None column,
@@ -163,8 +166,8 @@ def is_node(terms):
     return terms.str.startswith("<", na=False).astype(bool)
 
 
-def _subject_references(objects, subjects, kind):
-    """Guessed rows the guess took as a name (http + "#") yet are a subject of this frame —
+def _subject_references(objects, subjects, kind, graph_names):
+    """Guessed rows the guess took as a name (http + "#") yet are a subject of this frame or one of *graph_names* —
     looked up in Arrow only on those rows (pandas ``isin`` on arrow strings is slow)."""
     import pyarrow
     import pyarrow.compute as pc
@@ -172,8 +175,9 @@ def _subject_references(objects, subjects, kind):
                   & objects.str.contains("#", regex=False, na=False)).astype(bool)
     hit = pandas.Series(False, index=objects.index)
     if candidates.any():
-        found = pc.is_in(pyarrow.array(objects[candidates], type=pyarrow.string()),
-                         value_set=pc.unique(pyarrow.array(subjects, type=pyarrow.string())))
+        known = pyarrow.concat_arrays([pc.unique(pyarrow.array(subjects, type=pyarrow.string())),
+                                       pyarrow.array([*graph_names], type=pyarrow.string())])
+        found = pc.is_in(pyarrow.array(objects[candidates], type=pyarrow.string()), value_set=known)
         hit[candidates] = found.to_numpy(zero_copy_only=False)
     return hit
 

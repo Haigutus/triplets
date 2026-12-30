@@ -1,5 +1,6 @@
-"""CIM/RDF XML parser package.
+"""CIM/RDF parser package.
 
+Turtle, TriG, N-Triples and N-Quads files are read with serd (``triplets.parser.turtle``).
 Provides pluggable engines for parsing CIM RDF/XML to DataFrames or Arrow tables:
 - python_lxml_pandas  (pure Python + lxml → pandas.DataFrame, always available)
 - python_lxml_arrow   (pure Python + lxml → Arrow RecordBatch, needs pyarrow)
@@ -64,10 +65,16 @@ def get_engine(name: str = "auto"):
 
 
 # Re-exports (rdf_parser.py compat layer, public parser surface)
-from .utils import find_all_xml, iter_all_xml  # noqa: F401
+from .utils import RDF_SUFFIXES, STATEMENT_SYNTAXES, find_all_xml, has_suffix, iter_all_xml  # noqa: F401
 from ..iri import TRIPLETS_NS, local_id  # noqa: F401 — local_id re-exported
 
 from .nquads import read_nquads  # noqa: F401
+from .turtle import load_rdf_to_dataframe as _load_statements, with_empty_context
+
+
+def _has_statements(path_or_fileobject):
+    """Whether a file found by ``iter_all_xml`` is Turtle, TriG, N-Triples or N-Quads."""
+    return has_suffix(str(getattr(path_or_fileobject, "name", path_or_fileobject)), tuple(STATEMENT_SYNTAXES))
 
 
 def parse(
@@ -80,21 +87,23 @@ def parse(
     string_type: str = "auto",
     default_base: str = TRIPLETS_NS,
     graph_keys: Sequence[str] = GRAPH_KEYS,
+    context: bool = False,
 ) -> Any:
-    """Main entry: parse CIM RDF/XML (or zips) using chosen engine.
+    """Main entry: parse RDF files (or zips) — CIM RDF/XML with the chosen engine, Turtle, TriG, N-Triples and N-Quads
+    with serd.
 
     Parameters
     ----------
     list_of_paths_to_zip_globalzip_xml : str, path, file object, or a list of them
-        ``.xml`` / ``.rdf`` / ``.owl`` files and ``.zip`` files, whose members are read too (also
-        a zip in a zip). A file object needs a ``.name`` with the extension. A missing or other
+        ``.xml`` / ``.rdf`` / ``.owl`` (RDF/XML), ``.ttl``, ``.trig``, ``.nt`` and ``.nq`` files, and ``.zip``
+        files, whose members are read too (also a zip in a zip). A file object needs a ``.name`` with the extension. A missing or other
         file is skipped with a warning.
     max_workers : int, optional
         Number of threads that parse the files. None = one file after the other. It helps with the
         cython_pugixml_arrow engine, the lxml engines make the rows in Python. Each thread has a
         whole XML file in memory.
     engine : str, default "auto"
-        Parser engine. "auto" picks best available.
+        Parser engine for RDF/XML. "auto" picks best available.
         Options: "python_lxml_pandas", "python_lxml_arrow", "cython_pugixml_arrow".
     return_type : str, default "pandas"
         Output format: "pandas", "arrow", or "polars".
@@ -123,18 +132,25 @@ def parse(
     graph_keys : list or tuple of str, default GRAPH_KEYS
         KEYs whose value is a graph, not a text: the objects inside the property are read as an instance with its own
         INSTANCE_ID, and the VALUE is the ID of the ``Statements`` object of this instance. The default has the KEYs of CIM
-        difference models. Add your own with ``graph_keys=[*GRAPH_KEYS, "myGraph"]``.
+        difference models. Add your own with ``graph_keys=[*GRAPH_KEYS, "myGraph"]``. In TriG and N-Quads every named
+        graph is an instance, whatever refers to it.
+    context : bool, default False
+        Add the column CONTEXT, what the text of a VALUE does not tell: a struct of ``rdf_value_kind`` (iri, blank or
+        literal), ``rdf_datatype`` and ``rdf_language``. Null for the rows that the parser adds, and for RDF/XML files.
 
     Returns
     -------
     pandas.DataFrame, pyarrow.Table or polars.DataFrame
         Triplets of all files with columns ID, KEY, VALUE, INSTANCE_ID (one INSTANCE_ID per
-        file, or per named graph, see *graph_keys*); empty when no file is found.
+        file, or per named graph, see *graph_keys*), and CONTEXT on request; empty when no file is found.
 
     Raises
     ------
     ValueError
-        ``local_resources=False`` with the cython_pugixml_arrow engine.
+        ``local_resources=False`` with the cython_pugixml_arrow engine. A Turtle, TriG, N-Triples or N-Quads file that
+        is wrong, with line and column.
+    ImportError
+        A Turtle, TriG, N-Triples or N-Quads file without the compiled extension or pyarrow.
     """
     engine_name, engine_mod = get_engine(engine)
     graph_keys = tuple(graph_keys)
@@ -159,28 +175,34 @@ def parse(
     else:
         items = list(list_of_paths_to_zip_globalzip_xml) if list_of_paths_to_zip_globalzip_xml else []
 
-    xml_files = find_all_xml(items)
+    rdf_files = find_all_xml(items, RDF_SUFFIXES)
 
-    if not xml_files:
-        return _empty(return_type, categorical_columns, string_type)
+    if not rdf_files:
+        return _empty(return_type, categorical_columns, string_type, context)
+    if context and not all(map(_has_statements, rdf_files)):
+        logger.warning("The column CONTEXT is empty for the RDF/XML files")
 
     def _one(f: Any):
+        if _has_statements(f):
+            batch = _load_statements(f, local_resources, default_base, graph_keys, context)
+            return batch if is_arrow_engine else batch.to_pandas()
         one_kwargs = {"string_type": string_type} if native_string_type else {}
         if graph_keys != GRAPH_KEYS:
             one_kwargs["graph_keys"] = graph_keys
         if not local_resources:
             one_kwargs.update(local_resources=False, default_base=default_base)
-        return parse_one(f, **one_kwargs)
+        rows = parse_one(f, **one_kwargs)
+        return with_empty_context(rows) if context else rows
 
-    if max_workers and len(xml_files) > 1:
+    if max_workers and len(rdf_files) > 1:
         with ThreadPoolExecutor(max_workers=max_workers) as ex:
-            results = list(ex.map(_one, xml_files))
+            results = list(ex.map(_one, rdf_files))
     else:
-        results = [_one(f) for f in xml_files]
+        results = [_one(f) for f in rdf_files]
 
     if not results:
         # Fallback empty after file list processing (should be rare; engines return DataFrames/Batches)
-        return _empty(return_type, categorical_columns, string_type)
+        return _empty(return_type, categorical_columns, string_type, context)
 
     if is_arrow_engine:
         return _finalize_arrow(results, return_type, categorical_columns, string_type)
@@ -196,9 +218,9 @@ def parse_batches(
     default_base: str = TRIPLETS_NS,
     graph_keys: Sequence[str] = GRAPH_KEYS,
 ) -> Any:
-    """Parse CIM RDF/XML lazily into a ``pyarrow.RecordBatchReader``.
+    """Parse RDF files lazily into a ``pyarrow.RecordBatchReader``.
 
-    One RecordBatch per XML file, produced as the reader is consumed — the
+    One RecordBatch per file, produced as the reader is consumed — the
     dataset is never materialized in Python (out-of-core ingest, e.g. the
     duckdb ``read_rdf``). Fixed all-utf8 schema [ID, KEY, VALUE, INSTANCE_ID]:
     no dictionary encoding and no string_type layout, because per-file
@@ -232,21 +254,22 @@ def parse_batches(
     if graph_keys != GRAPH_KEYS:
         one_kwargs["graph_keys"] = graph_keys
 
-    def one(xml_file):
-        batch = parse_one(xml_file, **one_kwargs)
+    def one(rdf_file):
+        batch = (_load_statements(rdf_file, local_resources, default_base, graph_keys) if _has_statements(rdf_file)
+                 else parse_one(rdf_file, **one_kwargs))
         return batch if batch.schema == schema else batch.cast(schema)
 
     def batches():
-        xml_files = iter_all_xml(list_of_paths_to_zip_globalzip_xml)
+        rdf_files = iter_all_xml(list_of_paths_to_zip_globalzip_xml, RDF_SUFFIXES)
         if not max_workers:
-            for xml_file in xml_files:
-                yield one(xml_file)
+            for rdf_file in rdf_files:
+                yield one(rdf_file)
             return
         from collections import deque
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             window = deque()
-            for xml_file in xml_files:
-                window.append(pool.submit(one, xml_file))
+            for rdf_file in rdf_files:
+                window.append(pool.submit(one, rdf_file))
                 if len(window) > max_workers:
                     yield window.popleft().result()
             while window:
@@ -282,7 +305,7 @@ def _string_target(string_type):
             "string_view": pa.string_view()}[string_type]
 
 
-def _empty(return_type, categorical_columns=(), string_type="utf8"):
+def _empty(return_type, categorical_columns=(), string_type="utf8", context=False):
     """Empty result with the standard triplet columns, matching the non-empty schema.
 
     Arrow/polars empties carry the same string / dictionary-encoded columns as a
@@ -290,13 +313,13 @@ def _empty(return_type, categorical_columns=(), string_type="utf8"):
     """
     if return_type == "pandas":
         import pandas as pd
-        return pd.DataFrame(columns=["ID", "KEY", "VALUE", "INSTANCE_ID"])
+        return pd.DataFrame(columns=["ID", "KEY", "VALUE", "INSTANCE_ID", *(["CONTEXT"] if context else [])])
     import pyarrow as pa
     cats = set(categorical_columns or ())
     target = _string_target(string_type)
     schema = pa.schema([(c, pa.dictionary(pa.int32(), pa.string()) if c in cats else target)
                         for c in ("ID", "KEY", "VALUE", "INSTANCE_ID")])
-    table = schema.empty_table()
+    table = with_empty_context(schema.empty_table()) if context else schema.empty_table()
     if return_type == "polars":
         import polars as pl
         return pl.from_arrow(table)
@@ -307,6 +330,9 @@ def _finalize_arrow(batches, return_type, categorical_columns, string_type="utf8
     """Combine Arrow RecordBatches, dictionary-encode, and convert to return_type."""
     import pyarrow as pa
 
+    if any(batch.schema != batches[0].schema for batch in batches):    # RDF/XML and Turtle files: plain strings in common
+        plain = pa.schema([field if field.name == "CONTEXT" else pa.field(field.name, pa.string()) for field in batches[0].schema])
+        batches = [batch.cast(plain) for batch in batches]
     table = pa.Table.from_batches(batches)
 
     # Dictionary-encode repetitive columns

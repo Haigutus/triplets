@@ -347,7 +347,7 @@ cdef string new_id():
 
 cdef int64_t append_metadata(xml_node root, str file_name, str base, str container, string* rdf_prefix,
                              StringColBuilder* id_b, KeyDictBuilder* key_b, StringColBuilder* val_b):
-    """Append the rows the parsers add to each graph; returns how many (``parser.utils._metadata_rows`` is the lxml one).
+    """Append the rows the parsers add to each graph; returns how many (``parser.utils.metadata_rows`` is the lxml one).
 
     *base*: the file name without directories, *container*: the zip the file came from, None for none.
     *rdf_prefix* is set to the prefix the root binds to the RDF namespace."""

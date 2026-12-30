@@ -2,6 +2,7 @@
 # Name:        export/cimxml_utils.py
 # Purpose:     Shared helpers for CIM XML export engines (python_lxml, cython_pugixml)
 # -------------------------------------------------------------------------------
+import os
 import uuid
 import logging
 from itertools import chain, count
@@ -12,6 +13,7 @@ from triplets._header import (  # noqa: F401 — load_rdf_map re-exported for th
     PROFILE_KEYS, PROFILE_URL_MAP, distribution_labels, load_rdf_map, _profile_identity_index, merge_sections,
     profile_sections)
 from triplets.iri import RDF_NS, TYPE_KEY, _root_entries, _sections
+from triplets.parser.utils import STATEMENT_SYNTAXES, has_suffix
 
 logger = logging.getLogger(__name__)
 
@@ -48,8 +50,8 @@ def resolve_instance_config(instance_data, rdf_map, namespace_map=None):
     Returns
     -------
     tuple (file_name, namespace_map, instance_rdf_map)
-        - file_name : the ``label`` of the instance's ``Distribution`` object (source filename),
-          or a new ``<uuid>.xml``
+        - file_name : the ``label`` of the instance's ``Distribution`` object (source filename; ``.xml`` in place of
+          ``.ttl``, ``.trig``, ``.nt`` and ``.nq``), or a new ``<uuid>.xml``
         - namespace_map : given > instance NamespaceMap > schema ProfileNamespaceMap
         - instance_rdf_map : every profile section the instance header declares, merged
           (:func:`triplets._header.merge_sections`; a class concrete in any of them is
@@ -64,6 +66,8 @@ def resolve_instance_config(instance_data, rdf_map, namespace_map=None):
         namespace_map, xml_base = get_namespace_map(instance_data)
 
     file_name = next(iter(distribution_labels(instance_data)["VALUE"]), None) or f"{uuid.uuid4()}.xml"
+    if has_suffix(file_name, tuple(STATEMENT_SYNTAXES)):
+        file_name = os.path.splitext(file_name)[0] + ".xml"
 
     hints = _instance_profile_hints(instance_data)
     sections = profile_sections(hints, rdf_map)

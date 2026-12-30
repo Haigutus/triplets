@@ -25,6 +25,9 @@ RDF_RESOURCE = f"{{{RDF_NS}}}resource"
 XML_BASE = "{http://www.w3.org/XML/1998/namespace}base"
 # file name suffixes of an RDF/XML file; ``.owl`` is read as RDF/XML only (no Turtle, no OWL/XML)
 RDF_XML_SUFFIXES = (".xml", ".rdf", ".owl")
+# file name suffixes that ``triplets.parser.turtle`` reads → the syntax
+STATEMENT_SYNTAXES = {".ttl": "turtle", ".trig": "trig", ".nt": "nt", ".nq": "nq"}
+RDF_SUFFIXES = (*RDF_XML_SUFFIXES, *STATEMENT_SYNTAXES)
 
 
 def opens_as_rdf_xml(content: bytes) -> bool:
@@ -39,10 +42,10 @@ def opens_as_rdf_xml(content: bytes) -> bool:
     return root.tag.startswith("{")
 
 
-def is_rdf_xml(name: str) -> bool:
-    """Whether a path or zip member name ends in an RDF/XML suffix (:data:`RDF_XML_SUFFIXES`,
-    any case) — its file name, never a directory of the path."""
-    return base_name(name).lower().endswith(RDF_XML_SUFFIXES)
+def has_suffix(name: str, suffixes=RDF_XML_SUFFIXES) -> bool:
+    """Whether a path or zip member name ends in one of the *suffixes* (any case) — its file name, never a directory
+    of the path."""
+    return base_name(name).lower().endswith(suffixes)
 
 
 def document_base(root, default_base=TRIPLETS_NS):
@@ -138,9 +141,9 @@ def base_name(label: str) -> str:
     return label.replace("\\", "/").rpartition("/")[2]
 
 
-def _metadata_rows(root, file_name, container):
+def metadata_rows(prefixes, base, file_name, container):
     """The rows the parsers add to each graph: the ``Distribution`` object (the names of the file) and the
-    ``NamespaceMap`` object (the prefixes and the ``xml:base`` the root declares)."""
+    ``NamespaceMap`` object (the *prefixes*, {prefix: namespace}, and the *base* that the file declares)."""
     # Distribution: where the data comes from
     ID = str(uuid.uuid4())
     yield ID, TYPE_KEY, "Distribution"
@@ -153,11 +156,10 @@ def _metadata_rows(root, file_name, container):
     # NamespaceMap: prefixes and xml:base
     ID = str(uuid.uuid4())
     yield ID, TYPE_KEY, "NamespaceMap"
-    for prefix, uri in root.nsmap.items():
+    for prefix, uri in prefixes.items():
         yield ID, prefix or "", uri or ""
-    declared_base = document_base(root, None)           # a declared absolute one only, never the file location
-    if declared_base:
-        yield ID, "xml_base", declared_base
+    if base:
+        yield ID, "xml_base", base
 
 
 def _take_graphs(root, graph_keys):
@@ -181,7 +183,7 @@ def _take_graphs(root, graph_keys):
 def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPLETS_NS, graph_keys=GRAPH_KEYS):
     """One CIM RDF/XML file, read with lxml → the ``(ID, KEY, VALUE)`` rows of each of its graphs, one at a time.
 
-    The rows of a graph: the ``Distribution`` and the ``NamespaceMap`` object (:func:`_metadata_rows`), then the RDF
+    The rows of a graph: the ``Distribution`` and the ``NamespaceMap`` object (:func:`metadata_rows`), then the RDF
     objects (:func:`iter_rdf_rows`).
 
     The first graph is the file itself. Each property with a KEY in *graph_keys* (``forwardDifferences`` and
@@ -200,20 +202,21 @@ def read_cimrdf_xml(path_or_fileobject, local_resources=True, default_base=TRIPL
     start_time = time.perf_counter()
     parser = etree.XMLParser(remove_comments=True, collect_ids=False, remove_blank_text=True, remove_pis=True)
     root = etree.parse(path_or_fileobject, parser=parser).getroot()
-    base = document_base(root, default_base)
+    declared_base, base = document_base(root, None), document_base(root, default_base)   # never the file location
     start_time = log_duration(logger, f"[{file_name}] XML parse", start_time)
 
     # RDF objects of the file, then of each named graph: classes and their attributes
     graphs = _take_graphs(root, graph_keys)
     for rdf_objects in (root.iterchildren(), *graphs):
-        yield chain(_metadata_rows(root, file_name, container), iter_rdf_rows(rdf_objects, local_resources, base))
+        yield chain(metadata_rows(root.nsmap, declared_base, file_name, container), iter_rdf_rows(rdf_objects, local_resources, base))
     log_duration(logger, f"[{file_name}] Extraction", start_time)
 
 
-def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any]):
+def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], suffixes=RDF_XML_SUFFIXES):
     """Yield XML file objects and/or str paths, one at a time (lazy).
 
-    Supports str paths, file-like, .xml/.rdf/.owl, .zip (recursive). Same items and
+    *suffixes*: the file name suffixes to take, .xml/.rdf/.owl by default.
+    Supports str paths, file-like, .zip (recursive). Same items and
     order as :func:`find_all_xml`: direct .xml/.rdf/.owl items first in input order,
     then zip members in zip order. Zip members are read into memory only when
     yielded, so a consumer that processes-and-drops each file keeps at most one
@@ -224,18 +227,18 @@ def iter_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any]):
     the file name of the zip it came from, without directories (:func:`base_name` of the
     zip path, of the zip file object's ``.name``, or of a nested zip's member name).
 
-    A missing file is skipped with a warning; an input that names no RDF/XML file
+    A missing file is skipped with a warning; an input that names no such file
     yields nothing and logs a warning.
     """
     found = False
-    for xml_file in _iter_all_xml(list_of_paths_to_zip_globalzip_xml):
+    for xml_file in _iter_all_xml(list_of_paths_to_zip_globalzip_xml, suffixes):
         found = True
         yield xml_file
     if not found:
-        logger.warning("No RDF/XML file found in %r", list_of_paths_to_zip_globalzip_xml)
+        logger.warning("No RDF file found in %r", list_of_paths_to_zip_globalzip_xml)
 
 
-def _iter_all_xml(list_of_paths_to_zip_globalzip_xml):
+def _iter_all_xml(list_of_paths_to_zip_globalzip_xml, suffixes):
     items = list_of_paths_to_zip_globalzip_xml
     if isinstance(items, (str, bytes, os.PathLike)) or hasattr(items, "read"):
         items = [items]
@@ -252,9 +255,9 @@ def _iter_all_xml(list_of_paths_to_zip_globalzip_xml):
         else:
             item_lower = str(item).lower()
 
-        if isinstance(item, str) and is_rdf_xml(item_lower) and not os.path.isfile(item):
+        if isinstance(item, str) and has_suffix(item_lower, suffixes) and not os.path.isfile(item):
             logger.warning("File not found, skipped: %s", item)
-        elif is_rdf_xml(item_lower):
+        elif has_suffix(item_lower, suffixes):
             # str paths stay str (no open fd; enables the cython mmap fast path)
             yield item
             logger.debug("Added: %s", getattr(item, "name", item))
@@ -283,7 +286,7 @@ def _iter_all_xml(list_of_paths_to_zip_globalzip_xml):
             with zip_container:
                 for zipped_file in zip_container.namelist():
                     zipped_file_lower = zipped_file.lower()
-                    if is_rdf_xml(zipped_file_lower):
+                    if has_suffix(zipped_file_lower, suffixes):
                         try:
                             content = zip_container.read(zipped_file)
                             file_object = BytesIO(content)
@@ -312,10 +315,10 @@ def _iter_all_xml(list_of_paths_to_zip_globalzip_xml):
                 opened.close()
 
 
-def find_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any]) -> List:
+def find_all_xml(list_of_paths_to_zip_globalzip_xml: Union[str, List, Any], suffixes=RDF_XML_SUFFIXES) -> List:
     """Returns list of XML file objects and/or paths in ZIP file.
 
-    Supports str paths, file-like, .xml/.rdf/.owl, .zip (recursive). Eager form of
+    Supports str paths, file-like, .zip (recursive) and the *suffixes*, .xml/.rdf/.owl by default. Eager form of
     :func:`iter_all_xml` — every zip member is read into memory up front.
     """
-    return list(iter_all_xml(list_of_paths_to_zip_globalzip_xml))
+    return list(iter_all_xml(list_of_paths_to_zip_globalzip_xml, suffixes))
