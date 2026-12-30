@@ -21,6 +21,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `CompiledShapes(graph=…)` is now `CompiledShapes(shapes=…)`, the shapes as a table. `compiled.graph` makes the rdflib graph
   on first use.
 - The rules of the same shape files come in the same order in every run.
+- The DuckDB engine runs `sh:minCount`, `sh:maxCount`, `sh:datatype`, `sh:in` and `sh:nodeKind` rules with a
+  `sh:targetSubjectsOf`, `sh:targetObjectsOf`, `sh:targetNode` or SPARQL target 1.3 to 7 times as fast, with the same findings.
 - The log names each part of the shapes that is not evaluated once per compile, with the text of `skipped_shapes`.
 
 ### Fixed
