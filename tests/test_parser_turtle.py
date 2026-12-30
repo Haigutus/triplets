@@ -119,6 +119,14 @@ def test_wrong_file(engine, text, reason):
 
 
 @pytest.mark.parametrize("engine", ["cython_serd_arrow"], indirect=True)
+def test_base_with_empty_authority_and_query(engine):
+    """serd 0.32.10 writes one byte too many for such a base, which stops Python at some lengths. The fork has the fix."""
+    for length in range(1, 65):
+        table, _ = read(f"@base <{'a' * length}://?> .\n<http://a> <http://b> 1 .", engine)
+        assert table["VALUE"].tolist() == ["1"]
+
+
+@pytest.mark.parametrize("engine", ["cython_serd_arrow"], indirect=True)
 def test_files_in_threads(engine):
     """The statements are read without the GIL: each file has its own columns."""
     from concurrent.futures import ThreadPoolExecutor
