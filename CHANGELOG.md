@@ -6,6 +6,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **pandas 3.0.1 or later is required.** With pandas 2.0 and 2.1, which 0.3.1 still allowed, `read_nquads`, SPARQL
+  `CONSTRUCT` and the functions of `triplets.iri` failed on Arrow text columns. With 3.0.0, a list of regular expressions with
+  `(?i)` failed in `filter_triplets`, and a `sh:pattern` with `\p{L}` was not evaluated. The tests on GitHub now also run with
+  the oldest pandas allowed.
+
 ## [0.3.1] - 2026-12-28
 
 CIM difference models are read, applied, rolled back, generated and written. The CIM XML import is faster, most of all
