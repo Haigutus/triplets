@@ -284,8 +284,8 @@ then loads the table into memory. `triplets.set_engine(validation="pandas")` cha
   name it. A DataFrame works too. These rules load the rows of the `data_scope` into memory: `sh:sparql`, SPARQL targets,
   `sh:or`, `sh:and`, `sh:xone`, `sh:not`, `sh:node`, `sh:property` inside a property shape, and a `sh:pattern` that DuckDB
   cannot read.
-- `max_workers=N` runs the `sh:sparql` queries on N threads, with the SPARQL engine qlever or oxigraph. With rdflib they run
-  one by one, and a warning is logged.
+- The `sh:sparql` queries run on 4 threads with the SPARQL engine qlever or oxigraph, and one by one with rdflib.
+  `max_workers=N` changes the number, `max_workers=1` runs them one by one.
 - `components="sh:minCount"` or `components=("sh:minCount", "sh:in")` runs only these kinds of rules. The schema validations
   use the same names. A name that the engines do not have raises `ValueError`.
 
@@ -518,7 +518,7 @@ Queries run as they are written. A mistake gives a finding without an `ID`:
 
 | Query | Finding | Result |
 |---|---|---|
-| qlever or oxigraph rejects it, rdflib runs it | `triplets:invalidSparql`, `Warning` | evaluated with rdflib, where `max_workers` does not help |
+| qlever or oxigraph rejects it, rdflib runs it | `triplets:invalidSparql`, `Warning` | evaluated with rdflib, where threads do not help |
 | any query, when qlever cannot load the data: a VALUE does not fit its datatype in the `rdf_map` (`abc` for a number) | one `triplets:invalidSparql` `Warning` for the run, with the KEY and the VALUE | all queries are evaluated with rdflib |
 | rdflib cannot read it either: a missing prefix, a syntax error | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. The other rules run. Inside `sh:or`, `sh:node`, … it counts as fulfilled, so `sh:not` over it reports every object |
 | its result has no `?this`, as for an `ASK` query | `triplets:invalidSparql`, `Violation` | not evaluated, on every engine. For a target query: the whole shape |

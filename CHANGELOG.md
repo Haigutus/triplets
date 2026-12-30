@@ -18,6 +18,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   wheels: with it, `shacl.compile` is 13 to 19 times as fast as in 0.3.1 on these files, 0.1 to 0.25 seconds each. It needs
   pyarrow. Without it, or with `triplets.set_engine(parser_turtle="python_rdflib")`, rdflib reads them. serd stops at an IRI
   with a space or another character that Turtle does not allow, and names the line; rdflib accepts most of them.
+- **`shacl.validate` runs the `sh:sparql` queries on 4 threads by default** ([#403](https://github.com/Haigutus/triplets/issues/403)),
+  with oxigraph and qlever. `max_workers=1` runs them one by one, as before. The schema is also hashed once per validation,
+  not for each query. Svedala with its CGMES 3.0 rules takes 0.85 seconds on 4 cores, before 1.2.
 - `CompiledShapes(graph=…)` is now `CompiledShapes(shapes=…)`, the shapes as a table. `compiled.graph` makes the rdflib graph
   on first use.
 - The rules of the same shape files come in the same order in every run.
