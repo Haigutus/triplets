@@ -484,7 +484,7 @@ cim:ConnectivityNodeShape a sh:NodeShape ;
 
 @pytest.mark.parametrize("sparql_engine", ["oxigraph", "qlever"])
 def test_shacl_sparql_threads_match_sequential(svedala, monkeypatch, sparql_engine):
-    """max_workers runs the embedded engine's sh:sparql queries on threads: the
+    """The default runs the embedded engine's sh:sparql queries on threads: the
     report equals the sequential one — findings, a focus-less target (no Fuse
     in the data) and the rdflib-fallback note for a query the engine rejects."""
     import threading
@@ -496,15 +496,17 @@ def test_shacl_sparql_threads_match_sequential(svedala, monkeypatch, sparql_engi
     graph = rdflib.Graph()
     graph.parse(data=THREADED_SHAPES, format="turtle")
     compiled = triplets.validation.shacl.compile(graph)
-    sequential = triplets.validation.shacl.validate(svedala, compiled, engine="pandas")
+    sequential = triplets.validation.shacl.validate(svedala, compiled, engine="pandas", max_workers=1)
 
     threads = set()
     run_one = shacl_pandas._sparql
     monkeypatch.setattr(shacl_pandas, "_sparql", lambda context, rule: (
         threads.add(threading.current_thread() is threading.main_thread()), run_one(context, rule))[1])
-    parallel = triplets.validation.shacl.validate(svedala, compiled, engine="pandas", max_workers=4)
-
+    parallel = triplets.validation.shacl.validate(svedala, compiled, engine="pandas")
     assert threads == {True, False}                   # first query alone, the rest on the pool
+    threads.clear()
+    triplets.validation.shacl.validate(svedala, compiled, engine="pandas", max_workers=1)
+    assert threads == {True}
     key = list(sequential.columns)
     assert parallel.sort_values(key).reset_index(drop=True).equals(sequential.sort_values(key).reset_index(drop=True))
     assert (sequential["VIOLATION_TYPE"] == "sh:sparql").sum() > 0

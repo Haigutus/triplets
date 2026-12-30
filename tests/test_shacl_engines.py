@@ -657,6 +657,13 @@ def test_sparql_rules_on_rdflib(engine, monkeypatch):
     assert (v["VIOLATION_TYPE"] == "triplets:invalidSparql").sum() == 1
 
 
+def test_no_sparql_engine_is_needed_without_sparql_rules(engine, monkeypatch):
+    """A plain ``pip install triplets`` has none."""
+    monkeypatch.setattr(REGISTRIES["sparql"], "auto", [])
+    v = run(breaker("b1"), SHAPE.format(body="sh:path cim:Switch.state ; sh:minCount 1"), engine)
+    assert violating(v, "sh:minCount") == {("b1", None)}
+
+
 ABORT_SHAPES = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
     sh:property [ sh:path cim:IdentifiedObject.name ; sh:minCount 1 ] ;
     sh:property [ sh:path cim:Switch.state ;

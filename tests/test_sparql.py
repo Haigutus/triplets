@@ -199,7 +199,7 @@ def test_content_key_formula(tmp_path):
 
 
 def test_content_key_reuses_schema_of_same_rdf_map_object(dumps_calls):
-    """data_unchanged=True reuses the stored serialization only for the very
+    """data_unchanged=True reuses the stored digest only for the very
     rdf_map object it was computed from; another object is serialized again
     (equal content → equal key, other content → other key); without the flag
     it always runs."""
@@ -221,7 +221,7 @@ def test_content_key_reuses_schema_of_same_rdf_map_object(dumps_calls):
 
 def test_content_key_schema_mutated_in_place_is_the_callers_assertion(dumps_calls):
     """data_unchanged=True asserts the rdf_map dict is unchanged too: mutated
-    in place, the same object keeps its stored serialization (stale key);
+    in place, the same object keeps its stored digest (stale key);
     without the flag the mutation shows."""
     import copy
     from triplets._content_key import content_key
