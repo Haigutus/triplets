@@ -34,6 +34,9 @@ print(engine_name)  # "cython_pugixml_arrow" if built
 print(triplets.engines()["parser_turtle"]["engine"])  # "cython_serd_arrow" if built
 ```
 
+The submodule `vendor/serd` points to the branch `triplets` of the fork [Haigutus/serd](https://github.com/Haigutus/serd):
+serd 0.32.10 with [these fixes](https://github.com/Haigutus/serd/compare/drobilla:v0.32.10...triplets).
+
 `LICENSE.third-party` has the licences of pugixml and serd and goes into the wheels. Update it with the submodules.
 
 ## Local Wheel Build
