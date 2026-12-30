@@ -325,13 +325,12 @@ shapes.ttl ──serd or rdflib──► CompiledShapes
 `triplets.parser.turtle` reads the shapes as a triplets table with one row for each triple: `ID`, `KEY`, `VALUE`,
 `INSTANCE_ID` and `CONTEXT`. IRIs are written in full and blank nodes as `_:label`. `CONTEXT` holds what the text of a VALUE
 does not tell: `rdf_value_kind` (`iri`, `blank`, `literal`), `rdf_datatype` and `rdf_language`. It is a dict or an Arrow
-struct. pandas is enough for the compile, it does not need pyarrow or polars. `parse_ir` makes the rules in three steps:
+struct. pandas is enough for the compile, it does not need pyarrow or polars. `parse_ir` makes the rules in two steps:
 
 1. Each shape by itself: why it is malformed, its path, severity and message, its rules, and which shapes it refers to.
-2. The shapes as the targets reach them. A join of the targets with the references between the shapes gives the next level,
-   until nothing follows. A join with the rules gives the rules of each target.
-3. The rules below `sh:node`, `sh:or`, `sh:and`, `sh:xone`, `sh:not`, and below a `sh:property` on the values of a path, go
-   into the `params` of that rule, the innermost first.
+2. The shapes as each target reaches them: the rules of a shape, then those of the shapes it refers to. The rules below
+   `sh:node`, `sh:or`, `sh:and`, `sh:xone`, `sh:not`, and below a `sh:property` on the values of a path, go into the `params`
+   of that rule.
 
 The order of the rules depends only on the order of the rows, which is the same in every run. A KEY that takes one VALUE,
 such as `sh:severity`, has the VALUE of its first row.

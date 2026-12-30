@@ -10,12 +10,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **pandas 3.0.1 or later is required.** With pandas 2.0 and 2.1, which 0.3.1 still allowed, `read_nquads`, SPARQL
   `CONSTRUCT` and the functions of `triplets.iri` failed on Arrow text columns. With 3.0.0, a `sh:pattern` with `\p{L}` was
   not evaluated. The tests on GitHub now also run with the oldest pandas allowed.
-- **`shacl.compile` is faster** ([#403](https://github.com/Haigutus/triplets/issues/403)): 1.5 to 2.3 times on shape files
-  with 18 000 to 65 000 triples, the reading of the file included. Below about 600 triples it takes up to 10 ms longer, and
-  each level of a long `sh:node` chain 3 ms. The shapes are now a triplets table with a `CONTEXT` column, and the compile
-  joins it. See [docs/validation.md](docs/validation.md#from-shapes-to-rules).
+- **`shacl.compile` is faster** ([#403](https://github.com/Haigutus/triplets/issues/403)): 2 to 6 times on shape files
+  with 23 000 to 85 000 triples when rdflib reads them. The shapes are now a triplets table with a `CONTEXT` column.
+  See [docs/validation.md](docs/validation.md#from-shapes-to-rules).
 - **SHACL shapes in Turtle are read with serd** ([#404](https://github.com/Haigutus/triplets/issues/404)), which is in the
-  wheels: with it, `shacl.compile` is 13 to 19 times as fast as in 0.3.1 on these files, 0.1 to 0.25 seconds each. It needs
+  wheels: with it, `shacl.compile` is 14 to 23 times as fast as in 0.3.1 on these files, 0.1 to 0.4 seconds each. It needs
   pyarrow. Without it, or with `triplets.set_engine(parser_turtle="python_rdflib")`, rdflib reads them. serd stops at an IRI
   with a space or another character that Turtle does not allow, and names the line; rdflib accepts most of them.
 - `CompiledShapes(graph=…)` is now `CompiledShapes(shapes=…)`, the shapes as a table. `compiled.graph` makes the rdflib graph
