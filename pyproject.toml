@@ -24,9 +24,9 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    # pandas 2.2.x and 2.3.x excluded: pivot() on ArrowDtype dictionary columns crashes
-    # with "'Series' object has no attribute '_pa_array'" (fixed upstream in 3.0)
-    "pandas>=2.0,!=2.2.*,!=2.3.*",
+    # pandas 2 cannot do the string methods we use on ArrowDtype text columns, and in 2.2 and 2.3 pivot() crashes on
+    # ArrowDtype dictionaries; 3.0.0 refuses regular expressions that Arrow knows. tests.yml runs this lowest version
+    "pandas>=3.0.1",
     "lxml>=4.9",
 ]
 
