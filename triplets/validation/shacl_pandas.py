@@ -766,13 +766,16 @@ def _sparql_rules(context, rules, max_workers):
     read-share one loaded store. The first query runs alone: it settles
     ``context.data_hashed`` and a cold store cache before the pool starts
     (accepted or rejected), so the threads never hash the data or load the
-    store concurrently. rdflib is GIL-bound pure Python: its queries run one by one.
+    store concurrently, unless the caller clears the caches meanwhile. With any
+    other engine (rdflib holds the GIL) the queries run one by one, in the
+    caller's thread.
     """
     from .. import sparql
     rules = [rule for rule in rules if len(context.focus(rule))]
-    one_by_one = not max_workers or sparql.get_engine("auto")[0] == "rdflib"
-    with ThreadPoolExecutor(1 if one_by_one else max_workers) as pool:
-        return [*(_sparql(context, rule) for rule in rules[:1]), *pool.map(lambda rule: _sparql(context, rule), rules[1:])]
+    if len(rules) < 2 or not max_workers or max_workers == 1 or sparql.get_engine("auto")[0] not in ("qlever", "oxigraph"):
+        return [_sparql(context, rule) for rule in rules]
+    with ThreadPoolExecutor(max_workers) as pool:
+        return [_sparql(context, rules[0]), *pool.map(lambda rule: _sparql(context, rule), rules[1:])]
 
 
 # ── logical operators (params: nested IR row-dict lists) ────────────────────
@@ -948,8 +951,8 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     components : iterable of component names, optional
         Run only these (``shacl.validate`` also takes a single name). None = everything implemented.
     max_workers : int, default 4
-        Threads for the sh:sparql constraint queries (oxigraph / qlever; rdflib runs
-        them one by one). 1 or None = one by one.
+        Threads for the sh:sparql constraint queries (oxigraph / qlever; other engines
+        run them one by one). 1 or None = one by one.
     ancestors : dict, optional
         ``schema_scope.class_ancestors`` map: class targets and sh:class also
         match subclass instances. None = exact rdf:type only.
