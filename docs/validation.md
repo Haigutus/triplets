@@ -301,7 +301,7 @@ parsed again.
 ```
 shapes.ttl ──rdflib──► CompiledShapes
                         ├── graph        the shapes as rdflib Graph: what pyshacl reads
-                        ├── table        the shapes as a triplets table: what the compile reads
+                        ├── table        the rows of the shapes table as the compile reads them
                         ├── ir           the rules as a table: what pandas, polars and duckdb read
                         ├── hash         hash of the file contents
                         ├── sources      the shape file names
