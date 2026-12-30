@@ -11,6 +11,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with 18 000 to 65 000 triples, the reading of the file included. Below about 600 triples it takes up to 10 ms longer, and
   each level of a long `sh:node` chain 3 ms. The shapes are now a triplets table with a `CONTEXT` column, and the compile
   joins it. See [docs/validation.md](docs/validation.md#from-shapes-to-rules).
+- **SHACL shapes in Turtle are read with serd** ([#404](https://github.com/Haigutus/triplets/issues/404)), which is in the
+  wheels: with it, `shacl.compile` is 13 to 19 times as fast as in 0.3.1 on these files, 0.1 to 0.25 seconds each. It needs
+  pyarrow. Without it, or with `triplets.set_engine(parser_turtle="python_rdflib")`, rdflib reads them. serd stops at an IRI
+  with a space or another character that Turtle does not allow, and names the line; rdflib accepts most of them.
+- `CompiledShapes(graph=…)` is now `CompiledShapes(shapes=…)`, the shapes as a table. `compiled.graph` makes the rdflib graph
+  on first use.
 - The rules of the same shape files come in the same order in every run.
 - The log names each part of the shapes that is not evaluated once per compile, with the text of `skipped_shapes`.
 
