@@ -1,5 +1,6 @@
 """Engine-independent helpers of the tools engines."""
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -15,9 +16,10 @@ def as_list(value, column=None):
 
 
 def any_pattern(patterns):
-    """One regex that matches where any of *patterns* does. A single one stays as written: its
-    global flags (``(?i)``) must come first."""
-    return patterns[0] if len(patterns) == 1 else "|".join(f"(?:{pattern})" for pattern in patterns)
+    """One regex that matches where any of *patterns* does. Flags at the start of a pattern (``(?i)``) are
+    for that pattern only."""
+    return patterns[0] if len(patterns) == 1 else "|".join(
+        re.sub(r"(?s)^(?:\(\?([a-zA-Z]+)\))?(.*)", r"(?\1:\2)", pattern) for pattern in patterns)
 
 
 def types_containing(types, contains, case_insensitive):
