@@ -630,11 +630,21 @@ def test_sparql_skips_a_null_id(engine):
     ("SELECT $this WHERE { $this cim:A.b/^cim:C.d+ ?v . FILTER (?v*2 > 1.5*?v && !bound(?v)) }", {"A.b", "C.d"}, False),
     ("SELECT (COUNT(*) AS ?n) ?a1 ?b2 WHERE { ?a1 cim:A.b ?b2 } GROUP BY ?a1 ?b2 ?c", {"A.b"}, False),
     ("SELECT * WHERE { ?s <http://x#A.b> 'cim:C.d' . } # ?s ?p ?o", {"A.b"}, False),
-    ("SELECT ?s WHERE { GRAPH ?g { ?s cim:A.b ?o } }", {"A.b"}, True),
-    ("SELECT ?s FROM <urn:uuid:eq> WHERE { ?s cim:A.b ?o }", {"A.b"}, True),
+    ("SELECT ?from WHERE { ?from cim:A.b $graph , <http://x/graph#from> }", {"A.b"}, False),
+    ("SELECT ?s WHERE { ?s cim:A.b ?o . FILTER (?o<'>') . ?s cim:C.d ?v . FILTER (?v != 'x') }", {"A.b", "C.d"}, False),
+    ("SELECT ?s WHERE { # it's\r ?s cim:A.b 'x' }", {"A.b"}, False),
+    ("SELECT ?s WHERE { GRAPH ?g { ?s cim:A.b ?o } }", None, True),   # a graph, with or without a row of a KEY
+    ("SELECT ?s FROM <urn:uuid:eq> WHERE { ?s cim:A.b ?o }", None, True),
+    ("SELECT ?s WHERE { ?s cim:A.b 1.graph?g{ ?s cim:C.d ?o } }", None, True),
+    ("SELECT ?s WHERE { FILTER (\"\"\"a\"b\"\"\" != 'c') GRAPH ?g { ?s cim:A.b 'x' } }", None, True),
+    ("SELECT ?s WHERE { \\u0047RAPH ?g { ?s cim:A.b 'x' } }", None, True),
     ("SELECT ?s WHERE { ?s ?p ?o }", None, False),                    # a variable as the predicate
     ("SELECT ?s WHERE { ?s cim:A.b 1 ; ?p [] }", None, False),
     ("SELECT ?s WHERE { [ ?p1 'x' ] cim:A.b ?s }", None, False),
+    ("SELECT ?s WHERE { ?s ?p .5 }", None, False),
+    ("SELECT ?s WHERE { ?s <http://x/select?q> ?v . ?s ?p ?o }", None, False),
+    ("SELECT ?s WHERE { ?s cim:A.b _:n- . _:n- ?p ?o }", None, False),
+    ("SELECT ?s WHERE { ?s cim:A.b _:n· . _:n· ?p ?o }", None, False),
     ("SELECT ?s WHERE { ?s cim:A.b* ?o }", None, False),              # a path of no step: each node of the data
     ("SELECT ?s WHERE { ?s (cim:A.b/cim:C.d)? ?o }", None, False),
     ("SELECT ?s WHERE { ?s !cim:A.b ?o }", None, False),              # any other KEY
@@ -643,7 +653,7 @@ def test_sparql_skips_a_null_id(engine):
     ("PREFIX A: <http://x#A.> SELECT ?s WHERE { ?s A:b ?o }", None, False),
 ])
 def test_what_a_query_can_read(query, KEYs, graphs):
-    names, reads_graphs = shacl_ir.queries_read([query])
+    names, reads_graphs = shacl_ir.scan_queries([query])
     assert reads_graphs == graphs
     assert names is None if KEYs is None else names >= {"Type"} | KEYs and "D.e" not in names
 
@@ -657,23 +667,22 @@ DECLARED = 'cim: sh:declare [ sh:prefix "cim" ; sh:namespace "http://iec.ch/TC57
     ("$this cim:Switch.state ?state . ?any cim:none* ?value . FILTER (str(?value) = 'Bay 1')", {"b1", "b2"}),
     ("$this !(cim:Switch.state|a) ?value", {"b1", "b2"}),
     ("GRAPH ?graph { $this cim:Switch.state ?value } FILTER (CONTAINS(str(?graph), 'eq2'))", {"b2"}),
-    ("$this cim:Switch.state ?value } GROUP BY $this {", {"b1", "b2"}),   # rejected by oxigraph, rdflib runs it
+    ("$this a cim:Breaker . GRAPH ?value { } FILTER (CONTAINS(str(?value), 'eq3'))", {"b1", "b2"}),   # no row of a KEY it names
 ])
-@pytest.mark.parametrize("nested", [False, True])
 @pytest.mark.parametrize("sparql_engine", [None, "rdflib"])
-def test_queries_load_what_they_read(engine, monkeypatch, where, found, nested, sparql_engine):
+def test_queries_load_what_they_read(engine, monkeypatch, where, found, sparql_engine):
     """The findings on the rows that the queries can read are those on all rows: a sh:sparql, below a sh:or too, and a
     SPARQL target."""
     monkeypatch.setattr(REGISTRIES["sparql"], "override", sparql_engine)
     rows = [("b1", "Type", "Breaker", "eq"), ("b1", "Switch.state", "bad", "eq"), ("b1", "Switch.kind", "main", "eq"),
-            ("b2", "Type", "Breaker", "eq2"), ("b2", "Switch.state", "bad", "eq2"), ("b2", "Switch.label", "Bay 1", "eq2")]
-    rule = f'''sh:sparql [ sh:prefixes cim: ; sh:select "SELECT $this ?value WHERE {{ {where} }}" ]'''.replace("{ }", "")
-    if nested:
-        rule = f"sh:or ( [ {rule} ] [ sh:property [ sh:path cim:none ; sh:minCount 1 ] ] )"
+            ("b2", "Type", "Breaker", "eq2"), ("b2", "Switch.state", "bad", "eq2"), ("b2", "Switch.label", "Bay 1", "eq2"),
+            ("x3", "unread", "y", "eq3")]
+    rule = f'''sh:sparql [ sh:prefixes cim: ; sh:select "SELECT $this ?value WHERE {{ {where} }}" ]'''
     shape = DECLARED + f'''cim:BreakerShape a sh:NodeShape ; {rule} ;
+        sh:or ( [ {rule} ] [ sh:property [ sh:path cim:none ; sh:minCount 1 ] ] ) ;
         sh:target [ a sh:SPARQLTarget ; sh:prefixes cim: ; sh:select "SELECT ?this WHERE {{ ?this a cim:Breaker }}" ] .'''
     v = run(rows, shape, engine)
-    monkeypatch.setattr(shacl_ir, "queries_read", lambda texts: (None, True))
+    monkeypatch.setattr(shacl_ir, "scan_queries", lambda texts: (None, True))
     triplets.clear_caches()   # the compiled shapes
     everything = run(rows, shape, engine)
     triplets.clear_caches()
@@ -928,7 +937,7 @@ def test_ill_typed_value_fails_sparql_engine_once_with_context():
             sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "reserved") }' ] ] ;
         sh:property [ sh:path cim:IdentifiedObject.name ; sh:sparql [
             sh:message "name is banned" ;
-            sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "banned") }' ] ] ."""
+            sh:select 'SELECT $this ?value WHERE { $this $PATH ?value ; <http://iec.ch/TC57/CIM100#Conductor.length> ?length . FILTER (str(?value) = "banned") }' ] ] ."""
     graph = rdflib.Graph()
     graph.parse(data=PREFIX + shape, format="turtle")
     rows = [("a1", "Type", "ACLineSegment", "eq"),
