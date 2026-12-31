@@ -37,6 +37,7 @@ import logging
 import threading
 
 from concurrent.futures import ThreadPoolExecutor
+from functools import cached_property
 from types import SimpleNamespace
 
 import numpy
@@ -57,6 +58,7 @@ logger = logging.getLogger(__name__)
 
 
 _NO_IDS = numpy.array([], dtype=object)
+_NAMES_GRAPHS = re.compile(r"\b(?:GRAPH|FROM)\b", re.IGNORECASE)
 
 
 def _isin(values, ids):
@@ -97,13 +99,7 @@ class _Context:
         self._all_ids = None
         self._typed_ids = None
         self._known_ids = None
-        self._dataset = None
         self._dataset_lock = threading.Lock()   # sh:sparql threads share one rdflib fallback load
-        # The data and rdf_map cannot change between the constraint queries
-        # of one validation run: after the first sh:sparql query has hashed
-        # them, the rest assert data_unchanged and skip the per-query
-        # content_hash and schema serialization.
-        self.data_hashed = False
         # Last engine exception — a cached ingest failure re-raises the same
         # object per rule; _sparql reports it once instead of once per rule.
         self.sparql_engine_error = None
@@ -112,13 +108,21 @@ class _Context:
         self.text_keys = {}   # KEY → whether one of its VALUEs is a text (gives_texts)
         self.nested_notes = []   # triplets:invalidSparql rows of nested sh:sparql (_run_nested)
 
-    def dataset(self):
-        """rdflib dataset for the sh:sparql constraints — loaded once, reused per query."""
+    @cached_property
+    def _merged(self):
+        return self.data.assign(INSTANCE_ID=None)
+
+    def queried(self, query_text):
+        """What a SPARQL engine loads for *query_text*: all statements in one graph, or a graph for each
+        INSTANCE_ID when the query names graphs (then the engine also makes the merged graph)."""
+        return self.data if _NAMES_GRAPHS.search(query_text) else self._merged
+
+    def dataset(self, query_text):
+        """The rdflib dataset for *query_text* — loaded once, reused per query."""
+        from .._rdflib_loader import load_dataset
         with self._dataset_lock:
-            if self._dataset is None:
-                from .._rdflib_loader import load_dataset
-                self._dataset = load_dataset(self.data, rdf_map=self.rdf_map, undefined_namespace=self.undefined_namespace)
-        return self._dataset
+            return load_dataset(self.queried(query_text), rdf_map=self.rdf_map, data_unchanged=True,
+                                undefined_namespace=self.undefined_namespace)
 
     def key_rows(self, key):
         """All rows at *key* — the data is grouped by KEY once, not per rule."""
@@ -616,18 +620,12 @@ def _select(context, query_text, terms=False):
     # oxigraph) take the raw frame and manage their own engine-state cache
     # (one build, content-hashed)
     if sparql.get_engine("auto")[0] == "rdflib":
-        return sparql.query(context.dataset(), query_text, return_type="pandas", terms=terms), None
-    try:
-        result = sparql.query(context.data, query_text, rdf_map=context.rdf_map, return_type="pandas",
-                              data_unchanged=context.data_hashed, undefined_namespace=context.undefined_namespace,
-                              terms=terms)
-        context.data_hashed = True
-        return result, None
+        return sparql.query(context.dataset(query_text), query_text, return_type="pandas", terms=terms), None
+    try:   # data_unchanged: the frames of the context are made for this run and nothing changes them
+        return sparql.query(context.queried(query_text), query_text, rdf_map=context.rdf_map, return_type="pandas",
+                            data_unchanged=True, undefined_namespace=context.undefined_namespace, terms=terms), None
     except Exception as error:                            # noqa: BLE001 — engine strictness
-        # the engine hashes the data before loading or querying, and
-        # data_unchanged only reuses a digest stored for this very object
-        context.data_hashed = True
-        return sparql.query(context.dataset(), query_text, engine="rdflib", return_type="pandas", terms=terms), error
+        return sparql.query(context.dataset(query_text), query_text, engine="rdflib", return_type="pandas", terms=terms), error
 
 
 def _rejected(context, shape_ids, path, what, error):
@@ -763,10 +761,9 @@ def _sparql_rules(context, rules, max_workers):
 
     The embedded engines release the GIL while evaluating (oxigraph: in
     ``Store.query`` and ``QuerySolutions.serialize``; qlever: ``nogil``) and
-    read-share one loaded store. The first query runs alone: it settles
-    ``context.data_hashed`` and a cold store cache before the pool starts
-    (accepted or rejected), so the threads never hash the data or load the
-    store concurrently, unless the caller clears the caches meanwhile. With any
+    read-share one loaded store. The first query runs alone: it hashes the data
+    and loads the store before the pool starts (accepted or rejected), so the
+    threads find both, unless the caller clears the caches meanwhile. With any
     other engine (rdflib holds the GIL) the queries run one by one, in the
     caller's thread.
     """
