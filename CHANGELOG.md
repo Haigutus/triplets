@@ -34,6 +34,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - SHACL: an RDF list that never ends stopped the whole compile. Its shape is now a malformed one, in `skipped_shapes`.
 - SHACL: a `sh:PropertyShape` without anything else stopped pyshacl. It is now named in `skipped_shapes` and the others run.
 - `shacl.compile` of an rdflib Graph keeps its own copy. A later change of the graph no longer reaches the compiled rules.
+- `cgmes_tools.apply_difference_model` left out a difference model whose `preconditions` are a text or not in the data. They
+  change nothing in the model, so they are no longer needed.
 - **`filter_triplets` with a list of regular expressions**: `(?i)` at the start of one of them raised an error
   without pyarrow.
 

@@ -188,7 +188,11 @@ def test_preconditions(parser_engine):
     # also when they state the old values
     old_values = SECOND.replace("<dm:reverse", "<dm:preconditions>" + RESISTANCE.format(1) + BREAKER.format("old", "Old") +
                                 "</dm:preconditions><dm:reverse")
-    for with_preconditions in (difference, read(old_values, engine=parser_engine)):
+    text = read(SECOND.replace("<dm:reverse", "<dm:preconditions>none</dm:preconditions><dm:reverse"), engine=parser_engine)
+    (graph_ID,) = difference.VALUE[difference.KEY == "preconditions"]
+    not_loaded = difference[~difference.INSTANCE_ID.isin(difference.INSTANCE_ID[difference.ID == graph_ID].tolist())]
+    assert not_loaded.INSTANCE_ID.nunique() == 3
+    for with_preconditions in (difference, read(old_values, engine=parser_engine), text, not_loaded):
         assert statements(cgmes_tools.apply_difference_model(full, with_preconditions)) == \
             statements(cgmes_tools.apply_difference_model(full, read(SECOND)))
 
