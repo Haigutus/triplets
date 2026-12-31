@@ -20,8 +20,8 @@ from .._registry import require
 from .locations import check_source_root, locate_missing, relative_sources
 from ..iri import (DCTERMS_NS, PROV_NS, RDFS_NS, SCHEMA_ORG_NS, SH_NS, TRIPLETS_NS, TYPE_KEY,
                    XSD_NS, CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, absolute_key, absolute_name, absolute_value, decode_iri,
-                   is_iri, load_rdf_map, local_id, local_key, local_value, name_kind, namespaces, split_iri, value_kind,
-                   value_prefixes, value_types)
+                   is_iri, load_rdf_map, local_id, local_key, local_value, name_kind, namespaces, rdf_map_entries,
+                   split_iri, value_kind, value_prefixes, value_types)
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +152,8 @@ def report_to_violations(report_graph, shapes_graph=None, rdf_map=None, undefine
 
     rdflib = require("rdflib", "validation")
     sh = rdflib.Namespace(SH_NS)
-    names = (namespaces(rdf_map), value_types(rdf_map), value_prefixes(rdf_map), undefined_namespace) if rdf_map else None
+    entries = rdf_map_entries(rdf_map)
+    names = (namespaces(entries), value_types(entries), value_prefixes(entries), undefined_namespace) if rdf_map else None
     details = set(report_graph.objects(None, sh.detail))
     # collect into per-column lists, build the DataFrame once (no per-row concat)
     columns = {name: [] for name in [*VIOLATION_COLUMNS, "VALUE_KIND", "ID_KIND"]}
@@ -334,9 +335,8 @@ def violations_to_report_graph(violations, report_source=None, report_references
     if meta.get("engine"):
         creator = f"{creator} (engine: {meta['engine']})"
 
-    schema_namespaces = namespaces(rdf_map)
-    schema_value_types = value_types(rdf_map)
-    schema_value_prefixes = value_prefixes(rdf_map)
+    entries = rdf_map_entries(rdf_map)
+    schema_namespaces, schema_value_types, schema_value_prefixes = namespaces(entries), value_types(entries), value_prefixes(entries)
     expand = lambda value: _expand(value, schema_namespaces, undefined_namespace)  # noqa: E731
 
     @functools.cache

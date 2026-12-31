@@ -227,7 +227,7 @@ def load_rdf_map(rdf_map):
         return {}
     if isinstance(rdf_map, dict):
         return rdf_map
-    with open(rdf_map) as file:
+    with open(rdf_map, encoding="utf-8") as file:
         return json.load(file)
 
 
@@ -257,7 +257,11 @@ def rdf_map_entries(rdf_map):
     """Every ``(name, entry)`` of the schema: the root entries, then each profile section's in
     schema order — reversed so a dict comprehension over it keeps the FIRST (a dict keeps the
     last write). A name both the root and a section define takes the root entry: the root is
-    what validation reads by default (``rdf_map_scope=None``)."""
+    what validation reads by default (``rdf_map_scope=None``). Every map below takes the
+    entries in place of the *rdf_map*, so a caller of several goes through the schema once; except
+    :func:`prefixes`, :func:`datatypes` and :func:`languages`, which read the ProfileNamespaceMap too."""
+    if isinstance(rdf_map, list):
+        return rdf_map
     rdf_map = load_rdf_map(rdf_map)
     sources = [_root_entries(rdf_map), *(rdf_map[name] for name in _sections(rdf_map))]
     return [(name, entry) for entries in sources for name, entry in entries.items()
@@ -325,15 +329,18 @@ _PLAIN_DATATYPES = (XSD_NS + "string", RDF_NS + "langString")
 def datatypes(rdf_map):
     """KEY → datatype IRI for Attribute entries with an ``xsd:type`` (any prefixed name or IRI,
     expanded by :func:`prefixes`); ``None`` = plain literal (``xsd:string``, ``rdf:langString``,
-    hence every KEY :func:`languages` tags — built here too, so its ValueError fires wherever this
-    map is built). Annotation / validation only — it never decides whether a value is a literal or an IRI."""
+    hence every KEY :func:`languages` tags). Annotation / validation only — it never decides whether
+    a value is a literal or an IRI."""
     rdf_map = load_rdf_map(rdf_map)
     bound = prefixes(rdf_map)
-    languages(rdf_map)
-    return {name: None if datatype in _PLAIN_DATATYPES else datatype
-            for name, entry in rdf_map_entries(rdf_map)
-            if entry.get("type") == "Attribute" and entry.get("xsd:type")
-            and (datatype := absolute_datatype(name, str(entry["xsd:type"]), bound))}
+    datatype_of, absolute = {}, {}   # absolute: few xsd:type texts, on thousands of KEYs
+    for name, entry in rdf_map_entries(rdf_map):
+        if entry.get("type") == "Attribute" and (text := entry.get("xsd:type")):
+            if text not in absolute:
+                datatype = absolute_datatype(name, str(text), bound)
+                absolute[text] = None if datatype in _PLAIN_DATATYPES else datatype
+            datatype_of[name] = absolute[text]
+    return datatype_of
 
 
 def language_tag(key, tag, declared, prefixes):
@@ -513,8 +520,8 @@ def absolute_ids(data, rdf_map, *, table=None, schema=None, table_name=None):
     through a sort. A schema without such a prefix — every bundled one — returns *data*
     itself, unread.
     """
-    rdf_map = load_rdf_map(rdf_map)
-    id_prefixes, reference_prefixes = class_id_prefixes(rdf_map), _reference_value_prefixes(rdf_map)
+    entries = rdf_map_entries(rdf_map)
+    id_prefixes, reference_prefixes = class_id_prefixes(entries), _reference_value_prefixes(entries)
     if not id_prefixes and not reference_prefixes:
         return data
     from .._engine_detect import _duckdb_ref, flavor

@@ -13,8 +13,7 @@ import pandas
 import pyarrow
 
 from .cimxml_cython_pugixml import generate_xml_from_arrow
-from .cimxml_utils import declared_namespaces, load_rdf_map, resolve_instance_config
-from .. import iri
+from .cimxml_utils import declared_namespaces, key_maps, load_rdf_map, resolve_instance_config
 from ..iri import TRIPLETS_NS, TYPE_KEY
 from .._engine_detect import to_arrow
 
@@ -96,8 +95,7 @@ def generate_xml(instance_data,
         {'filename': str, 'file': bytes (UTF-8 XML)}
     """
     rdf_map = load_rdf_map(rdf_map)
-    return _generate_xml(instance_data, rdf_map, namespace_map, iri.namespaces(rdf_map),
-                         iri.datatypes(rdf_map) if datatypes else {}, iri.languages(rdf_map), class_KEY=class_KEY,
+    return _generate_xml(instance_data, rdf_map, namespace_map, *key_maps(rdf_map, datatypes), class_KEY=class_KEY,
                          export_undefined=export_undefined, comment=comment, undefined_namespace=undefined_namespace)
 
 

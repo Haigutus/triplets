@@ -46,10 +46,10 @@ from .._header import of_instances, without_metadata
 from ..export.nquads_utils import make_subject
 from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_pandas, name_kind,
-                   namespaces, prefixes, rdf_map_entries, split_iri, value_prefixes, value_types)
+                   split_iri)
 from .schema_scope import ancestor_pairs
 from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, evaluable_rows, holds_names, judges_texts, message, number_members,
-                       path_key, regex_error, rule_members, value_node_kind, value_text)
+                       path_key, regex_error, rule_members, value_node_kind, value_text, SchemaContext)
 from .shacl_report import NOT_EVALUATED, VIOLATION_COLUMNS, has_violation
 from . import value_space
 
@@ -70,7 +70,7 @@ def _is_node(values):
     return iri_pandas.is_iri(values) | values.str.match(UUID_RE.pattern, na=False).astype(bool)
 
 
-class _Context:
+class _Context(SchemaContext):
     """Shared per-validation state: data and memoized lookups.
 
     Hundreds of IR rules hit the same per-class indices — build them once here
@@ -79,18 +79,10 @@ class _Context:
 
     def __init__(self, data, rdf_map=None, undefined_namespace=CIM_NS, ancestors=(), lexical=True,
                  count_elements=False, known_classes=frozenset()):
+        super().__init__(rdf_map, lexical, undefined_namespace, count_elements)
         self.data = data
-        self.rdf_map = rdf_map
-        self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
-        self.count_elements = count_elements   # cardinality: every element (XSD), else distinct value nodes
         self.ancestors = ancestors   # (Type, ancestor) pairs — see schema_scope.ancestor_pairs
         self.known_classes = known_classes   # triplets:range: the classes the run defines (CompiledShapes)
-        self.undefined_namespace = undefined_namespace
-        self.value_types = value_types(rdf_map)   # sh:nodeKind: schema-driven IRI/literal decision
-        self.value_prefixes = value_prefixes(rdf_map)   # an enumeration's own value namespace
-        self.entries = dict(rdf_map_entries(rdf_map))   # sh:lessThan*: the operands' schema types
-        self.prefixes = prefixes(rdf_map)
-        self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
         self._by_key = None
         self._paths = {}   # path_key → the rows of a path with steps
         self._class_ids = None

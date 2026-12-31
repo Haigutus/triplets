@@ -5,7 +5,8 @@ takes, what is a literal) live in ``triplets.iri``; this module only wraps the
 results in ``<>`` / ``"..."^^<datatype>`` / ``"..."@tag``. ``nquads_pandas`` / ``nquads_polars``
 do the same vectorized through ``iri_pandas`` / ``iri_polars``.
 """
-from ..iri import absolute_id, absolute_value, rdf_map_entries
+from ..iri import (absolute_id, absolute_value, datatypes, languages, namespaces, rdf_map_entries,
+                   value_prefixes, value_types)
 
 
 def escape_literal(text):
@@ -29,6 +30,15 @@ def make_object(key, value, namespaces=None, value_types=None, datatypes=None, l
         return f'"{escaped}"^^<{payload}>'
     tag = (languages or {}).get(key)
     return f'"{escaped}"@{tag}' if tag else f'"{escaped}"'
+
+
+def term_maps(rdf_map):
+    """What an N-Quads writer and the qlever loader read of the schema: the maps of the term rules
+    (:func:`triplets.iri.absolute_value`) by parameter name, and the language tags."""
+    entries = rdf_map_entries(rdf_map)
+    return (dict(namespaces=namespaces(entries), value_types=value_types(entries), datatypes=datatypes(rdf_map),
+                 value_prefixes=value_prefixes(entries)),
+            languages(rdf_map))
 
 
 def flatten_schema(rdf_map):

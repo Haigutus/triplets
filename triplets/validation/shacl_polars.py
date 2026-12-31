@@ -27,30 +27,21 @@ from .._header import of_instances, without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from .shacl_ir import (datatype_spec, holds_names, judges_texts, message, number_members, path_key, path_steps, regex_error,
-                       rule_members, split_rules, target_class, value_node_kind, value_text, FALLBACK_COMPONENTS)
-from ..iri import (CIM_NS, CLASS, ENUM, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_polars, namespaces, prefixes,
-                   rdf_map_entries, value_prefixes, value_types)
+                       rule_members, split_rules, target_class, value_node_kind, value_text, FALLBACK_COMPONENTS, SchemaContext)
+from ..iri import CIM_NS, CLASS, ENUM, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_polars
 from . import shacl_pandas, value_space
 
 _COLUMNS = ("ID", "KEY", "VALUE", "INSTANCE_ID")
 
 
-class _Context:
+class _Context(SchemaContext):
     """Lazy base + eagerly materialized shared indices (built once per validate)."""
 
     def __init__(self, frame, rdf_map=None, ancestors=(), targets=None, lexical=True, undefined_namespace=CIM_NS,
                  count_elements=False, known_classes=frozenset()):
+        super().__init__(rdf_map, lexical, undefined_namespace, count_elements)
         self.base = frame.lazy()
         self.paths = _NO_ROWS        # the values of the paths with steps, as rows under the path's KEY (add_paths)
-        self.rdf_map = rdf_map
-        self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
-        self.count_elements = count_elements   # cardinality: every element (XSD), else distinct value nodes
-        self.value_types = value_types(rdf_map)   # sh:nodeKind: schema-driven IRI/literal decision
-        self.value_prefixes = value_prefixes(rdf_map)   # an enumeration's own value namespace
-        self.entries = dict(rdf_map_entries(rdf_map))   # sh:lessThan*: the operands' schema types
-        self.prefixes = prefixes(rdf_map)
-        self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
-        self.undefined_namespace = undefined_namespace
         # a set: an ID typed in several instances repeats its Type row, and every
         # join on these rows (batch path rows, triplets:range) would count its values again
         type_rows = frame.filter(polars.col("KEY") == TYPE_KEY).select("VALUE", "ID").unique()

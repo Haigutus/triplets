@@ -1,8 +1,8 @@
 """N-Quads export using pandas — vectorized over the ``triplets.iri`` pandas flavor."""
 
 from .files import memory_file
-from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, datatypes, iri_pandas, languages, load_rdf_map, namespaces,
-                   value_prefixes, value_types)
+from .nquads_utils import term_maps
+from ..iri import DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, iri_pandas
 
 
 def _escape(series):
@@ -34,10 +34,7 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     undefined_namespace : str, default "http://triplets#"
         Namespace those names are written in.
     """
-    rdf_map = load_rdf_map(rdf_map)
-    maps = dict(namespaces=namespaces(rdf_map), value_types=value_types(rdf_map), datatypes=datatypes(rdf_map),
-                value_prefixes=value_prefixes(rdf_map))
-    tags = languages(rdf_map)
+    maps, tags = term_maps(rdf_map)
 
     data = data[data[["ID", "KEY", "VALUE"]].notna().all(axis=1)]  # no subject, predicate or object: no statement
     # Type "Description" is an rdf:Description element — not a class, so no rdf:type
