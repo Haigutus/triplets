@@ -637,15 +637,16 @@ def test_sparql_rules_read_one_graph(engine, monkeypatch, where, graphs, sparql_
     a query that names graphs gets a graph for each file."""
     pytest.importorskip({"oxigraph": "pyoxigraph", "rdflib": "rdflib", "qlever": "triplets.sparql._qlever"}[sparql_engine])
     monkeypatch.setattr(REGISTRIES["sparql"], "override", sparql_engine)
-    loaded, queried = [], shacl_pandas._Context.queried
-    monkeypatch.setattr(shacl_pandas._Context, "queried",
-                        lambda self, text: loaded.append(queried(self, text)) or loaded[-1])
+    loaded, one_graph = [], shacl_pandas.one_graph
+    monkeypatch.setattr(shacl_pandas, "one_graph", lambda *args: loaded.append(one_graph(*args)) or loaded[-1])
     shape = f'''cim: sh:declare [ sh:prefix "cim" ; sh:namespace "http://iec.ch/TC57/CIM100#"^^xsd:anyURI ] .
         cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
+        sh:sparql [ sh:prefixes cim: ; sh:select "SELECT $this ?value WHERE {{ $this cim:Switch.label ?value }}" ] ;
         sh:sparql [ sh:prefixes cim: ; sh:select "SELECT $this ?value WHERE {{ {where} }}" ] .'''
-    rows = [("b1", "Type", "Breaker", "eq"), ("b1", "Type", "Breaker", "ssh"), ("b1", "Switch.state", "bad", "ssh")]
+    rows = [("b1", "Type", "Breaker", "eq"), ("b1", "Type", "Breaker", "ssh"), ("b1", "Switch.state", "bad", "ssh"),
+            ("b1", "Switch.label", "Bay 1", "eq")]
     v = run(rows, shape, engine)
-    assert violating(v, "sh:sparql") == (set() if "COUNT" in where else {("b1", "bad")})
+    assert violating(v, "sh:sparql") == {("b1", "Bay 1")} | (set() if "COUNT" in where else {("b1", "bad")})
     assert {data["INSTANCE_ID"].notna().any() for data in loaded} == {graphs}
 
 

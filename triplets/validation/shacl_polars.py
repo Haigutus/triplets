@@ -602,7 +602,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
 
     # the SPARQL targets and the pandas fallback read one pandas frame, so SPARQL loads the data once
     sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]   # fallback resolves its own
-    pandas_frame = to_pandas(frame) if sparql_rules or fallback else None
+    pandas_frame = shacl_pandas.one_graph(to_pandas(frame), compiled) if sparql_rules or fallback else None
     targets, notes = (shacl_pandas.sparql_targets(pandas_frame, sparql_rules, rdf_map=rdf_map,
                                                   undefined_namespace=undefined_namespace)
                       if sparql_rules else ({}, pandas.DataFrame(columns=VIOLATION_COLUMNS)))

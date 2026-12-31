@@ -37,7 +37,6 @@ import logging
 import threading
 
 from concurrent.futures import ThreadPoolExecutor
-from functools import cached_property
 from types import SimpleNamespace
 
 import numpy
@@ -59,6 +58,16 @@ logger = logging.getLogger(__name__)
 
 _NO_IDS = numpy.array([], dtype=object)
 _NAMES_GRAPHS = re.compile(r"\b(?:GRAPH|FROM)\b", re.IGNORECASE)
+
+
+def one_graph(data, compiled):
+    """*data* without its INSTANCE_IDs: the SPARQL engine then loads each statement once, into one graph.
+    With them when a query of the shapes names graphs."""
+    if compiled.shapes is not None:
+        table = compiled.shapes.table
+        if table.loc[table["KEY"] == "sh:select", "VALUE"].str.contains(_NAMES_GRAPHS).any():
+            return data
+    return data.assign(INSTANCE_ID=None)
 
 
 def _isin(values, ids):
@@ -108,20 +117,11 @@ class _Context:
         self.text_keys = {}   # KEY → whether one of its VALUEs is a text (gives_texts)
         self.nested_notes = []   # triplets:invalidSparql rows of nested sh:sparql (_run_nested)
 
-    @cached_property
-    def _merged(self):
-        return self.data.assign(INSTANCE_ID=None)
-
-    def queried(self, query_text):
-        """What a SPARQL engine loads for *query_text*: all statements in one graph, or a graph for each
-        INSTANCE_ID when the query names graphs (then the engine also makes the merged graph)."""
-        return self.data if _NAMES_GRAPHS.search(query_text) else self._merged
-
-    def dataset(self, query_text):
-        """The rdflib dataset for *query_text* — loaded once, reused per query."""
+    def dataset(self):
+        """The rdflib dataset for the SPARQL queries — loaded once, reused per query."""
         from .._rdflib_loader import load_dataset
         with self._dataset_lock:
-            return load_dataset(self.queried(query_text), rdf_map=self.rdf_map, data_unchanged=True,
+            return load_dataset(self.data, rdf_map=self.rdf_map, data_unchanged=True,
                                 undefined_namespace=self.undefined_namespace)
 
     def key_rows(self, key):
@@ -620,12 +620,12 @@ def _select(context, query_text, terms=False):
     # oxigraph) take the raw frame and manage their own engine-state cache
     # (one build, content-hashed)
     if sparql.get_engine("auto")[0] == "rdflib":
-        return sparql.query(context.dataset(query_text), query_text, return_type="pandas", terms=terms), None
+        return sparql.query(context.dataset(), query_text, return_type="pandas", terms=terms), None
     try:   # data_unchanged: the frames of the context are made for this run and nothing changes them
-        return sparql.query(context.queried(query_text), query_text, rdf_map=context.rdf_map, return_type="pandas",
+        return sparql.query(context.data, query_text, rdf_map=context.rdf_map, return_type="pandas",
                             data_unchanged=True, undefined_namespace=context.undefined_namespace, terms=terms), None
     except Exception as error:                            # noqa: BLE001 — engine strictness
-        return sparql.query(context.dataset(query_text), query_text, engine="rdflib", return_type="pandas", terms=terms), error
+        return sparql.query(context.dataset(), query_text, engine="rdflib", return_type="pandas", terms=terms), error
 
 
 def _rejected(context, shape_ids, path, what, error):
@@ -751,8 +751,8 @@ def _unchecked_target(shape_ids, reason):
 
 
 def sparql_targets(data, rules, rdf_map=None, undefined_namespace=CIM_NS):
-    """Focus IDs of the SPARQL targets among *rules* over *data* (any flavor
-    triplets.sparql accepts) and the note rows — see ``_sparql_targets``."""
+    """Focus IDs of the SPARQL targets among *rules* over *data* (a pandas
+    frame made for this run) and the note rows — see ``_sparql_targets``."""
     return _sparql_targets(_Context(data, rdf_map, undefined_namespace), rules)
 
 
@@ -964,7 +964,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                       table_name=kwargs.get("table_name"))
     if data_scope is not None:
         data = of_instances(data, data_scope)
-    data = without_metadata(data.dropna(subset=["ID"]))   # a row without an ID is no triple
+    data = one_graph(without_metadata(data.dropna(subset=["ID"])), compiled)   # a row without an ID is no triple
 
     rules = compiled.ir
     if components is not None:
