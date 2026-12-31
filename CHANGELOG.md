@@ -46,6 +46,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `sparql.query` with oxigraph and several instances in `data_scope` counted a row that is in two of them twice, such as
   the `Type` of a breaker in the EQ and the SSH file. `COUNT` and joins gave too many rows. It now counts once, as with
   qlever and rdflib.
+- `references` and `references_simple` on DuckDB with more than one level: when several objects reference the same object,
+  `ID_FROM` and `ID_TO` named another one of them on each run. They now name the reference that was loaded first, as on
+  pandas and polars.
+- `references_all`, `references_simple`, `references_to_simple` and `references_from_simple` on polars return their rows in
+  the same order on each run.
 - A schema file is read as UTF-8 on every system. Windows used its own encoding.
 - SHACL: with a literal and an IRI as `sh:targetNode`, a `sh:not`, `sh:or`, `sh:and`, `sh:xone` or `sh:node` that cannot be
   judged on the literal was left out for the IRI too when the literal came first.

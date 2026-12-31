@@ -743,7 +743,8 @@ def _sparql_rules(context, rules, max_workers):
     The embedded engines release the GIL while evaluating (oxigraph: in
     ``Store.query`` and ``QuerySolutions.serialize``; qlever: ``nogil``) and
     read-share one loaded store. The first query runs alone: it hashes the data
-    and loads the store before the pool starts (accepted or rejected). With any
+    and loads the store before the pool starts (accepted or rejected). When only
+    some of the queries name graphs, oxigraph loads a second store in the pool. With any
     other engine (rdflib holds the GIL) the queries run one by one, in the
     caller's thread.
     """

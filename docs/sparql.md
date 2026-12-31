@@ -43,11 +43,11 @@ The first query loads the data into the engine. Later queries use it again when 
 is loaded again. The same rows in pandas and in polars are loaded twice.
 
 oxigraph also loads the rows again for each `data_scope`, and for the first query with `GRAPH` or `FROM`. These queries need
-the graph of each instance, which take about twice the time and memory. qlever and rdflib load the data once for all of them.
+the graph of each instance, which takes about twice the time and memory. qlever and rdflib load the data once for all of them.
 
 - **`data_unchanged=True`**: each query first reads all rows to see if they changed. For a small query this takes most of the
   time. The option skips it: you promise that `data` and the `rdf_map` dict are not changed after the last query. If they are,
-  the result comes from the old data. A new DataFrame is read once. A polars LazyFrame and an `rdf_map` file are read every
+  the result can come from the old data. A new DataFrame is read once. A polars LazyFrame and an `rdf_map` file are read every
   time.
 - **Memory**: loaded data stays in memory until the process ends. `triplets.clear_caches()` removes all of it,
   and the compiled SHACL shapes. `with triplets.cache_scope():` removes what was loaded inside the block.
