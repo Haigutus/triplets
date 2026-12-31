@@ -1024,6 +1024,20 @@ def test_absolute_ids_pandas_category_mapped_one_to_one(rows):
     assert (result.dtypes == "category").all()
 
 
+@pytest.mark.parametrize("schema_name, ID", [("Concept", EXAMPLE + "a"), ("inScheme", "a")])
+def test_absolute_ids_parsed_pandas_with_one_kind_of_prefix(schema_name, ID):
+    """A frame as the parsers give it, KEY as an arrow dictionary, with a schema that has only a class ID
+    prefix, or only a reference value_prefix."""
+    pyarrow = pytest.importorskip("pyarrow")
+    text, dictionary = pandas.ArrowDtype(pyarrow.string()), pandas.ArrowDtype(pyarrow.dictionary(pyarrow.int32(), pyarrow.string()))
+    frame = triplets_frame([("a", "Type", "Concept", "i1"), ("a", "inScheme", "s", "i1")]).astype(
+        {"ID": text, "KEY": dictionary, "VALUE": text, "INSTANCE_ID": dictionary})
+    result = iri.absolute_ids(frame, {schema_name: ID_PREFIX_MAP[schema_name]})
+    reference = EXAMPLE + "s" if schema_name == "inScheme" else "s"
+    assert triplet_rows(result) == triplet_rows(triplets_frame([(ID, "Type", "Concept", "i1"), (ID, "inScheme", reference, "i1")]))
+    assert (result.dtypes == frame.dtypes).all()
+
+
 def test_absolute_ids_pandas_non_string_cells_join_as_text():
     """An int ID column and an int VALUE in an object column take the prefix as their text, and
     export as the same text would."""

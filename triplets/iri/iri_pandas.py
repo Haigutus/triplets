@@ -163,7 +163,8 @@ def absolute_ids(data, class_id_prefixes, reference_value_prefixes):
     # object first: a category mapped one to one stays a Categorical, which has no min
     smallest = values[typed].astype(object).map(class_id_prefixes).groupby(ids[typed].to_numpy()).min().dropna()
     prefixed_ids = _prefixed(ids, ids.map(smallest))
-    prefixed_values = _prefixed(values, keys.map(reference_value_prefixes))
+    # pandas 3 cannot map a dictionary column, as the parsers give for KEY, with an empty map
+    prefixed_values = _prefixed(values, keys.map(reference_value_prefixes)) if reference_value_prefixes else values
     if prefixed_ids is ids and prefixed_values is values:
         return data
     return data.assign(ID=prefixed_ids, VALUE=prefixed_values)
