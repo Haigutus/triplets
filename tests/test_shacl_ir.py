@@ -1099,7 +1099,7 @@ def test_member_values():
     assert member_values(nodes, "reference", namespaces, CIM) == ["b1", "http://example.org/x#b2"]
 
 
-# ── the shapes as a table, the compile as joins on it ────────────────────────
+# ── the shapes as a table, and the rules the compile makes of it ─────────────
 
 JOINED_SHAPES = """
 cim:A a sh:NodeShape ; sh:targetClass cim:Breaker, cim:Switch ; sh:property cim:P ; sh:name "a"@en .
@@ -1137,6 +1137,17 @@ def test_shapes_table_is_the_graph():
     kinds = table["VALUE"].str.startswith("_:").map({True: "blank", False: "iri"})
     assert {(kind, context["rdf_value_kind"]) for kind, context in zip(kinds, table["CONTEXT"])} == {
         ("blank", "blank"), ("iri", "iri"), ("iri", "literal")}
+
+
+def test_empty_text_is_a_text():
+    """An empty sh:message, sh:name or sh:description is the shape's own: none of the shape around it takes its place."""
+    from triplets.validation.shacl_ir import _unpacked, parse_ir
+    graph = _graph("""cim:S a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:message "outer" ; sh:name "outer" ; sh:description "outer" ;
+        sh:sparql [ sh:select "SELECT $this WHERE { $this ?p ?o }" ; sh:message "" ] ;
+        sh:property [ sh:path cim:A.b ; sh:minCount 1 ; sh:message "" ; sh:name "" ; sh:description "" ] .""")
+    rules = parse_ir(_unpacked(_shapes_table(graph)), graph.namespace_manager)[0].set_index("component")
+    assert rules.loc["sh:sparql", ["message", "name"]].tolist() == ["", "outer"]
+    assert rules.loc["sh:minCount", ["message", "name", "description"]].tolist() == ["", "", ""]
 
 
 def test_first_row_of_the_shapes_table_counts():
