@@ -57,17 +57,6 @@ logger = logging.getLogger(__name__)
 
 
 _NO_IDS = numpy.array([], dtype=object)
-_NAMES_GRAPHS = re.compile(r"\b(?:GRAPH|FROM)\b", re.IGNORECASE)
-
-
-def one_graph(data, compiled):
-    """*data* without its INSTANCE_IDs: the SPARQL engine then loads each statement once, into one graph.
-    With them when a query of the shapes names graphs."""
-    if compiled.shapes is not None:
-        table = compiled.shapes.table
-        if table.loc[table["KEY"] == "sh:select", "VALUE"].str.contains(_NAMES_GRAPHS).any():
-            return data
-    return data.assign(INSTANCE_ID=None)
 
 
 def _isin(values, ids):
@@ -956,7 +945,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                       table_name=kwargs.get("table_name"))
     if data_scope is not None:
         data = of_instances(data, data_scope)
-    data = one_graph(without_metadata(data.dropna(subset=["ID"])), compiled)   # a row without an ID is no triple
+    data = without_metadata(data.dropna(subset=["ID"]))   # a row without an ID is no triple
 
     rules = compiled.ir
     if components is not None:
