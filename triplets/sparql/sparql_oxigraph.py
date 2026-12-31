@@ -34,7 +34,7 @@ from .._content_key import content_key
 from .._engine_detect import as_frame, flavor, to_pandas
 from .._header import of_instances
 from ..export import export_to_nquads
-from ..iri import CIM_NS, absolute_id
+from ..iri import CIM_NS, absolute_id, absolute_ids, load_rdf_map
 from ..parser.nquads import read_nquads
 from . import json_terms
 
@@ -94,7 +94,8 @@ def _store_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS, 
         loaded = _STORES.get(key)
         if loaded is None:
             data = as_frame(data)
-            if scope is not None:
+            if scope is not None:   # after the ID prefixes: the Type row of an ID can be in another instance
+                data = absolute_ids(data, load_rdf_map(rdf_map))
                 data = of_instances(data, [i for i in map(str, data["INSTANCE_ID"].unique()) if absolute_id(i) in scope])
             if not graph_names:
                 data = data.with_columns(INSTANCE_ID=None) if flavor(data) == "polars" else data.assign(INSTANCE_ID=None)
