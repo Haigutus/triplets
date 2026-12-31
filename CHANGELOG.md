@@ -22,7 +22,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   on first use.
 - The rules of the same shape files come in the same order in every run.
 - The DuckDB engine runs `sh:minCount`, `sh:maxCount`, `sh:datatype`, `sh:in` and `sh:nodeKind` rules with a
-  `sh:targetSubjectsOf`, `sh:targetObjectsOf`, `sh:targetNode` or SPARQL target 1.3 to 7 times as fast, with the same findings.
+  `sh:targetSubjectsOf`, `sh:targetObjectsOf`, `sh:targetNode` or SPARQL target 1.1 to 2.9 times as fast, with the same findings.
 - The log names each part of the shapes that is not evaluated once per compile, with the text of `skipped_shapes`.
 
 ### Fixed
