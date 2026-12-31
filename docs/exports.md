@@ -210,7 +210,7 @@ Any other `export_type` raises `ValueError`, and so does a table without one of 
 ```
 triplets/export/
 |-- __init__.py                # export_to_cimxml(), export_to_csv(), export_to_nquads(), export_to_arrow(), ExportType
-|-- files.py                   # writes the files: in memory, zip, disk
+|-- files.py                   # writes the files: in memory, zip, disk; the CSV files for both CSV engines
 |-- cimxml_utils.py            # file name, profiles and prefixes of an instance, for both CIM XML engines
 |-- cimxml_pandas.py           # CIM XML with lxml
 |-- cimxml_pugixml.py          # CIM XML with the compiled extension

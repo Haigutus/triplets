@@ -9,6 +9,8 @@ import zipfile
 
 from io import BytesIO
 
+from .._header import named_instances
+
 logger = logging.getLogger(__name__)
 
 
@@ -47,6 +49,17 @@ def export_files(files, path=None, export_to_memory=False):
     for _, file_object in files:
         save_file(file_object, os.path.join(path or "", file_object.name))
     return [file_object.name for _, file_object in files]
+
+
+def export_csv_files(data, tableviews, to_csv, path, export_to_memory, single_file, base_filename):
+    """What a CSV exporter returns: one file per type, of each instance or, with *single_file*, of the whole
+    *data*. *tableviews*: frame → {type: table}, *to_csv*: table → text."""
+    sources = ([(None, "export" if base_filename is None else base_filename, data)] if single_file
+               else ((instance_id, os.path.splitext(name)[0], frame) for instance_id, name, frame in named_instances(data)))
+    files = [(instance_id, memory_file(f"{base_name}_{class_type}.csv", to_csv(tableview).encode("utf-8")))
+             for instance_id, base_name, frame in sources
+             for class_type, tableview in tableviews(frame).items()]
+    return export_files(files, path, export_to_memory)
 
 
 def _warn_shared_names(files):
