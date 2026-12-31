@@ -21,15 +21,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with oxigraph and qlever. `max_workers=1` runs them one by one, as before. The schema is also hashed once per validation,
   not for each query. Svedala with its CGMES 3.0 rules takes 0.85 seconds on 4 cores, before 1.2. qlever builds its index
   of the same data once more, as the key of the index is new.
-- **`shacl.validate` loads each statement into the SPARQL engine once** ([#403](https://github.com/Haigutus/triplets/issues/403)):
-  the rules always ran on the merged graph of all files, but the graph of each file was loaded too. With oxigraph the four
-  files of RealGrid (1.1 million triplets) load in 2.7 seconds, before 5.4, and take half the memory. The CGMES rules on the
-  ReliCapGrid common grid model take 1.13 seconds, before 1.51. A query with `GRAPH` or `FROM` still gets the graph of each
-  file. A query with `LIMIT` and no `ORDER BY` can report another one of its rows than before.
-- **`sparql.query` with oxigraph loads each statement once too**: a query without `GRAPH` and `FROM` reads one graph, which
-  loads twice as fast and takes 40 % less memory. The first query with `GRAPH` or `FROM`, and the first with another
-  `data_scope`, loads its rows again: use `triplets.cache_scope()` when you query many of them in one process. Rows can
-  come in another order than before: use `ORDER BY` when it matters.
+- **SPARQL with oxigraph loads each statement once** ([#403](https://github.com/Haigutus/triplets/issues/403)):
+  a query without `GRAPH` and `FROM` reads one graph of all files. Before, the graph of each file was loaded too. The four
+  files of RealGrid (1.1 million triplets) load in half the time and take 40 % less memory, and the CGMES rules on the
+  ReliCapGrid common grid model take 1.13 seconds, before 1.51. The first query with `GRAPH` or `FROM`, and the first with
+  another `data_scope`, loads its rows again: use `triplets.cache_scope()` when you query many of them in one process. Rows
+  can come in another order than before, so a query with `LIMIT` and no `ORDER BY` can give another one of its rows.
+- `FROM` with oxigraph on data with one instance is no longer ignored: `FROM` of another instance gives no rows.
 - **`shacl.validate` on polars runs the SPARQL part beside the other rules** ([#403](https://github.com/Haigutus/triplets/issues/403)):
   polars runs them on a thread while the SPARQL engine loads the data. The CGMES rules take about 10 % less time on 4
   cores, with the same findings. The peak memory is higher, as both run at once: 2.1 GB for the equipment file of RealGrid

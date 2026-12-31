@@ -291,7 +291,8 @@ then loads the table into memory. `triplets.set_engine(validation="pandas")` cha
 - `max_workers=1` runs everything one by one in your own thread. Use 1 in a thread that still validates when the main
   program ends: Python starts no new threads then.
 - The queries see the instances of the `data_scope` as one graph. A query with `GRAPH` or `FROM` in it also gets a graph for
-  each instance, `urn:uuid:<INSTANCE_ID>`.
+  each instance, `urn:uuid:<INSTANCE_ID>`. With oxigraph the data is loaded once more for such queries, see
+  [Loaded data](sparql.md#loaded-data).
 - `components="sh:minCount"` or `components=("sh:minCount", "sh:in")` runs only these kinds of rules. The schema validations
   use the same names. A name that the engines do not have raises `ValueError`.
 

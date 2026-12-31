@@ -150,7 +150,7 @@ Inside a query, an instance is the graph `urn:uuid:<INSTANCE_ID>`:
 | an empty text in a `SELECT` result | `""` | null | null |
 | the same row in several instances that `FROM` names | once | once for each instance. Use `data_scope` | once |
 | `GRAPH` in a query with `data_scope` | no rows | the instances of `data_scope` | raises `Exception` |
-| `FROM` with an instance that the data does not have | no rows | no rows. Data with one instance: `FROM` is ignored | raises `Exception` |
+| `FROM` with an instance that the data does not have | no rows | no rows | raises `Exception` |
 | a VALUE that does not fit its datatype in `rdf_map` (`abc` for a number) | every query raises `RuntimeError` with the KEY and the VALUE | returned as it is | returned as it is |
 | the datatype of a number with `terms=True` | always `xsd:int` or `xsd:decimal` | from `rdf_map` | from `rdf_map` |
 
