@@ -287,6 +287,8 @@ then loads the table into memory. `triplets.set_engine(validation="pandas")` cha
 - The `sh:sparql` queries run on 4 threads with the SPARQL engine qlever or oxigraph, and one by one with rdflib.
   `max_workers=N` changes the number, `max_workers=1` runs them one by one in your own thread. Use 1 in a thread that
   still validates when the main program ends: Python starts no new threads then.
+- The queries see the instances of the `data_scope` as one graph. A query with `GRAPH` or `FROM` in it also gets a graph for
+  each instance, `urn:uuid:<INSTANCE_ID>`.
 - `components="sh:minCount"` or `components=("sh:minCount", "sh:in")` runs only these kinds of rules. The schema validations
   use the same names. A name that the engines do not have raises `ValueError`.
 
@@ -461,7 +463,7 @@ inside the block (see [Loaded data](sparql.md#loaded-data)).
 ### Free memory between runs
 
 Shapes with SPARQL load the data into the SPARQL engine, and it stays in memory until the process ends. Each `data_scope`
-and each `rdf_map_scope` loads its own copy. With oxigraph a copy takes about 0.65 GB for one million triplets. When you
+and each `rdf_map_scope` loads its own copy. With oxigraph a copy takes about 0.35 GB for one million triplets. When you
 validate many files or scopes in one process, free the copy after each run:
 
 ```python
@@ -472,7 +474,7 @@ for instance in instances:
                                                         data_scope=[instance])
 ```
 
-A later run on the same data loads it again: about 4 seconds for one million triplets with oxigraph. The result is the same.
+A later run on the same data loads it again: about 2.5 seconds for one million triplets with oxigraph. The result is the same.
 
 ## Engine Contract
 

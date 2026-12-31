@@ -596,7 +596,8 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     _create_types_table(connection, table, ancestor_pairs(ancestors))
     # SPARQL targets and the pandas fallback both read the (scoped) table as a frame
     sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]   # fallback resolves its own
-    frame = connection.execute(f"SELECT * FROM {table}").df() if sparql_rules or fallback else None
+    frame = (shacl_pandas.one_graph(connection.execute(f"SELECT * FROM {table}").df(), compiled)
+             if sparql_rules or fallback else None)
     notes = pandas.DataFrame(columns=VIOLATION_COLUMNS)
     if sparql_rules:
         targets, notes = shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,

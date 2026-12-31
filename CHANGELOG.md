@@ -21,6 +21,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with oxigraph and qlever. `max_workers=1` runs them one by one, as before. The schema is also hashed once per validation,
   not for each query. Svedala with its CGMES 3.0 rules takes 0.85 seconds on 4 cores, before 1.2. qlever builds its index
   of the same data once more, as the key of the index is new.
+- **`shacl.validate` loads each statement into the SPARQL engine once** ([#403](https://github.com/Haigutus/triplets/issues/403)):
+  the rules always ran on the merged graph of all files, but the graph of each file was loaded too. With oxigraph the four
+  files of RealGrid (1.1 million triplets) load in 2.7 seconds, before 5.4, and take half the memory. The CGMES rules on the
+  ReliCapGrid common grid model take 1.13 seconds, before 1.51. A query with `GRAPH` or `FROM` still gets the graph of each
+  file. A query with `LIMIT` and no `ORDER BY` can report another one of its rows than before.
 - `CompiledShapes(graph=…)` is now `CompiledShapes(shapes=…)`, the shapes as a table. `compiled.graph` makes the rdflib graph
   on first use.
 - The rules of the same shape files come in the same order in every run.
