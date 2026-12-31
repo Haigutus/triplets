@@ -1339,19 +1339,41 @@ def test_inverse_path_beside_a_pattern_on_names(engine):
 
 @pytest.mark.parametrize("flavor", ["pandas", "duckdb"])
 @pytest.mark.parametrize("engine", ENGINES)
-def test_paths_over_category_columns(engine, flavor):
-    """IDs and VALUEs in a pandas category or DuckDB ENUM column: every step meets the same texts."""
+def test_category_columns(engine, flavor):
+    """IDs and VALUEs in a pandas category or DuckDB ENUM column: every target and step meets the same texts."""
     pytest.importorskip(engine)
     duckdb = pytest.importorskip("duckdb")
-    for case in ("path_inverse", "path_sequence", "path_via_type", "path_sequence_then_inverse", "path_alternative_inverse"):
-        data = frame(CASES[case][1]).astype("category")
+    for case in ("path_inverse", "path_sequence", "path_via_type", "path_sequence_then_inverse", "path_alternative_inverse",
+                 *(case for case in CASES if case.startswith("target_"))):
+        _, rows, *options = CASES[case]
+        data = frame(rows).astype("category")
         if flavor == "duckdb":
             connection = duckdb.connect()
             connection.register("_rows", data)
             connection.execute("CREATE TABLE triplets AS SELECT * FROM _rows")   # the categories are ENUM columns
             data = connection
-        found = triplets.validation.shacl.validate(data, compiled(case), engine=engine, **DEFAULTS)
+        found = triplets.validation.shacl.validate(data, compiled(case), engine=engine, **DEFAULTS | dict(*options))
         assert canon_violations(found) == reference(case)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_target_node_without_data(engine):
+    """No row, and rows without a VALUE: the columns of the data have no text type."""
+    pytest.importorskip(engine)
+    shapes = parsed(f"cim:B a sh:NodeShape ; sh:targetNode <urn:uuid:b9> ; {NAME_MIN}")
+    for rows in ([], [("b1", NAME, None, "eq")]):
+        found = triplets.validation.shacl.validate(frame(rows), shapes, engine=engine, **DEFAULTS)
+        assert list(zip(found["ID"], found["VIOLATION_TYPE"])) == [("b9", "sh:minCount")]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_count_beyond_int64(engine):
+    pytest.importorskip(engine)
+    for target in (B, f"cim:B a sh:NodeShape ; sh:targetSubjectsOf cim:{NAME} ;"):
+        shapes = parsed(f"{target} sh:property [ sh:path cim:{NAME} ; sh:maxCount 99999999999999999999 ] ; "
+                        f"sh:property [ sh:path cim:{NAME} ; sh:minCount 99999999999999999999 ] .")
+        found = triplets.validation.shacl.validate(frame(breaker("b1", (NAME, "x"))), shapes, engine=engine, **DEFAULTS)
+        assert list(zip(found["ID"], found["VIOLATION_TYPE"])) == [("b1", "sh:minCount")]
 
 
 @pytest.mark.parametrize("engine", ENGINES)
