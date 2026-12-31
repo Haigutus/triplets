@@ -554,25 +554,31 @@ def _content_hash(shapes):
 FALLBACK_COMPONENTS = {"sh:or", "sh:and", "sh:xone", "sh:not", "sh:node", "sh:property", "sh:sparql"}
 
 
-def split_rules(ir, implemented, fallback_components, engine, own_regex_error):
-    """IR rows → (vectorized, fallback, skipped components) against an
-    engine's registries; a sh:pattern the engine's own regex does not know
-    (*own_regex_error*: regex text → error or None) is a fallback.
+def split_rules(compiled, implemented, engine, own_regex_error, components=None):
+    """The IR rows of *compiled* → (vectorized, fallback) against an engine's
+    registries, those of the *components* only when given; a sh:pattern the engine's own
+    regex does not know (*own_regex_error*: regex text → error or None) is a fallback.
 
-    Engines cache the result in ``CompiledShapes.plans[engine]`` so the split
-    runs once per compiled shapes, not once per validate call; shacl.validate()
+    The split is kept in ``CompiledShapes.plans[engine]`` with the skipped components: it
+    runs once per compiled shapes, not once per validate call, and shacl.validate()
     reads the skipped components into the report metadata.
     """
-    rules = list(_distinct(ir).itertuples())
-    errors = {regex: own_regex_error(regex) for regex in {rule.params for rule in rules if rule.component == "sh:pattern"}}
-    foreign = {rule.Index for rule in rules if rule.component == "sh:pattern" and errors[rule.params]}
-    vectorized = [rule for rule in rules if rule.component in implemented and rule.Index not in foreign]
-    fallback = [rule for rule in rules if rule.component in fallback_components or rule.Index in foreign]
-    skipped = {rule.component for rule in rules} - set(implemented) - set(fallback_components)
-    if skipped:
-        logger.debug("%s engine skips components: %s (pyshacl covers them)",
-                     engine, ", ".join(sorted(skipped)))
-    return vectorized, fallback, sorted(skipped)
+    if engine not in compiled.plans:
+        rules = list(_distinct(compiled.ir).itertuples())
+        errors = {regex: own_regex_error(regex) for regex in {rule.params for rule in rules if rule.component == "sh:pattern"}}
+        foreign = {rule.Index for rule in rules if rule.component == "sh:pattern" and errors[rule.params]}
+        vectorized = [rule for rule in rules if rule.component in implemented and rule.Index not in foreign]
+        fallback = [rule for rule in rules if rule.component in FALLBACK_COMPONENTS or rule.Index in foreign]
+        skipped = {rule.component for rule in rules} - set(implemented) - FALLBACK_COMPONENTS
+        if skipped:
+            logger.debug("%s engine skips components: %s (pyshacl covers them)",
+                         engine, ", ".join(sorted(skipped)))
+        compiled.plans[engine] = vectorized, fallback, sorted(skipped)
+    vectorized, fallback, _ = compiled.plans[engine]
+    if components is not None:
+        vectorized = [rule for rule in vectorized if rule.component in components]
+        fallback = [rule for rule in fallback if rule.component in components]
+    return vectorized, fallback
 
 
 def _distinct(ir):

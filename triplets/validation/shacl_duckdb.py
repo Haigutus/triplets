@@ -26,7 +26,7 @@ from .._engine_detect import flavor
 from .._header import instances_sql
 from .shacl_ir import (MESSAGES, datatype_spec, holds_names, judges_texts, message, name_key, number_members, path_key,
                        path_steps, regex_error, rule_members, split_rules, target_class, value_node_kind, value_text,
-                       FALLBACK_COMPONENTS, NO_TEXT, SchemaContext)
+                       NO_TEXT, SchemaContext)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from ..iri import (CIM_NS, CLASS, DISTRIBUTION_KEYS, ENUM, METADATA_TYPES, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE,
@@ -585,13 +585,7 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
                        f"AND NOT EXISTS (SELECT 1 FROM _shacl_metadata m WHERE m.ID IS NOT DISTINCT FROM t.ID)")
     table = '"_shacl_scoped"'
 
-    if "duckdb" not in compiled.plans:   # setdefault would re-split on every call
-        compiled.plans["duckdb"] = split_rules(compiled.ir, {**SQL_BUILDERS, **_TABLE_COMPONENTS}, FALLBACK_COMPONENTS,
-                                               "duckdb", _own_regex_error)
-    vectorized, fallback, _ = compiled.plans["duckdb"]
-    if components is not None:
-        vectorized = [rule for rule in vectorized if rule.component in components]
-        fallback = [rule for rule in fallback if rule.component in components]
+    vectorized, fallback = split_rules(compiled, {**SQL_BUILDERS, **_TABLE_COMPONENTS}, "duckdb", _own_regex_error, components)
 
     _create_types_table(connection, table, ancestor_pairs(ancestors))
     # SPARQL targets and the pandas fallback both read the (scoped) table as a frame

@@ -28,7 +28,7 @@ from .._header import of_instances, without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from .shacl_ir import (datatype_spec, holds_names, judges_texts, message, number_members, path_key, path_steps, regex_error,
-                       rule_members, split_rules, target_class, value_node_kind, value_text, FALLBACK_COMPONENTS, SchemaContext)
+                       rule_members, split_rules, target_class, value_node_kind, value_text, SchemaContext)
 from ..iri import CIM_NS, CLASS, ENUM, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_polars
 from . import shacl_pandas, value_space
 
@@ -585,13 +585,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         frame = of_instances(frame, data_scope)
     frame = without_metadata(frame.drop_nulls("ID"))   # a row without an ID is no triple
 
-    if "polars" not in compiled.plans:   # setdefault would re-split on every call
-        compiled.plans["polars"] = split_rules(compiled.ir, {**PLAN_BUILDERS, **BATCH_BUILDERS}, FALLBACK_COMPONENTS,
-                                               "polars", _own_regex_error)
-    vectorized, fallback, _ = compiled.plans["polars"]
-    if components is not None:
-        vectorized = [rule for rule in vectorized if rule.component in components]
-        fallback = [rule for rule in fallback if rule.component in components]
+    vectorized, fallback = split_rules(compiled, {**PLAN_BUILDERS, **BATCH_BUILDERS}, "polars", _own_regex_error, components)
 
     targeted = [rule for rule in vectorized if rule.target_by == "SPARQL"]
     plain = [rule for rule in vectorized if rule.target_by != "SPARQL"]
