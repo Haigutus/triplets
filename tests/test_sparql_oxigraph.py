@@ -168,6 +168,14 @@ def test_each_scope_and_form_loads_once(svedala):
         assert (found, len(sparql_oxigraph._STORES)) == (len(rows.drop_duplicates(columns)), stores)
 
 
+def test_scope_overrides_from_beside_graph():
+    """With data_scope a FROM or FROM NAMED changes nothing, also for a GRAPH pattern."""
+    pattern = "WHERE { GRAPH ?g { ?s ?p ?o } }"
+    rows = [len(triplets.sparql.query(DUPLICATED, f"SELECT ?g ?s {named} {pattern}", data_scope=["g1", "g2"], engine="oxigraph"))
+            for named in ("", "FROM <urn:uuid:g1>", "FROM NAMED <urn:uuid:g1>")]
+    assert rows == [4, 4, 4]
+
+
 def test_threads_load_the_data_once(svedala, monkeypatch):
     from triplets.sparql import sparql_oxigraph
     triplets.clear_caches()
@@ -258,16 +266,10 @@ def test_a_triple_of_several_instances_counts_once(scope, names, graphs):
     assert len(triplets.sparql.query(DUPLICATED, beside, data_scope=scope, engine="oxigraph")) == graphs
 
 
-def test_single_instance_queries_its_graph_without_projection(svedala):
-    """A single-instance store is queried with its one named graph as the
-    protocol default graph (no default-graph copy): unscoped SELECT, COUNT
-    and CONSTRUCT match rdflib."""
-    from triplets.sparql import sparql_oxigraph
+def test_single_instance_matches_rdflib(svedala):
+    """SELECT, COUNT and CONSTRUCT on the data of one instance."""
     instance = svedala["INSTANCE_ID"].astype(str).iloc[0]
     single = svedala[svedala["INSTANCE_ID"].astype(str) == instance].reset_index(drop=True)
-    store, default_graph = sparql_oxigraph._store_for(single, None)
-    assert [graph.value for graph in default_graph] == [f"urn:uuid:{instance}"]
-    assert len(store) == len(single.drop_duplicates())        # named-graph quads only
 
     count = PREFIXES + "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }"
     assert (triplets.sparql.query(single, count, engine="oxigraph")["n"].tolist()
@@ -288,10 +290,8 @@ def test_single_instance_queries_its_graph_without_projection(svedala):
         check_dtype=False)
 
 
-def test_single_instance_graph_overrides_own_from(svedala):
-    """A single-instance store runs unscoped queries with its one graph as
-    the protocol default graph — like a scope, it takes precedence over the
-    query's own FROM; GRAPH patterns still see the named graph."""
+def test_graph_and_from_on_a_single_instance(svedala):
+    """GRAPH and FROM see the graph of the one instance; FROM of another instance has no rows."""
     instance = svedala["INSTANCE_ID"].astype(str).iloc[0]
     other = next(i for i in svedala["INSTANCE_ID"].astype(str).unique() if i != instance)
     single = svedala[svedala["INSTANCE_ID"].astype(str) == instance].reset_index(drop=True)
@@ -301,33 +301,18 @@ def test_single_instance_graph_overrides_own_from(svedala):
 
     plain = rows("SELECT ?s ?name WHERE { ?s cim:IdentifiedObject.name ?name }")
     assert len(plain) > 0
-    assert rows(f"SELECT ?s ?name FROM <urn:uuid:{other}> WHERE {{ ?s cim:IdentifiedObject.name ?name }}") == plain
+    assert rows(f"SELECT ?s ?name FROM <urn:uuid:{other}> WHERE {{ ?s cim:IdentifiedObject.name ?name }}") == []
+    assert rows(f"SELECT ?s ?name FROM <urn:uuid:{instance}> WHERE {{ ?s cim:IdentifiedObject.name ?name }}") == plain
     assert rows("SELECT ?s ?name WHERE { GRAPH ?g { ?s cim:IdentifiedObject.name ?name } }") == plain
     assert rows(f"SELECT ?s ?name WHERE {{ GRAPH <urn:uuid:{instance}> "
                 "{ ?s cim:IdentifiedObject.name ?name } }") == plain
 
 
-def test_multi_instance_projects_union():
-    """Several named graphs → the deduplicated union is projected into the
-    store's default graph; a triple present in two instances counts once."""
-    from triplets.sparql import sparql_oxigraph
-    _store, default_graph = sparql_oxigraph._store_for(DUPLICATED, None)
-    assert default_graph is None
-    count = PREFIXES + "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }"
-    assert (triplets.sparql.query(DUPLICATED, count, engine="oxigraph")["n"].tolist()
-            == triplets.sparql.query(DUPLICATED, count, engine="rdflib")["n"].tolist() == ["3"])
-
-
-def test_default_graph_rows_keep_the_projection():
-    """Rows without INSTANCE_ID load into the default graph: with one named
-    graph beside them the union is still projected, so an unscoped query
-    sees both."""
-    from triplets.sparql import sparql_oxigraph
+@pytest.mark.parametrize("beside", ["", "FILTER NOT EXISTS { GRAPH ?g { ?s ?t ?s } }"])
+def test_rows_without_instance_are_found_beside_the_others(beside):
     mixed = DUPLICATED[DUPLICATED["INSTANCE_ID"] == "g1"].copy()
     mixed.loc[len(mixed)] = ["22222222-2222-3333-4444-555555555555", "Type", "Substation", None]
-    _store, default_graph = sparql_oxigraph._store_for(mixed, None)
-    assert default_graph is None
-    q = PREFIXES + "SELECT ?s ?t WHERE { ?s rdf:type ?t }"
+    q = PREFIXES + f"SELECT ?s ?t WHERE {{ ?s rdf:type ?t {beside} }}"
     oxigraph = triplets.sparql.query(mixed, q, engine="oxigraph")
     rdflib = triplets.sparql.query(mixed, q, engine="rdflib")
     assert len(oxigraph) == 2
@@ -365,8 +350,7 @@ def test_shacl_sparql_delegation_via_oxigraph(no_qlever, svedala):
 
 
 def test_shacl_sparql_scoped_validation_uses_single_graph(no_qlever, svedala, monkeypatch):
-    """shacl.validate with a one-instance data_scope hands sh:sparql a frame
-    filtered to that instance — its store holds the merged graph only (no union copy)."""
+    """shacl.validate with a data_scope loads the rows of the scope as one graph."""
     pytest.importorskip("pyshacl")
     from triplets.sparql import sparql_oxigraph
     instances = svedala[(svedala["KEY"] == "Type") & (svedala["VALUE"] == "ACLineSegment")]["INSTANCE_ID"]
@@ -378,7 +362,7 @@ def test_shacl_sparql_scoped_validation_uses_single_graph(no_qlever, svedala, mo
     graph = shape_graph("SELECT $this ?value WHERE { $this $PATH ?value }")
     violations = triplets.validation.shacl.validate(svedala, graph, engine="pandas", data_scope=[instance])
     assert (violations["VIOLATION_TYPE"] == "sh:sparql").sum() > 0
-    assert seen and not any(list(store.named_graphs()) for store, _default_graph in seen)
+    assert seen and not any(list(store.named_graphs()) for store in seen)
 
 
 def test_shacl_sparql_positive_violations_parity(no_qlever, svedala):
