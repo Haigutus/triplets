@@ -26,6 +26,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   files of RealGrid (1.1 million triplets) load in 2.7 seconds, before 5.4, and take half the memory. The CGMES rules on the
   ReliCapGrid common grid model take 1.13 seconds, before 1.51. A query with `GRAPH` or `FROM` still gets the graph of each
   file. A query with `LIMIT` and no `ORDER BY` can report another one of its rows than before.
+- **`sparql.query` with oxigraph loads each statement once too**: a query without `GRAPH` and `FROM` reads one graph, which
+  loads twice as fast and takes 40 % less memory. The first query with `GRAPH` or `FROM`, and the first with another
+  `data_scope`, loads its rows again: use `triplets.cache_scope()` when you query many of them in one process. Rows can
+  come in another order than before: use `ORDER BY` when it matters.
 - **`shacl.validate` on polars runs the SPARQL part beside the other rules** ([#403](https://github.com/Haigutus/triplets/issues/403)):
   polars runs them on a thread while the SPARQL engine loads the data. The CGMES rules take about 10 % less time on 4
   cores, with the same findings. The peak memory is higher, as both run at once: 2.1 GB for the equipment file of RealGrid
@@ -41,6 +45,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `iri.datatypes` no longer checks the `language` of a KEY. `iri.languages` does, and every export calls both.
 
 ### Fixed
+- `sparql.query` with oxigraph and several instances in `data_scope` counted a row that is in two of them twice, such as
+  the `Type` of a breaker in the EQ and the SSH file. `COUNT` and joins gave too many rows. It now counts once, as with
+  qlever and rdflib.
 - A schema file is read as UTF-8 on every system. Windows used its own encoding.
 - SHACL: with a literal and an IRI as `sh:targetNode`, a `sh:not`, `sh:or`, `sh:and`, `sh:xone` or `sh:node` that cannot be
   judged on the literal was left out for the IRI too when the literal came first.
