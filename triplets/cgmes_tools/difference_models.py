@@ -219,7 +219,9 @@ def _read_difference_models(difference):
         logger.warning("The difference data has no difference model")
     for ID, header in headers:
         is_graph = header["KEY"].isin(DIFFERENCE_KEYS)
-        references = header.loc[is_graph, ["KEY", "VALUE"]].values.tolist()
+        # preconditions change nothing
+        references = [(KEY, graph_ID) for KEY, graph_ID in header.loc[is_graph, ["KEY", "VALUE"]].values.tolist()
+                      if DIFFERENCE_KEYS[KEY] != "both"]
         missing = [KEY for KEY, graph_ID in references if graph_ID not in graph_instances]
         if missing or not references:
             logger.warning("Difference model %s is left out: the data does not have its statements: %s", ID,
@@ -227,8 +229,8 @@ def _read_difference_models(difference):
             continue
         diff = pandas.concat([_pandas(without_metadata(of_instances(difference, [graph_instances[graph_ID]])))
                               .assign(_merge=DIFFERENCE_KEYS[KEY]) for KEY, graph_ID in references], ignore_index=True)
-        # preconditions change nothing, the header is changed by its own values
-        diff = diff[(diff["_merge"] != "both") & ~diff["ID"].isin([ID, *header.loc[is_graph, "VALUE"]])]
+        # the header is changed by its own values
+        diff = diff[~diff["ID"].isin([ID, *header.loc[is_graph, "VALUE"]])]
         # a statement in both graphs is no difference
         in_both = diff.duplicated(COLUMNS[:3], keep=False) & ~diff.duplicated([*COLUMNS[:3], "_merge"], keep=False)
         waiting.append((ID, header[~is_graph], diff[~in_both]))
