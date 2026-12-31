@@ -3,7 +3,7 @@
 The shapes are read once into a ``CompiledShapes``: the shapes themselves (``Shapes``,
 which gives the pyshacl reference engine its graph) plus a flat constraint table
 (consumed by the pandas/polars/duckdb executors). The shapes are a triplets table
-(``triplets.parser.turtle``), and the compile joins it: each shape by itself, then the shapes
+(``triplets.parser.turtle``), and the compile reads it: each shape by itself, then the shapes
 as the targets reach them (``parse_ir``). Compilation is cached by content hash
 and file names, and each engine caches its own compiled artifact (LazyFrame plan builders,
 SQL) in ``CompiledShapes.plans`` — re-validating new data against the same
@@ -34,7 +34,7 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from functools import cache, cached_property
-from itertools import chain, product, repeat
+from itertools import chain, product
 from math import isfinite
 from pathlib import Path
 from types import SimpleNamespace
@@ -339,7 +339,7 @@ def evaluable(compiled, value_types, value_prefixes):
     - a path with a step that does not fit the values it starts from (``_unfit_step``).
 
     A logical operator over a member holding one and a sh:node target with nothing left go too, as
-    at compile time (``_operators``). The same object when there is none. What only the data can
+    at compile time (``_walk``). The same object when there is none. What only the data can
     tell is left out in the run (``evaluable_rows`` in the pandas engine, which runs every sh:sparql)."""
     schema = (frozenset(value_types.items()), frozenset(value_prefixes.items()))
     if schema not in compiled._evaluable:
@@ -706,10 +706,10 @@ def _first(rows, KEY, column="TEXT"):
 def parse_ir(table, namespaces, unusable=None):
     """The unpacked shapes *table* → (the IR, the skipped entries).
 
-    1. What each shape says by itself: why it is malformed, which shapes it refers to (``_edges``), its rules (``_rules``).
-    2. ``_visits``: the shapes as the targets reach them, one join for each step from shape to shape; one more join gives
-       every visit the rules of its shape.
-    3. ``_operators``: the rules below a sh:node, sh:or, … go into the params of its row.
+    1. What each shape says by itself: why it is malformed, which shapes it refers to (``_edges``), what its rules have in
+       common (``_shapes``), its rules (``_rules``).
+    2. ``_walk``: the shapes as each target reaches them, a shape before those it refers to. What is below a sh:node,
+       sh:or, … goes into the params of its row.
 
     A skipped entry is (lineage, text, drop) as in ``CompiledShapes._skipped``, the drop an ID or a row of the table.
     *namespaces*: the rdflib NamespaceManager that shortens the terms in the skip reasons. *unusable*: rows of the table
@@ -723,49 +723,22 @@ def parse_ir(table, namespaces, unusable=None):
     malformed = _malformed(rows, value, _endless(links))
     unusable = _unusable_rows(rows, malformed) | (unusable or {})
 
-    edges = _edges(rows, value, malformed, unusable)
-    visits = _visits(_targets(rows, headers), edges, _shape_reader(rows, value, malformed, messages))
-    walked = visits[visits["stop"].isna()]
-    shapes = dict(zip(walked["ID"], zip(walked["path"].notna(), walked["mixed"])))
-    rules = _rules(rows, value, shapes, unusable, headers, messages, namespaces)
-    rules = _join(walked, rules, "_shape")
-    rules["shapes"] = [(*lineage, query) if query else lineage for lineage, query in zip(rules["shapes"], rules["query"])]
-    rules["message"] = rules["message"].where(rules["message"].notna(), rules["message_shape"])
-    # a focus node whose kind the rows cannot tell: no rule on the node itself, no query on a text
-    on_node = rules["unknown"] & rules["path"].isna() & rules["component"].isin(NODE_LEVEL)
-    rules.loc[on_node, "reason"] = "node-level " + rules["component"][on_node] + " not evaluated"
-    on_text = rules["unknown"] & (rules["target_by"] == "ID") & (rules["component"] == "sh:sparql")
-
-    entries = lambda found, reasons, drops: zip(found["into"], found["shapes"], found["shape_id"], reasons, drops)   # noqa: E731
-    stopped, left_out = visits[visits["stop"].notna()], rules[rules["reason"].notna()]
-    skipped = [(into, lineage, f"{shape}: {reason}", drop) for into, lineage, shape, reason, drop in chain(
-        entries(stopped, stopped["stop"], [ID if malformed.get(ID) == stop else None
-                                           for ID, stop in zip(stopped["ID"], stopped["stop"])]),
-        entries(left_out, left_out["reason"], left_out["drop"]),
-        entries(rules[on_text], repeat(SPARQL_ON_VALUES), repeat(None)))]
-    rules = rules[rules["reason"].isna() & ~on_text]
-    operators = _operators(visits, rules[rules["into"] >= 0], skipped, set(table["ID"]))
-    return (_in_order(rules[rules["into"] < 0], operators, visits["root"]),
-            [entry[1:] for entry in skipped] + _unvisited(rows, malformed, unusable, {drop for *_, drop in skipped}))
+    targets, edges = _targets(rows, headers), _edges(rows, value, malformed, unusable)
+    shapes = _shapes({ID for ID, *_ in targets}.union(*(children for refers in edges.values() for *_, children in refers)),
+                     set(table["ID"]), rows, value, malformed, messages)
+    rules, skipped, found = _rules(rows, value, shapes, unusable, headers, messages, namespaces), [], []
+    for ID, target_by, target_on, unknown in targets:
+        found += _walk(ID, {"target_by": target_by, "target_on": target_on, "unknown": unknown, "shapes": (), "judged": False,
+                            "focus_path": None, "name": None, "description": None}, shapes, edges, rules, skipped)[0]
+    return _ir(found), skipped + _unvisited(rows, malformed, unusable, {drop for *_, drop in skipped})
 
 
-def _join(left, right, suffix):
-    """The rows of *left*, each with the rows of *right* that have its ID, in the order of both. (An inner merge gives them in
-    another order in some versions of pandas.) *suffix*: for the columns of *left* that both have."""
-    joined = left.merge(right, on="ID", how="left", suffixes=(suffix, ""), indicator=True)
-    return joined[joined["_merge"] == "both"].drop(columns="_merge").reset_index(drop=True)
-
-
-def _in_order(rules, operators, roots):
-    """The IR of the *rules* and the rows of the *operators*: target by target, a shape before its property shapes, its
-    own rules before its operators."""
-    found = [*zip(roots[rules["visit"]], rules["visit"], rules["visit"], *(rules[column] for column in IR_COLUMNS)),
-             *((roots[visit], visit, member, *(row[column] for column in IR_COLUMNS)) for visit, member, row in operators)]
-    found.sort(key=lambda rule: rule[:3])
-    ir = pandas.DataFrame([rule[3:] for rule in found], columns=IR_COLUMNS)
+def _ir(rows):
+    """The IR of the row dicts *rows*, equal ones once."""
+    ir = pandas.DataFrame([[row[column] for column in IR_COLUMNS] for row in rows], columns=IR_COLUMNS)
     # object dtype: the str dtype would turn an all-text params column into plain text and lose
     # the term kind of the rdflib Literal / URIRef sh:in / sh:hasValue members
-    ir["params"] = pandas.Series([rule[3 + IR_COLUMNS.index("params")] for rule in found], index=ir.index, dtype=object)
+    ir["params"] = pandas.Series([row["params"] for row in rows], index=ir.index, dtype=object)
     # a shape declared twice is ONE shape: the ENTSO-E files declare shared property
     # shapes once per profile file. Rows that differ
     # only in lineage (one property shape under two node shapes with the same
@@ -788,7 +761,7 @@ def nulls_as_none(ir):
 
 def _unvisited(rows, malformed, unusable, named):
     """The skipped entries of what the targets do not reach: a sh:target or sh:rule that is not read, and the
-    *malformed* shapes and *unusable* rows no visit has *named*: pyshacl refuses the whole graph for them too."""
+    *malformed* shapes and *unusable* rows the walk has not *named*: pyshacl refuses the whole graph for them too."""
     entry = lambda ID, reason, drop=None: ((_name(ID),), f"{_name(ID)}: {reason}", drop)   # noqa: E731
     selects = _first(rows, "sh:select")
     # without sh:select: a SPARQLTargetType instance, a JS or custom target — pyshacl only
@@ -885,92 +858,135 @@ def _targets(rows, headers):
 
 
 def _edges(rows, value, malformed, unusable):
-    """From a shape to those it refers to: ID, component, row (of the table; -1 for all sh:property of a shape: below a
-    path they are one operator), child."""
-    return pandas.DataFrame(
-        [(ID, KEY, row, child) for KEY in (*_LISTS, "sh:not", "sh:node")
-         for row, ID, REF in _each(rows, KEY, "row", "ID", "REF") if ID not in malformed
-         for child in (_rdf_list(value, REF) if KEY in _LISTS else [REF])]
-        + [(ID, "sh:property", -1, REF) for row, ID, REF in _each(rows, "sh:property", "row", "ID", "REF")
-           if row not in unusable],
-        columns=["ID", "component", "row", "child"], dtype=object)
+    """ID → the shapes it refers to: (component, row of the table, their IDs), in the order of the IR. All sh:property of a
+    shape are one: below a path they are one operator."""
+    edges, property_shapes = defaultdict(list), defaultdict(list)
+    for KEY in (*_LISTS, "sh:not", "sh:node"):
+        for row, ID, REF in _each(rows, KEY, "row", "ID", "REF"):
+            if ID not in malformed:
+                edges[ID].append((KEY, row, _rdf_list(value, REF) if KEY in _LISTS else [REF]))
+    for row, ID, REF in _each(rows, "sh:property", "row", "ID", "REF"):
+        if row not in unusable:
+            property_shapes[ID].append(REF)
+    for ID, children in property_shapes.items():
+        edges[ID].append(("sh:property", None, children))
+    return edges
 
 
-def _shape_reader(rows, value, malformed, messages):
-    """The function ID → what the rules of the shape have in common (``_SHAPE``), read once for each shape. ``stop``: why
-    its rules are not read, else None; ``mixed``: its path is one of MIXED_KEYS."""
+def _shapes(IDs, stated, rows, value, malformed, messages):
+    """ID → what its rules have in common, for each of the *IDs*. ``stop``: why its rules are not read, else None; ``drop``:
+    the ID when pyshacl's graph loses it; ``mixed``: its path is one of MIXED_KEYS; ``stated``: the table has rows of it."""
     paths = _first(rows, "sh:path", "REF")
     flags, severities = _first(rows, "sh:flags"), _first(rows, "sh:severity")
     names, descriptions = _first(rows, "sh:name"), _first(rows, "sh:description")
-
-    @cache
-    def shape(ID):
-        fault, stop = malformed.get(ID), None
-        path, steps = (None, ()) if fault else _resolve_path(value, paths.get(ID))
-        if path is None and ID in paths:   # no fixed number of steps (* + ?) or malformed
+    shapes = {}
+    for ID in IDs:
+        stop = malformed.get(ID)
+        path, steps = (None, ()) if stop else _resolve_path(value, paths.get(ID))
+        if not stop and path is None and ID in paths:   # no fixed number of steps (* + ?) or malformed
             stop = "unsupported sh:path form"
-        elif set(flags.get(ID, "")) - set("imsq"):
+        elif not stop and set(flags.get(ID, "")) - set("imsq"):
             stop = f'sh:flags "{flags[ID]}" not supported'
-        return (path, steps, path is not None and last_step(path, steps) is None, fault or stop,
-                split_iri(severities.get(ID, "Violation"))[1], messages.get(ID), names.get(ID), descriptions.get(ID))
+        shapes[ID] = {"path": path, "steps": steps, "mixed": path is not None and last_step(path, steps) is None,
+                      "stop": stop, "drop": ID if ID in malformed else None, "stated": ID in stated,
+                      "severity": split_iri(severities.get(ID, "Violation"))[1], "message": messages.get(ID),
+                      "name": names.get(ID), "description": descriptions.get(ID)}
+    return shapes
 
-    return shape
 
-
-_SHAPE = ["path", "steps", "mixed", "stop", "severity", "message", "name", "description"]
 CYCLE = "shape reference cycle, the reference back is not evaluated"
 
 
-def _visits(targets, edges, shape):
-    """Every shape as the targets reach it, one row for each way to it: the *targets*, then what they refer to by the
-    *edges*, one join for each step. A visit has the target, what *shape* says of its ID, and
+def _walk(ID, around, shapes, edges, rules, skipped):
+    """The rows of the shape *ID* and of those it refers to, and the drop of each part that is left out. *skipped* gets an
+    entry for each such part. *around*: the target and what the shapes around it say:
 
-    - ``shapes``, the lineage: the enclosing shapes, outermost first, then this one. One that is already in it stops (CYCLE);
+    - ``shapes``, the lineage: the enclosing shapes, outermost first. A shape that is already in it stops (CYCLE);
     - ``judged``: it is judged for conformance — a sh:node target, a logical member, or a shape below one. A property
       shape's own sh:property then makes one sh:node row per value node; reached from the targeted shape through
       sh:property only, it is a sh:property row whose property shapes report their own findings on the value nodes;
+    - ``unknown``: the compile cannot tell the kind of the focus nodes (``_targets``). Below a path it can;
     - ``focus_path``: the (path, steps) of the nearest shape around it with a path, whose value nodes are its focus nodes;
-    - ``into``: the visit whose rows its rules are among, a member of an operator: itself, or for the property shape of
-      a shape without a path that of this shape; -1 below no operator;
     - ``name``, ``description``: a property shape without its own takes those of the shape around it
-      (authors commonly title the node shape)."""
-    level = pandas.DataFrame(
-        [(ID, *target, root, root, (_name(ID),), _name(ID), False, -1, *repeat(None, 6))
-         for root, (ID, *target) in enumerate(targets)],
-        columns=["ID", "target_by", "target_on", "unknown", "root", "visit", "shapes", "shape_id", "judged", "into",
-                 "focus_path", "component", "row", "up", "name_around", "description_around"], dtype=object)
-    visits, first = [], 0
-    while len(level) or not visits:
-        level = level.join(pandas.DataFrame([*map(shape, level["ID"])], columns=_SHAPE, dtype=object))
-        level["stop"] = pandas.Series([CYCLE if lineage[-1] in lineage[:-1] else stop
-                                       for lineage, stop in zip(level["shapes"], level["stop"])], dtype=object)
-        for text in ("name", "description"):
-            level[text] = pandas.Series([own or around if component == "sh:property" else own for own, around, component
-                                         in zip(level[text], level[text + "_around"], level["component"])], dtype=object)
-        visits.append(level)
-        first += len(level)
+      (authors commonly title the node shape).
 
-        up = _join(level[level["stop"].isna()], edges, "_up")
-        visit, own, on_path = pandas.RangeIndex(first, first + len(up)), up["component"] == "sh:property", up["path"].notna()
-        level = pandas.DataFrame({
-            "ID": up["child"], "target_by": up["target_by"], "target_on": up["target_on"], "unknown": up["unknown"] & ~on_path,
-            "root": up["root"], "visit": visit,
-            "shapes": [(*lineage, _name(ID)) for lineage, ID in zip(up["shapes"], up["child"])],
-            "shape_id": [*map(_name, up["child"])],
-            "judged": up["judged"] | ~own, "into": up["into"].where(own & ~on_path, visit.to_numpy()),
-            "focus_path": [around if path is None else (path, steps)
-                           for around, path, steps in zip(up["focus_path"], up["path"], up["steps"])],
-            "component": up["component"], "row": up["row"], "up": up["visit"],
-            "name_around": up["name"], "description_around": up["description"]}, dtype=object)
-    return pandas.concat(visits, ignore_index=True).astype({"unknown": bool, "into": int})
+    A logical member the IR cannot express (it has no rows in the table, a component no engine implements anywhere in
+    it, or a part of it already skipped) makes the operator undecidable: the row is dropped and named — never judged on a
+    partial member, which would fire on every focus node. So is a sh:node target with nothing left but skipped parts, which
+    would conform on every node. Decided at compile time, whatever is switched off later."""
+    shape, shape_id, lineage, lost = shapes[ID], _name(ID), (*around["shapes"], _name(ID)), []
+
+    def skip(reason, drop=None, lineage=lineage):
+        skipped.append((lineage, f"{shape_id}: {reason}", drop))
+        lost.append(drop)
+
+    stop, drop = (CYCLE, None) if shape_id in around["shapes"] else (shape["stop"], shape["drop"])
+    if stop:
+        skip(stop, drop)
+        return [], lost
+
+    # ---------------------------------------------------------------- its own rules
+    path, steps, unknown = shape["path"], shape["steps"], around["unknown"] and shape["path"] is None
+    row = {"shape_id": shape_id, "shapes": lineage, "target_on": around["target_on"], "target_by": around["target_by"],
+           "path": path, "steps": steps, "severity": shape["severity"], "message": shape["message"],
+           "name": shape["name"] or around["name"], "description": shape["description"] or around["description"]}
+    if path is None and around["focus_path"]:
+        row["focus_path"] = around["focus_path"]
+    found = []
+    for component, params, reason, drop, query, message in rules[ID]:
+        own = (*lineage, query) if query else lineage
+        # a focus node whose kind the rows cannot tell: no rule on the node itself, no query on a text
+        if unknown and component in NODE_LEVEL:
+            reason = f"node-level {component} not evaluated"
+        if reason:
+            skip(reason, drop, own)
+        if on_text := around["unknown"] and around["target_by"] == "ID" and component == "sh:sparql":
+            skip(SPARQL_ON_VALUES, None, own)
+        if not reason and not on_text:
+            found.append({**row, "shapes": own, "message": row["message"] if message is None else message,
+                          "component": component, "params": params})
+
+    # ---------------------------------------------------- the shapes it refers to
+    below = {**around, "unknown": unknown, "shapes": lineage, "name": row["name"], "description": row["description"],
+             "focus_path": around["focus_path"] if path is None else (path, steps)}
+    judged = {**below, "judged": True, "name": None, "description": None}
+    for component, table_row, children in edges.get(ID, ()):
+        members = [_walk(child, below if component == "sh:property" else judged, shapes, edges, rules, skipped)
+                   for child in children]
+        nested, drops = [rows for rows, _ in members], [drop for _, left_out in members for drop in left_out]
+        lost += drops
+        reasons, stops, referred = [], False, children[0]
+        if component == "sh:property":
+            nested = [[*chain.from_iterable(nested)]]
+            if path is None or not nested[0]:   # without a path they are rules of their own
+                found += nested[0]
+                continue
+            component, referred = "sh:node" if around["judged"] else "sh:property", ID
+        elif component != "sh:node":
+            reasons = [f"{component} member {_name(child)} {reason}" for child, (rows, left_out) in zip(children, members)
+                       if (reason := _inexpressible(shapes[child]["stated"], rows, left_out))]
+            # a malformed part in any member, or a reference back: pyshacl's graph loses the operator too
+            stops = any(drop is not None for drop in drops) or any(_name(child) in lineage for child in children)
+        elif drops and not nested[0]:
+            # pyshacl drops it too when nothing is left for it either (only malformed parts)
+            reasons, stops = [f"sh:node target {_name(referred)} not evaluated"], None not in drops
+        if not reasons and shape["mixed"]:
+            reasons = [component + MIXED_KEYS]
+        for reason in reasons:
+            skip(reason, table_row if stops else None)
+        if not reasons:
+            found.append({**row, "component": component,
+                          "params": _NESTED[component][1]({"shape": split_iri(_name(referred))[1]}, nested)})
+    return found, lost
 
 
 def _rules(rows, value, shapes, unusable, headers, messages, namespaces):
-    """What each of the *shapes* states, in the order of the IR: ID, component and params of a rule; with a ``reason``, a
+    """ID → what each of the *shapes* states, in the order of the IR: component and params of a rule; with a ``reason``, a
     part that is not evaluated instead, and with a ``drop`` (a row of the table) one that pyshacl loses too. ``query``,
-    ``message``: the ID and the sh:message of a sh:sparql. *shapes*: ID → whether it has a path, one of ``MIXED_KEYS``."""
+    ``message``: the ID and the sh:message of a sh:sparql."""
     from ..parser.python_rdflib import texts
 
+    shapes = {ID: (shape["path"] is not None, shape["mixed"]) for ID, shape in shapes.items() if not shape["stop"]}
     beside = {KEY: _first(rows, other) for KEY, other in _BESIDE.items()}
     members = dict(reversed([*zip(rows["rdf:first"]["ID"], _terms(rows["rdf:first"]))]))
     items = lambda head: [members[ID] for ID in _list_nodes(value, _ref(*texts(head)))]   # noqa: E731
@@ -996,8 +1012,10 @@ def _rules(rows, value, shapes, unusable, headers, messages, namespaces):
         *_sparql_rules(rows, value, shapes, headers, messages),
         *((ID, None, None, reason) for ID, reason in _only_pyshacl(rows)),
         *((ID, None, None, reason, row) for row, (ID, reason) in unusable.items())]
-    return pandas.DataFrame([(*rule, None, None, None)[:7] for rule in found if rule[0] in shapes], dtype=object,
-                            columns=["ID", "component", "params", "reason", "drop", "query", "message"])
+    rules = defaultdict(list)
+    for ID, *rule in found:
+        rules[ID].append((*rule, None, None, None)[:6])
+    return rules
 
 
 def _only_pyshacl(rows):
@@ -1095,66 +1113,6 @@ def _headers(rows):
     for ID, ontology in _each(rows, "sh:prefixes", "ID", "REF"):
         found[ID] |= declared[ontology]
     return {ID: "".join(sorted(lines)) for ID, lines in found.items()}
-
-
-def _operators(visits, rules, skipped, IDs):
-    """The rows of the operators: sh:or / sh:and / sh:xone / sh:not, sh:node, and the own property shapes of a shape
-    with a path. Their params are the *rules* of the members, as nested row dicts. → (visit, first member, row) of those that
-    are a rule of their own; *skipped* gets the operators that are left out.
-
-    A logical member the IR cannot express (not one of the *IDs* of the table, a component no engine implements anywhere in
-    it, or a part of it already skipped) makes the operator undecidable: the row is dropped and named — never judged on a
-    partial member, which would fire on every focus node. So is a sh:node target with nothing left but skipped parts, which
-    would conform on every node. Decided at compile time, whatever is switched off later."""
-    members = visits[visits["into"] == visits["visit"]]
-    if members.empty:
-        return []
-    around = {visit["visit"]: visit for visit in visits[visits["visit"].isin(members["up"])].to_dict("records")}
-    operators = defaultdict(list)   # (visit, row of the table) → its members
-    for member in members.to_dict("records"):
-        operators[member["up"], member["row"]].append(member)
-    held, lost = defaultdict(list), defaultdict(list)   # by ``into``: its rows, the drops of its skipped parts
-    for rule in rules.to_dict("records"):
-        held[rule["into"]].append((rule["visit"], rule["visit"], _row(rule, rule["component"], rule["params"])))
-    for into, *_, drop in skipped:
-        lost[into].append(drop)
-
-    for (up, row), members in reversed(operators.items()):   # the innermost first
-        shape, component, name = around[up], members[0]["component"], members[0]["shape_id"]
-        nested = [[rule for *_, rule in sorted(held[member["visit"]], key=lambda rule: rule[:2])] for member in members]
-        drops = [drop for member in members for drop in lost[member["visit"]]]
-        lost[shape["into"]] += drops
-        reasons, stops = [], False
-        if component == "sh:property":
-            component, name, nested = "sh:node" if shape["judged"] else "sh:property", shape["shape_id"], [sum(nested, [])]
-            if not nested[0]:
-                continue
-        elif component != "sh:node":
-            reasons = [f"{component} member {member['shape_id']} {reason}" for member, rows in zip(members, nested)
-                       if (reason := _inexpressible(member["ID"] in IDs, rows, lost[member["visit"]]))]
-            # a malformed part in any member, or a reference back: pyshacl's graph loses the operator too
-            stops = any(drop is not None for drop in drops) or any(member["stop"] == CYCLE for member in members)
-        elif drops and not nested[0]:
-            # pyshacl drops it too when nothing is left for it either (only malformed parts)
-            reasons, stops = [f"sh:node target {name} not evaluated"], None not in drops
-        if not reasons and shape["mixed"]:
-            reasons = [component + MIXED_KEYS]
-        for reason in reasons:
-            skipped.append((shape["into"], shape["shapes"], f"{shape['shape_id']}: {reason}", row if stops else None))
-            lost[shape["into"]].append(row if stops else None)
-        if not reasons:
-            params = _NESTED[component][1]({"shape": split_iri(name)[1]}, nested)
-            held[shape["into"]].append((up, members[0]["visit"], _row(shape, component, params)))
-    return held[-1]
-
-
-def _row(rule, component, params):
-    """An IR row as a dict: *component* and *params* of the visit or *rule*."""
-    row = {column: rule[column] for column in ("shape_id", "shapes", "target_on", "target_by", "path", "steps",
-                                               "severity", "message", "name", "description")}
-    if rule["path"] is None and rule["focus_path"] is not None:
-        row["focus_path"] = rule["focus_path"]
-    return {**row, "component": component, "params": params}
 
 
 def _inexpressible(is_shape, rows, left_out):
