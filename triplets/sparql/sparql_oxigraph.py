@@ -1,13 +1,15 @@
 """SPARQL engine — oxigraph (Rust, in memory; the pyoxigraph wheel).
 
-The data is loaded through the N-Quads export (typed literals, INSTANCE_ID as named graph). A loaded
-store is kept in the process and used again for the same content.
+The data is loaded through the N-Quads export (typed literals). A loaded store is kept in the process
+and used again for the same content, ``data_scope`` and form:
 
-``data_scope`` names the default graphs of the query; the query text is not changed, and one store
-serves every scope. It takes precedence over a FROM in the query. A triple that is in several scoped
-instances gives one solution for each of them: use DISTINCT. Without a scope each triple counts once:
-a store with one named graph and no row without an INSTANCE_ID queries that graph, any other store has
-a default graph with the triples of all named graphs, made after loading.
+- A query without GRAPH and FROM reads one graph: the rows of the scope, without their INSTANCE_ID.
+- A query with GRAPH or FROM reads a named graph for each INSTANCE_ID, and a default graph with the
+  triples of all of them, made after loading. With one named graph and no row without an INSTANCE_ID,
+  that graph is the default graph. ``data_scope`` takes precedence over a FROM in the query.
+
+Both count a triple of several instances once. The union that oxigraph makes of named graphs, also
+of several FROM, counts it once for each graph.
 
 Results:
 
@@ -18,15 +20,19 @@ Results:
 """
 import io
 import logging
+import re
+import threading
+from collections import defaultdict
 
 import pandas
 import pyoxigraph  # ImportError here → the registry falls back to rdflib
 
-from pyoxigraph import DefaultGraph, NamedNode, QueryResultsFormat, RdfFormat
+from pyoxigraph import DefaultGraph, QueryResultsFormat, RdfFormat
 
 from .._caches import register_cache
 from .._content_key import content_key
 from .._engine_detect import as_frame, flavor, to_pandas
+from .._header import of_instances
 from ..export import export_to_nquads
 from ..iri import CIM_NS, absolute_id
 from ..parser.nquads import read_nquads
@@ -34,7 +40,9 @@ from . import json_terms
 
 logger = logging.getLogger(__name__)
 
-_STORES = register_cache({})    # content hash → (in-memory pyoxigraph.Store, unscoped default graph)
+_STORES = register_cache({})    # content hash → (in-memory pyoxigraph.Store, default graph of its queries)
+_LOADING = register_cache(defaultdict(threading.Lock))   # content hash → lock: threads that need one store load it once
+_NAMES_GRAPHS = re.compile(r"\b(?:GRAPH|FROM)\b", re.IGNORECASE)
 
 
 def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto", data_unchanged=False,
@@ -43,22 +51,17 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
 
     Queries are executed exactly as given — the text is never modified.
     A rejected query raises ValueError with oxigraph's message and the query
-    text. ``data_scope`` travels beside the query as SPARQL-protocol default
-    and named graphs: the query runs against exactly the union of the scoped
-    instances' named graphs on the one shared store, a GRAPH pattern sees only
-    these, and per the protocol they take precedence over any FROM inside the
-    query. None → the deduplicated union of all named graphs: a single-graph
-    store runs it with its one graph as the protocol default graph — which, as
-    with data_scope, takes precedence over any FROM; other stores run against
-    the projected default graph. *terms*: SELECT values as N-Triples terms,
-    from the JSON results.
+    text. The query sees the rows of ``data_scope`` only (None: all rows), as one
+    graph; with GRAPH or FROM in its text also the named graph of each instance
+    (see the module docstring). *terms*: SELECT values as N-Triples terms, from
+    the JSON results.
     """
-    store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace)
-    scope = None if data_scope is None else [NamedNode(absolute_id(instance)) for instance in data_scope]
+    store, default_graph = _store_for(data, rdf_map, data_unchanged, undefined_namespace, data_scope,
+                                      graph_names=bool(_NAMES_GRAPHS.search(query_string)))
     if return_type == "auto":
         return_type = "polars" if flavor(data) == "polars" else "pandas"
 
-    result = _run(store, query_string, default_graph if scope is None else scope, scope)
+    result = _run(store, query_string, default_graph)
     if isinstance(result, pyoxigraph.QueryBoolean):
         return bool(result)
     if isinstance(result, pyoxigraph.QueryTriples):
@@ -68,55 +71,55 @@ def query(data, query_string, rdf_map=None, data_scope=None, return_type="auto",
     return _select_frame(result.serialize(format=QueryResultsFormat.CSV), return_type)
 
 
-def _run(store, query_string, default_graph, named_graphs):
+def _run(store, query_string, default_graph):
     try:
-        return store.query(query_string, default_graph=default_graph, named_graphs=named_graphs)
+        return store.query(query_string, default_graph=default_graph)
     except (SyntaxError, ValueError, OSError) as error:   # oxigraph parse/execution error
         raise ValueError(f"oxigraph rejected the query: {error}\n"
                          f"--- query ---\n{query_string.strip()[:2000]}") from error
 
 
-def _store_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS):
-    """Load (or build) the engine state for this exact data + schema →
-    (store, default_graph): the protocol default graph for unscoped queries
-    — ``[the one named graph]`` for a single-graph store, None (the store's
-    own default graph, holding the projected union) otherwise.
+def _store_for(data, rdf_map, data_unchanged=False, undefined_namespace=CIM_NS, data_scope=None, graph_names=True):
+    """The loaded (store, default graph) for the rows of *data_scope*, with a named graph for each
+    INSTANCE_ID when *graph_names*. A default graph of None leaves the choice to the query (FROM).
 
-    Identity via content_hash, load via the N-Quads export — executed only
-    on a cache miss. Scope does not key the state (it travels with each
-    query as protocol default graphs).
+    The key is the content_hash of *data* with the schema and the scope; the rows are
+    selected and exported only when no store has it.
     """
     if not hasattr(data, "content_hash"):  # pyarrow — no registered methods
         data = to_pandas(data)
-    key = content_key(data, rdf_map, b"triplets-oxigraph-2" + undefined_namespace.encode(), data_unchanged)
-    if key in _STORES:
-        cached = _STORES[key]
-        if isinstance(cached, Exception):   # this exact data+schema already failed to load
-            raise cached
-        return cached
+    scope = None if data_scope is None else sorted({absolute_id(instance) for instance in data_scope})
+    key = content_key(data, rdf_map, repr(("oxigraph", undefined_namespace, graph_names, scope)).encode(), data_unchanged)
+    with _LOADING[key]:
+        loaded = _STORES.get(key)
+        if loaded is None:
+            data = as_frame(data)
+            if scope is not None:
+                data = of_instances(data, [i for i in map(str, data["INSTANCE_ID"].unique()) if absolute_id(i) in scope])
+            if not graph_names:
+                data = data.with_columns(INSTANCE_ID=None) if flavor(data) == "polars" else data.assign(INSTANCE_ID=None)
+            try:
+                loaded = _load(data, rdf_map, undefined_namespace, scope)
+            except Exception as error:   # kept too: the same content fails again, after the full export
+                loaded = error
+            _STORES[key] = loaded
+    if isinstance(loaded, Exception):
+        raise loaded
+    return loaded
 
-    buffer = export_to_nquads(as_frame(data), rdf_map=rdf_map, export_to_memory=True,
-                              undefined_namespace=undefined_namespace)
+
+def _load(data, rdf_map, undefined_namespace, scope):
+    buffer = export_to_nquads(data, rdf_map=rdf_map, export_to_memory=True, undefined_namespace=undefined_namespace)
     buffer.seek(0)
     store = pyoxigraph.Store()   # in-memory
-    try:
-        store.bulk_load(buffer, format=RdfFormat.N_QUADS)
-    except Exception as error:
-        # Cache the failure: the load is deterministic for this content hash,
-        # so every retry would pay the full export+load just to fail again.
-        _STORES[key] = error
-        raise
+    store.bulk_load(buffer, format=RdfFormat.N_QUADS)
+    logger.debug("loaded oxigraph store: %d quads", len(store))
     graphs = list(store.named_graphs())
     if len(graphs) == 1 and _default_graph_empty(store):
-        default_graph = graphs
-    else:
-        # default graph := deduplicated union of the named graphs (rdflib
-        # default_union set-semantics parity for unscoped queries)
+        return store, graphs
+    if graphs:   # each triple once, as in rdflib and qlever
         store.update("INSERT { ?s ?p ?o } WHERE { GRAPH ?g { ?s ?p ?o } }")
-        default_graph = None
-    logger.debug("loaded oxigraph store: %d quads", len(store))
-    _STORES[key] = store, default_graph
-    return store, default_graph
+    return store, None if scope is None else DefaultGraph()
 
 
 def _default_graph_empty(store):
