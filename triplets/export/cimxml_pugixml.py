@@ -26,7 +26,7 @@ def _string_like(arrow_type):
     if pyarrow.types.is_dictionary(arrow_type):
         arrow_type = arrow_type.value_type
     return (pyarrow.types.is_string(arrow_type) or pyarrow.types.is_large_string(arrow_type)
-            or (hasattr(pyarrow.types, "is_string_view") and pyarrow.types.is_string_view(arrow_type)))
+            or pyarrow.types.is_string_view(arrow_type))
 
 
 def _flat(column):

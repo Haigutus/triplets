@@ -309,6 +309,22 @@ def test_polars_tableview_row_order_matches_pandas(svedala_pandas):
         assert polars_engine.type_tableview(data, "ConformLoad")["ID"].to_list() == expected
 
 
+@pytest.mark.parametrize("engine", ["polars", "duckdb"])
+def test_references_keep_the_reference_loaded_first(svedala_pandas, engine):
+    """Several objects of one level reference the same object: ID_FROM and ID_TO are of the first one."""
+    substation = svedala_pandas.loc[(svedala_pandas["KEY"] == "Type") & (svedala_pandas["VALUE"] == "Substation"), "ID"].iloc[0]
+    assert parity(svedala_pandas.references(substation, levels=4),
+                  build_engine(engine, svedala_pandas).references(substation, levels=4))
+
+
+def test_polars_references_have_one_row_order(svedala_pandas, svedala_ctx):
+    pytest.importorskip("polars")
+    data, reference = build_engine("polars", svedala_pandas), svedala_ctx["reference"]
+    for call in (lambda: data.references_to_simple(reference), lambda: data.references_from_simple(reference),
+                 lambda: data.references_simple(reference, levels=4), lambda: data.references_all()):
+        assert call().equals(call())
+
+
 # ── references_from / references_to walk (#221) ───────────────────────────────
 def _objects(*rows):
     return pandas.DataFrame(rows, columns=["ID", "KEY", "VALUE"]).assign(INSTANCE_ID="i")

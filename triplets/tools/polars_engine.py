@@ -10,7 +10,7 @@ import logging
 import polars as pl
 
 from ._diff_report import print_diff
-from ._shared import any_pattern, as_list, types_containing, warn_not_in_data
+from ._shared import VOLATILE_TYPES, any_pattern, as_list, types_containing, warn_not_in_data
 
 logger = logging.getLogger(__name__)
 
@@ -143,28 +143,34 @@ def _cast_columns_to_string(data):
     return data.with_columns([pl.col(c).cast(pl.Utf8) for c in cols])
 
 
+def _follow_references(data, reference, levels, known, following):
+    """The walk of references_to and references_from. A row is a reference from its ID to its VALUE: *known* is the
+    column of the objects already reached, *following* the column of the objects of the next level."""
+    names = {"ID": "ID_FROM", "VALUE": "ID_TO"}
+    data = _cast_columns_to_string(data)
+    no_reference = pl.lit(None, dtype=pl.String)
+    parts = [data.filter(pl.col("ID") == reference).with_columns(
+        pl.lit(0, dtype=pl.Int64).alias("level"), no_reference.alias(names[known]), no_reference.alias(names[following]))]
+    reached = frontier = {reference}
+    for level in range(1, levels + 1):
+        links = data.filter(pl.col(known).is_in(list(frontier))).select(ID_FROM="ID", ID_TO="VALUE").unique(maintain_order=True)
+        objs = (links.join(data, left_on=names[following], right_on="ID", how="inner")
+                .with_columns(ID=pl.col(names[following]), level=pl.lit(level, dtype=pl.Int64)))
+        if objs.is_empty():
+            break
+        parts.append(objs)
+        # an object already reached had its references followed then
+        frontier = set(links[names[following]].to_list()) - reached
+        reached = reached | frontier
+    return pl.concat(parts, how="diagonal_relaxed")
+
+
 def references_to(data, reference, levels=1):
     """Objects that reference `reference`, traversing up to `levels`. Matches the
     pandas engine: level 0 is the object itself; level N rows carry level/ID_TO/ID_FROM,
     once per reference. Each reference is followed once, at the lowest level it is
     reached, and the walk stops when a level adds nothing new."""
-    data = _cast_columns_to_string(data)
-    parts = [data.filter(pl.col("ID") == reference).with_columns(
-        level=pl.lit(0, dtype=pl.Int64), ID_TO=pl.lit(None, dtype=pl.String), ID_FROM=pl.lit(None, dtype=pl.String))]
-    reached = frontier = {reference}
-    for level in range(1, levels + 1):
-        links = (data.filter(pl.col("VALUE").is_in(list(frontier)))
-                 .select(pl.col("ID").alias("ID_FROM"), pl.col("VALUE").alias("ID_TO"))
-                 .unique(maintain_order=True))
-        if links.is_empty():
-            break
-        objs = (data.join(links, left_on="ID", right_on="ID_FROM", how="inner")
-                .with_columns(pl.col("ID").alias("ID_FROM"), pl.lit(level, dtype=pl.Int64).alias("level")))
-        parts.append(objs)
-        # an object already reached had its referrers collected then
-        frontier = set(links["ID_FROM"].to_list()) - reached
-        reached = reached | frontier
-    return pl.concat(parts, how="diagonal_relaxed")
+    return _follow_references(data, reference, levels, known="VALUE", following="ID")
 
 
 def references_from(data, reference, levels=1):
@@ -172,23 +178,7 @@ def references_from(data, reference, levels=1):
     level 0 is the object itself; level N rows carry level/ID_TO/ID_FROM, once per
     reference. Each reference is followed once, at the lowest level it is reached, and
     the walk stops when a level adds nothing new."""
-    data = _cast_columns_to_string(data)
-    parts = [data.filter(pl.col("ID") == reference).with_columns(
-        level=pl.lit(0, dtype=pl.Int64), ID_FROM=pl.lit(None, dtype=pl.String), ID_TO=pl.lit(None, dtype=pl.String))]
-    reached = frontier = {reference}
-    for level in range(1, levels + 1):
-        edges = (data.filter(pl.col("ID").is_in(list(frontier)))
-                 .select(pl.col("ID").alias("ID_FROM"), pl.col("VALUE").alias("ID_TO"))
-                 .unique(maintain_order=True))
-        objs = (edges.join(data, left_on="ID_TO", right_on="ID", how="inner")
-                .with_columns(pl.col("ID_TO").alias("ID"), pl.lit(level, dtype=pl.Int64).alias("level")))
-        if objs.is_empty():
-            break
-        parts.append(objs)
-        # an object already reached had its references followed then
-        frontier = set(objs["ID"].to_list()) - reached
-        reached = reached | frontier
-    return pl.concat(parts, how="diagonal_relaxed")
+    return _follow_references(data, reference, levels, known="ID", following="VALUE")
 
 
 def references(data, ID, levels=1):
@@ -202,7 +192,7 @@ def references(data, ID, levels=1):
 def references_all(data):
     """All reference links as (ID_FROM, KEY, ID_TO), matching pandas."""
     data = _cast_columns_to_string(data)
-    triples = data.select("ID", "KEY", "VALUE").unique()
+    triples = data.select("ID", "KEY", "VALUE").unique(maintain_order=True)
     ids = data.select("ID").unique().to_series().to_list()
     return (triples.filter(pl.col("VALUE").is_in(ids))
             .select(pl.col("ID").alias("ID_FROM"), pl.col("KEY"), pl.col("VALUE").alias("ID_TO")))
@@ -210,7 +200,7 @@ def references_all(data):
 
 def references_to_simple(data, reference, columns=["Type"]):
     """Pivot of objects referencing `reference` (index ID_FROM), limited to `columns`."""
-    refs = references_to(data, reference, levels=1).unique(subset=["ID_FROM", "KEY"], keep="first")
+    refs = references_to(data, reference, levels=1).unique(subset=["ID_FROM", "KEY"], keep="first", maintain_order=True)
     view = refs.pivot(on="KEY", index="ID_FROM", values="VALUE")
     keep = [c for c in (columns or []) if c in view.columns]
     return view.select(["ID_FROM", *keep])
@@ -218,7 +208,7 @@ def references_to_simple(data, reference, columns=["Type"]):
 
 def references_from_simple(data, reference, columns=["Type"]):
     """Pivot of objects referenced BY `reference` (index ID_TO), limited to `columns`."""
-    refs = references_from(data, reference, levels=1).unique(subset=["ID_TO", "KEY"], keep="first")
+    refs = references_from(data, reference, levels=1).unique(subset=["ID_TO", "KEY"], keep="first", maintain_order=True)
     view = refs.pivot(on="KEY", index="ID_TO", values="VALUE")
     keep = [c for c in (columns or []) if c in view.columns]
     return view.select(["ID_TO", *keep])
@@ -227,7 +217,7 @@ def references_from_simple(data, reference, columns=["Type"]):
 def references_simple(data, reference, columns=None, levels=1):
     """Pivot of the object and everything linked to/from it (index ID), with the
     level/ID_FROM/ID_TO metadata merged back, matching pandas."""
-    ref = references(data, reference, levels=levels).unique(subset=["ID", "KEY"], keep="first")
+    ref = references(data, reference, levels=levels).unique(subset=["ID", "KEY"], keep="first", maintain_order=True)
     view = ref.select("ID", "KEY", "VALUE").pivot(on="KEY", index="ID", values="VALUE")
     if not columns:
         columns = [c for c in ("Type", "IdentifiedObject.name") if c in view.columns]
@@ -236,7 +226,7 @@ def references_simple(data, reference, columns=None, levels=1):
     return (view.select(["ID", *keep])
             .join(meta, on="ID", how="left")
             .unique(subset="ID", keep="first", maintain_order=True)
-            .sort("level"))
+            .sort("level", maintain_order=True))
 
 
 def filter_triplets_by_type(data, type_name, type_key="Type"):
@@ -541,8 +531,7 @@ def print_triplets_diff(old_data, new_data, file_id_object="Distribution", file_
                       old_labels, new_labels, context_keys, stat)
 
 
-def content_hash(data, ignore_types=("Distribution", "NamespaceMap", "FullModel", "DifferenceModel", "DifferenceSet", "Statements"),
-                 columns=("ID", "KEY", "VALUE"), order_sensitive=False):
+def content_hash(data, ignore_types=VOLATILE_TYPES, columns=("ID", "KEY", "VALUE"), order_sensitive=False):
     """Deterministic identity hash of the triplet content (blake2b hex) —
     row-order-invariant by default via native row hashes (hash_rows) combined
     with commutative count/sum/xor — no sort, single pass. With

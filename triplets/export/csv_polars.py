@@ -3,44 +3,20 @@
 Exports triplet data to CSV files, one per type. Uses polars for fast I/O.
 """
 
-import os
+from functools import partial
 
-from triplets._header import named_instances
+import polars
+
 from triplets.tools.polars_engine import triplets_to_tableviews
-from .files import export_files, memory_file
+from .files import export_csv_files
 
 
 def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, single_file=False, base_filename=None,
                   string_to_number=False):
-    """Export triplet data to CSV files using polars.
+    """Export triplet data (polars.DataFrame) to CSV files, with each type as a separate file.
 
-    Parameters
-    ----------
-    data : polars.DataFrame
-        Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID].
-    path : str, optional
-        Directory path to save CSV files.
-    multivalue : bool, default True
-        If True, aggregate duplicate (ID, KEY) pairs into lists.
-    export_to_memory : bool, default False
-        If True, return BytesIO objects; if False, save to disk.
-    single_file : bool, default False
-        If True, export all data using a single base filename. Else one file per
-        INSTANCE_ID and type: ``<label>_<type>.csv``, the ``label`` of the instance's
-        ``Distribution`` object (the source file name, as CIM XML names its files) without
-        its extension — a directory in the label is kept, under *path*; ``<uuid>_<type>.csv``
-        without one.
-    base_filename : str, optional
-        Base filename when single_file=True. If None, uses 'export'.
-    string_to_number : bool, default False
-        False writes every VALUE as its text. True converts the columns that hold
-        only numbers to numbers first, so they are written in the number's form
-        (``007`` → ``7``).
+    Same parameters and return value as :func:`csv_pandas.export_to_csv`; see there for
+    full documentation.
     """
-    sources = ([(None, "export" if base_filename is None else base_filename, data)] if single_file
-               else ((instance_id, os.path.splitext(name)[0], frame) for instance_id, name, frame in named_instances(data)))
-    files = [(instance_id, memory_file(f"{base_name}_{class_type}.csv", tableview.write_csv().encode("utf-8")))
-             for instance_id, base_name, frame in sources
-             for class_type, tableview in triplets_to_tableviews(frame, string_to_number=string_to_number,
-                                                                 multivalue=multivalue).items()]
-    return export_files(files, path, export_to_memory)
+    tableviews = partial(triplets_to_tableviews, string_to_number=string_to_number, multivalue=multivalue)
+    return export_csv_files(data, tableviews, polars.DataFrame.write_csv, path, export_to_memory, single_file, base_filename)

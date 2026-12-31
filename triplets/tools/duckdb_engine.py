@@ -26,7 +26,7 @@ import logging
 from weakref import WeakKeyDictionary
 
 from ._diff_report import print_diff
-from ._shared import any_pattern, as_list, types_containing, warn_not_in_data
+from ._shared import VOLATILE_TYPES, any_pattern, as_list, types_containing, warn_not_in_data
 
 logger = logging.getLogger(__name__)
 
@@ -108,8 +108,8 @@ def _resolve_table(connection, table=None, schema=None, table_name=None):
 def _ord_expr(connection, schema, table):
     """Load-order expression for first-value picks: ``rowid`` on base tables,
     ``row_number() OVER ()`` when the target has none (a VIEW or a registered
-    frame) — order then follows scan order, so only tie-breaks among duplicate
-    (ID, KEY) rows are affected."""
+    frame) — the first value of a duplicate (ID, KEY) and the first reference
+    to an object are then the first in scan order."""
     rows = connection.execute(
         "SELECT 1 FROM duckdb_tables() "
         "WHERE table_name = ? AND schema_name = COALESCE(?, current_schema())",
@@ -321,56 +321,33 @@ def filter_triplets_by_value(self, VALUE, detailed=False, type_key="Type",
     """)
 
 
-def _refs_to_sql(reference, levels, table_name, ord_expr="rowid"):
-    """SQL for references_to: object (level 0) + multi-level referrers, with
-    level/ID_TO/ID_FROM once per reference — matches the pandas engine. `nodes`
-    keeps each object once, at the lowest level it is reached (USING KEY, anti-joined
-    on the recurring table), so a cycle ends the recursion; `refs` then takes every
-    reference of a node below `levels` once."""
+def _refs_sql(reference, levels, table_name, known, following, ord_expr="rowid"):
+    """SQL for references_to and references_from: object (level 0) + the objects of each level, with
+    level/ID_TO/ID_FROM once per reference — matches the pandas engine. A row is a reference from its
+    ID to its VALUE: *known* is the column of the objects already reached, *following* the column of the
+    objects of the next level. `nodes` keeps each object once, at the lowest level it is reached (USING KEY,
+    anti-joined on the recurring table), so a cycle ends the recursion; `refs` then takes every
+    reference of a node below `levels` once, with the place of its first row in the load order as `_ref`."""
+    is_object = f"AND t.VALUE IN (SELECT ID FROM {table_name})" if following == "VALUE" else ""   # not a literal
     return f"""
         WITH RECURSIVE nodes(node, lvl) USING KEY (node) AS (
             SELECT {_lit(reference)}, 0
             UNION
-            SELECT DISTINCT t.ID, n.lvl + 1
-            FROM {table_name} t JOIN nodes n ON t.VALUE = n.node
-            WHERE n.lvl < {int(levels)} AND t.ID NOT IN (SELECT node FROM recurring.nodes)
+            SELECT DISTINCT t.{following}, n.lvl + 1
+            FROM {table_name} t JOIN nodes n ON t.{known} = n.node
+            WHERE n.lvl < {int(levels)} {is_object}
+              AND t.{following} NOT IN (SELECT node FROM recurring.nodes)
         ),
-        refs(node, lvl, id_to, id_from) AS (
-            SELECT {_lit(reference)}, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR)
+        refs(node, lvl, id_to, id_from, _ref) AS (
+            SELECT {_lit(reference)}, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), 0
             UNION ALL
-            SELECT DISTINCT t.ID, n.lvl + 1, t.VALUE, t.ID
-            FROM {table_name} t JOIN nodes n ON t.VALUE = n.node
+            SELECT t.{following}, n.lvl + 1, t.VALUE, t.ID, min(t._ord)
+            FROM (SELECT ID, VALUE, {ord_expr} AS _ord FROM {table_name}) t JOIN nodes n ON t.{known} = n.node
             WHERE n.lvl < {int(levels)}
+            GROUP BY ALL
         )
         SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, r.lvl AS level,
-               r.id_to AS ID_TO, r.id_from AS ID_FROM, t._ord
-        FROM refs r
-        JOIN (SELECT ID, KEY, VALUE, INSTANCE_ID, {ord_expr} AS _ord FROM {table_name}) t
-        ON t.ID = r.node
-    """
-
-
-def _refs_from_sql(reference, levels, table_name, ord_expr="rowid"):
-    """SQL for references_from: object (level 0) + multi-level referenced objects,
-    once per reference; `nodes` and `refs` as in _refs_to_sql."""
-    return f"""
-        WITH RECURSIVE nodes(node, lvl) USING KEY (node) AS (
-            SELECT {_lit(reference)}, 0
-            UNION
-            SELECT DISTINCT t.VALUE, n.lvl + 1
-            FROM {table_name} t JOIN nodes n ON t.ID = n.node
-            WHERE n.lvl < {int(levels)} AND t.VALUE IN (SELECT ID FROM {table_name})
-              AND t.VALUE NOT IN (SELECT node FROM recurring.nodes)
-        ),
-        refs(node, lvl, id_to, id_from) AS (
-            SELECT {_lit(reference)}, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR)
-            UNION ALL
-            SELECT DISTINCT t.VALUE, n.lvl + 1, t.VALUE, t.ID
-            FROM {table_name} t JOIN nodes n ON t.ID = n.node
-            WHERE n.lvl < {int(levels)}
-        )
-        SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, r.lvl AS level,
-               r.id_to AS ID_TO, r.id_from AS ID_FROM, t._ord
+               r.id_to AS ID_TO, r.id_from AS ID_FROM, r._ref, t._ord
         FROM refs r
         JOIN (SELECT ID, KEY, VALUE, INSTANCE_ID, {ord_expr} AS _ord FROM {table_name}) t
         ON t.ID = r.node
@@ -379,18 +356,18 @@ def _refs_from_sql(reference, levels, table_name, ord_expr="rowid"):
 
 def _references_sql(reference, levels, table_name, keep_ord=False, ord_expr="rowid"):
     """references_from + references_to, deduped on (ID,KEY,VALUE,INSTANCE_ID)
-    keeping the FROM side, then the lowest level first — matches pandas
+    keeping the FROM side, then the lowest level, then the reference loaded first — matches pandas
     concat+drop_duplicates (an object referencing itself, e.g. by mRID, is
     reached again one level down). _ord is
     the base-table load order (kept only when a downstream pivot needs it)."""
-    drop = "_src, _rn" if keep_ord else "_src, _rn, _ord"
+    drop = "_src, _rn, _ref" if keep_ord else "_src, _rn, _ref, _ord"
     return f"""
         SELECT * EXCLUDE ({drop}) FROM (
-            SELECT *, row_number() OVER (PARTITION BY ID, KEY, VALUE, INSTANCE_ID ORDER BY _src, level, _ord) AS _rn
+            SELECT *, row_number() OVER (PARTITION BY ID, KEY, VALUE, INSTANCE_ID ORDER BY _src, level, _ref, _ord) AS _rn
             FROM (
-                SELECT *, 0 AS _src FROM ({_refs_from_sql(reference, levels, table_name, ord_expr)})
+                SELECT *, 0 AS _src FROM ({_refs_sql(reference, levels, table_name, known="ID", following="VALUE", ord_expr=ord_expr)})
                 UNION ALL
-                SELECT *, 1 AS _src FROM ({_refs_to_sql(reference, levels, table_name, ord_expr)})
+                SELECT *, 1 AS _src FROM ({_refs_sql(reference, levels, table_name, known="VALUE", following="ID", ord_expr=ord_expr)})
             )
         ) WHERE _rn = 1
     """
@@ -402,8 +379,8 @@ def references_to(self, reference, levels=1, table=None, schema=None, table_name
     Each reference is followed once, at the lowest level it is reached, and the walk
     stops when a level adds nothing new."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
-    refs = _refs_to_sql(reference, levels, _sql_name(sch, tbl), _ord_expr(self, sch, tbl))
-    return self.sql(f"SELECT * EXCLUDE (_ord) FROM ({refs})")
+    refs = _refs_sql(reference, levels, _sql_name(sch, tbl), known="VALUE", following="ID", ord_expr=_ord_expr(self, sch, tbl))
+    return self.sql(f"SELECT * EXCLUDE (_ref, _ord) FROM ({refs})")
 
 
 def references_from(self, reference, levels=1, table=None, schema=None, table_name=None):
@@ -412,8 +389,8 @@ def references_from(self, reference, levels=1, table=None, schema=None, table_na
     Each reference is followed once, at the lowest level it is reached, and the walk
     stops when a level adds nothing new."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
-    refs = _refs_from_sql(reference, levels, _sql_name(sch, tbl), _ord_expr(self, sch, tbl))
-    return self.sql(f"SELECT * EXCLUDE (_ord) FROM ({refs})")
+    refs = _refs_sql(reference, levels, _sql_name(sch, tbl), known="ID", following="VALUE", ord_expr=_ord_expr(self, sch, tbl))
+    return self.sql(f"SELECT * EXCLUDE (_ref, _ord) FROM ({refs})")
 
 
 # ── Query / view ─────────────────────────────────────────────────────────────
@@ -501,14 +478,14 @@ def _pivot_refs(self, refs_sql, index, columns):
 def references_to_simple(self, reference, columns=["Type"], table=None, schema=None, table_name=None):
     """Pivot of objects referencing `reference` (index ID_FROM), limited to `columns`."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
-    refs = _refs_to_sql(reference, 1, _sql_name(sch, tbl), _ord_expr(self, sch, tbl))
+    refs = _refs_sql(reference, 1, _sql_name(sch, tbl), known="VALUE", following="ID", ord_expr=_ord_expr(self, sch, tbl))
     return _pivot_refs(self, refs, "ID_FROM", columns)
 
 
 def references_from_simple(self, reference, columns=["Type"], table=None, schema=None, table_name=None):
     """Pivot of objects referenced BY `reference` (index ID_TO), limited to `columns`."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
-    refs = _refs_from_sql(reference, 1, _sql_name(sch, tbl), _ord_expr(self, sch, tbl))
+    refs = _refs_sql(reference, 1, _sql_name(sch, tbl), known="ID", following="VALUE", ord_expr=_ord_expr(self, sch, tbl))
     return _pivot_refs(self, refs, "ID_TO", columns)
 
 
@@ -781,8 +758,7 @@ def tableview_to_triplets(self, table=None, schema=None, table_name=None, multiv
     """)
 
 
-def content_hash(self, ignore_types=("Distribution", "NamespaceMap", "FullModel", "DifferenceModel", "DifferenceSet", "Statements"),
-                 columns=("ID", "KEY", "VALUE"), order_sensitive=False,
+def content_hash(self, ignore_types=VOLATILE_TYPES, columns=("ID", "KEY", "VALUE"), order_sensitive=False,
                  table=None, schema=None, table_name=None):
     """Deterministic identity hash of the triplet content (blake2b hex) —
     row-order-invariant by default via in-database hash() combined with

@@ -2,11 +2,12 @@
 # Name:        export/csv_pandas.py
 # Purpose:     Export triplet DataFrames to CSV format
 # -------------------------------------------------------------------------------
-import os
+from functools import partial
 
-from triplets._header import named_instances
+import pandas
+
 from triplets.tools import triplets_to_tableviews
-from .files import export_files, memory_file
+from .files import export_csv_files
 
 
 def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, single_file=False, base_filename=None,
@@ -36,10 +37,5 @@ def export_to_csv(data, path=None, multivalue=True, export_to_memory=False, sing
         only numbers to numbers first, so they are written in the number's form
         (``007`` → ``7``).
     """
-    sources = ([(None, "export" if base_filename is None else base_filename, data)] if single_file
-               else ((instance_id, os.path.splitext(name)[0], frame) for instance_id, name, frame in named_instances(data)))
-    files = [(instance_id, memory_file(f"{base_name}_{class_type}.csv", tableview.to_csv().encode("utf-8")))
-             for instance_id, base_name, frame in sources
-             for class_type, tableview in triplets_to_tableviews(frame, string_to_number=string_to_number,
-                                                                 multivalue=multivalue).items()]
-    return export_files(files, path, export_to_memory)
+    tableviews = partial(triplets_to_tableviews, string_to_number=string_to_number, multivalue=multivalue)
+    return export_csv_files(data, tableviews, pandas.DataFrame.to_csv, path, export_to_memory, single_file, base_filename)

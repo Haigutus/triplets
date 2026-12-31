@@ -19,11 +19,9 @@ import math
 
 from uuid import uuid4
 from lxml import etree
-from builtins import str
 from triplets import tools as rdf_parser
 from triplets.tools.pandas_engine import _id_in, _string_or_none, _tableview
 from triplets._header import PROFILE_KEYS, PROFILE_URL_MAP, REFERENCE_KEYS, HEADER_TYPES, distribution_labels
-from triplets.parser import parse as load_all_to_dataframe
 
 import logging
 
@@ -179,10 +177,8 @@ def get_filename_from_metadata(meta_data, file_type="xml", filename_mask=default
     >>> get_filename_from_metadata(meta)
     '20230101T0000Z_A01_ENTITY_EQ_001.xml'
     """
-    # Separators
+    # Separator
     file_type_separator = "."
-    meta_separator = "_"
-    entity_and_area_separator = "-"
 
     # Remove Model. from dictionary as python string format can't use . in variable name
     meta_data = {key.rpartition(".")[2]: meta_data[key] for key in meta_data}
@@ -1135,28 +1131,3 @@ def get_dangling_references(data, detailed=False):
         return dangling_references
     else:
         return dangling_references.KEY_FROM.value_counts()
-
-
-# TEST and examples
-if __name__ == '__main__':
-
-    path_list = ["../test_data/TestConfigurations_packageCASv2.0/RealGrid/CGMES_v2.4.15_RealGridTestConfiguration_v2.zip"]
-
-    data = load_all_to_dataframe(path_list)
-
-
-    object_UUID = "99722373_VL_TN1"
-
-    draw_references_from(data, object_UUID)
-    draw_references_to(data, object_UUID)
-    draw_references(data, object_UUID)
-
-
-
-
-
-
-
-
-
-
