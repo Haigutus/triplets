@@ -148,8 +148,9 @@ def _follow_references(data, reference, levels, known, following):
     column of the objects already reached, *following* the column of the objects of the next level."""
     names = {"ID": "ID_FROM", "VALUE": "ID_TO"}
     data = _cast_columns_to_string(data)
+    no_reference = pl.lit(None, dtype=pl.String)
     parts = [data.filter(pl.col("ID") == reference).with_columns(
-        level=pl.lit(0, dtype=pl.Int64), **dict.fromkeys((names[known], names[following]), pl.lit(None, dtype=pl.String)))]
+        pl.lit(0, dtype=pl.Int64).alias("level"), no_reference.alias(names[known]), no_reference.alias(names[following]))]
     reached = frontier = {reference}
     for level in range(1, levels + 1):
         links = data.filter(pl.col(known).is_in(list(frontier))).select(ID_FROM="ID", ID_TO="VALUE").unique(maintain_order=True)

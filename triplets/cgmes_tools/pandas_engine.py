@@ -22,7 +22,6 @@ from lxml import etree
 from triplets import tools as rdf_parser
 from triplets.tools.pandas_engine import _id_in, _string_or_none, _tableview
 from triplets._header import PROFILE_KEYS, PROFILE_URL_MAP, REFERENCE_KEYS, HEADER_TYPES, distribution_labels
-from triplets.parser import parse as load_all_to_dataframe
 
 import logging
 

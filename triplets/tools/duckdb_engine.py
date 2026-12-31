@@ -108,8 +108,8 @@ def _resolve_table(connection, table=None, schema=None, table_name=None):
 def _ord_expr(connection, schema, table):
     """Load-order expression for first-value picks: ``rowid`` on base tables,
     ``row_number() OVER ()`` when the target has none (a VIEW or a registered
-    frame) — order then follows scan order, so only tie-breaks among duplicate
-    (ID, KEY) rows are affected."""
+    frame) — the first value of a duplicate (ID, KEY) and the first reference
+    to an object are then the first in scan order."""
     rows = connection.execute(
         "SELECT 1 FROM duckdb_tables() "
         "WHERE table_name = ? AND schema_name = COALESCE(?, current_schema())",
@@ -365,9 +365,9 @@ def _references_sql(reference, levels, table_name, keep_ord=False, ord_expr="row
         SELECT * EXCLUDE ({drop}) FROM (
             SELECT *, row_number() OVER (PARTITION BY ID, KEY, VALUE, INSTANCE_ID ORDER BY _src, level, _ref, _ord) AS _rn
             FROM (
-                SELECT *, 0 AS _src FROM ({_refs_sql(reference, levels, table_name, "ID", "VALUE", ord_expr)})
+                SELECT *, 0 AS _src FROM ({_refs_sql(reference, levels, table_name, known="ID", following="VALUE", ord_expr=ord_expr)})
                 UNION ALL
-                SELECT *, 1 AS _src FROM ({_refs_sql(reference, levels, table_name, "VALUE", "ID", ord_expr)})
+                SELECT *, 1 AS _src FROM ({_refs_sql(reference, levels, table_name, known="VALUE", following="ID", ord_expr=ord_expr)})
             )
         ) WHERE _rn = 1
     """
@@ -379,7 +379,7 @@ def references_to(self, reference, levels=1, table=None, schema=None, table_name
     Each reference is followed once, at the lowest level it is reached, and the walk
     stops when a level adds nothing new."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
-    refs = _refs_sql(reference, levels, _sql_name(sch, tbl), "VALUE", "ID", _ord_expr(self, sch, tbl))
+    refs = _refs_sql(reference, levels, _sql_name(sch, tbl), known="VALUE", following="ID", ord_expr=_ord_expr(self, sch, tbl))
     return self.sql(f"SELECT * EXCLUDE (_ref, _ord) FROM ({refs})")
 
 
@@ -389,7 +389,7 @@ def references_from(self, reference, levels=1, table=None, schema=None, table_na
     Each reference is followed once, at the lowest level it is reached, and the walk
     stops when a level adds nothing new."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
-    refs = _refs_sql(reference, levels, _sql_name(sch, tbl), "ID", "VALUE", _ord_expr(self, sch, tbl))
+    refs = _refs_sql(reference, levels, _sql_name(sch, tbl), known="ID", following="VALUE", ord_expr=_ord_expr(self, sch, tbl))
     return self.sql(f"SELECT * EXCLUDE (_ref, _ord) FROM ({refs})")
 
 
@@ -478,14 +478,14 @@ def _pivot_refs(self, refs_sql, index, columns):
 def references_to_simple(self, reference, columns=["Type"], table=None, schema=None, table_name=None):
     """Pivot of objects referencing `reference` (index ID_FROM), limited to `columns`."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
-    refs = _refs_sql(reference, 1, _sql_name(sch, tbl), "VALUE", "ID", _ord_expr(self, sch, tbl))
+    refs = _refs_sql(reference, 1, _sql_name(sch, tbl), known="VALUE", following="ID", ord_expr=_ord_expr(self, sch, tbl))
     return _pivot_refs(self, refs, "ID_FROM", columns)
 
 
 def references_from_simple(self, reference, columns=["Type"], table=None, schema=None, table_name=None):
     """Pivot of objects referenced BY `reference` (index ID_TO), limited to `columns`."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
-    refs = _refs_sql(reference, 1, _sql_name(sch, tbl), "ID", "VALUE", _ord_expr(self, sch, tbl))
+    refs = _refs_sql(reference, 1, _sql_name(sch, tbl), known="ID", following="VALUE", ord_expr=_ord_expr(self, sch, tbl))
     return _pivot_refs(self, refs, "ID_TO", columns)
 
 
