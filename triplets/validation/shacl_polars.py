@@ -27,7 +27,7 @@ from .._header import of_instances, without_metadata
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from .shacl_ir import (datatype_spec, holds_names, judges_texts, message, number_members, path_key, path_steps, regex_error,
-                       rule_members, split_rules, value_node_kind, value_text, FALLBACK_COMPONENTS)
+                       rule_members, split_rules, target_class, value_node_kind, value_text, FALLBACK_COMPONENTS)
 from ..iri import (CIM_NS, CLASS, ENUM, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_polars, namespaces, prefixes,
                    rdf_map_entries, value_prefixes, value_types)
 from . import shacl_pandas, value_space
@@ -127,8 +127,8 @@ class _Context:
 
     def add_targets(self, rules):
         """Add the focus nodes of the *rules* not targeted by class to the class membership the batched
-        plans join on, each target as a class of its own (``_target``)."""
-        targets = {_target(rule): rule for rule in rules if rule.target_by != "Type"}
+        plans join on, each target as a class of its own (``target_class``)."""
+        targets = {target_class(rule): rule for rule in rules if rule.target_by != "Type"}
         self.membership = polars.concat([self.membership.select("CLASS", "ID"), *(
             polars.LazyFrame({"ID": self.focus_ids(rule)}).select(polars.lit(name).alias("CLASS"), "ID")
             for name, rule in targets.items())])
@@ -387,11 +387,6 @@ PLAN_BUILDERS = {
 # metadata rides along as columns. The components below run batched only, the others
 # (PLAN_BUILDERS) one plan per rule.
 
-def _target(rule):
-    """The CLASS a rule joins on: its target class, or the name ``add_targets`` gives its other target."""
-    return rule.target_on if rule.target_by == "Type" else f"{rule.target_by} {rule.target_on}"
-
-
 _RULE_COLUMNS = ["KEY", "PATH", "CLASS", "MESSAGE", "SEVERITY", "SOURCE_SHAPE"]
 
 
@@ -401,7 +396,7 @@ def _rules_frame(rules, text=message, **extra):
     columns = {
         "KEY": [path_key(rule) for rule in rules],
         "PATH": [rule.path for rule in rules],
-        "CLASS": [_target(rule) for rule in rules],
+        "CLASS": [target_class(rule) for rule in rules],
         "MESSAGE": [text(rule) for rule in rules],
         "SEVERITY": [rule.severity for rule in rules],
         "SOURCE_SHAPE": [rule.shape_id for rule in rules],
@@ -523,7 +518,7 @@ def _batch_in(context, rules):
                                LOCAL=lambda r: members[id(r)][0] is None)
     allowed = polars.LazyFrame({
         "KEY": [path_key(rule) for rule in rules for _ in rule.params],
-        "CLASS": [_target(rule) for rule in rules for _ in rule.params],
+        "CLASS": [target_class(rule) for rule in rules for _ in rule.params],
         "SOURCE_SHAPE": [rule.shape_id for rule in rules for _ in rule.params],
         "_FORM": [value for rule in rules for value in members[id(rule)][1]],
     }, schema=dict.fromkeys(("KEY", "CLASS", "SOURCE_SHAPE", "_FORM"), polars.Utf8))   # an empty sh:in types no column
@@ -531,7 +526,7 @@ def _batch_in(context, rules):
     plan = (_batch_path_rows(context, rules_frame)
             .with_columns(form.alias("_FORM"))
             .join(allowed, on=["KEY", "CLASS", "SOURCE_SHAPE", "_FORM"], how="anti", nulls_equal=True))
-    if numbers := [(path_key(rule), _target(rule), rule.shape_id, number)
+    if numbers := [(path_key(rule), target_class(rule), rule.shape_id, number)
                    for rule in rules for number in number_members(rule, context, rule.params)]:
         numbers = polars.LazyFrame(numbers, orient="row", schema={
             **dict.fromkeys(("KEY", "CLASS", "SOURCE_SHAPE"), polars.Utf8), "_NUMBER": polars.Float64})
@@ -547,7 +542,7 @@ def _batch_range(context, rules):
     rule_key = ["KEY", "CLASS", "SOURCE_SHAPE"]
     rows = (_batch_path_rows(context, _rules_frame(rules))
             .filter(polars.col("VALUE").is_in(context.known_ids)))
-    allowed = polars.LazyFrame([(rule.path, _target(rule), rule.shape_id, name) for rule in rules for name in rule.params],
+    allowed = polars.LazyFrame([(rule.path, target_class(rule), rule.shape_id, name) for rule in rules for name in rule.params],
                                schema=dict.fromkeys([*rule_key, "_TYPE"], polars.Utf8), orient="row")
     types = context.types.select(polars.col("ID").alias("VALUE"), polars.col("CLASS").alias("_TYPE"))
     conforming = rows.select("VALUE", *rule_key).unique().join(types, on="VALUE").join(allowed, on=[*rule_key, "_TYPE"], how="semi")

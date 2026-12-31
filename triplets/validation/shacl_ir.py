@@ -1187,6 +1187,12 @@ def path_key(rule):
     return "|".join("/".join("^" * inverse + key for key, inverse in steps) for steps in rule.steps)
 
 
+def target_class(rule):
+    """The class whose instances are *rule*'s focus nodes: its target class, or for any other target the name
+    (no IRI of a class has a space) an engine gives its focus nodes."""
+    return rule.target_on if rule.target_by == "Type" else f"{rule.target_by} {rule.target_on}"
+
+
 def path_steps(rules):
     """The paths with steps among *rules*, each once, as rows (PATH: its ``path_key``, WAY: a number for each
     alternative, STEP, LAST: whether it is the last step, KEY, INVERSE). An engine follows all of them

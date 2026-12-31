@@ -283,7 +283,7 @@ def test_component_registries_agree():
         assert not set(shacl_polars.BATCH_BUILDERS) & set(shacl_polars.PLAN_BUILDERS)
     if importlib.util.find_spec("duckdb"):
         from triplets.validation import shacl_duckdb
-        assert set(shacl_duckdb.SQL_BUILDERS) | shacl_ir.FALLBACK_COMPONENTS == known
+        assert set(shacl_duckdb.SQL_BUILDERS) | set(shacl_duckdb._TABLE_COMPONENTS) | shacl_ir.FALLBACK_COMPONENTS == known
 
 
 def test_logical_operator_cycle_dropped(caplog):
