@@ -3,7 +3,7 @@
 The shapes are read once into a ``CompiledShapes``: the shapes themselves (``Shapes``,
 which gives the pyshacl reference engine its graph) plus a flat constraint table
 (consumed by the pandas/polars/duckdb executors). The shapes are a triplets table
-(``triplets.parser.turtle``), and the compile joins it: each shape by itself, then the shapes
+(``triplets.parser.turtle``), and the compile reads it: each shape by itself, then the shapes
 as the targets reach them (``parse_ir``). Compilation is cached by content hash
 and file names, and each engine caches its own compiled artifact (LazyFrame plan builders,
 SQL) in ``CompiledShapes.plans`` — re-validating new data against the same
@@ -34,7 +34,7 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from functools import cache, cached_property
-from itertools import chain, product, repeat
+from itertools import chain, product
 from math import isfinite
 from pathlib import Path
 from types import SimpleNamespace
@@ -339,7 +339,7 @@ def evaluable(compiled, value_types, value_prefixes):
     - a path with a step that does not fit the values it starts from (``_unfit_step``).
 
     A logical operator over a member holding one and a sh:node target with nothing left go too, as
-    at compile time (``_operators``). The same object when there is none. What only the data can
+    at compile time (``_walk``). The same object when there is none. What only the data can
     tell is left out in the run (``evaluable_rows`` in the pandas engine, which runs every sh:sparql)."""
     schema = (frozenset(value_types.items()), frozenset(value_prefixes.items()))
     if schema not in compiled._evaluable:
@@ -729,7 +729,7 @@ def parse_ir(table, namespaces, unusable=None):
     rules, skipped, found = _rules(rows, value, shapes, unusable, headers, messages, namespaces), [], []
     for ID, target_by, target_on, unknown in targets:
         found += _walk(ID, {"target_by": target_by, "target_on": target_on, "unknown": unknown, "shapes": (), "judged": False,
-                            "focus_path": None}, shapes, edges, rules, skipped)[0]
+                            "focus_path": None, "name": None, "description": None}, shapes, edges, rules, skipped)[0]
     return _ir(found), skipped + _unvisited(rows, malformed, unusable, {drop for *_, drop in skipped})
 
 
@@ -761,7 +761,7 @@ def nulls_as_none(ir):
 
 def _unvisited(rows, malformed, unusable, named):
     """The skipped entries of what the targets do not reach: a sh:target or sh:rule that is not read, and the
-    *malformed* shapes and *unusable* rows no visit has *named*: pyshacl refuses the whole graph for them too."""
+    *malformed* shapes and *unusable* rows the walk has not *named*: pyshacl refuses the whole graph for them too."""
     entry = lambda ID, reason, drop=None: ((_name(ID),), f"{_name(ID)}: {reason}", drop)   # noqa: E731
     selects = _first(rows, "sh:select")
     # without sh:select: a SPARQLTargetType instance, a JS or custom target — pyshacl only
@@ -898,13 +898,14 @@ CYCLE = "shape reference cycle, the reference back is not evaluated"
 
 
 def _walk(ID, around, shapes, edges, rules, skipped):
-    """The rows of the shape *ID* and of those it refers to, and the drops of the parts that are left out, which *skipped*
-    gets. *around*: the target and what the shapes around it say:
+    """The rows of the shape *ID* and of those it refers to, and the drop of each part that is left out. *skipped* gets an
+    entry for each such part. *around*: the target and what the shapes around it say:
 
     - ``shapes``, the lineage: the enclosing shapes, outermost first. A shape that is already in it stops (CYCLE);
     - ``judged``: it is judged for conformance — a sh:node target, a logical member, or a shape below one. A property
       shape's own sh:property then makes one sh:node row per value node; reached from the targeted shape through
       sh:property only, it is a sh:property row whose property shapes report their own findings on the value nodes;
+    - ``unknown``: the compile cannot tell the kind of the focus nodes (``_targets``). Below a path it can;
     - ``focus_path``: the (path, steps) of the nearest shape around it with a path, whose value nodes are its focus nodes;
     - ``name``, ``description``: a property shape without its own takes those of the shape around it
       (authors commonly title the node shape).
@@ -928,7 +929,7 @@ def _walk(ID, around, shapes, edges, rules, skipped):
     path, steps, unknown = shape["path"], shape["steps"], around["unknown"] and shape["path"] is None
     row = {"shape_id": shape_id, "shapes": lineage, "target_on": around["target_on"], "target_by": around["target_by"],
            "path": path, "steps": steps, "severity": shape["severity"], "message": shape["message"],
-           "name": shape["name"] or around.get("name"), "description": shape["description"] or around.get("description")}
+           **{text: around[text] if shape[text] is None else shape[text] for text in ("name", "description")}}
     if path is None and around["focus_path"]:
         row["focus_path"] = around["focus_path"]
     found = []
@@ -942,24 +943,25 @@ def _walk(ID, around, shapes, edges, rules, skipped):
         if on_text := around["unknown"] and around["target_by"] == "ID" and component == "sh:sparql":
             skip(SPARQL_ON_VALUES, None, own)
         if not reason and not on_text:
-            found.append({**row, "shapes": own, "message": message or row["message"], "component": component, "params": params})
+            found.append({**row, "shapes": own, "message": row["message"] if message is None else message,
+                          "component": component, "params": params})
 
-    # ------------------------------- the shapes it refers to, as params of an operator
-    below = {**around, "unknown": unknown, "shapes": lineage, "focus_path": around["focus_path"] if path is None else (path, steps),
-             "name": None, "description": None}
-    texts = {"name": row["name"], "description": row["description"]}
+    # ---------------------------------------------------- the shapes it refers to
+    below = {**around, "unknown": unknown, "shapes": lineage, "name": row["name"], "description": row["description"],
+             "focus_path": around["focus_path"] if path is None else (path, steps)}
+    judged = {**below, "judged": True, "name": None, "description": None}
     for component, table_row, children in edges.get(ID, ()):
-        around_child = {**below, **(texts if component == "sh:property" else {"judged": True})}
-        members = [_walk(child, around_child, shapes, edges, rules, skipped) for child in children]
+        members = [_walk(child, below if component == "sh:property" else judged, shapes, edges, rules, skipped)
+                   for child in children]
         nested, drops = [rows for rows, _ in members], [drop for _, left_out in members for drop in left_out]
         lost += drops
-        reasons, stops, name = [], False, children[0]
+        reasons, stops, referred = [], False, children[0]
         if component == "sh:property":
-            nested = [sum(nested, [])]
+            nested = [[*chain.from_iterable(nested)]]
             if path is None or not nested[0]:   # without a path they are rules of their own
                 found += nested[0]
                 continue
-            component, name = "sh:node" if around["judged"] else "sh:property", ID
+            component, referred = "sh:node" if around["judged"] else "sh:property", ID
         elif component != "sh:node":
             reasons = [f"{component} member {_name(child)} {reason}" for child, (rows, left_out) in zip(children, members)
                        if (reason := _inexpressible(shapes[child]["stated"], rows, left_out))]
@@ -967,14 +969,14 @@ def _walk(ID, around, shapes, edges, rules, skipped):
             stops = any(drop is not None for drop in drops) or any(_name(child) in lineage for child in children)
         elif drops and not nested[0]:
             # pyshacl drops it too when nothing is left for it either (only malformed parts)
-            reasons, stops = [f"sh:node target {_name(name)} not evaluated"], None not in drops
+            reasons, stops = [f"sh:node target {_name(referred)} not evaluated"], None not in drops
         if not reasons and shape["mixed"]:
             reasons = [component + MIXED_KEYS]
         for reason in reasons:
             skip(reason, table_row if stops else None)
         if not reasons:
             found.append({**row, "component": component,
-                          "params": _NESTED[component][1]({"shape": split_iri(_name(name))[1]}, nested)})
+                          "params": _NESTED[component][1]({"shape": split_iri(_name(referred))[1]}, nested)})
     return found, lost
 
 
