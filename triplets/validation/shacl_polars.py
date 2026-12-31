@@ -622,7 +622,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
 
     def with_sparql():
         """The findings of the *targeted* rules and of the *fallback* rules, which run on the pandas engine. Both
-        read one pandas frame, so the SPARQL engine loads the data once."""
+        read one pandas frame, so the SPARQL engine finds the data it has loaded."""
         pandas_frame = to_pandas(frame)
         violations = pandas.DataFrame(columns=VIOLATION_COLUMNS)
         if targeted:

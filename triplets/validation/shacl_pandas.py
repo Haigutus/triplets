@@ -17,7 +17,7 @@ pairs: ``_Context.path_rows``. The values of a path with steps are found once, f
 its rules (``_Context._path``).
 
 sh:sparql constraints are delegated to triplets.sparql (auto engine — qlever
-when built, else oxigraph, else rdflib): the engine loads the data once
+when built, else oxigraph, else rdflib): the engine keeps the loaded data
 (content-hash cached), each constraint runs as one SELECT with the focus
 nodes bound via VALUES, and ``max_workers`` runs the constraint queries on
 threads on the embedded engines (they release the GIL while evaluating over
@@ -743,8 +743,7 @@ def _sparql_rules(context, rules, max_workers):
     The embedded engines release the GIL while evaluating (oxigraph: in
     ``Store.query`` and ``QuerySolutions.serialize``; qlever: ``nogil``) and
     read-share one loaded store. The first query runs alone: it hashes the data
-    and loads the store before the pool starts (accepted or rejected), so the
-    threads find both, unless the caller clears the caches meanwhile. With any
+    and loads the store before the pool starts (accepted or rejected). With any
     other engine (rdflib holds the GIL) the queries run one by one, in the
     caller's thread.
     """

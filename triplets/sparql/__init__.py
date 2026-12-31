@@ -7,7 +7,7 @@ Engines:
 - rdflib   — the slowest, SPARQL 1.1; the `sparql` extra
 
 "auto" picks the first that is installed, in this order. The data is loaded as the N-Quads export
-writes it, with the INSTANCE_ID as named graph.
+writes it, with the INSTANCE_ID as named graph (oxigraph: when the query has GRAPH or FROM in it).
 """
 from __future__ import annotations
 
