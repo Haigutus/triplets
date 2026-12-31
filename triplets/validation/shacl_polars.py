@@ -609,7 +609,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]   # fallback resolves its own
     pandas_frame = to_pandas(frame) if sparql_rules or fallback else None
     targets, notes = (shacl_pandas.sparql_targets(pandas_frame, sparql_rules, rdf_map=rdf_map,
-                                                  undefined_namespace=undefined_namespace)
+                                                  undefined_namespace=undefined_namespace, queries_read=compiled.queries_read)
                       if sparql_rules else ({}, pandas.DataFrame(columns=VIOLATION_COLUMNS)))
     context = _Context(frame, rdf_map, ancestor_pairs(ancestors), targets, lexical, undefined_namespace,
                        compiled.count_elements, compiled.known_classes)
