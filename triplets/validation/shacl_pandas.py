@@ -17,7 +17,7 @@ pairs: ``_Context.path_rows``. The values of a path with steps are found once, f
 its rules (``_Context._path``).
 
 sh:sparql constraints are delegated to triplets.sparql (auto engine — qlever
-when built, else oxigraph, else rdflib): the engine loads the data once
+when built, else oxigraph, else rdflib): the engine keeps the loaded data
 (content-hash cached), each constraint runs as one SELECT with the focus
 nodes bound via VALUES, and ``max_workers`` runs the constraint queries on
 threads on the embedded engines (they release the GIL while evaluating over
@@ -57,17 +57,6 @@ logger = logging.getLogger(__name__)
 
 
 _NO_IDS = numpy.array([], dtype=object)
-_NAMES_GRAPHS = re.compile(r"\b(?:GRAPH|FROM)\b", re.IGNORECASE)
-
-
-def one_graph(data, compiled):
-    """*data* without its INSTANCE_IDs: the SPARQL engine then loads each statement once, into one graph.
-    With them when a query of the shapes names graphs."""
-    if compiled.shapes is not None:
-        table = compiled.shapes.table
-        if table.loc[table["KEY"] == "sh:select", "VALUE"].str.contains(_NAMES_GRAPHS).any():
-            return data
-    return data.assign(INSTANCE_ID=None)
 
 
 def _isin(values, ids):
@@ -754,8 +743,7 @@ def _sparql_rules(context, rules, max_workers):
     The embedded engines release the GIL while evaluating (oxigraph: in
     ``Store.query`` and ``QuerySolutions.serialize``; qlever: ``nogil``) and
     read-share one loaded store. The first query runs alone: it hashes the data
-    and loads the store before the pool starts (accepted or rejected), so the
-    threads find both, unless the caller clears the caches meanwhile. With any
+    and loads the store before the pool starts (accepted or rejected). With any
     other engine (rdflib holds the GIL) the queries run one by one, in the
     caller's thread.
     """
@@ -956,7 +944,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
                       table_name=kwargs.get("table_name"))
     if data_scope is not None:
         data = of_instances(data, data_scope)
-    data = one_graph(without_metadata(data.dropna(subset=["ID"])), compiled)   # a row without an ID is no triple
+    data = without_metadata(data.dropna(subset=["ID"]))   # a row without an ID is no triple
 
     rules = compiled.ir
     if components is not None:

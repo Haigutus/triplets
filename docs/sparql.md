@@ -39,8 +39,11 @@ of `sparql.query`, without `engine`. It gets `terms` only when that is `True`.
 ### Loaded data
 
 The first query loads the data into the engine. Later queries use it again when the rows, the `rdf_map` and the
-`undefined_namespace` are the same. The order of the rows and the `data_scope` can differ. A file that you parse again has a
-new INSTANCE_ID, so it is loaded again. The same rows in pandas and in polars are loaded twice.
+`undefined_namespace` are the same. The order of the rows can differ. A file that you parse again has a new INSTANCE_ID, so it
+is loaded again. The same rows in pandas and in polars are loaded twice.
+
+oxigraph also loads the rows again for each `data_scope`, and for the first query with `GRAPH` or `FROM`. These queries need
+the graph of each instance, which take about twice the time and memory. qlever and rdflib load the data once for all of them.
 
 - **`data_unchanged=True`**: each query first reads all rows to see if they changed. For a small query this takes most of the
   time. The option skips it: you promise that `data` and the `rdf_map` dict are not changed after the last query. If they are,
@@ -131,8 +134,8 @@ computer.
 ### Scopes
 
 `data_scope` chooses the instances: `None` (default) is all of them, one `INSTANCE_ID` or several are only these, and `[]` is
-none. An INSTANCE_ID that the data does not have gives no rows. Without `data_scope`, a row that several files have counts
-once.
+none. An INSTANCE_ID that the data does not have gives no rows. A row that several of these instances have counts once: the
+EQ and the SSH file both state the `Type` of a breaker, and a query finds it once.
 
 Inside a query, an instance is the graph `urn:uuid:<INSTANCE_ID>`:
 
@@ -145,9 +148,9 @@ Inside a query, an instance is the graph `urn:uuid:<INSTANCE_ID>`:
 |---|---|---|---|
 | a wrong query | `ValueError` with the query text | `ValueError` with the query text | an exception of rdflib or pyparsing |
 | an empty text in a `SELECT` result | `""` | null | null |
-| the same row in several instances of `data_scope` | once | once for each instance: use `SELECT DISTINCT` | once |
+| the same row in several instances that `FROM` names | once | once for each instance. Use `data_scope` | once |
 | `GRAPH` in a query with `data_scope` | no rows | the instances of `data_scope` | raises `Exception` |
-| `FROM` with an instance that the data does not have | no rows | no rows. Data with one instance: `FROM` is ignored | raises `Exception` |
+| `FROM` with an instance that the data does not have | no rows | no rows | raises `Exception` |
 | a VALUE that does not fit its datatype in `rdf_map` (`abc` for a number) | every query raises `RuntimeError` with the KEY and the VALUE | returned as it is | returned as it is |
 | the datatype of a number with `terms=True` | always `xsd:int` or `xsd:decimal` | from `rdf_map` | from `rdf_map` |
 
@@ -206,7 +209,7 @@ data.sparql.query(q)
     |   |-> oxigraph: export_to_nquads -> pyoxigraph.Store
     |   '-> rdflib:   export_to_nquads -> rdflib.Dataset
     |
-    |-> run the query, on the graphs of data_scope
+    |-> run the query, on the rows of data_scope
     |
     '-> result
         |-> ASK                -> bool

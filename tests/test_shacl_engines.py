@@ -627,18 +627,16 @@ def test_sparql_skips_a_null_id(engine):
 
 
 @pytest.mark.parametrize("sparql_engine", ["oxigraph", "rdflib", "qlever"])
-@pytest.mark.parametrize("where, graphs", [
-    ("$this cim:Switch.state ?value", False),
-    ("GRAPH ?file { $this cim:Switch.state ?value }", True),
-    ("{ SELECT $this (COUNT(?type) AS ?value) { $this a ?type } GROUP BY $this } FILTER(?value > 1)", False),
+@pytest.mark.parametrize("where", [
+    "$this cim:Switch.state ?value",
+    "GRAPH ?file { $this cim:Switch.state ?value }",
+    "{ SELECT $this (COUNT(?type) AS ?value) { $this a ?type } GROUP BY $this } FILTER(?value > 1)",
 ])
-def test_sparql_rules_read_one_graph(engine, monkeypatch, where, graphs, sparql_engine):
-    """The engine loads the EQ and the SSH file of a model as one graph, where their common Type is one statement;
+def test_sparql_rules_read_one_graph(engine, monkeypatch, where, sparql_engine):
+    """The queries read the EQ and the SSH file of a model as one graph, where their common Type is one statement;
     a query that names graphs gets a graph for each file."""
     pytest.importorskip({"oxigraph": "pyoxigraph", "rdflib": "rdflib", "qlever": "triplets.sparql._qlever"}[sparql_engine])
     monkeypatch.setattr(REGISTRIES["sparql"], "override", sparql_engine)
-    loaded, one_graph = [], shacl_pandas.one_graph
-    monkeypatch.setattr(shacl_pandas, "one_graph", lambda *args: loaded.append(one_graph(*args)) or loaded[-1])
     shape = f'''cim: sh:declare [ sh:prefix "cim" ; sh:namespace "http://iec.ch/TC57/CIM100#"^^xsd:anyURI ] .
         cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ;
         sh:sparql [ sh:prefixes cim: ; sh:select "SELECT $this ?value WHERE {{ $this cim:Switch.label ?value }}" ] ;
@@ -647,7 +645,6 @@ def test_sparql_rules_read_one_graph(engine, monkeypatch, where, graphs, sparql_
             ("b1", "Switch.label", "Bay 1", "eq")]
     v = run(rows, shape, engine)
     assert violating(v, "sh:sparql") == {("b1", "Bay 1")} | (set() if "COUNT" in where else {("b1", "bad")})
-    assert {data["INSTANCE_ID"].notna().any() for data in loaded} == {graphs}
 
 
 def test_sparql_max_workers_matches_sequential(engine):
