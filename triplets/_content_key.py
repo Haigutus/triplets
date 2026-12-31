@@ -10,7 +10,7 @@ salt. This module is engine-neutral so no engine imports another's package.
 ``data_unchanged=True`` lets the caller assert the data object has not been
 mutated since it was last hashed, nor the rdf_map dict last passed with it:
 the stored digest for that exact object is reused, without a new
-content_hash of the whole data, and the stored schema serialization is
+content_hash of the whole data, and the stored schema digest is
 reused when ``rdf_map`` is that same dict object (a path is read on every call). Digests are remembered per object
 identity with a weakref eviction callback: when the object is
 garbage-collected its entry (rdf_map reference included) vanishes, so a new
@@ -21,7 +21,7 @@ import json
 import hashlib
 import weakref
 
-_HASHES = {}   # id(obj) → (weakref.ref with evict callback, content_hash digest[, rdf_map, its JSON bytes])
+_HASHES = {}   # id(obj) → (weakref.ref with evict callback, content_hash digest[, rdf_map, the digest of its JSON])
 
 
 def content_key(data, rdf_map, salt, data_unchanged=False):
@@ -29,13 +29,13 @@ def content_key(data, rdf_map, salt, data_unchanged=False):
     content = _content_hash(data, data_unchanged)
     if isinstance(rdf_map, (str, os.PathLike)):
         with open(rdf_map, "rb") as file:
-            schema = file.read()
+            schema = hashlib.sha256(file.read()).digest()
     else:
         entry = _HASHES[id(data)]   # (re)set by _content_hash; a fresh entry has no schema yet
         if data_unchanged and len(entry) == 4 and entry[2] is rdf_map:
             schema = entry[3]
         else:
-            schema = json.dumps(rdf_map, sort_keys=True, default=str).encode() if rdf_map else b""
+            schema = hashlib.sha256(json.dumps(rdf_map, sort_keys=True, default=str).encode()).digest() if rdf_map else b""
             _HASHES[id(data)] = (*entry[:2], rdf_map, schema)
     return hashlib.sha256(salt + content.encode() + schema).hexdigest()[:24]
 

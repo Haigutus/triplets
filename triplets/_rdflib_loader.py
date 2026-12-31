@@ -37,7 +37,7 @@ def load_dataset(data, rdf_map=None, data_unchanged=False, undefined_namespace=C
         Assert the data object is unmutated since last hashed — reuses the
         stored content digest for this exact object (see _content_key) — and
         so is an rdf_map dict passed again with it (same object → stored
-        schema serialization reused).
+        schema digest reused).
     undefined_namespace : str, default CIM100
         Namespace for names the schema does not declare (every name without
         a schema); every row is loaded (``export_undefined=True``).

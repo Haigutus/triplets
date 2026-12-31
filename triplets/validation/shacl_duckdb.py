@@ -619,7 +619,7 @@ def pattern_error(regex, nested=False, flags=""):
     return shacl_pandas.pattern_error(regex) if nested or _own_regex_error(regex) else None
 
 
-def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max_workers=None,
+def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max_workers=4,
              table=None, schema=None, table_name=None, undefined_namespace=CIM_NS, ancestors=None, lexical=True,
              abort_on_first=False, **kwargs):
     """Validate triplet data against the compiled constraint table (DuckDB SQL).
