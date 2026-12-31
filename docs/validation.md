@@ -329,8 +329,8 @@ struct. pandas is enough for the compile, it does not need pyarrow or polars. `p
 
 1. Each shape by itself: why it is malformed, its path, severity and message, its rules, and which shapes it refers to.
 2. The shapes as each target reaches them: the rules of a shape, then those of the shapes it refers to. The rules below
-   `sh:node`, `sh:or`, `sh:and`, `sh:xone`, `sh:not`, and below a `sh:property` on the values of a path, go into the `params`
-   of that rule.
+   `sh:node`, `sh:or`, `sh:and`, `sh:xone`, `sh:not`, and below a `sh:property` on the values of a path, become one rule, which
+   holds them in its `params`.
 
 The order of the rules depends only on the order of the rows, which is the same in every run. A KEY that takes one VALUE,
 such as `sh:severity`, has the VALUE of its first row.
