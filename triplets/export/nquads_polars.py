@@ -5,8 +5,8 @@ import logging
 import polars as pl
 
 from .files import memory_file
-from ..iri import (DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, datatypes, iri_polars, languages, load_rdf_map, namespaces,
-                   value_prefixes, value_types)
+from .nquads_utils import term_maps
+from ..iri import DESCRIPTION_TYPE, TRIPLETS_NS, TYPE_KEY, iri_polars
 
 logger = logging.getLogger(__name__)
 
@@ -53,15 +53,6 @@ def _quads(data, maps, tags, export_undefined=True, undefined_namespace=TRIPLETS
             .collect())
 
 
-def _maps(rdf_map):
-    """The flat schema maps the term rules take, and the language tags the literal
-    quoting takes, built once per export."""
-    rdf_map = load_rdf_map(rdf_map)
-    return (dict(namespaces=namespaces(rdf_map), value_types=value_types(rdf_map), datatypes=datatypes(rdf_map),
-                 value_prefixes=value_prefixes(rdf_map)),
-            languages(rdf_map))
-
-
 def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, export_undefined=True,
                      undefined_namespace=TRIPLETS_NS):
     """Export triplet DataFrame to N-Quads file.
@@ -83,7 +74,7 @@ def export_to_nquads(data, path=None, rdf_map=None, export_to_memory=False, expo
     undefined_namespace : str, default "http://triplets#"
         Namespace those names are written in.
     """
-    quads = _quads(data, *_maps(rdf_map), export_undefined, undefined_namespace)
+    quads = _quads(data, *term_maps(rdf_map), export_undefined, undefined_namespace)
 
     # write straight from Rust with a space separator — the CSV writer joins
     # the columns into "<s> <p> <o> <g> ." per row, without Python strings.
@@ -107,7 +98,7 @@ def write_nquads_batches(reader, handle, rdf_map=None, export_undefined=True, un
     row naming an ID's class may sit in another batch) — the DuckDB connection export
     runs it in its query.
     """
-    maps, tags = _maps(rdf_map)
+    maps, tags = term_maps(rdf_map)
     for batch in reader:
         _quads(pl.from_arrow(batch), maps, tags, export_undefined, undefined_namespace).write_csv(
             handle, include_header=False, quote_style="never", separator=" ")

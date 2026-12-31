@@ -16,7 +16,7 @@ from .. import iri
 from .._header import without_metadata
 from .._timing import log_duration
 from ..iri import DESCRIPTION_TYPE, RDF_NS, TRIPLETS_NS, TYPE_KEY, UUID_PREFIX, XML_NS
-from .cimxml_utils import declared_namespaces, load_rdf_map, resolve_instance_config, warn_undefined_enums
+from .cimxml_utils import declared_namespaces, key_maps, load_rdf_map, resolve_instance_config, warn_undefined_enums
 
 logger = logging.getLogger(__name__)
 
@@ -134,11 +134,8 @@ def generate_xml(instance_data,
         - Undefined classes are exported with ``rdf:about="urn:uuid:<ID>"`` when ``export_undefined=True``.
         """
     rdf_map = load_rdf_map(rdf_map)
-    # KEY → xsd datatype IRI as the N-Quads export annotates it (Attributes only; string → None);
-    # KEY → xml:lang tag, written whatever datatypes says (part of the value, not an annotation)
-    return _generate_xml(instance_data, rdf_map, namespace_map, iri.namespaces(rdf_map),
-                         iri.datatypes(rdf_map) if datatypes else {}, iri.languages(rdf_map), class_KEY=class_KEY, export_undefined=export_undefined,
-                         comment=comment, undefined_namespace=undefined_namespace)
+    return _generate_xml(instance_data, rdf_map, namespace_map, *key_maps(rdf_map, datatypes), class_KEY=class_KEY,
+                         export_undefined=export_undefined, comment=comment, undefined_namespace=undefined_namespace)
 
 
 def _generate_xml(instance_data, rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages, graphs=(),

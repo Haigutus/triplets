@@ -30,6 +30,7 @@ from .excel_pandas import export_to_excel as _export_to_excel
 from .. import iri
 from ..iri import TRIPLETS_NS, TYPE_KEY, load_rdf_map
 from .cimxml_pandas import _generate_xml as _generate_xml_lxml, generate_xml
+from .cimxml_utils import key_maps
 from .files import export_files, memory_file, zip_file
 from .networkx_pandas import export_to_networkx as _export_to_networkx
 
@@ -173,6 +174,7 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
     engine_name, engine_module = _NQUADS.get(engine)
     logger.debug(f"format=nquads, engine={engine_name}")
 
+    rdf_map = load_rdf_map(rdf_map)
     if hasattr(data, "read_next_batch"):
         # pyarrow.RecordBatchReader: stream one batch at a time — memory stays
         # bounded by a single batch (out-of-core export, e.g. a large duckdb table)
@@ -190,7 +192,6 @@ def export_to_nquads(data, path=None, rdf_map=None, engine="auto", export_to_mem
                                                undefined_namespace=undefined_namespace)
         return None
 
-    rdf_map = load_rdf_map(rdf_map)
     data = iri.absolute_ids(data, rdf_map)
     if engine_name != _flavor(data):
         from .._engine_detect import to_polars
@@ -334,13 +335,10 @@ def export_to_cimxml(data,
         # without a schema every name is undefined: dropping undefined names would write empty files
         logger.warning("No rdf_map given: every class and key is exported under %s", undefined_namespace)
         export_undefined = True
-    key_datatypes = iri.datatypes(rdf_map) if datatypes else {}
-    key_languages = iri.languages(rdf_map)
-    schema_namespaces = iri.namespaces(rdf_map)
 
     zip_per_xml = export_type == ExportType.XML_PER_INSTANCE_ZIP_PER_XML
 
-    schema_args = rdf_map, namespace_map, schema_namespaces, key_datatypes, key_languages
+    schema_args = rdf_map, namespace_map, *key_maps(rdf_map, datatypes)
     options = {"class_KEY": class_KEY, "export_undefined": export_undefined, "comment": comment,
                "undefined_namespace": undefined_namespace}
 

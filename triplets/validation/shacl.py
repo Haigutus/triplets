@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from .._engine_detect import with_instance_id
-from ..iri import CIM_NS, load_rdf_map, value_prefixes, value_types
+from ..iri import CIM_NS, load_rdf_map, rdf_map_entries, value_prefixes, value_types
 from ._core import (_TO_ENGINE, _absolute_ids, _focus_kinds, _per_instance, _present, _report_metadata, _rows, _run,
                     _scope, _table_ref, get_engine)
 from .schema_scope import SCOPE_KEY, _class_ancestors, require_entries, scoped_rdf_map
@@ -122,14 +122,15 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
     if rdf_map:
         require_entries(scoped[SCOPE_KEY], rdf_map_scope)
     ancestors = _class_ancestors(scoped[SCOPE_KEY]) if rdf_map and inheritance else None
-    types = value_types(scoped[SCOPE_KEY]) if rdf_map else {}
+    entries = rdf_map_entries(scoped)
+    types = value_types(entries)
     if engine_name != "pyshacl":   # pyshacl binds $this to the value node itself
-        compiled = evaluable(compiled, types, value_prefixes(scoped[SCOPE_KEY]) if rdf_map else {})
+        compiled = evaluable(compiled, types, value_prefixes(entries))
     table_ref = _table_ref(data, **kwargs)
     if data_scope is not None:   # None: one graph of every row, with or without an INSTANCE_ID
         data_scope = _scope(data, data_scope, table_ref)
     # one step before the engines, which filter the instances: every engine reads the same IDs
-    with _absolute_ids(data, scoped, **kwargs) as (stepped, tables):
+    with _absolute_ids(data, entries, **kwargs) as (stepped, tables):
         kwargs = {**kwargs, **tables}
         violations = _run(stepped, compiled, engine_name, engine_mod, scoped, data_scope, lexical,
                           undefined_namespace=undefined_namespace, ancestors=ancestors,
