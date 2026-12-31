@@ -17,6 +17,7 @@ new data.
 sh:pattern runs on Rust regex; a pattern it does not know (look-around, a
 backreference) runs in the pandas engine (``shacl_ir.split_rules``).
 """
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import pandas
@@ -574,8 +575,9 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     Parameters mirror shacl_pandas.validate. Vectorized components run as one
     ``polars.collect_all`` over their LazyFrame plans; the nested and
     query components (FALLBACK_COMPONENTS) are delegated to the pandas engine
-    so results are identical across both. With *abort_on_first*, a Violation
-    from the vectorized pass skips the delegated components.
+    so results are identical across both. They and the rules with a SPARQL
+    target run on a thread beside the others; with *max_workers* 1 or None after
+    them, and with *abort_on_first* only when the others found no Violation.
     """
     frame = _to_polars(data, table=kwargs.get("table"), schema=kwargs.get("schema"),
                        table_name=kwargs.get("table_name"))
@@ -591,48 +593,61 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         vectorized = [rule for rule in vectorized if rule.component in components]
         fallback = [rule for rule in fallback if rule.component in components]
 
-    # the SPARQL targets and the pandas fallback read one pandas frame, so SPARQL loads the data once
-    sparql_rules = [rule for rule in vectorized if rule.target_by == "SPARQL"]   # fallback resolves its own
-    pandas_frame = shacl_pandas.one_graph(to_pandas(frame), compiled) if sparql_rules or fallback else None
-    targets, notes = (shacl_pandas.sparql_targets(pandas_frame, sparql_rules, rdf_map=rdf_map,
-                                                  undefined_namespace=undefined_namespace)
-                      if sparql_rules else ({}, pandas.DataFrame(columns=VIOLATION_COLUMNS)))
-    context = _Context(frame, rdf_map, ancestor_pairs(ancestors), targets, lexical, undefined_namespace,
-                       compiled.count_elements, compiled.known_classes)
-    if any(rule.steps for rule in vectorized):
-        context.add_paths(vectorized)
-    batched, plans = {}, []
-    context.add_targets([rule for rule in vectorized if rule.component in BATCH_BUILDERS])
-    for rule in vectorized:
-        if rule.component in BATCH_BUILDERS:
-            batched.setdefault(rule.component, []).append(rule)
-        elif (plan := PLAN_BUILDERS[rule.component](context, rule)) is not None:
-            plans.append(plan)
-    for component, rules in batched.items():
-        plans.extend(BATCH_BUILDERS[component](context, rules))
-    results = polars.collect_all(plans)
-    # polars leaves group_by / unique / join order open: each plan's rows (one rule, or a batch of
-    # rules) sorted, the same on every run
-    frames = [result.sort(result.columns, nulls_last=True) for result in results if result.height]
+    targeted = [rule for rule in vectorized if rule.target_by == "SPARQL"]
+    plain = [rule for rule in vectorized if rule.target_by != "SPARQL"]
 
-    if frames:
-        violations = polars.concat(frames).to_pandas()
+    def native(rules, targets=None):
+        """The findings of the vectorized *rules*, as one ``polars.collect_all``."""
+        context = _Context(frame, rdf_map, ancestor_pairs(ancestors), targets, lexical, undefined_namespace,
+                           compiled.count_elements, compiled.known_classes)
+        if any(rule.steps for rule in rules):
+            context.add_paths(rules)
+        batched, plans = {}, []
+        context.add_targets([rule for rule in rules if rule.component in BATCH_BUILDERS])
+        for rule in rules:
+            if rule.component in BATCH_BUILDERS:
+                batched.setdefault(rule.component, []).append(rule)
+            elif (plan := PLAN_BUILDERS[rule.component](context, rule)) is not None:
+                plans.append(plan)
+        for component, group in batched.items():
+            plans.extend(BATCH_BUILDERS[component](context, group))
+        # polars leaves group_by / unique / join order open: each plan's rows (one rule, or a batch of
+        # rules) sorted, the same on every run
+        frames = [result.sort(result.columns, nulls_last=True) for result in polars.collect_all(plans) if result.height]
+        if not frames:
+            return pandas.DataFrame(columns=VIOLATION_COLUMNS)
         # canonical schema convention: object columns, nulls as None (like the other engines)
-        violations = violations.astype(object).where(violations.notna(), None)
-    else:
-        violations = pandas.DataFrame(columns=VIOLATION_COLUMNS)
-    violations = pandas.concat([violations, notes], ignore_index=True)
+        violations = polars.concat(frames).to_pandas()
+        return violations.astype(object).where(violations.notna(), None)
 
-    if fallback and not (abort_on_first and has_violation(violations)):
-        # pass the already-converted-and-scoped frame — the pandas engine
-        # would otherwise redo both from the original input
-        rules = replace(compiled, ir=compiled.ir.loc[[rule.Index for rule in fallback]])
-        supplement = shacl_pandas.validate(pandas_frame, rules, rdf_map=rdf_map,
-                                           max_workers=max_workers, undefined_namespace=undefined_namespace,
-                                           ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
-                                           **kwargs)
-        violations = pandas.concat([violations, supplement], ignore_index=True)
-    return violations
+    def with_sparql():
+        """The findings of the *targeted* rules and of the *fallback* rules, which run on the pandas engine. Both
+        read one pandas frame, so the SPARQL engine loads the data once."""
+        pandas_frame = shacl_pandas.one_graph(to_pandas(frame), compiled)
+        violations = pandas.DataFrame(columns=VIOLATION_COLUMNS)
+        if targeted:
+            targets, notes = shacl_pandas.sparql_targets(pandas_frame, targeted, rdf_map=rdf_map,
+                                                         undefined_namespace=undefined_namespace)
+            violations = pandas.concat([native(targeted, targets), notes], ignore_index=True)
+        if fallback and not (abort_on_first and has_violation(violations)):
+            rules = replace(compiled, ir=compiled.ir.loc[[rule.Index for rule in fallback]])
+            supplement = shacl_pandas.validate(pandas_frame, rules, rdf_map=rdf_map,
+                                               max_workers=max_workers, undefined_namespace=undefined_namespace,
+                                               ancestors=ancestors, lexical=lexical, abort_on_first=abort_on_first,
+                                               **kwargs)
+            violations = pandas.concat([violations, supplement], ignore_index=True)
+        return violations
+
+    if not (targeted or fallback):
+        return native(plain)
+    if abort_on_first or not max_workers or max_workers == 1:
+        violations = native(plain)
+        if not (abort_on_first and has_violation(violations)):
+            violations = pandas.concat([violations, with_sparql()], ignore_index=True)
+        return violations
+    with ThreadPoolExecutor(1) as pool:   # the SPARQL engine loads the data while polars runs its rules
+        second = pool.submit(with_sparql)
+        return pandas.concat([native(plain), second.result()], ignore_index=True)
 
 
 def _to_polars(data, table=None, schema=None, table_name=None):
