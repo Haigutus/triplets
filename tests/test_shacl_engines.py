@@ -651,10 +651,13 @@ def test_sparql_rules_read_one_graph(engine, monkeypatch, where, graphs, sparql_
 
 
 def test_sparql_max_workers_matches_sequential(engine):
-    """The sh:sparql rules run on 4 threads by default (one by one on rdflib), with the
-    result of max_workers=1 or None."""
+    """The sh:sparql rules run on 4 threads by default (one by one on rdflib), on polars beside the
+    other rules, with the result of max_workers=1 or None."""
     shape = """cim:BreakerShape a sh:NodeShape ; sh:targetClass cim:Breaker ; sh:property cim:StateShape .
-        cim:StateShape sh:path cim:Switch.state ;
+        cim:PatternShape sh:path cim:Switch.state ; sh:pattern "^b" .
+        cim:ByQuery a sh:NodeShape ; sh:property cim:PatternShape ;
+            sh:target [ a sh:SPARQLTarget ; sh:select 'SELECT ?this WHERE { ?this a <http://iec.ch/TC57/CIM100#Breaker> }' ] .
+        cim:StateShape sh:path cim:Switch.state ; sh:maxLength 5 ;
             sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "bad") }' ] ;
             sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "broken") }' ] ;
             sh:sparql [ sh:select 'SELECT $this ?value WHERE { $this $PATH ?value . FILTER (str(?value) = "stuck") }' ] ."""
@@ -662,6 +665,8 @@ def test_sparql_max_workers_matches_sequential(engine):
             + breaker("b3", ("Switch.state", "stuck")) + breaker("b4", ("Switch.state", "open")))
     parallel = run(rows, shape, engine)
     assert violating(parallel, "sh:sparql") == {("b1", "bad"), ("b2", "broken"), ("b3", "stuck")}
+    assert violating(parallel, "sh:maxLength") == {("b2", "broken")}
+    assert violating(parallel, "sh:pattern") == {("b3", "stuck"), ("b4", "open")}
     assert "triplets:invalidSparql" not in set(parallel["VIOLATION_TYPE"])
     for max_workers in (1, None, 2):
         pandas.testing.assert_frame_equal(run(rows, shape, engine, max_workers=max_workers), parallel)
