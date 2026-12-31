@@ -2,9 +2,9 @@
 
 The rules become LazyFrame plans on a shared base: one or a few plans for all rules of a component in
 ``BATCH_BUILDERS``, one plan per rule for the others. One ``polars.collect_all`` runs them all in
-parallel. The IDs of each class, the set of all IDs and the values of the paths with steps
-(``_Context.add_paths``) are made once and used by all plans. Keep it so: no Python function per
-value, no collect per constraint.
+parallel, a second one the rules with a SPARQL target. The IDs of each class, the set of all IDs and
+the values of the paths with steps (``_Context.add_paths``) are made once for each of the two and used
+by all its plans. Keep it so: no Python function per value, no collect per constraint.
 
 The findings are the same as with the pandas engine. sh:or, sh:and, sh:xone, sh:not, sh:node, sh:property
 and sh:sparql (``FALLBACK_COMPONENTS``) run in the pandas engine. The IDs of a SPARQL target come from
@@ -36,7 +36,7 @@ _COLUMNS = ("ID", "KEY", "VALUE", "INSTANCE_ID")
 
 
 class _Context(SchemaContext):
-    """Lazy base + eagerly materialized shared indices (built once per validate)."""
+    """Lazy base + eagerly materialized shared indices (built once per ``collect_all``)."""
 
     def __init__(self, frame, rdf_map=None, ancestors=(), targets=None, lexical=True, undefined_namespace=CIM_NS,
                  count_elements=False, known_classes=frozenset()):
@@ -575,9 +575,9 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
     Parameters mirror shacl_pandas.validate. Vectorized components run as one
     ``polars.collect_all`` over their LazyFrame plans; the nested and
     query components (FALLBACK_COMPONENTS) are delegated to the pandas engine
-    so results are identical across both. They and the rules with a SPARQL
-    target run on a thread beside the others; with *max_workers* 1 or None after
-    them, and with *abort_on_first* only when the others found no Violation.
+    so results are identical across both. The other rules run on a thread beside
+    them and the rules with a SPARQL target; with *max_workers* 1 or None before
+    them, and with *abort_on_first* too: a Violation then skips them.
     """
     frame = _to_polars(data, table=kwargs.get("table"), schema=kwargs.get("schema"),
                        table_name=kwargs.get("table_name"))
@@ -645,9 +645,9 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         if not (abort_on_first and has_violation(violations)):
             violations = pandas.concat([violations, with_sparql()], ignore_index=True)
         return violations
-    with ThreadPoolExecutor(1) as pool:   # the SPARQL engine loads the data while polars runs its rules
-        second = pool.submit(with_sparql)
-        return pandas.concat([native(plain), second.result()], ignore_index=True)
+    with ThreadPoolExecutor(1) as pool:   # polars runs its rules while the SPARQL engine loads the data
+        first, second = pool.submit(native, plain), with_sparql()
+        return pandas.concat([first.result(), second], ignore_index=True)
 
 
 def _to_polars(data, table=None, schema=None, table_name=None):

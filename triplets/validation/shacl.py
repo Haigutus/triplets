@@ -80,9 +80,9 @@ def validate(data, shapes, rdf_map=None, data_scope=None, rdf_map_scope=None, en
         Warning and Info findings and ``triplets:invalidSparql`` / ``triplets:validationFailure`` rows never
         stop the run. The result holds the findings of the work finished
         before the stop, so engines agree on whether a Violation exists, not
-        on the rows. polars / duckdb stop after the vectorized pass, pandas
-        between rules, pyshacl after its first failing constraint (the lexical
-        supplement is then skipped).
+        on the rows. duckdb stops after the vectorized pass, polars also before
+        the rules with a SPARQL target, pandas between rules, pyshacl after its
+        first failing constraint (the lexical supplement is then skipped).
     **kwargs
         Passed on: ``table`` / ``schema`` / ``table_name`` (the relation of
         DuckDB data) and the chosen engine's own ``validate`` parameters (e.g.
