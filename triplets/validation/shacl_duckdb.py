@@ -309,7 +309,10 @@ def _table_statements(connection, rules, table, context):
     (CLASS: ``known_classes``) of *rules*, and the statements that find their findings. The focus nodes of the
     other targets than a class go into ``_shacl_types``, those of the rules without a path into ``_shacl_paths``."""
     rules = [rule for rule in rules if not _conforms(rule, context)]
-    for name, rule in {target_class(rule): rule for rule in rules if rule.target_by != "Type"}.items():
+    if KEYs := {rule.target_on for rule in rules if rule.target_by == "KEY"}:   # there can be many: one query for all
+        connection.execute(f"INSERT INTO _shacl_types SELECT DISTINCT ID, 'KEY ' || KEY FROM {table} "
+                           f"WHERE KEY IN (SELECT UNNEST(?))", [[*KEYs]])
+    for name, rule in {target_class(rule): rule for rule in rules if rule.target_by not in ("Type", "KEY")}.items():
         connection.execute(f"INSERT INTO _shacl_types SELECT DISTINCT ID, ? FROM ({_focus_sql(rule, table, context)})",
                            [name, rule.target_on])
     if on_nodes := list({target_class(rule) for rule in rules if rule.path is None}):
