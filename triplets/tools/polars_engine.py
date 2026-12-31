@@ -143,28 +143,33 @@ def _cast_columns_to_string(data):
     return data.with_columns([pl.col(c).cast(pl.Utf8) for c in cols])
 
 
+def _follow_references(data, reference, levels, known, following):
+    """The walk of references_to and references_from. A row is a reference from its ID to its VALUE: *known* is the
+    column of the objects already reached, *following* the column of the objects of the next level."""
+    names = {"ID": "ID_FROM", "VALUE": "ID_TO"}
+    data = _cast_columns_to_string(data)
+    parts = [data.filter(pl.col("ID") == reference).with_columns(
+        level=pl.lit(0, dtype=pl.Int64), **dict.fromkeys((names[known], names[following]), pl.lit(None, dtype=pl.String)))]
+    reached = frontier = {reference}
+    for level in range(1, levels + 1):
+        links = data.filter(pl.col(known).is_in(list(frontier))).select(ID_FROM="ID", ID_TO="VALUE").unique(maintain_order=True)
+        objs = (links.join(data, left_on=names[following], right_on="ID", how="inner")
+                .with_columns(ID=pl.col(names[following]), level=pl.lit(level, dtype=pl.Int64)))
+        if objs.is_empty():
+            break
+        parts.append(objs)
+        # an object already reached had its references followed then
+        frontier = set(links[names[following]].to_list()) - reached
+        reached = reached | frontier
+    return pl.concat(parts, how="diagonal_relaxed")
+
+
 def references_to(data, reference, levels=1):
     """Objects that reference `reference`, traversing up to `levels`. Matches the
     pandas engine: level 0 is the object itself; level N rows carry level/ID_TO/ID_FROM,
     once per reference. Each reference is followed once, at the lowest level it is
     reached, and the walk stops when a level adds nothing new."""
-    data = _cast_columns_to_string(data)
-    parts = [data.filter(pl.col("ID") == reference).with_columns(
-        level=pl.lit(0, dtype=pl.Int64), ID_TO=pl.lit(None, dtype=pl.String), ID_FROM=pl.lit(None, dtype=pl.String))]
-    reached = frontier = {reference}
-    for level in range(1, levels + 1):
-        links = (data.filter(pl.col("VALUE").is_in(list(frontier)))
-                 .select(pl.col("ID").alias("ID_FROM"), pl.col("VALUE").alias("ID_TO"))
-                 .unique(maintain_order=True))
-        if links.is_empty():
-            break
-        objs = (data.join(links, left_on="ID", right_on="ID_FROM", how="inner")
-                .with_columns(pl.col("ID").alias("ID_FROM"), pl.lit(level, dtype=pl.Int64).alias("level")))
-        parts.append(objs)
-        # an object already reached had its referrers collected then
-        frontier = set(links["ID_FROM"].to_list()) - reached
-        reached = reached | frontier
-    return pl.concat(parts, how="diagonal_relaxed")
+    return _follow_references(data, reference, levels, known="VALUE", following="ID")
 
 
 def references_from(data, reference, levels=1):
@@ -172,23 +177,7 @@ def references_from(data, reference, levels=1):
     level 0 is the object itself; level N rows carry level/ID_TO/ID_FROM, once per
     reference. Each reference is followed once, at the lowest level it is reached, and
     the walk stops when a level adds nothing new."""
-    data = _cast_columns_to_string(data)
-    parts = [data.filter(pl.col("ID") == reference).with_columns(
-        level=pl.lit(0, dtype=pl.Int64), ID_FROM=pl.lit(None, dtype=pl.String), ID_TO=pl.lit(None, dtype=pl.String))]
-    reached = frontier = {reference}
-    for level in range(1, levels + 1):
-        edges = (data.filter(pl.col("ID").is_in(list(frontier)))
-                 .select(pl.col("ID").alias("ID_FROM"), pl.col("VALUE").alias("ID_TO"))
-                 .unique(maintain_order=True))
-        objs = (edges.join(data, left_on="ID_TO", right_on="ID", how="inner")
-                .with_columns(pl.col("ID_TO").alias("ID"), pl.lit(level, dtype=pl.Int64).alias("level")))
-        if objs.is_empty():
-            break
-        parts.append(objs)
-        # an object already reached had its references followed then
-        frontier = set(objs["ID"].to_list()) - reached
-        reached = reached | frontier
-    return pl.concat(parts, how="diagonal_relaxed")
+    return _follow_references(data, reference, levels, known="ID", following="VALUE")
 
 
 def references(data, ID, levels=1):

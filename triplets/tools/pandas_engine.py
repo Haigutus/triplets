@@ -260,6 +260,27 @@ def references_to_simple(data, reference, columns=["Type"]):
     return data_view[[column for column in columns if column in data_view.columns]]
 
 
+def _follow_references(data, reference, levels, known, following):
+    """The walk of references_to and references_from. A row is a reference from its ID to its VALUE: *known* is the
+    column of the objects already reached, *following* the column of the objects of the next level."""
+    # TODO - add the key on which connection was made
+    names = {"ID": "ID_FROM", "VALUE": "ID_TO"}
+    objects_list = [data[data["ID"] == reference].assign(level=0)]
+    reached = frontier = {reference}
+
+    for level in range(1, levels + 1):
+        references = data.loc[data[known].isin(frontier), [known, following]].drop_duplicates().rename(columns=names)
+        objects = references.merge(data, left_on=names[following], right_on="ID").assign(level=level)
+        if objects.empty:
+            break
+        objects_list.append(objects)
+        # an object already reached had its references followed then: each reference is followed once
+        frontier = set(references[names[following]]) - reached
+        reached = reached | frontier
+
+    return pandas.concat(objects_list).reindex(columns=[*data.columns, "level", names[known], names[following]])
+
+
 def references_to(data, reference, levels=1):
     """Retrieve all objects pointing to a specified reference object.
 
@@ -291,22 +312,7 @@ def references_to(data, reference, levels=1):
     --------
     >>> refs = data.references_to("99722373_VL_TN1", levels=2)
     """
-    # TODO - add the key on which connection was made
-    objects_list = [data[data["ID"] == reference].assign(level=0)]
-    reached = frontier = {reference}
-
-    for level in range(1, levels + 1):
-        references = (data.loc[data["VALUE"].isin(frontier), ["VALUE", "ID"]].drop_duplicates()
-                      .set_axis(["ID_TO", "ID_FROM"], axis=1))
-        referring_objects = references.merge(data, left_on="ID_FROM", right_on="ID").assign(level=level)
-        if referring_objects.empty:
-            break
-        objects_list.append(referring_objects)
-        # an object already reached had its referrers collected then: each reference is followed once
-        frontier = set(references["ID_FROM"]) - reached
-        reached = reached | frontier
-
-    return pandas.concat(objects_list).reindex(columns=[*data.columns, "level", "ID_TO", "ID_FROM"])
+    return _follow_references(data, reference, levels, known="VALUE", following="ID")
 
 
 def references_from_simple(data, reference, columns=["Type"]):
@@ -368,22 +374,7 @@ def references_from(data, reference, levels=1):
     --------
     >>> refs = data.references_from("99722373_VL_TN1", levels=2)
     """
-    # TODO - add the key on which connection was made
-    objects_list = [data[data["ID"] == reference].assign(level=0)]
-    reached = frontier = {reference}
-
-    for level in range(1, levels + 1):
-        references = (data.loc[data["ID"].isin(frontier), ["ID", "VALUE"]].drop_duplicates()
-                      .set_axis(["ID_FROM", "ID_TO"], axis=1))
-        referenced_objects = references.merge(data, left_on="ID_TO", right_on="ID").assign(level=level)
-        if referenced_objects.empty:
-            break
-        objects_list.append(referenced_objects)
-        # an object already reached had its references followed then: each reference is followed once
-        frontier = set(referenced_objects["ID"]) - reached
-        reached = reached | frontier
-
-    return pandas.concat(objects_list).reindex(columns=[*data.columns, "level", "ID_FROM", "ID_TO"])
+    return _follow_references(data, reference, levels, known="ID", following="VALUE")
 
 
 def references_all(data):
