@@ -4,6 +4,9 @@ import re
 
 logger = logging.getLogger(__name__)
 
+# The metadata types content_hash leaves out by default: their objects change with every export of the same grid.
+VOLATILE_TYPES = ("Distribution", "NamespaceMap", "FullModel", "DifferenceModel", "DifferenceSet", "Statements")
+
 
 def as_list(value, column=None):
     """A single value (string, number, UUID, date) as a one-item list, any other iterable (list, set, Series, array, or

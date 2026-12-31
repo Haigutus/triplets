@@ -26,7 +26,7 @@ import logging
 from weakref import WeakKeyDictionary
 
 from ._diff_report import print_diff
-from ._shared import any_pattern, as_list, types_containing, warn_not_in_data
+from ._shared import VOLATILE_TYPES, any_pattern, as_list, types_containing, warn_not_in_data
 
 logger = logging.getLogger(__name__)
 
@@ -781,8 +781,7 @@ def tableview_to_triplets(self, table=None, schema=None, table_name=None, multiv
     """)
 
 
-def content_hash(self, ignore_types=("Distribution", "NamespaceMap", "FullModel", "DifferenceModel", "DifferenceSet", "Statements"),
-                 columns=("ID", "KEY", "VALUE"), order_sensitive=False,
+def content_hash(self, ignore_types=VOLATILE_TYPES, columns=("ID", "KEY", "VALUE"), order_sensitive=False,
                  table=None, schema=None, table_name=None):
     """Deterministic identity hash of the triplet content (blake2b hex) —
     row-order-invariant by default via in-database hash() combined with

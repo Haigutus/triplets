@@ -15,7 +15,7 @@ import numpy
 import pandas
 
 from ._diff_report import print_diff
-from ._shared import any_pattern, as_list, types_containing, warn_not_in_data
+from ._shared import VOLATILE_TYPES, any_pattern, as_list, types_containing, warn_not_in_data
 
 logger = logging.getLogger(__name__)
 
@@ -1101,8 +1101,7 @@ def print_triplets_diff(old_data, new_data, file_id_object="Distribution", file_
                       related.itertuples(index=False, name=None), old_labels, new_labels, context_keys, stat)
 
 
-def content_hash(data, ignore_types=("Distribution", "NamespaceMap", "FullModel", "DifferenceModel", "DifferenceSet", "Statements"),
-                 columns=("ID", "KEY", "VALUE"), order_sensitive=False):
+def content_hash(data, ignore_types=VOLATILE_TYPES, columns=("ID", "KEY", "VALUE"), order_sensitive=False):
     """Deterministic identity hash of the triplet content (blake2b hex).
 
     Row-order-invariant by default: vectorized row hashes (hash_pandas_object)
