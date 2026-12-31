@@ -27,10 +27,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ReliCapGrid common grid model take 1.13 seconds, before 1.51. A query with `GRAPH` or `FROM` still gets the graph of each
   file. A query with `LIMIT` and no `ORDER BY` can report another one of its rows than before.
 - **`shacl.validate` on polars runs the SPARQL part beside the other rules** ([#403](https://github.com/Haigutus/triplets/issues/403)):
-  the SPARQL engine loads the data on a thread of its own meanwhile, and oxigraph reads it from memory in one piece. The
-  CGMES rules take 11 to 15 % less time on 4 cores. The peak memory is higher, as both run at once: 2.4 GB for the
-  equipment file of RealGrid (0.9 million triplets), before 1.6. `max_workers=1` runs one after the other. The findings
-  are the same, those of the SPARQL targets now come after those of the other rules.
+  the SPARQL engine loads the data on a thread of its own meanwhile. The CGMES rules take 5 to 15 % less time on 4 cores,
+  with the same findings. The peak memory is higher, as both run at once: 2.1 GB for the equipment file of RealGrid
+  (0.9 million triplets), before 1.7. `max_workers=1` runs one after the other.
 - `CompiledShapes(graph=…)` is now `CompiledShapes(shapes=…)`, the shapes as a table. `compiled.graph` makes the rdflib graph
   on first use.
 - The rules of the same shape files come in the same order in every run.
