@@ -3,6 +3,8 @@
 Skip entirely when pyoxigraph is not installed — the registry then auto-falls
 back to rdflib and nothing else changes.
 """
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 pytest.importorskip("rdflib")
@@ -152,17 +154,28 @@ def test_scope_parity(svedala):
     assert out_scope == 0
 
 
-def test_scope_shares_store(svedala):
-    """Scope is SPARQL-protocol default graphs at query time, not a data
-    operation — scoped and unscoped queries resolve to the same cached
-    store, and the query text is never modified."""
+def test_each_scope_and_form_loads_once(svedala):
+    """A store holds the rows of one data_scope, with or without the graph of each instance."""
     from triplets.sparql import sparql_oxigraph
-    q = PREFIXES + "ASK { ?s rdf:type cim:Substation }"
-    triplets.sparql.query(svedala, q, engine="oxigraph")
-    cached = len(sparql_oxigraph._STORES)
-    instance = str(svedala["INSTANCE_ID"].astype(str).iloc[0])
-    triplets.sparql.query(svedala, q, data_scope=[instance], engine="oxigraph")
-    assert len(sparql_oxigraph._STORES) == cached
+    triplets.clear_caches()
+    first, second = svedala["INSTANCE_ID"].astype(str).unique()[:2]
+    count, by_graph = "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }", "SELECT (COUNT(*) AS ?n) WHERE { GRAPH ?g { ?s ?p ?o } }"
+    for query, scope, stores in ((count, None, 1), (count, [first], 2), (count, [first, second], 3), (count, [second, first], 3),
+                                 (by_graph, None, 4), (by_graph, None, 4), (count, None, 4)):
+        rows = svedala if scope is None else svedala[svedala["INSTANCE_ID"].astype(str).isin(scope)]
+        columns = ["ID", "KEY", "VALUE", "INSTANCE_ID"] if query is by_graph else ["ID", "KEY", "VALUE"]
+        found = int(triplets.sparql.query(svedala, query, data_scope=scope, engine="oxigraph")["n"].iloc[0])
+        assert (found, len(sparql_oxigraph._STORES)) == (len(rows.drop_duplicates(columns)), stores)
+
+
+def test_threads_load_the_data_once(svedala, monkeypatch):
+    from triplets.sparql import sparql_oxigraph
+    triplets.clear_caches()
+    loads, load = [], sparql_oxigraph._load
+    monkeypatch.setattr(sparql_oxigraph, "_load", lambda *args: loads.append(1) or load(*args))
+    with ThreadPoolExecutor(4) as pool:
+        found = list(pool.map(lambda _: triplets.sparql.query(svedala, "ASK { ?s ?p ?o }", engine="oxigraph"), range(4)))
+    assert (found, len(loads)) == ([True] * 4, 1)
 
 
 def test_scope_overrides_own_from(svedala):
@@ -235,20 +248,14 @@ def test_union_deduplicates():
     assert len(result) == len(reference) == 1
 
 
-def test_multi_instance_scope_duplicates_documented():
-    """Pinned caveat: a multi-instance scope is a SPARQL-protocol dataset
-    union — a triple present in several scoped instances yields one solution
-    per instance (DISTINCT dedupes). Single-instance scope is exact."""
-    q = PREFIXES + "SELECT ?name WHERE { ?s cim:IdentifiedObject.name ?name }"
-    multi = triplets.sparql.query(DUPLICATED, q, data_scope=["g1", "g2"], engine="oxigraph")
-    assert len(multi) == 2                                   # the documented residual
-    distinct = triplets.sparql.query(
-        DUPLICATED, PREFIXES + "SELECT DISTINCT ?name WHERE { ?s cim:IdentifiedObject.name ?name }",
-        data_scope=["g1", "g2"], engine="oxigraph")
-    assert len(distinct) == 1
-    single = triplets.sparql.query(DUPLICATED, q, data_scope=["g1"], engine="oxigraph")
-    assert len(single) == 1
-
+@pytest.mark.parametrize("scope, names, graphs", [(None, 1, 2), (["g1", "g2"], 1, 2), (["urn:uuid:g1", "g2"], 1, 2), (["g1"], 1, 1), (["g3"], 0, 0)])
+def test_a_triple_of_several_instances_counts_once(scope, names, graphs):
+    """Line 1 has the same name in g1 and g2: one triple in a scope of both, also beside a GRAPH pattern."""
+    count = PREFIXES + "SELECT (COUNT(?name) AS ?n) WHERE { ?s cim:IdentifiedObject.name ?name }"
+    found = [int(triplets.sparql.query(DUPLICATED, count, data_scope=scope, engine=engine)["n"].iloc[0]) for engine in ("oxigraph", "rdflib")]
+    assert found == [names, names]
+    beside = PREFIXES + "SELECT ?g WHERE { ?s cim:IdentifiedObject.name ?name . GRAPH ?g { ?s cim:IdentifiedObject.name ?same } }"
+    assert len(triplets.sparql.query(DUPLICATED, beside, data_scope=scope, engine="oxigraph")) == graphs
 
 
 def test_single_instance_queries_its_graph_without_projection(svedala):
