@@ -191,7 +191,7 @@ def references(data, ID, levels=1):
 def references_all(data):
     """All reference links as (ID_FROM, KEY, ID_TO), matching pandas."""
     data = _cast_columns_to_string(data)
-    triples = data.select("ID", "KEY", "VALUE").unique()
+    triples = data.select("ID", "KEY", "VALUE").unique(maintain_order=True)
     ids = data.select("ID").unique().to_series().to_list()
     return (triples.filter(pl.col("VALUE").is_in(ids))
             .select(pl.col("ID").alias("ID_FROM"), pl.col("KEY"), pl.col("VALUE").alias("ID_TO")))
@@ -199,7 +199,7 @@ def references_all(data):
 
 def references_to_simple(data, reference, columns=["Type"]):
     """Pivot of objects referencing `reference` (index ID_FROM), limited to `columns`."""
-    refs = references_to(data, reference, levels=1).unique(subset=["ID_FROM", "KEY"], keep="first")
+    refs = references_to(data, reference, levels=1).unique(subset=["ID_FROM", "KEY"], keep="first", maintain_order=True)
     view = refs.pivot(on="KEY", index="ID_FROM", values="VALUE")
     keep = [c for c in (columns or []) if c in view.columns]
     return view.select(["ID_FROM", *keep])
@@ -207,7 +207,7 @@ def references_to_simple(data, reference, columns=["Type"]):
 
 def references_from_simple(data, reference, columns=["Type"]):
     """Pivot of objects referenced BY `reference` (index ID_TO), limited to `columns`."""
-    refs = references_from(data, reference, levels=1).unique(subset=["ID_TO", "KEY"], keep="first")
+    refs = references_from(data, reference, levels=1).unique(subset=["ID_TO", "KEY"], keep="first", maintain_order=True)
     view = refs.pivot(on="KEY", index="ID_TO", values="VALUE")
     keep = [c for c in (columns or []) if c in view.columns]
     return view.select(["ID_TO", *keep])
@@ -216,7 +216,7 @@ def references_from_simple(data, reference, columns=["Type"]):
 def references_simple(data, reference, columns=None, levels=1):
     """Pivot of the object and everything linked to/from it (index ID), with the
     level/ID_FROM/ID_TO metadata merged back, matching pandas."""
-    ref = references(data, reference, levels=levels).unique(subset=["ID", "KEY"], keep="first")
+    ref = references(data, reference, levels=levels).unique(subset=["ID", "KEY"], keep="first", maintain_order=True)
     view = ref.select("ID", "KEY", "VALUE").pivot(on="KEY", index="ID", values="VALUE")
     if not columns:
         columns = [c for c in ("Type", "IdentifiedObject.name") if c in view.columns]
@@ -225,7 +225,7 @@ def references_simple(data, reference, columns=None, levels=1):
     return (view.select(["ID", *keep])
             .join(meta, on="ID", how="left")
             .unique(subset="ID", keep="first", maintain_order=True)
-            .sort("level"))
+            .sort("level", maintain_order=True))
 
 
 def filter_triplets_by_type(data, type_name, type_key="Type"):

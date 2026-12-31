@@ -327,7 +327,7 @@ def _refs_sql(reference, levels, table_name, known, following, ord_expr="rowid")
     ID to its VALUE: *known* is the column of the objects already reached, *following* the column of the
     objects of the next level. `nodes` keeps each object once, at the lowest level it is reached (USING KEY,
     anti-joined on the recurring table), so a cycle ends the recursion; `refs` then takes every
-    reference of a node below `levels` once."""
+    reference of a node below `levels` once, with the place of its first row in the load order as `_ref`."""
     is_object = f"AND t.VALUE IN (SELECT ID FROM {table_name})" if following == "VALUE" else ""   # not a literal
     return f"""
         WITH RECURSIVE nodes(node, lvl) USING KEY (node) AS (
@@ -338,15 +338,16 @@ def _refs_sql(reference, levels, table_name, known, following, ord_expr="rowid")
             WHERE n.lvl < {int(levels)} {is_object}
               AND t.{following} NOT IN (SELECT node FROM recurring.nodes)
         ),
-        refs(node, lvl, id_to, id_from) AS (
-            SELECT {_lit(reference)}, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR)
+        refs(node, lvl, id_to, id_from, _ref) AS (
+            SELECT {_lit(reference)}, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), 0
             UNION ALL
-            SELECT DISTINCT t.{following}, n.lvl + 1, t.VALUE, t.ID
-            FROM {table_name} t JOIN nodes n ON t.{known} = n.node
+            SELECT t.{following}, n.lvl + 1, t.VALUE, t.ID, min(t._ord)
+            FROM (SELECT ID, VALUE, {ord_expr} AS _ord FROM {table_name}) t JOIN nodes n ON t.{known} = n.node
             WHERE n.lvl < {int(levels)}
+            GROUP BY ALL
         )
         SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, r.lvl AS level,
-               r.id_to AS ID_TO, r.id_from AS ID_FROM, t._ord
+               r.id_to AS ID_TO, r.id_from AS ID_FROM, r._ref, t._ord
         FROM refs r
         JOIN (SELECT ID, KEY, VALUE, INSTANCE_ID, {ord_expr} AS _ord FROM {table_name}) t
         ON t.ID = r.node
@@ -355,14 +356,14 @@ def _refs_sql(reference, levels, table_name, known, following, ord_expr="rowid")
 
 def _references_sql(reference, levels, table_name, keep_ord=False, ord_expr="rowid"):
     """references_from + references_to, deduped on (ID,KEY,VALUE,INSTANCE_ID)
-    keeping the FROM side, then the lowest level first — matches pandas
+    keeping the FROM side, then the lowest level, then the reference loaded first — matches pandas
     concat+drop_duplicates (an object referencing itself, e.g. by mRID, is
     reached again one level down). _ord is
     the base-table load order (kept only when a downstream pivot needs it)."""
-    drop = "_src, _rn" if keep_ord else "_src, _rn, _ord"
+    drop = "_src, _rn, _ref" if keep_ord else "_src, _rn, _ref, _ord"
     return f"""
         SELECT * EXCLUDE ({drop}) FROM (
-            SELECT *, row_number() OVER (PARTITION BY ID, KEY, VALUE, INSTANCE_ID ORDER BY _src, level, _ord) AS _rn
+            SELECT *, row_number() OVER (PARTITION BY ID, KEY, VALUE, INSTANCE_ID ORDER BY _src, level, _ref, _ord) AS _rn
             FROM (
                 SELECT *, 0 AS _src FROM ({_refs_sql(reference, levels, table_name, "ID", "VALUE", ord_expr)})
                 UNION ALL
@@ -379,7 +380,7 @@ def references_to(self, reference, levels=1, table=None, schema=None, table_name
     stops when a level adds nothing new."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
     refs = _refs_sql(reference, levels, _sql_name(sch, tbl), "VALUE", "ID", _ord_expr(self, sch, tbl))
-    return self.sql(f"SELECT * EXCLUDE (_ord) FROM ({refs})")
+    return self.sql(f"SELECT * EXCLUDE (_ref, _ord) FROM ({refs})")
 
 
 def references_from(self, reference, levels=1, table=None, schema=None, table_name=None):
@@ -389,7 +390,7 @@ def references_from(self, reference, levels=1, table=None, schema=None, table_na
     stops when a level adds nothing new."""
     sch, tbl = _table_parts(self, table=table, schema=schema, table_name=table_name)
     refs = _refs_sql(reference, levels, _sql_name(sch, tbl), "ID", "VALUE", _ord_expr(self, sch, tbl))
-    return self.sql(f"SELECT * EXCLUDE (_ord) FROM ({refs})")
+    return self.sql(f"SELECT * EXCLUDE (_ref, _ord) FROM ({refs})")
 
 
 # ── Query / view ─────────────────────────────────────────────────────────────
