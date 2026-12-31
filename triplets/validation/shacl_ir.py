@@ -70,6 +70,7 @@ class CompiledShapes:
     # triplets:range (schema_ir.compile_associations): the classes the run defines — a reference
     # target typed with none of them is not judged
     known_classes: frozenset = frozenset()
+    queries_read: tuple = (None, True)         # what its SPARQL queries can read: ``scan_queries``
     stats: dict = field(default_factory=dict)  # coverage facts (see _shape_stats)
     plans: dict = field(default_factory=dict)  # engine name → compiled artifact (lazy)
     # shape ids switched off: on the full compile those the graph declares
@@ -158,8 +159,8 @@ def _compiled(shapes, content, sources, unusable=None):
     if stats["unknown_components"]:
         logger.info("IR contains components no vectorized engine implements yet: %s", ", ".join(stats["unknown_components"]))
     logger.debug("compiled %d constraint rows from %d shape triples", len(ir), len(table))
-    return CompiledShapes(shapes=shapes, ir=ir, hash=content, sources=sources, stats=stats,
-                          deactivated=_declared_deactivated(table), _skipped=skipped)
+    return CompiledShapes(shapes=shapes, ir=ir, hash=content, sources=sources, queries_read=scan_queries(query_texts(ir)),
+                          stats=stats, deactivated=_declared_deactivated(table), _skipped=skipped)
 
 
 def _warn(skipped):
@@ -314,7 +315,7 @@ def _switched_off(base, off):
                                  index=ir.index, dtype=object)   # object: the members keep their term kind
     skipped = frozenset(entry for entry in base._skipped if off.isdisjoint(entry[0]))
     return CompiledShapes(shapes=base.shapes, ir=ir, hash=base.hash,
-                          sources=base.sources, language=base.language,
+                          sources=base.sources, language=base.language, queries_read=base.queries_read,
                           stats=_shape_stats(base.shapes.table, ir, skipped, off), deactivated=off, base=base,
                           _skipped=skipped)
 
@@ -1078,7 +1079,48 @@ def _sparql_rules(rows, value, shapes, headers, messages):
             yield ID, "sh:sparql", {"select": select, "prefixes": headers.get(query, "")}, None, None, *about
 
 
-NOT_CODE = re.compile(r"""<[^<>\s]*>|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#.*""")   # the IRIs, texts and comments of a query
+# the IRIs, texts and comments of a query
+NOT_CODE = re.compile(r"""<(?:\w+:[^<>"{}|^`\s]*|[^<>"'{}|^`\s]*)>|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#[^\r\n]*""")
+
+
+def query_texts(ir):
+    """The text of every query of *ir*: the sh:sparql constraints, the nested ones too, and the SPARQL targets."""
+    rows = ir.loc[ir["component"].isin({"sh:sparql", *_NESTED})].to_dict("records")
+    return dict.fromkeys([*ir.loc[ir["target_by"] == "SPARQL", "target_on"],
+                          *(row["params"]["prefixes"] + row["params"]["select"] for row in every_row(rows)
+                            if row["component"] == "sh:sparql")])
+
+
+NAME = re.compile(r"[\w.-]+")   # a KEY of only these characters stands in a query as it is
+_GRAPH = re.compile(r"(?<![^\W\d]|[?$:/#-])(?:GRAPH|FROM)\b|\\u", re.IGNORECASE)   # the keywords; \u can write any character
+# the parts of a query that hold no triple pattern: the variables of a clause, (*), a multiplication
+_NO_PATTERN = re.compile(r"""
+    (?<![\w:.?$/\#-]) (?: SELECT | GROUP\s+BY | ORDER\s+BY ) (?=[\s(*?$]) [^{}]*
+    | \( \s* (?: DISTINCT\s* )? \* \s* \)
+    | (?: [?$]\w+ | (?<![\w:.-]) \d[\d.]* ) \s* \*""", re.VERBOSE | re.IGNORECASE)
+_ANY_KEY = re.compile(r"""
+    [\\%] | \bBASE\b | \bPREFIX\s[^<]*<[^>]*(?<![\#/])>          # a name can be written in another way
+    | [^\w\x00-\x7f]                                           # a character of names that \w does not have
+    # a variable between two terms
+    | (?: [\w>"\])\[;] | :(?:[\w.-]*-)? ) \s* [?$]\w+\b \s* (?: [<"?$\[(+\d-] | \.\d | [\w.-]*: | true\b | false\b )
+    | \* | \?(?!\w) | \{\s*\d*\s*(?:,\s*\d*\s*)?\}              # a path of no step, a pattern without a triple
+    | ! [\s(]* (?: \^ | < | a\b | [\w.-]*: )                    # a path of any other KEY""", re.VERBOSE | re.IGNORECASE)
+
+
+def scan_queries(texts):
+    """What the query *texts* can read, as (names, graphs):
+
+    - names: each KEY that a query reads is one of them. None: a query names a graph, can read any KEY (a variable as the
+      predicate, a path with ``*``, ``?`` or ``!``) or may write one in another way (an escape, a prefix that is no whole
+      namespace).
+    - graphs: whether a query names a graph."""
+    names, any_key, graphs = {TYPE_KEY, "type", "first", "rest"}, False, False   # a list in a query reads rdf:first and rdf:rest
+    for text in texts:
+        code = NOT_CODE.sub(lambda part: {"#": " ", "<": part[0]}.get(part[0][0], '""'), text)
+        any_key |= '"""' in text or "'''" in text or bool(_ANY_KEY.search(_NO_PATTERN.sub(" ", code)))
+        graphs |= bool(_GRAPH.search(text))
+        names.update(NAME.findall(text))
+    return None if any_key or graphs else frozenset(names), graphs
 
 
 def _sparql_path(value, path):

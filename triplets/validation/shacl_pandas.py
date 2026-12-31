@@ -37,6 +37,7 @@ import logging
 import threading
 
 from concurrent.futures import ThreadPoolExecutor
+from functools import cached_property
 from types import SimpleNamespace
 
 import numpy
@@ -48,7 +49,7 @@ from ..parser.nquads import is_node, term_text
 from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE, iri_pandas, name_kind,
                    namespaces, prefixes, rdf_map_entries, split_iri, value_prefixes, value_types)
 from .schema_scope import ancestor_pairs
-from .shacl_ir import (MESSAGE_VARIABLE, datatype_spec, evaluable_rows, holds_names, judges_texts, message, number_members,
+from .shacl_ir import (MESSAGE_VARIABLE, NAME, datatype_spec, evaluable_rows, holds_names, judges_texts, message, number_members,
                        path_key, regex_error, rule_members, value_node_kind, value_text)
 from .shacl_report import NOT_EVALUATED, VIOLATION_COLUMNS, has_violation
 from . import value_space
@@ -78,8 +79,9 @@ class _Context:
     """
 
     def __init__(self, data, rdf_map=None, undefined_namespace=CIM_NS, ancestors=(), lexical=True,
-                 count_elements=False, known_classes=frozenset()):
+                 count_elements=False, known_classes=frozenset(), queries_read=(None, True)):
         self.data = data
+        self.queries_read = queries_read   # by the SPARQL queries: the names of the KEYs, whether graphs (CompiledShapes)
         self.rdf_map = rdf_map
         self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
         self.count_elements = count_elements   # cardinality: every element (XSD), else distinct value nodes
@@ -112,12 +114,22 @@ class _Context:
         self.text_keys = {}   # KEY → whether one of its VALUEs is a text (gives_texts)
         self.nested_notes = []   # triplets:invalidSparql rows of nested sh:sparql (_run_nested)
 
+    @cached_property
+    def queried(self):
+        """What the SPARQL engine loads: the rows whose KEY a query can read, and their INSTANCE_ID only when a query
+        names a graph (without it the engine loads one graph, else it also makes the union of all graphs)."""
+        (names, graphs), data = self.queries_read, self.data
+        if names is not None:
+            KEYs = [KEY for KEY in data["KEY"].dropna().unique() if KEY in names or not NAME.fullmatch(KEY)]
+            data = data[data["KEY"].isin(KEYs)]
+        return data if graphs else data.assign(INSTANCE_ID=None)
+
     def dataset(self):
         """rdflib dataset for the sh:sparql constraints — loaded once, reused per query."""
         with self._dataset_lock:
             if self._dataset is None:
                 from .._rdflib_loader import load_dataset
-                self._dataset = load_dataset(self.data, rdf_map=self.rdf_map, undefined_namespace=self.undefined_namespace)
+                self._dataset = load_dataset(self.queried, rdf_map=self.rdf_map, undefined_namespace=self.undefined_namespace)
         return self._dataset
 
     def key_rows(self, key):
@@ -618,7 +630,7 @@ def _select(context, query_text, terms=False):
     if sparql.get_engine("auto")[0] == "rdflib":
         return sparql.query(context.dataset(), query_text, return_type="pandas", terms=terms), None
     try:
-        result = sparql.query(context.data, query_text, rdf_map=context.rdf_map, return_type="pandas",
+        result = sparql.query(context.queried, query_text, rdf_map=context.rdf_map, return_type="pandas",
                               data_unchanged=context.data_hashed, undefined_namespace=context.undefined_namespace,
                               terms=terms)
         context.data_hashed = True
@@ -752,10 +764,10 @@ def _unchecked_target(shape_ids, reason):
         for shape_id in shape_ids], ignore_index=True)
 
 
-def sparql_targets(data, rules, rdf_map=None, undefined_namespace=CIM_NS):
+def sparql_targets(data, rules, rdf_map=None, undefined_namespace=CIM_NS, queries_read=(None, True)):
     """Focus IDs of the SPARQL targets among *rules* over *data* (any flavor
     triplets.sparql accepts) and the note rows — see ``_sparql_targets``."""
-    return _sparql_targets(_Context(data, rdf_map, undefined_namespace), rules)
+    return _sparql_targets(_Context(data, rdf_map, undefined_namespace, queries_read=queries_read), rules)
 
 
 def _sparql_rules(context, rules, max_workers):
@@ -977,7 +989,7 @@ def validate(data, compiled, rdf_map=None, data_scope=None, components=None, max
         logger.debug("pandas engine skips components: %s (pyshacl covers them)", ", ".join(sorted(skipped)))
 
     context = _Context(data, rdf_map, undefined_namespace, ancestor_pairs(ancestors), lexical, compiled.count_elements,
-                       compiled.known_classes)
+                       compiled.known_classes, compiled.queries_read)
     targeted = rules[(rules["target_by"] == "SPARQL") & rules["component"].isin(CONSTRAINT_VALIDATORS)]
     context.targets, notes = _sparql_targets(context, targeted.itertuples())
     rules, skipped = evaluable_rows(rules, context.value_types, context.value_prefixes, context.gives_texts)

@@ -611,7 +611,7 @@ def _validate(connection, table, compiled, rdf_map, data_scope, components, max_
     notes = pandas.DataFrame(columns=VIOLATION_COLUMNS)
     if sparql_rules:
         targets, notes = shacl_pandas.sparql_targets(frame, sparql_rules, rdf_map=rdf_map,
-                                                     undefined_namespace=undefined_namespace)
+                                                     undefined_namespace=undefined_namespace, queries_read=compiled.queries_read)
         _create_targets_table(connection, targets)
     context = _Context(rdf_map, lexical, undefined_namespace, compiled.count_elements, compiled.known_classes)
     _create_names_table(connection, table, vectorized, context)

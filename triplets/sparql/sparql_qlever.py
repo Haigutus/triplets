@@ -163,6 +163,9 @@ def _build_index(table, rdf_map, basename, undefined_namespace=CIM_NS):
     if table["ID"].null_count or table["KEY"].null_count:   # no subject or predicate: no statement, as in N-Quads
         table = table.filter(pyarrow.compute.and_(pyarrow.compute.is_valid(table["ID"]),
                                                   pyarrow.compute.is_valid(table["KEY"])))
+    if pyarrow.types.is_null(table["INSTANCE_ID"].type):   # no row has a graph: the ingest takes text columns only
+        table = table.set_column(table.schema.get_field_index("INSTANCE_ID"), "INSTANCE_ID",
+                                 table["INSTANCE_ID"].cast(pyarrow.string()))
     table = absolute_ids(table, rdf_map)   # the ingest knows no ID prefix: an absolute ID it writes as it is
     _qlever.build_index_from_arrow(table.to_batches(), basename, value_types(rdf_map),
                                    namespaces(rdf_map), datatypes(rdf_map), languages(rdf_map),

@@ -197,6 +197,15 @@ def test_null_instance_id_is_the_default_graph():
     assert int(total["n"].iloc[0]) == 2 and int(named["n"].iloc[0]) == 1
 
 
+@pytest.mark.parametrize("dtype", [object, "str"])
+def test_no_instance_id_at_all(dtype):
+    """An INSTANCE_ID column without a value has the arrow type null."""
+    data = pandas.DataFrame({"ID": [UUID_A], "KEY": ["a"], "VALUE": ["1"]}).astype(dtype).assign(INSTANCE_ID=None)
+    with tempfile.TemporaryDirectory() as directory:
+        rows = build_via_arrow(data, None, directory).select_arrow("SELECT ?o WHERE { ?s ?p ?o }").to_pandas()
+    assert len(rows) == 1
+
+
 def test_flavors_reach_the_same_graph():
     """The same data through pandas (utf8 / arrow-backed), polars
     (large_utf8, categorical→dictionary) and duckdb (its native arrow
