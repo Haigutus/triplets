@@ -1,7 +1,7 @@
 """SHACL DuckDB engine — compiled-IR executor for larger-than-memory data.
 
 Every constraint compiles to one SQL query against the connection's configured triplets table
-(``[ID, KEY, VALUE, INSTANCE_ID]``); the rules of a class and a path of the ``_TABLE_COMPONENTS``
+(``[ID, KEY, VALUE, INSTANCE_ID]``); the rules of the ``_TABLE_COMPONENTS``
 (cardinality, datatype, sh:nodeKind, sh:in, the schema reference checks) compile together, to one query per
 component over a table of their rules. The values of the paths with steps are found once, for all rules, and
 read as rows of one KEY (``_create_paths_table``).
@@ -70,7 +70,7 @@ def _rows_sql(rule, table, context):
             f"WHERE KEY = ? AND VALUE IS NOT NULL AND ID IN ({_focus_sql(rule, table, context)})"), [path_key(rule), rule.target_on]
 
 
-def _wrap(rule, from_sql, from_params, where_sql, where_params, value_expr="PV", **words):
+def _wrap(rule, from_sql, from_params, where_sql, where_params, value_expr="PV"):
     """Canonical violation SELECT around a (FOCUS, PV) source and a violation condition.
 
     Parameter order follows placeholder order in the SQL text:
@@ -78,7 +78,7 @@ def _wrap(rule, from_sql, from_params, where_sql, where_params, value_expr="PV",
     """
     sql = (f"SELECT FOCUS AS ID, ? AS KEY, {value_expr} AS VALUE, ? AS VIOLATION_TYPE, "
            f"? AS MESSAGE, ? AS SEVERITY, ? AS SOURCE_SHAPE FROM ({from_sql}) WHERE {where_sql}")
-    constants = [rule.path, rule.component, message(rule, **words), rule.severity, rule.shape_id]
+    constants = [rule.path, rule.component, message(rule), rule.severity, rule.shape_id]
     return sql, constants + list(from_params) + list(where_params)
 
 
@@ -152,19 +152,15 @@ def _range(operator):
     return builder
 
 
-def _is_number(rule, context, members):
-    """(SQL, params) of whether PV is a number among the *members* (``shacl_ir.number_members``)."""
-    numbers = number_members(rule, context, members)
-    return (f"COALESCE(list_contains(?, {_PARSE['number']('PV')}), FALSE)", [numbers]) if numbers else ("FALSE", [])
-
-
 def _has_value(rule, table, context):
     rows, rows_params = _rows_sql(rule, table, context)
-    is_number, numbers = _is_number(rule, context, [rule.params])
+    numbers = number_members(rule, context, [rule.params])
+    is_number = f"COALESCE(list_contains(?, {_PARSE['number']('PV')}), FALSE)" if numbers else "FALSE"
     from_sql = (f"SELECT f.ID AS FOCUS FROM ({_focus_sql(rule, table, context)}) f "
                 f"WHERE f.ID NOT IN (SELECT FOCUS FROM ({rows}) WHERE PV = ? OR {is_number})")
     value = rule_members(rule, context, [rule.params])[1][0]
-    return _wrap(rule, from_sql, [rule.target_on, *rows_params, value, *numbers], "TRUE", [], value_expr=_NULL_VALUE)
+    params = [rule.target_on, *rows_params, value, *([numbers] if numbers else [])]
+    return _wrap(rule, from_sql, params, "TRUE", [], value_expr=_NULL_VALUE)
 
 
 def _class(rule, table, context):
@@ -180,7 +176,7 @@ def _class(rule, table, context):
 # KEY is where the values of the path are (``path_key``; ``_FOCUS_KEY`` without a path: the focus node),
 # PATH the KEY of the findings.
 
-_FOCUS_KEY = "^"   # no KEY of the data and no path_key
+_FOCUS_KEY = "focus node"   # no IRI has a space: neither a KEY nor a path_key is this
 
 _FINDING = "r.PATH AS KEY, {value} AS VALUE, r.VIOLATION_TYPE, r.MESSAGE, r.SEVERITY, r.SOURCE_SHAPE"
 
@@ -202,7 +198,7 @@ def _min_count_table(rules, table, context):
     return [(f"SELECT f.ID, {_FINDING.format(value=_NULL_VALUE)} FROM _shacl_types f "
              f"JOIN _shacl_rules r ON r.TARGET_ON = f.VALUE AND r.VIOLATION_TYPE = 'sh:minCount' "
              f"LEFT JOIN ({_counts(context)}) c ON c.ID = f.ID AND c.KEY = r.KEY "
-             f"WHERE COALESCE(c.n, 0) < CAST(r.PARAM AS BIGINT)", [])]
+             f"WHERE COALESCE(c.n, 0) < CAST(r.PARAM AS DOUBLE)", [])]
 
 
 def _max_count_table(rules, table, context):
@@ -210,7 +206,7 @@ def _max_count_table(rules, table, context):
     return [(f"SELECT c.ID, {_FINDING.format(value=_NULL_VALUE)} FROM ({_counts(context)}) c "
              f"JOIN _shacl_types f ON f.ID = c.ID "
              f"JOIN _shacl_rules r ON r.KEY = c.KEY AND r.TARGET_ON = f.VALUE AND r.VIOLATION_TYPE = 'sh:maxCount' "
-             f"WHERE c.n > CAST(r.PARAM AS BIGINT)", [])]
+             f"WHERE c.n > CAST(r.PARAM AS DOUBLE)", [])]
 
 
 def _datatype_table(rules, table, context):
@@ -253,7 +249,7 @@ def _in_table(rules, table, context):
 def _node_kind_table(rules, table, context):
     """sh:nodeKind — every value of a KEY whose schema kind violates (PARAM ``always``), else the
     values whose form is not the kind PARAM names."""
-    is_iri = f"(regexp_full_match(t.VALUE, ?) OR t.VALUE IN (SELECT ID FROM {table}))"
+    is_iri = f"(regexp_full_match(t.VALUE, ?) OR t.VALUE IN (SELECT ID::VARCHAR FROM {table}))"
     return [(f"SELECT t.ID, {_FINDING.format(value='t.VALUE')} FROM {_rules_rows('sh:nodeKind')} "
              f"WHERE t.VALUE IS NOT NULL AND (r.PARAM = 'always' OR {is_iri} = (r.PARAM = 'Literal'))",
              [REFERENCE_LIKE.pattern])]
@@ -308,12 +304,13 @@ def _conforms(rule, context):
 
 def _table_statements(connection, rules, table, context):
     """Temp ``_shacl_rules`` (RULE, KEY, PATH, TARGET_ON, VIOLATION_TYPE: the component, PARAM, and the
-    finding columns), ``_shacl_rule_values`` (RULE, VALUE, NUMBER: the classes a triplets:range rule
-    accepts, the members of a sh:in) and ``_shacl_known_classes`` (CLASS: ``known_classes``)
-    of *rules*, and the statements that find their findings."""
+    finding columns), ``_shacl_rule_values`` (RULE, VALUE: the classes a triplets:range rule
+    accepts, the members of a sh:in, NUMBER: those of them that are numbers) and ``_shacl_known_classes``
+    (CLASS: ``known_classes``) of *rules*, and the statements that find their findings. The focus nodes of the
+    other targets than a class go into ``_shacl_types``, those of the rules without a path into ``_shacl_paths``."""
     rules = [rule for rule in rules if not _conforms(rule, context)]
     for name, rule in {target_class(rule): rule for rule in rules if rule.target_by != "Type"}.items():
-        connection.execute(f"INSERT INTO _shacl_types SELECT ID, ? FROM ({_focus_sql(rule, table, context)})",
+        connection.execute(f"INSERT INTO _shacl_types SELECT DISTINCT ID, ? FROM ({_focus_sql(rule, table, context)})",
                            [name, rule.target_on])
     if on_nodes := list({target_class(rule) for rule in rules if rule.path is None}):
         connection.execute("INSERT INTO _shacl_paths SELECT DISTINCT ID, ?, ID FROM _shacl_types WHERE list_contains(?, VALUE)",
@@ -321,8 +318,8 @@ def _table_statements(connection, rules, table, context):
     rows, values = [], []
     for number, rule in enumerate(rules):
         param, text, members, numbers = _TABLE_COMPONENTS[rule.component][0](rule, context)
-        rows.append((number, path_key(rule) or _FOCUS_KEY, rule.path, target_class(rule), rule.component, param, text,
-                     rule.severity, rule.shape_id))
+        rows.append((number, _FOCUS_KEY if rule.path is None else path_key(rule), rule.path, target_class(rule),
+                     rule.component, param, text, rule.severity, rule.shape_id))
         values += [*((number, value, None) for value in members), *((number, None, value) for value in numbers)]
     tables = {   # name → (columns, rows); the schema is explicit because an empty frame types no column
         "_shacl_rules": (("RULE", "KEY", "PATH", "TARGET_ON", "VIOLATION_TYPE", "PARAM", "MESSAGE", "SEVERITY",
@@ -465,14 +462,16 @@ def _metadata_sql(table, scoped):
 
 def _create_types_table(connection, table, ancestors):
     """Temp ``_shacl_types`` (ID, VALUE): each object's Type rows, and its ancestor
-    classes from *ancestors* ``(Type, ancestor)`` pairs. A native table: many
+    classes from *ancestors* ``(Type, ancestor)`` pairs; ``_table_statements`` adds the focus nodes of the
+    other targets. Texts, whatever the columns of the data are. A native table: many
     subqueries scan it, and a scan of a registered pandas frame is slower."""
     types = f"SELECT ID, VALUE FROM {table} WHERE KEY = '{TYPE_KEY}'"
     if ancestors:
         connection.register("_shacl_type_ancestors", pandas.DataFrame(ancestors, columns=["VALUE", "ANCESTOR"]))
         types = (f"WITH types AS ({types}) SELECT ID, VALUE FROM types UNION ALL "
                  f"SELECT types.ID, pairs.ANCESTOR FROM types JOIN _shacl_type_ancestors pairs USING (VALUE)")
-    connection.execute(f"CREATE OR REPLACE TEMP TABLE _shacl_types AS SELECT DISTINCT ID, VALUE FROM ({types})")
+    connection.execute(f"CREATE OR REPLACE TEMP TABLE _shacl_types AS "
+                       f"SELECT DISTINCT ID::VARCHAR AS ID, VALUE::VARCHAR AS VALUE FROM ({types})")
 
 
 _TEXT_COMPONENTS = {"sh:pattern", "sh:minLength", "sh:maxLength"}
@@ -504,8 +503,8 @@ def _create_paths_table(connection, table, rules, context):
     """Temp ``_shacl_paths`` (ID, KEY, VALUE): the values of every path with steps among the *rules*, found once
     for all of them (``shacl_ir.path_steps``), as rows under the path's KEY, each once: each step goes on
     from the VALUEs of the one before, a VALUE without a row for it ends there. An inverse step goes from the
-    VALUE — a class or enumeration name as its IRI, ``_shacl_names`` — to the ID. And the view
-    ``_shacl_values``: the data and these rows."""
+    VALUE — a class or enumeration name as its IRI, ``_shacl_names`` — to the ID. ``_table_statements`` adds the
+    focus nodes of the rules without a path. And the view ``_shacl_values``: the data and these rows."""
     connection.execute("CREATE OR REPLACE TEMP TABLE _shacl_paths (ID VARCHAR, KEY VARCHAR, VALUE VARCHAR)")
     connection.execute(f"CREATE OR REPLACE TEMP VIEW _shacl_values AS SELECT ID, KEY, VALUE FROM {table} "
                        f"UNION ALL SELECT ID, KEY, VALUE FROM _shacl_paths")

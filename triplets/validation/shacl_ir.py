@@ -1231,7 +1231,7 @@ def path_key(rule):
 
 def target_class(rule):
     """The class whose instances are *rule*'s focus nodes: its target class, or for any other target the name
-    (no class has a space) an engine gives its focus nodes."""
+    (no IRI of a class has a space) an engine gives its focus nodes."""
     return rule.target_on if rule.target_by == "Type" else f"{rule.target_by} {rule.target_on}"
 
 
