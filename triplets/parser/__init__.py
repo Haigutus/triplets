@@ -112,11 +112,10 @@ def parse(
     string_type : str, default "auto"
         Arrow layout of the string columns that are not in *categorical_columns* (arrow/polars output,
         and pandas via ArrowDtype): "utf8" (32-bit offsets), "large_utf8"
-        (64-bit), or "string_view" (polars' native layout, adopted zero-copy;
-        needs pyarrow >= 16). "auto" picks the layout the return_type adopts
-        zero-copy: string_view for polars, utf8 otherwise. Dictionary-encoded
-        columns are unaffected (consumers use the indices). Ignored by the
-        pandas engine (python_lxml_pandas).
+        (64-bit), or "string_view" (polars' native layout, adopted zero-copy).
+        "auto" picks the layout the return_type adopts zero-copy: string_view for
+        polars, utf8 otherwise. Dictionary-encoded columns are unaffected (consumers
+        use the indices). Ignored by the pandas engine (python_lxml_pandas).
     default_base : str, default "http://triplets#"
         Base for ``local_resources=False`` when the document declares no absolute ``xml:base``
         (the file location is never used as a base).
@@ -177,10 +176,6 @@ def parse(
             results = list(ex.map(_one, xml_files))
     else:
         results = [_one(f) for f in xml_files]
-
-    if not results:
-        # Fallback empty after file list processing (should be rare; engines return DataFrames/Batches)
-        return _empty(return_type, categorical_columns, string_type)
 
     if is_arrow_engine:
         return _finalize_arrow(results, return_type, categorical_columns, string_type)
@@ -258,21 +253,14 @@ def parse_batches(
 _STRING_TYPES = ("utf8", "large_utf8", "string_view")
 
 
-def _string_view_available():
-    import pyarrow as pa
-    return hasattr(pa, "string_view")
-
-
 def _resolve_string_type(string_type, return_type):
     """"auto" = the layout the return_type adopts zero-copy: string_view for
     polars (its native layout), utf8 otherwise (the stable default contract)."""
     if string_type == "auto":
-        return "string_view" if return_type == "polars" and _string_view_available() else "utf8"
+        return "string_view" if return_type == "polars" else "utf8"
     if string_type not in _STRING_TYPES:
         raise ValueError(f"Unknown string_type: {string_type!r}. "
                          f"Known: auto, {', '.join(_STRING_TYPES)}")
-    if string_type == "string_view" and not _string_view_available():
-        raise ValueError('string_type="string_view" requires pyarrow >= 16')
     return string_type
 
 
@@ -323,7 +311,7 @@ def _finalize_arrow(batches, return_type, categorical_columns, string_type="utf8
     # already built it natively; one pass for engines that emit utf8 only),
     # and a dictionary the engine built itself when the caller did not ask for it
     target = _string_target(string_type)
-    string_family = {pa.string(), pa.large_string()} | ({pa.string_view()} if _string_view_available() else set())
+    string_family = {pa.string(), pa.large_string(), pa.string_view()}
     for col_name in table.column_names:
         field_type = table.schema.field(col_name).type
         if pa.types.is_dictionary(field_type) and col_name not in (categorical_columns or ()):

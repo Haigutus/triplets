@@ -223,7 +223,7 @@ place of `digest`: its value changes with the engine and the library version.
 | `"auto"` (default) | `string_view` for `return_type="polars"`: polars takes it without a copy. Else `utf8` |
 | `"utf8"` | `string`, with 32-bit offsets |
 | `"large_utf8"` | `large_string`, with 64-bit offsets |
-| `"string_view"` | `string_view`. Without pyarrow 16 or newer it raises `ValueError` |
+| `"string_view"` | `string_view` |
 
 It applies to every column that is not in `categorical_columns`: by default ID and VALUE. The columns in
 `categorical_columns` are dictionary columns. `python_lxml_pandas` ignores `string_type`.
