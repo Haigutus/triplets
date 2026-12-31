@@ -43,8 +43,9 @@ import pandas
 
 from .._caches import register_cache
 from .._registry import require
-from ..iri import (CLASS, ENUM, LITERAL, RDF_NS, RDFS_NS, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name, absolute_value,
-                   decode_iri, is_absolute, is_iri, local_id, local_key, local_value, split_iri, value_kind)
+from ..iri import (CIM_NS, CLASS, ENUM, LITERAL, RDF_NS, RDFS_NS, REFERENCE, SH_NS, TYPE_KEY, XSD_NS, absolute_name,
+                   absolute_value, decode_iri, is_absolute, is_iri, local_id, local_key, local_value, namespaces, prefixes,
+                   rdf_map_entries, split_iri, value_kind, value_prefixes, value_types)
 from ..parser.turtle import CONTEXT_FIELDS, read_statements
 from .value_space import bound_space, datatype_patterns, key_space, pair_operands, pair_params, range_bound
 
@@ -1516,6 +1517,23 @@ def member_values(members, kind, namespaces, undefined_namespace, value_prefix=N
             same = absolute_value(None, text, namespaces, kind=kind, undefined_namespace=undefined_namespace)[1] == iri
         return text if same else iri
     return [value(member) for member in members]
+
+
+class SchemaContext:
+    """The options of a run and what its rules read of the schema: the base of the ``_Context`` of the pandas,
+    polars and DuckDB engines."""
+
+    def __init__(self, rdf_map=None, lexical=True, undefined_namespace=CIM_NS, count_elements=False):
+        self.rdf_map = rdf_map
+        self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
+        self.undefined_namespace = undefined_namespace
+        self.count_elements = count_elements   # cardinality: every element (XSD), else distinct value nodes
+        entries = rdf_map_entries(rdf_map)
+        self.entries = dict(entries)      # sh:lessThan*: the operands' schema types
+        self.prefixes = prefixes(rdf_map)
+        self.value_types = value_types(entries)   # sh:nodeKind: schema-driven IRI/literal decision
+        self.value_prefixes = value_prefixes(entries)   # an enumeration's own value namespace
+        self.namespaces = namespaces(entries)     # sh:targetNode on a class / enum value: its local name
 
 
 def rule_members(rule, context, members):

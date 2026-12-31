@@ -27,8 +27,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The DuckDB engine runs `sh:minCount`, `sh:maxCount`, `sh:datatype`, `sh:in` and `sh:nodeKind` rules with a
   `sh:targetSubjectsOf`, `sh:targetObjectsOf`, `sh:targetNode` or SPARQL target 1.1 to 2.9 times as fast, with the same findings.
 - The log names each part of the shapes that is not evaluated once per compile, with the text of `skipped_shapes`.
+- `shacl.validate` and the N-Quads export build the tables of the export schema fewer times in one call.
+- `iri.datatypes` no longer checks the `language` of a KEY. `iri.languages` does, and every export calls both.
 
 ### Fixed
+- A schema file is read as UTF-8 on every system. Windows used its own encoding.
 - SHACL: with a literal and an IRI as `sh:targetNode`, a `sh:not`, `sh:or`, `sh:and`, `sh:xone` or `sh:node` that cannot be
   judged on the literal was left out for the IRI too when the literal came first.
 - SHACL: an RDF list that never ends stopped the whole compile. Its shape is now a malformed one, in `skipped_shapes`.

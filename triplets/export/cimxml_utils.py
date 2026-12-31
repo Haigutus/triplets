@@ -6,6 +6,7 @@ import uuid
 import logging
 from itertools import chain, count
 
+from triplets import iri
 from triplets.tools import get_namespace_map
 from triplets._engine_detect import flavor
 from triplets._header import (  # noqa: F401 — load_rdf_map re-exported for the cimxml engines
@@ -85,6 +86,13 @@ def resolve_instance_config(instance_data, rdf_map, namespace_map=None):
         namespace_map = (rdf_map[sections[0]] if sections else rdf_map).get("ProfileNamespaceMap")
 
     return file_name, namespace_map, instance_rdf_map
+
+
+def key_maps(rdf_map, datatypes=True):
+    """What the CIM XML writers read of the schema for every instance: name → namespace, KEY → xsd datatype IRI
+    as the N-Quads export annotates it (Attributes only; string → None; empty without *datatypes*) and KEY →
+    ``xml:lang`` tag, which is part of the value and written whatever *datatypes* says."""
+    return iri.namespaces(rdf_map), iri.datatypes(rdf_map) if datatypes else {}, iri.languages(rdf_map)
 
 
 def declared_namespaces(namespace_map, instance_rdf_map, export_undefined, undefined_namespace):

@@ -116,6 +116,14 @@ def test_datatypes_unresolvable_type_raises(text, message):
         iri.datatypes(schema)
 
 
+def test_datatypes_checks_every_definition_of_a_key():
+    """A wrong type in another profile than the one that decides raises too."""
+    schema = {"EQ": {"SvPowerFlow.p": {"type": "Attribute", "xsd:type": "xsd:float"}},
+              "SV": {"SvPowerFlow.p": {"type": "Attribute", "xsd:type": "float"}}}
+    with pytest.raises(ValueError, match="'float' has no prefix"):
+        iri.datatypes(schema)
+
+
 @pytest.mark.parametrize("path", sorted((Path(triplets.__file__).parent / "export_schema").glob("*.json")),
                          ids=lambda path: path.stem)
 def test_bundled_schema_datatypes_are_xsd(path):
@@ -137,6 +145,16 @@ def test_value_types_by_entry_type_only():
 
 def test_flat_maps_without_schema_are_empty():
     assert (iri.namespaces(None), iri.key_types(None), iri.datatypes(None), iri.value_types(None)) == ({}, {}, {}, {})
+
+
+@pytest.mark.parametrize("build", [iri.namespaces, iri.key_types, iri.value_types, iri.value_prefixes,
+                                   iri.class_id_prefixes, iri._reference_value_prefixes])
+def test_maps_take_the_entries_in_place_of_the_schema(build):
+    """A caller of several maps reads the schema once."""
+    schema = iri.load_rdf_map(schemas.ENTSOE_CGMES_3_0_0_552_ED1)
+    schema["EQ"]["Substation"]["attrib"]["value_prefix"] = "http://example.org/"
+    schema["EQ"]["Equipment.EquipmentContainer"]["attrib"]["value_prefix"] = "http://example.org/"
+    assert build(iri.rdf_map_entries(schema)) == build(schema) != {}
 
 
 def test_flat_maps_from_shipped_schema_path():
@@ -245,8 +263,10 @@ FLOAT_ATTRIBUTE = {"type": "Attribute", "xsd:type": "xsd:float"}
     ({"EQ": {"ACLineSegment.r": {"type": "Attribute", "language": "en_GB"}}},
      "language 'en_GB' is not a BCP 47 language tag")])
 def test_languages_invalid_raises(schema, message):
-    """Both maps raise: an entry point that builds only ``datatypes`` (qlever ingest) fails too."""
-    for build in (iri.languages, iri.datatypes):
+    """In every reader of the tags: the map itself, the N-Quads writers and qlever, the CIM XML writers."""
+    from triplets.export.cimxml_utils import key_maps
+    from triplets.export.nquads_utils import term_maps
+    for build in (iri.languages, term_maps, key_maps):
         with pytest.raises(ValueError, match=re.escape(f"ACLineSegment.r: {message}")):
             build(schema)
 

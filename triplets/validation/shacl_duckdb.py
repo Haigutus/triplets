@@ -26,11 +26,11 @@ from .._engine_detect import flavor
 from .._header import instances_sql
 from .shacl_ir import (MESSAGES, datatype_spec, holds_names, judges_texts, message, name_key, number_members, path_key,
                        path_steps, regex_error, rule_members, split_rules, target_class, value_node_kind, value_text,
-                       FALLBACK_COMPONENTS, NO_TEXT)
+                       FALLBACK_COMPONENTS, NO_TEXT, SchemaContext)
 from .schema_scope import ancestor_pairs
 from .shacl_report import VIOLATION_COLUMNS, has_violation
 from ..iri import (CIM_NS, CLASS, DISTRIBUTION_KEYS, ENUM, METADATA_TYPES, REFERENCE, REFERENCE_LIKE, TYPE_KEY, UUID_RE,
-                   iri_duckdb, iri_pandas, namespaces, prefixes, rdf_map_entries, value_prefixes, value_types)
+                   iri_duckdb, iri_pandas)
 from . import shacl_pandas, value_space
 
 _BATCH_SIZE = 100  # constraints per UNION ALL statement
@@ -431,24 +431,13 @@ SQL_BUILDERS = {
 }
 
 
-class _Context:
-    """Schema-driven term-kind decisions, the schema entries and prefixes the pair
-    operands' types resolve from, and the lexical flag (shared with the other
-    vectorized engines)."""
-
+class _Context(SchemaContext):
     def __init__(self, rdf_map, lexical=True, undefined_namespace=CIM_NS, count_elements=False,
                  known_classes=frozenset()):
-        self.rdf_map = rdf_map
+        super().__init__(rdf_map, lexical, undefined_namespace, count_elements)
         self.known_classes = sorted(known_classes)   # triplets:range: the classes the run defines
-        self.lexical = lexical       # sh:datatype also reports triplets:lexicalForm
         # cardinality: every element (XSD), else distinct value nodes; a null VALUE is none
         self.count = "COUNT(PV)" if count_elements else "COUNT(DISTINCT PV)"
-        self.value_types = value_types(rdf_map)   # sh:nodeKind: schema-driven IRI/literal decision
-        self.value_prefixes = value_prefixes(rdf_map)   # an enumeration's own value namespace
-        self.entries = dict(rdf_map_entries(rdf_map))   # sh:lessThan*: the operands' schema types
-        self.prefixes = prefixes(rdf_map)
-        self.namespaces = namespaces(rdf_map)     # sh:targetNode on a class / enum value: its local name
-        self.undefined_namespace = undefined_namespace
 
 
 def _metadata_sql(table, scoped):

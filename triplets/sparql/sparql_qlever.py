@@ -30,8 +30,8 @@ from . import _qlever  # ImportError here → the registry falls back to oxigrap
 from .._caches import register_cache
 from .._content_key import content_key
 from .._engine_detect import flavor, to_pandas, to_return_type
-from ..iri import (CIM_NS, absolute_id, absolute_ids, datatypes, languages, load_rdf_map, namespaces, value_prefixes,
-                   value_types)
+from ..export.nquads_utils import term_maps
+from ..iri import CIM_NS, absolute_id, absolute_ids, load_rdf_map
 from ..parser.nquads import terms_to_triplets
 from . import json_terms
 
@@ -164,9 +164,9 @@ def _build_index(table, rdf_map, basename, undefined_namespace=CIM_NS):
         table = table.filter(pyarrow.compute.and_(pyarrow.compute.is_valid(table["ID"]),
                                                   pyarrow.compute.is_valid(table["KEY"])))
     table = absolute_ids(table, rdf_map)   # the ingest knows no ID prefix: an absolute ID it writes as it is
-    _qlever.build_index_from_arrow(table.to_batches(), basename, value_types(rdf_map),
-                                   namespaces(rdf_map), datatypes(rdf_map), languages(rdf_map),
-                                   value_prefixes(rdf_map), undefined_namespace)
+    maps, tags = term_maps(rdf_map)
+    _qlever.build_index_from_arrow(table.to_batches(), basename, maps["value_types"], maps["namespaces"],
+                                   maps["datatypes"], tags, maps["value_prefixes"], undefined_namespace)
 
 
 def _query_form(query_string):

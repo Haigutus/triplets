@@ -171,9 +171,8 @@ if duckdb:
                                                    table_name=table_name)
                 # a batch may lack the Type row of its IDs: absolute_ids runs in the query; each
                 # line is row-local, so no sort keeps the table's order
-                rdf_map = arguments.get("rdf_map")
-                id_prefixes = iri.class_id_prefixes(rdf_map) if rdf_map is not None else {}
-                reference_prefixes = iri._reference_value_prefixes(rdf_map) if rdf_map is not None else {}
+                entries = iri.rdf_map_entries(arguments.get("rdf_map"))
+                id_prefixes, reference_prefixes = iri.class_id_prefixes(entries), iri._reference_value_prefixes(entries)
                 if id_prefixes or reference_prefixes:
                     from .iri import iri_duckdb
                     ref = f"({iri_duckdb.absolute_ids(ref, id_prefixes, reference_prefixes, ordered=False)})"
