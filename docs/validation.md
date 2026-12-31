@@ -285,8 +285,9 @@ then loads the table into memory. `triplets.set_engine(validation="pandas")` cha
   `sh:or`, `sh:and`, `sh:xone`, `sh:not`, `sh:node`, `sh:property` inside a property shape, and a `sh:pattern` that DuckDB
   cannot read.
 - The `sh:sparql` queries run on 4 threads with the SPARQL engine qlever or oxigraph, and one by one with rdflib.
-  `max_workers=N` changes the number, `max_workers=1` runs them one by one in your own thread. Use 1 in a thread that
-  still validates when the main program ends: Python starts no new threads then.
+  `max_workers=N` changes the number. The polars engine runs its other rules meanwhile, except with `abort_on_first`.
+  `max_workers=1` runs everything one by one in your own thread. Use 1 in a thread that still validates when the main
+  program ends: Python starts no new threads then.
 - The queries see the instances of the `data_scope` as one graph. A query with `GRAPH` or `FROM` in it also gets a graph for
   each instance, `urn:uuid:<INSTANCE_ID>`.
 - `components="sh:minCount"` or `components=("sh:minCount", "sh:in")` runs only these kinds of rules. The schema validations
