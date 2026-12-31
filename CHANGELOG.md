@@ -27,7 +27,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ReliCapGrid common grid model take 1.13 seconds, before 1.51. A query with `GRAPH` or `FROM` still gets the graph of each
   file. A query with `LIMIT` and no `ORDER BY` can report another one of its rows than before.
 - **`shacl.validate` on polars runs the SPARQL part beside the other rules** ([#403](https://github.com/Haigutus/triplets/issues/403)):
-  polars runs them on a thread while the SPARQL engine loads the data. The CGMES rules take 5 to 15 % less time on 4
+  polars runs them on a thread while the SPARQL engine loads the data. The CGMES rules take about 10 % less time on 4
   cores, with the same findings. The peak memory is higher, as both run at once: 2.1 GB for the equipment file of RealGrid
   (0.9 million triplets), before 1.7. `max_workers=1` runs one after the other. With `abort_on_first`, a `Violation` of
   the other rules now also skips the rules with a SPARQL target.
