@@ -222,21 +222,18 @@ def parser_metadata_ids(data):
         distributions = set(types.filter(value == "Distribution")["ID"])
         labelled = set(rows.filter(key == "label")["ID"])
         foreign = set(rows.filter(~key.is_in(DISTRIBUTION_KEYS))["ID"])
-        own = [identifier for identifier in types["ID"].unique()
-               if identifier not in distributions or (identifier in labelled and identifier not in foreign)]
-        referenced = set(data.filter(value.is_in(own))["VALUE"])
-        return [identifier for identifier in own if identifier not in referenced]
-    types = data.loc[(data["KEY"] == TYPE_KEY) & data["VALUE"].isin(METADATA_TYPES) & data["ID"].notna()]
-    if types.empty:
-        return []
-    rows = data.loc[data["ID"].isin(types["ID"].tolist())]
-    distributions = set(types.loc[types["VALUE"] == "Distribution", "ID"])
-    labelled = set(rows.loc[rows["KEY"] == "label", "ID"])
-    foreign = set(rows.loc[~rows["KEY"].isin(DISTRIBUTION_KEYS), "ID"])
-    own = [identifier for identifier in types["ID"].unique()
-           if identifier not in distributions or (identifier in labelled and identifier not in foreign)]
-    referenced = set(data.loc[data["VALUE"].isin(own), "VALUE"])
-    return [identifier for identifier in own if identifier not in referenced]
+        referenced = set(data.filter(value.is_in(types["ID"].to_list()))["VALUE"])
+    else:
+        types = data.loc[(data["KEY"] == TYPE_KEY) & data["VALUE"].isin(METADATA_TYPES) & data["ID"].notna()]
+        if types.empty:
+            return []
+        rows = data.loc[data["ID"].isin(types["ID"].tolist())]
+        distributions = set(types.loc[types["VALUE"] == "Distribution", "ID"])
+        labelled = set(rows.loc[rows["KEY"] == "label", "ID"])
+        foreign = set(rows.loc[~rows["KEY"].isin(DISTRIBUTION_KEYS), "ID"])
+        referenced = set(data.loc[data["VALUE"].isin(types["ID"].tolist()), "VALUE"])
+    return [identifier for identifier in types["ID"].unique() if identifier not in referenced
+            and (identifier not in distributions or (identifier in labelled and identifier not in foreign))]
 
 
 def without_metadata(data):
