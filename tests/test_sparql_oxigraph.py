@@ -357,10 +357,11 @@ def test_shacl_sparql_delegation_via_oxigraph(no_qlever, svedala):
     assert len(violations.loc[violations["VIOLATION_TYPE"] == "sh:sparql"]) == 0
 
 
-def test_shacl_sparql_scoped_validation_uses_single_graph(no_qlever, svedala, monkeypatch):
+@pytest.mark.parametrize("where, graphs", [("$this $PATH ?value", False), ("GRAPH ?graph { $this $PATH ?value }", True)])
+def test_shacl_sparql_scoped_validation_uses_single_graph(no_qlever, svedala, monkeypatch, where, graphs):
     """shacl.validate with a one-instance data_scope hands sh:sparql a frame
     filtered to that instance — its store is a single-graph store, queried
-    with that instance's graph (no union copy)."""
+    with that graph (no union copy): the instance's own when a query names a graph."""
     pytest.importorskip("pyshacl")
     from pyoxigraph import NamedNode
     from triplets.iri import absolute_id
@@ -371,10 +372,13 @@ def test_shacl_sparql_scoped_validation_uses_single_graph(no_qlever, svedala, mo
     store_for = sparql_oxigraph._store_for
     monkeypatch.setattr(sparql_oxigraph, "_store_for",
                         lambda *args, **kwargs: seen.append(store_for(*args, **kwargs)) or seen[-1])
-    graph = shape_graph("SELECT $this ?value WHERE { $this $PATH ?value }")
+    graph = shape_graph(f"SELECT $this ?value WHERE {{ {where} }}")
     violations = triplets.validation.shacl.validate(svedala, graph, engine="pandas", data_scope=[instance])
     assert (violations["VIOLATION_TYPE"] == "sh:sparql").sum() > 0
-    assert seen and all(default_graph == [NamedNode(absolute_id(instance))] for _store, default_graph in seen)
+    own = [NamedNode(absolute_id(instance))]
+    assert seen and all(default_graph == (own if graphs else None) for _store, default_graph in seen)
+    assert all(list(store.named_graphs()) == own * graphs for store, _ in seen)
+
 
 def test_shacl_sparql_positive_violations_parity(no_qlever, svedala):
     """A rule that *finds* rows: the oxigraph CSV path produces the same
