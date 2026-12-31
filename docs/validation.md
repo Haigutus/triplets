@@ -441,7 +441,7 @@ replaces that set for one run:
 |--------|----------|----------|
 | pandas | `CONSTRAINT_VALIDATORS` | all 28 |
 | polars | `BATCH_BUILDERS` (one query for all rules of a kind), `PLAN_BUILDERS` (one for each rule) | 21, the other 7 run on pandas |
-| duckdb | `SQL_BUILDERS` | 21, the other 7 run on pandas |
+| duckdb | `_TABLE_COMPONENTS` (one query for all rules of a kind), `SQL_BUILDERS` (one for each rule) | 21, the other 7 run on pandas |
 | pyshacl | reads `compiled.graph` | all of SHACL. `_COMPONENT_MAP` in `shacl_report.py` gives the names of the findings |
 
 A `sh:pattern` that polars or DuckDB cannot read, and every pattern inside a nested rule, runs on pandas.
