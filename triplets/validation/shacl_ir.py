@@ -929,7 +929,7 @@ def _walk(ID, around, shapes, edges, rules, skipped):
     path, steps, unknown = shape["path"], shape["steps"], around["unknown"] and shape["path"] is None
     row = {"shape_id": shape_id, "shapes": lineage, "target_on": around["target_on"], "target_by": around["target_by"],
            "path": path, "steps": steps, "severity": shape["severity"], "message": shape["message"],
-           **{text: around[text] if shape[text] is None else shape[text] for text in ("name", "description")}}
+           "name": shape["name"] or around["name"], "description": shape["description"] or around["description"]}
     if path is None and around["focus_path"]:
         row["focus_path"] = around["focus_path"]
     found = []
