@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **`export_to_cimxml` writes a CIM difference model to one file only with `nested_graphs=True`.** 0.3.1 and 0.3.2 always
+  did, and searched every export for difference models. Add the option where you export one: without it the changes are not
+  in the file, with a warning in the log. `cim-diff --output` writes one file, as before.
+  See [docs/exports.md](docs/exports.md#cim-difference-models).
+
+### Performance
+- CIM XML export of small models is faster: Svedala takes 47 milliseconds with polars, before 53, and 55 with pandas, before 57.
+
 ## [0.3.2] - 2027-01-01
 
 SHACL validation is faster: the CGMES rules on Svedala take 0.85 seconds with reading the shapes, before 2.4. pandas 3.0.1

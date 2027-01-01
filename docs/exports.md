@@ -94,10 +94,20 @@ Limits:
 
 ### CIM difference models
 
-The instances of a [difference model](parsers.md#cim-difference-models) go to one file. An instance with a `Statements`
-object is written inside the property that refers to this object: `<dm:forwardDifferences rdf:parseType="Statements">`. The
-`Statements` object is not written. It is the same for every KEY that you added to
-[`graph_keys`](parsers.md#cim-difference-models). The file name and the profiles are those of the instance with the header.
+A [difference model](parsers.md#cim-difference-models) is three instances. `nested_graphs=True` writes them to one file:
+
+```python
+difference.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, nested_graphs=True)
+```
+
+Without it each instance is a file of its own, as for every other model. This loses the changes: the removed and the added
+statements have no header, so with an `rdf_map` their files are empty, and on disk they replace the file of the header, which
+has the same name. The log has a warning for both.
+
+An instance with a `Statements` object is written inside the property that refers to this object:
+`<dm:forwardDifferences rdf:parseType="Statements">`. The `Statements` object is not written. It is the same for every KEY
+that you added to [`graph_keys`](parsers.md#cim-difference-models). The file name and the profiles are those of the instance
+with the header.
 
 An object with the `Type` `Description` is written as `rdf:Description` with `rdf:about`:
 `"#_<ID>"` with an `ED1` schema, `"urn:uuid:<ID>"` with an `ED2` schema. An object without a `Type` row, as `read_nquads`
@@ -181,7 +191,7 @@ data.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
     |
     |-> get_cimxml_engine("auto")      # cython_pugixml, else python_lxml
     |
-    |-> split_instances(data)          # one XML file per INSTANCE_ID
+    |-> split_instances(data)          # one XML file per INSTANCE_ID; nested_graphs=True: _nest_graphs(data)
     |
     |-> for each instance: engine._generate_xml(instance, rdf_map, ...)
     |       |
