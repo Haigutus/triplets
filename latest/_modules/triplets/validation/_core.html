@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation._core - triplets 0.3.1 documentation</title>
+        <title>triplets.validation._core - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -302,7 +302,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._keywords</span><span class="w"> </span><span class="kn">import</span> <span class="n">forwards</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">EngineRegistry</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">CIM_NS</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="n">absolute_ids</span><span class="p">,</span> <span class="n">absolute_value</span><span class="p">,</span> <span class="n">is_absolute</span><span class="p">,</span> <span class="n">is_iri</span><span class="p">,</span> <span class="n">local_value</span><span class="p">,</span> <span class="n">split_iri</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">KNOWN_COMPONENTS</span><span class="p">,</span> <span class="n">MESSAGE_VARIABLE</span><span class="p">,</span> <span class="n">_mark_switched_off</span><span class="p">,</span> <span class="n">_term</span><span class="p">,</span> <span class="n">closed_on_a_path</span><span class="p">,</span> <span class="n">every_row</span><span class="p">,</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">KNOWN_COMPONENTS</span><span class="p">,</span> <span class="n">MESSAGE_VARIABLE</span><span class="p">,</span> <span class="n">_mark_switched_off</span><span class="p">,</span> <span class="n">closed_on_a_path</span><span class="p">,</span> <span class="n">every_row</span><span class="p">,</span>
                        <span class="n">is_literal</span><span class="p">,</span> <span class="n">rows_with_steps</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.schema_ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">PRESENTED</span> <span class="k">as</span> <span class="n">_PRESENTED</span><span class="p">,</span> <span class="n">schema_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">NOT_EVALUATED</span><span class="p">,</span> <span class="n">SHAPE_NOTES</span><span class="p">,</span> <span class="n">VIOLATION_COLUMNS</span><span class="p">,</span> <span class="n">has_violation</span>
@@ -537,13 +537,13 @@
 <span class="w">    </span><span class="sd">"""{shape id: N-Triples text} of the violated shapes' definitions (CBD) — the</span>
 <span class="sd">    SHACL report embeds these so sh:sourceShape is never an empty node. Text, so</span>
 <span class="sd">    the frame's attrs stay plain values; the blank-node labels in it are the</span>
-<span class="sd">    compiled graph's, the ones SOURCE_SHAPE names (shacl_report.shape_triples</span>
+<span class="sd">    compile's, the ones SOURCE_SHAPE names (shacl_report.shape_triples</span>
 <span class="sd">    reads them back unchanged). sh:deactivated as the run used it."""</span>
     <span class="n">texts</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">if</span> <span class="n">compiled</span><span class="o">.</span><span class="n">graph</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>           <span class="c1"># schema-compiled IR — no shapes graph to embed</span>
+    <span class="k">if</span> <span class="n">compiled</span><span class="o">.</span><span class="n">shapes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>           <span class="c1"># schema-compiled IR — no shapes to embed</span>
         <span class="k">return</span> <span class="n">texts</span>
     <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">violations</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)):</span>
-        <span class="n">cbd</span> <span class="o">=</span> <span class="n">compiled</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">cbd</span><span class="p">(</span><span class="n">_term</span><span class="p">(</span><span class="n">shape</span><span class="p">))</span>
+        <span class="n">cbd</span> <span class="o">=</span> <span class="n">compiled</span><span class="o">.</span><span class="n">shapes</span><span class="o">.</span><span class="n">definition</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">cbd</span><span class="p">):</span>
             <span class="n">texts</span><span class="p">[</span><span class="n">shape</span><span class="p">]</span> <span class="o">=</span> <span class="n">_mark_switched_off</span><span class="p">(</span><span class="n">cbd</span><span class="p">,</span> <span class="n">compiled</span><span class="p">)</span><span class="o">.</span><span class="n">serialize</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"nt"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">texts</span>
@@ -715,7 +715,7 @@
 <span class="sd">    ``BreakerShape-5c1d07aa`` without a path, ``shape-5c1d07aa`` with no named shape</span>
 <span class="sd">    above). Two anonymous shapes of one parent and path have two names."""</span>
     <span class="n">labels</span> <span class="o">=</span> <span class="p">{</span><span class="n">shape</span> <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">violations</span><span class="p">[</span><span class="s2">"SOURCE_SHAPE"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">is_absolute</span><span class="p">(</span><span class="n">shape</span><span class="p">)}</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">labels</span> <span class="ow">or</span> <span class="n">compiled</span><span class="o">.</span><span class="n">graph</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">labels</span> <span class="ow">or</span> <span class="n">compiled</span><span class="o">.</span><span class="n">shapes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{}</span>
     <span class="n">ir</span> <span class="o">=</span> <span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">base</span> <span class="ow">or</span> <span class="n">compiled</span><span class="p">)</span><span class="o">.</span><span class="n">ir</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">ir</span><span class="p">[</span><span class="s2">"shape_id"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">labels</span><span class="p">)]</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"shape_id"</span><span class="p">)</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"shape_id"</span><span class="p">)</span>
@@ -726,18 +726,18 @@
         <span class="n">path</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">label</span><span class="p">,</span> <span class="s2">"path"</span><span class="p">]</span> <span class="k">if</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">index</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="n">named</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">shape</span> <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">lineage</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_absolute</span><span class="p">(</span><span class="n">shape</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">name</span> <span class="o">=</span> <span class="s2">"."</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">filter</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="p">(</span><span class="n">split_iri</span><span class="p">(</span><span class="n">named</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">named</span> <span class="k">else</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="n">path</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">named</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)))</span>
-        <span class="n">stable</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">_definition_digest</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">graph</span><span class="p">,</span><span class="w"> </span><span class="n">label</span><span class="p">,</span><span class="w"> </span><span class="n">named</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">stable</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">_definition_digest</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">shapes</span><span class="o">.</span><span class="n">definition</span><span class="p">(</span><span class="n">label</span><span class="p">),</span><span class="w"> </span><span class="n">named</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">return</span> <span class="n">stable</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_definition_digest</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Eight hex digits of the SHA-1 of a blank-node shape's definition (CBD), its</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_definition_digest</span><span class="p">(</span><span class="n">definition</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Eight hex digits of the SHA-1 of a blank-node shape's *definition* (``Shapes.definition``), its</span>
 <span class="sd">    blank nodes labelled canonically, and the IRI of the named shape above it: the</span>
 <span class="sd">    same for the same Turtle in every parse."""</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">rdflib.compare</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_canonical_graph</span>
 
-    <span class="n">lines</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">to_canonical_graph</span><span class="p">(</span><span class="n">graph</span><span class="o">.</span><span class="n">cbd</span><span class="p">(</span><span class="n">_term</span><span class="p">(</span><span class="n">label</span><span class="p">)))</span><span class="o">.</span><span class="n">serialize</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"nt"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">to_canonical_graph</span><span class="p">(</span><span class="n">definition</span><span class="p">)</span><span class="o">.</span><span class="n">serialize</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"nt"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">parent</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="n">lines</span><span class="p">])</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">8</span><span class="p">]</span>
 
 
@@ -783,7 +783,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
+</div><script src="../../../_static/documentation_options.js?v=78d8237d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

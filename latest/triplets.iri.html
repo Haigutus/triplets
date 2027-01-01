@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.tools" href="triplets.tools.html"><link rel="prev" title="triplets.parser" href="triplets.parser.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.iri package - triplets 0.3.1 documentation</title>
+        <title>triplets.iri package - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -530,7 +530,9 @@ None → None.</p>
 <dd><p>Every <code class="docutils literal notranslate"><span class="pre">(name,</span> <span class="pre">entry)</span></code> of the schema: the root entries, then each profile section’s in
 schema order — reversed so a dict comprehension over it keeps the FIRST (a dict keeps the
 last write). A name both the root and a section define takes the root entry: the root is
-what validation reads by default (<code class="docutils literal notranslate"><span class="pre">rdf_map_scope=None</span></code>).</p>
+what validation reads by default (<code class="docutils literal notranslate"><span class="pre">rdf_map_scope=None</span></code>). Every map below takes the
+entries in place of the <em>rdf_map</em>, so a caller of several goes through the schema once; except
+<a class="reference internal" href="#triplets.iri.prefixes" title="triplets.iri.prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">prefixes()</span></code></a>, <a class="reference internal" href="#triplets.iri.datatypes" title="triplets.iri.datatypes"><code class="xref py py-func docutils literal notranslate"><span class="pre">datatypes()</span></code></a> and <a class="reference internal" href="#triplets.iri.languages" title="triplets.iri.languages"><code class="xref py py-func docutils literal notranslate"><span class="pre">languages()</span></code></a>, which read the ProfileNamespaceMap too.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -578,8 +580,8 @@ CIMDatatype entry a bundle carries); “” when that entry has none.</p>
 <span class="sig-prename descclassname"><span class="pre">triplets.iri.</span></span><span class="sig-name descname"><span class="pre">datatypes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/iri.html#datatypes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.iri.datatypes" title="Link to this definition">¶</a></dt>
 <dd><p>KEY → datatype IRI for Attribute entries with an <code class="docutils literal notranslate"><span class="pre">xsd:type</span></code> (any prefixed name or IRI,
 expanded by <a class="reference internal" href="#triplets.iri.prefixes" title="triplets.iri.prefixes"><code class="xref py py-func docutils literal notranslate"><span class="pre">prefixes()</span></code></a>); <code class="docutils literal notranslate"><span class="pre">None</span></code> = plain literal (<code class="docutils literal notranslate"><span class="pre">xsd:string</span></code>, <code class="docutils literal notranslate"><span class="pre">rdf:langString</span></code>,
-hence every KEY <a class="reference internal" href="#triplets.iri.languages" title="triplets.iri.languages"><code class="xref py py-func docutils literal notranslate"><span class="pre">languages()</span></code></a> tags — built here too, so its ValueError fires wherever this
-map is built). Annotation / validation only — it never decides whether a value is a literal or an IRI.</p>
+hence every KEY <a class="reference internal" href="#triplets.iri.languages" title="triplets.iri.languages"><code class="xref py py-func docutils literal notranslate"><span class="pre">languages()</span></code></a> tags). Annotation / validation only — it never decides whether
+a value is a literal or an IRI.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -1087,7 +1089,7 @@ row changes. A changed column keeps its type (a <code class="docutils literal no
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=5869b996"></script>
+</div><script src="_static/documentation_options.js?v=78d8237d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.sparql.sparql_oxigraph - triplets 0.3.1 documentation</title>
+        <title>triplets.sparql.sparql_oxigraph - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -286,14 +286,15 @@
           <h1>Source code for triplets.sparql.sparql_oxigraph</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""SPARQL engine — oxigraph (Rust, in memory; the pyoxigraph wheel).</span>
 
-<span class="sd">The data is loaded through the N-Quads export (typed literals, INSTANCE_ID as named graph). A loaded</span>
-<span class="sd">store is kept in the process and used again for the same content.</span>
+<span class="sd">The data is loaded through the N-Quads export (typed literals). A loaded store is kept in the process</span>
+<span class="sd">and used again for the same content, ``data_scope`` and form:</span>
 
-<span class="sd">``data_scope`` names the default graphs of the query; the query text is not changed, and one store</span>
-<span class="sd">serves every scope. It takes precedence over a FROM in the query. A triple that is in several scoped</span>
-<span class="sd">instances gives one solution for each of them: use DISTINCT. Without a scope each triple counts once:</span>
-<span class="sd">a store with one named graph and no row without an INSTANCE_ID queries that graph, any other store has</span>
-<span class="sd">a default graph with the triples of all named graphs, made after loading.</span>
+<span class="sd">- A query without GRAPH and FROM reads one graph: the rows of the scope, without their INSTANCE_ID.</span>
+<span class="sd">- A query with GRAPH or FROM reads a named graph for each INSTANCE_ID of the scope, and a default graph</span>
+<span class="sd">  with the triples of all of them, made after loading. ``data_scope`` takes precedence over a FROM.</span>
+
+<span class="sd">Both count a triple of several instances once. The union that oxigraph makes of named graphs, also</span>
+<span class="sd">of several FROM, counts it once for each graph.</span>
 
 <span class="sd">Results:</span>
 
@@ -304,23 +305,29 @@
 <span class="sd">"""</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pyoxigraph</span>  <span class="c1"># ImportError here → the registry falls back to rdflib</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">pyoxigraph</span><span class="w"> </span><span class="kn">import</span> <span class="n">DefaultGraph</span><span class="p">,</span> <span class="n">NamedNode</span><span class="p">,</span> <span class="n">QueryResultsFormat</span><span class="p">,</span> <span class="n">RdfFormat</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyoxigraph</span><span class="w"> </span><span class="kn">import</span> <span class="n">DefaultGraph</span><span class="p">,</span> <span class="n">QueryResultsFormat</span><span class="p">,</span> <span class="n">RdfFormat</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._caches</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_cache</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._content_key</span><span class="w"> </span><span class="kn">import</span> <span class="n">content_key</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._engine_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">as_frame</span><span class="p">,</span> <span class="n">flavor</span><span class="p">,</span> <span class="n">to_pandas</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._header</span><span class="w"> </span><span class="kn">import</span> <span class="n">of_instances</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..export</span><span class="w"> </span><span class="kn">import</span> <span class="n">export_to_nquads</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">CIM_NS</span><span class="p">,</span> <span class="n">absolute_id</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">CIM_NS</span><span class="p">,</span> <span class="n">absolute_id</span><span class="p">,</span> <span class="n">absolute_ids</span><span class="p">,</span> <span class="n">load_rdf_map</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..parser.nquads</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_nquads</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">json_terms</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
-<span class="n">_STORES</span> <span class="o">=</span> <span class="n">register_cache</span><span class="p">({})</span>    <span class="c1"># content hash → (in-memory pyoxigraph.Store, unscoped default graph)</span>
+<span class="n">_STORES</span> <span class="o">=</span> <span class="n">register_cache</span><span class="p">({})</span>    <span class="c1"># content hash → in-memory pyoxigraph.Store, or the error of its load</span>
+<span class="n">_LOADING</span> <span class="o">=</span> <span class="n">register_cache</span><span class="p">(</span><span class="n">defaultdict</span><span class="p">(</span><span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">))</span>   <span class="c1"># content hash → lock: threads that need one store load it once</span>
+<span class="n">_NAMES_GRAPHS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b(?:GRAPH|FROM)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="query">
@@ -331,22 +338,19 @@
 
 <span class="sd">    Queries are executed exactly as given — the text is never modified.</span>
 <span class="sd">    A rejected query raises ValueError with oxigraph's message and the query</span>
-<span class="sd">    text. ``data_scope`` travels beside the query as SPARQL-protocol default</span>
-<span class="sd">    and named graphs: the query runs against exactly the union of the scoped</span>
-<span class="sd">    instances' named graphs on the one shared store, a GRAPH pattern sees only</span>
-<span class="sd">    these, and per the protocol they take precedence over any FROM inside the</span>
-<span class="sd">    query. None → the deduplicated union of all named graphs: a single-graph</span>
-<span class="sd">    store runs it with its one graph as the protocol default graph — which, as</span>
-<span class="sd">    with data_scope, takes precedence over any FROM; other stores run against</span>
-<span class="sd">    the projected default graph. *terms*: SELECT values as N-Triples terms,</span>
-<span class="sd">    from the JSON results.</span>
+<span class="sd">    text. The query sees the rows of ``data_scope`` only (None: all rows), as one</span>
+<span class="sd">    graph; with GRAPH or FROM in its text also the named graph of each instance</span>
+<span class="sd">    (see the module docstring). *terms*: SELECT values as N-Triples terms, from</span>
+<span class="sd">    the JSON results.</span>
 <span class="sd">    """</span>
-    <span class="n">store</span><span class="p">,</span> <span class="n">default_graph</span> <span class="o">=</span> <span class="n">_store_for</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_unchanged</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">)</span>
-    <span class="n">scope</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="n">NamedNode</span><span class="p">(</span><span class="n">absolute_id</span><span class="p">(</span><span class="n">instance</span><span class="p">))</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">data_scope</span><span class="p">]</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">_store_for</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_unchanged</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">,</span> <span class="n">data_scope</span><span class="p">,</span>
+                       <span class="n">graph_names</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">_NAMES_GRAPHS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query_string</span><span class="p">)))</span>
     <span class="k">if</span> <span class="n">return_type</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
         <span class="n">return_type</span> <span class="o">=</span> <span class="s2">"polars"</span> <span class="k">if</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"polars"</span> <span class="k">else</span> <span class="s2">"pandas"</span>
 
-    <span class="n">result</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">query_string</span><span class="p">,</span> <span class="n">default_graph</span> <span class="k">if</span> <span class="n">scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">scope</span><span class="p">,</span> <span class="n">scope</span><span class="p">)</span>
+    <span class="c1"># oxigraph then does not read the FROM of the query</span>
+    <span class="n">graphs</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"default_graph"</span><span class="p">:</span> <span class="n">DefaultGraph</span><span class="p">(),</span> <span class="s2">"named_graphs"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">named_graphs</span><span class="p">())}</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">query_string</span><span class="p">,</span> <span class="n">graphs</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">pyoxigraph</span><span class="o">.</span><span class="n">QueryBoolean</span><span class="p">):</span>
         <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">pyoxigraph</span><span class="o">.</span><span class="n">QueryTriples</span><span class="p">):</span>
@@ -357,59 +361,53 @@
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">query_string</span><span class="p">,</span> <span class="n">default_graph</span><span class="p">,</span> <span class="n">named_graphs</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">query_string</span><span class="p">,</span> <span class="n">graphs</span><span class="p">):</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">store</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">query_string</span><span class="p">,</span> <span class="n">default_graph</span><span class="o">=</span><span class="n">default_graph</span><span class="p">,</span> <span class="n">named_graphs</span><span class="o">=</span><span class="n">named_graphs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">store</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">query_string</span><span class="p">,</span> <span class="o">**</span><span class="n">graphs</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">SyntaxError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>   <span class="c1"># oxigraph parse/execution error</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"oxigraph rejected the query: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
                          <span class="sa">f</span><span class="s2">"--- query ---</span><span class="se">\n</span><span class="si">{</span><span class="n">query_string</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">2000</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_store_for</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_unchanged</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Load (or build) the engine state for this exact data + schema →</span>
-<span class="sd">    (store, default_graph): the protocol default graph for unscoped queries</span>
-<span class="sd">    — ``[the one named graph]`` for a single-graph store, None (the store's</span>
-<span class="sd">    own default graph, holding the projected union) otherwise.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_store_for</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_unchanged</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">graph_names</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The loaded store of the rows of *data_scope*: one default graph, with *graph_names* also a named</span>
+<span class="sd">    graph for each INSTANCE_ID.</span>
 
-<span class="sd">    Identity via content_hash, load via the N-Quads export — executed only</span>
-<span class="sd">    on a cache miss. Scope does not key the state (it travels with each</span>
-<span class="sd">    query as protocol default graphs).</span>
+<span class="sd">    The key is the content_hash of *data* with the schema and the scope; the rows are</span>
+<span class="sd">    selected and exported only when no store has it.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s2">"content_hash"</span><span class="p">):</span>  <span class="c1"># pyarrow — no registered methods</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">to_pandas</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-    <span class="n">key</span> <span class="o">=</span> <span class="n">content_key</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"triplets-oxigraph-2"</span> <span class="o">+</span> <span class="n">undefined_namespace</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">data_unchanged</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_STORES</span><span class="p">:</span>
-        <span class="n">cached</span> <span class="o">=</span> <span class="n">_STORES</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cached</span><span class="p">,</span> <span class="ne">Exception</span><span class="p">):</span>   <span class="c1"># this exact data+schema already failed to load</span>
-            <span class="k">raise</span> <span class="n">cached</span>
-        <span class="k">return</span> <span class="n">cached</span>
+    <span class="n">scope</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">data_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">absolute_id</span><span class="p">(</span><span class="n">instance</span><span class="p">)</span> <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">data_scope</span><span class="p">})</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">content_key</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="nb">repr</span><span class="p">((</span><span class="s2">"oxigraph"</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">,</span> <span class="n">graph_names</span><span class="p">,</span> <span class="n">scope</span><span class="p">))</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">data_unchanged</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">_LOADING</span><span class="p">[</span><span class="n">key</span><span class="p">]:</span>
+        <span class="n">loaded</span> <span class="o">=</span> <span class="n">_STORES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">loaded</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">as_frame</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">scope</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>   <span class="c1"># after the ID prefixes: the Type row of an ID can be in another instance</span>
+                <span class="n">data</span> <span class="o">=</span> <span class="n">absolute_ids</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">))</span>
+                <span class="n">data</span> <span class="o">=</span> <span class="n">of_instances</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">data</span><span class="p">[</span><span class="s2">"INSTANCE_ID"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">())</span> <span class="k">if</span> <span class="n">absolute_id</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="ow">in</span> <span class="n">scope</span><span class="p">])</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">graph_names</span><span class="p">:</span>
+                <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">INSTANCE_ID</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">flavor</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"polars"</span> <span class="k">else</span> <span class="n">data</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">INSTANCE_ID</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+            <span class="n">buffer</span> <span class="o">=</span> <span class="n">export_to_nquads</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">undefined_namespace</span><span class="p">)</span>
+            <span class="n">loaded</span> <span class="o">=</span> <span class="n">_STORES</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">_load</span><span class="p">(</span><span class="n">buffer</span><span class="p">,</span> <span class="n">graph_names</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">loaded</span><span class="p">,</span> <span class="ne">Exception</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">loaded</span>
+    <span class="k">return</span> <span class="n">loaded</span>
 
-    <span class="n">buffer</span> <span class="o">=</span> <span class="n">export_to_nquads</span><span class="p">(</span><span class="n">as_frame</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">export_to_memory</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-                              <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">undefined_namespace</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_load</span><span class="p">(</span><span class="n">buffer</span><span class="p">,</span> <span class="n">graph_names</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The store of the N-Quads, or the error: the same content fails again, after the full export."""</span>
     <span class="n">buffer</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">pyoxigraph</span><span class="o">.</span><span class="n">Store</span><span class="p">()</span>   <span class="c1"># in-memory</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">store</span><span class="o">.</span><span class="n">bulk_load</span><span class="p">(</span><span class="n">buffer</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="n">RdfFormat</span><span class="o">.</span><span class="n">N_QUADS</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-        <span class="c1"># Cache the failure: the load is deterministic for this content hash,</span>
-        <span class="c1"># so every retry would pay the full export+load just to fail again.</span>
-        <span class="n">_STORES</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">error</span>
-        <span class="k">raise</span>
-    <span class="n">graphs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">named_graphs</span><span class="p">())</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">graphs</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">_default_graph_empty</span><span class="p">(</span><span class="n">store</span><span class="p">):</span>
-        <span class="n">default_graph</span> <span class="o">=</span> <span class="n">graphs</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="c1"># default graph := deduplicated union of the named graphs (rdflib</span>
-        <span class="c1"># default_union set-semantics parity for unscoped queries)</span>
+        <span class="k">return</span> <span class="n">error</span>
+    <span class="k">if</span> <span class="n">graph_names</span><span class="p">:</span>   <span class="c1"># the default graph with each triple once, as in rdflib and qlever</span>
         <span class="n">store</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s2">"INSERT { ?s ?p ?o } WHERE { GRAPH ?g { ?s ?p ?o } }"</span><span class="p">)</span>
-        <span class="n">default_graph</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"loaded oxigraph store: </span><span class="si">%d</span><span class="s2"> quads"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="p">))</span>
-    <span class="n">_STORES</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">store</span><span class="p">,</span> <span class="n">default_graph</span>
-    <span class="k">return</span> <span class="n">store</span><span class="p">,</span> <span class="n">default_graph</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_default_graph_empty</span><span class="p">(</span><span class="n">store</span><span class="p">):</span>
-    <span class="k">return</span> <span class="nb">next</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">quads_for_pattern</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">DefaultGraph</span><span class="p">()),</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">store</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_select_frame</span><span class="p">(</span><span class="n">csv_bytes</span><span class="p">,</span> <span class="n">return_type</span><span class="p">):</span>
@@ -457,7 +455,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
+</div><script src="../../../_static/documentation_options.js?v=78d8237d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

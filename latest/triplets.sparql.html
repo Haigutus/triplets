@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.validation package" href="triplets.validation.html"><link rel="prev" title="triplets.export" href="triplets.export.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.sparql package - triplets 0.3.1 documentation</title>
+        <title>triplets.sparql package - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -297,13 +297,15 @@
 <section id="module-triplets.sparql.sparql_oxigraph">
 <span id="triplets-sparql-sparql-oxigraph-module"></span><h2>triplets.sparql.sparql_oxigraph module<a class="headerlink" href="#module-triplets.sparql.sparql_oxigraph" title="Link to this heading">¶</a></h2>
 <p>SPARQL engine — oxigraph (Rust, in memory; the pyoxigraph wheel).</p>
-<p>The data is loaded through the N-Quads export (typed literals, INSTANCE_ID as named graph). A loaded
-store is kept in the process and used again for the same content.</p>
-<p><code class="docutils literal notranslate"><span class="pre">data_scope</span></code> names the default graphs of the query; the query text is not changed, and one store
-serves every scope. It takes precedence over a FROM in the query. A triple that is in several scoped
-instances gives one solution for each of them: use DISTINCT. Without a scope each triple counts once:
-a store with one named graph and no row without an INSTANCE_ID queries that graph, any other store has
-a default graph with the triples of all named graphs, made after loading.</p>
+<p>The data is loaded through the N-Quads export (typed literals). A loaded store is kept in the process
+and used again for the same content, <code class="docutils literal notranslate"><span class="pre">data_scope</span></code> and form:</p>
+<ul class="simple">
+<li><p>A query without GRAPH and FROM reads one graph: the rows of the scope, without their INSTANCE_ID.</p></li>
+<li><p>A query with GRAPH or FROM reads a named graph for each INSTANCE_ID of the scope, and a default graph
+with the triples of all of them, made after loading. <code class="docutils literal notranslate"><span class="pre">data_scope</span></code> takes precedence over a FROM.</p></li>
+</ul>
+<p>Both count a triple of several instances once. The union that oxigraph makes of named graphs, also
+of several FROM, counts it once for each graph.</p>
 <p>Results:</p>
 <ul class="simple">
 <li><p>SELECT: every value is a string. IRIs without brackets, literals without quotes. An unbound
@@ -317,15 +319,10 @@ variable and an empty string are both null (qlever keeps the empty string).</p><
 <dd><p>Execute query_string over data; shape the result by query type.</p>
 <p>Queries are executed exactly as given — the text is never modified.
 A rejected query raises ValueError with oxigraph’s message and the query
-text. <code class="docutils literal notranslate"><span class="pre">data_scope</span></code> travels beside the query as SPARQL-protocol default
-and named graphs: the query runs against exactly the union of the scoped
-instances’ named graphs on the one shared store, a GRAPH pattern sees only
-these, and per the protocol they take precedence over any FROM inside the
-query. None → the deduplicated union of all named graphs: a single-graph
-store runs it with its one graph as the protocol default graph — which, as
-with data_scope, takes precedence over any FROM; other stores run against
-the projected default graph. <em>terms</em>: SELECT values as N-Triples terms,
-from the JSON results.</p>
+text. The query sees the rows of <code class="docutils literal notranslate"><span class="pre">data_scope</span></code> only (None: all rows), as one
+graph; with GRAPH or FROM in its text also the named graph of each instance
+(see the module docstring). <em>terms</em>: SELECT values as N-Triples terms, from
+the JSON results.</p>
 </dd></dl>
 
 </section>
@@ -385,7 +382,7 @@ values as N-Triples terms, from the JSON results).</p>
 <li><p>rdflib   — the slowest, SPARQL 1.1; the <cite>sparql</cite> extra</p></li>
 </ul>
 <p>“auto” picks the first that is installed, in this order. The data is loaded as the N-Quads export
-writes it, with the INSTANCE_ID as named graph.</p>
+writes it, with the INSTANCE_ID as named graph (oxigraph: when the query has GRAPH or FROM in it).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.sparql.query">
 <span class="sig-prename descclassname"><span class="pre">triplets.sparql.</span></span><span class="sig-name descname"><span class="pre">query</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">query_string</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">return_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_unchanged</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http://iec.ch/TC57/CIM100#'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/sparql.html#query"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.sparql.query" title="Link to this definition">¶</a></dt>
@@ -536,7 +533,7 @@ SELECT result of <code class="docutils literal notranslate"><span class="pre">qu
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=5869b996"></script>
+</div><script src="_static/documentation_options.js?v=78d8237d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

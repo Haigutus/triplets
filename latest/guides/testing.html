@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Development Notes" href="development.html"><link rel="prev" title="Building" href="building.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Testing - triplets 0.3.1 documentation</title>
+        <title>Testing - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -441,8 +441,8 @@ pytest<span class="w"> </span>tests/test_parity_parser.py<span class="w"> </span
 <section id="compiled-module-guard">
 <h2>Compiled-Module Guard<a class="headerlink" href="#compiled-module-guard" title="Link to this heading">¶</a></h2>
 <p>Tests of the compiled engines are skipped when the extensions are not built. Set <code class="docutils literal notranslate"><span class="pre">TRIPLETS_REQUIRE_COMPILED=1</span></code> to get a
-failure instead: <code class="docutils literal notranslate"><span class="pre">tests/test_compiled_modules.py</span></code> then checks that <code class="docutils literal notranslate"><span class="pre">triplets.parser.cython_pugixml_arrow</span></code> and
-<code class="docutils literal notranslate"><span class="pre">triplets.export.cimxml_cython_pugixml</span></code> can be imported. The CI sets it for the wheels and for the <code class="docutils literal notranslate"><span class="pre">pytest-compiled</span></code> job.</p>
+failure instead: <code class="docutils literal notranslate"><span class="pre">tests/test_compiled_modules.py</span></code> then checks that <code class="docutils literal notranslate"><span class="pre">triplets.parser.cython_pugixml_arrow</span></code>,
+<code class="docutils literal notranslate"><span class="pre">triplets.parser.cython_serd_arrow</span></code> and <code class="docutils literal notranslate"><span class="pre">triplets.export.cimxml_cython_pugixml</span></code> can be imported. The CI sets it for the wheels and for the <code class="docutils literal notranslate"><span class="pre">pytest-compiled</span></code> job.</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="nv">TRIPLETS_REQUIRE_COMPILED</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>pytest<span class="w"> </span>tests/test_compiled_modules.py<span class="w"> </span>-v
 </pre></div>
 </div>
@@ -493,11 +493,11 @@ Linux with all the test data:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pytest</span></code></p></td>
 <td><p>3.11, 3.13, 3.14</p></td>
-<td><p>without the compiled engines</p></td>
+<td><p>without the compiled engines. 3.11 with the oldest pandas that <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> allows, the others with the newest</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pytest-compiled</span></code></p></td>
 <td><p>3.13</p></td>
-<td><p>with the compiled parser and CIM XML export</p></td>
+<td><p>with the compiled parsers and CIM XML export</p></td>
 </tr>
 </tbody>
 </table>
@@ -659,7 +659,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="nv">tripl
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=5869b996"></script>
+</div><script src="../_static/documentation_options.js?v=78d8237d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

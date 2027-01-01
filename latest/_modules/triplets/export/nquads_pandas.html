@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.export.nquads_pandas - triplets 0.3.1 documentation</title>
+        <title>triplets.export.nquads_pandas - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -287,8 +287,8 @@
 <span></span><span class="sd">"""N-Quads export using pandas — vectorized over the ``triplets.iri`` pandas flavor."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">memory_file</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">DESCRIPTION_TYPE</span><span class="p">,</span> <span class="n">TRIPLETS_NS</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">datatypes</span><span class="p">,</span> <span class="n">iri_pandas</span><span class="p">,</span> <span class="n">languages</span><span class="p">,</span> <span class="n">load_rdf_map</span><span class="p">,</span> <span class="n">namespaces</span><span class="p">,</span>
-                   <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">value_types</span><span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.nquads_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">term_maps</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="n">DESCRIPTION_TYPE</span><span class="p">,</span> <span class="n">TRIPLETS_NS</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">iri_pandas</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_escape</span><span class="p">(</span><span class="n">series</span><span class="p">):</span>
@@ -322,10 +322,7 @@
 <span class="sd">    undefined_namespace : str, default "http://triplets#"</span>
 <span class="sd">        Namespace those names are written in.</span>
 <span class="sd">    """</span>
-    <span class="n">rdf_map</span> <span class="o">=</span> <span class="n">load_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
-    <span class="n">maps</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">namespaces</span><span class="o">=</span><span class="n">namespaces</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">value_types</span><span class="o">=</span><span class="n">value_types</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span> <span class="n">datatypes</span><span class="o">=</span><span class="n">datatypes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">),</span>
-                <span class="n">value_prefixes</span><span class="o">=</span><span class="n">value_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">))</span>
-    <span class="n">tags</span> <span class="o">=</span> <span class="n">languages</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
+    <span class="n">maps</span><span class="p">,</span> <span class="n">tags</span> <span class="o">=</span> <span class="n">term_maps</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
 
     <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">data</span><span class="p">[[</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">]]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)]</span>  <span class="c1"># no subject, predicate or object: no statement</span>
     <span class="c1"># Type "Description" is an rdf:Description element — not a class, so no rdf:type</span>
@@ -420,7 +417,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
+</div><script src="../../../_static/documentation_options.js?v=78d8237d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

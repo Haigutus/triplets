@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="triplets.sparql package" href="triplets.sparql.html"><link rel="prev" title="triplets.tools" href="triplets.tools.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.export - triplets 0.3.1 documentation</title>
+        <title>triplets.export - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -713,26 +713,9 @@ only numbers to numbers first, so they are written in the number’s form
 <dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.csv_polars.export_to_csv">
 <span class="sig-prename descclassname"><span class="pre">triplets.export.csv_polars.</span></span><span class="sig-name descname"><span class="pre">export_to_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">multivalue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_to_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string_to_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/csv_polars.html#export_to_csv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.csv_polars.export_to_csv" title="Link to this definition">¶</a></dt>
-<dd><p>Export triplet data to CSV files using polars.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>data</strong> (<em>polars.DataFrame</em>) – Triplet dataset with columns [ID, KEY, VALUE, INSTANCE_ID].</p></li>
-<li><p><strong>path</strong> (<em>str</em><em>, </em><em>optional</em>) – Directory path to save CSV files.</p></li>
-<li><p><strong>multivalue</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, aggregate duplicate (ID, KEY) pairs into lists.</p></li>
-<li><p><strong>export_to_memory</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, return BytesIO objects; if False, save to disk.</p></li>
-<li><p><strong>single_file</strong> (<em>bool</em><em>, </em><em>default False</em>) – If True, export all data using a single base filename. Else one file per
-INSTANCE_ID and type: <code class="docutils literal notranslate"><span class="pre">&lt;label&gt;_&lt;type&gt;.csv</span></code>, the <code class="docutils literal notranslate"><span class="pre">label</span></code> of the instance’s
-<code class="docutils literal notranslate"><span class="pre">Distribution</span></code> object (the source file name, as CIM XML names its files) without
-its extension — a directory in the label is kept, under <em>path</em>; <code class="docutils literal notranslate"><span class="pre">&lt;uuid&gt;_&lt;type&gt;.csv</span></code>
-without one.</p></li>
-<li><p><strong>base_filename</strong> (<em>str</em><em>, </em><em>optional</em>) – Base filename when single_file=True. If None, uses ‘export’.</p></li>
-<li><p><strong>string_to_number</strong> (<em>bool</em><em>, </em><em>default False</em>) – False writes every VALUE as its text. True converts the columns that hold
-only numbers to numbers first, so they are written in the number’s form
-(<code class="docutils literal notranslate"><span class="pre">007</span></code> → <code class="docutils literal notranslate"><span class="pre">7</span></code>).</p></li>
-</ul>
-</dd>
-</dl>
+<dd><p>Export triplet data (polars.DataFrame) to CSV files, with each type as a separate file.</p>
+<p>Same parameters and return value as <code class="xref py py-func docutils literal notranslate"><span class="pre">csv_pandas.export_to_csv()</span></code>; see there for
+full documentation.</p>
 </dd></dl>
 
 </section>
@@ -877,6 +860,14 @@ root entries define no class of the instance)</p></li>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="triplets.export.cimxml_utils.key_maps">
+<span class="sig-prename descclassname"><span class="pre">triplets.export.cimxml_utils.</span></span><span class="sig-name descname"><span class="pre">key_maps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_utils.html#key_maps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.cimxml_utils.key_maps" title="Link to this definition">¶</a></dt>
+<dd><p>What the CIM XML writers read of the schema for every instance: name → namespace, KEY → xsd datatype IRI
+as the N-Quads export annotates it (Attributes only; string → None; empty without <em>datatypes</em>) and KEY →
+<code class="docutils literal notranslate"><span class="pre">xml:lang</span></code> tag, which is part of the value and written whatever <em>datatypes</em> says.</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="triplets.export.cimxml_utils.declared_namespaces">
 <span class="sig-prename descclassname"><span class="pre">triplets.export.cimxml_utils.</span></span><span class="sig-name descname"><span class="pre">declared_namespaces</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">namespace_map</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instance_rdf_map</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_undefined</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">undefined_namespace</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/cimxml_utils.html#declared_namespaces"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.cimxml_utils.declared_namespaces" title="Link to this definition">¶</a></dt>
 <dd><p>The prefix → namespace map an instance is written with (both cimxml engines).</p>
@@ -925,6 +916,13 @@ do the same vectorized through <code class="docutils literal notranslate"><span 
 <span class="sig-prename descclassname"><span class="pre">triplets.export.nquads_utils.</span></span><span class="sig-name descname"><span class="pre">make_object</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datatypes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">languages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/nquads_utils.html#make_object"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.nquads_utils.make_object" title="Link to this definition">¶</a></dt>
 <dd><p>VALUE → <code class="docutils literal notranslate"><span class="pre">&lt;iri&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;literal&quot;[^^&lt;datatype&gt;</span> <span class="pre">|</span> <span class="pre">&#64;tag]</span></code> per <a class="reference internal" href="triplets.iri.html#triplets.iri.absolute_value" title="triplets.iri.absolute_value"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.absolute_value()</span></code></a>
 and <a class="reference internal" href="triplets.iri.html#triplets.iri.languages" title="triplets.iri.languages"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.languages()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="triplets.export.nquads_utils.term_maps">
+<span class="sig-prename descclassname"><span class="pre">triplets.export.nquads_utils.</span></span><span class="sig-name descname"><span class="pre">term_maps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rdf_map</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/triplets/export/nquads_utils.html#term_maps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#triplets.export.nquads_utils.term_maps" title="Link to this definition">¶</a></dt>
+<dd><p>What an N-Quads writer and the qlever loader read of the schema: the maps of the term rules
+(<a class="reference internal" href="triplets.iri.html#triplets.iri.absolute_value" title="triplets.iri.absolute_value"><code class="xref py py-func docutils literal notranslate"><span class="pre">triplets.iri.absolute_value()</span></code></a>) by parameter name, and the language tags.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -1053,6 +1051,7 @@ flat maps (the machine fields); this pulls the human ones.</p>
 </li>
 <li><a class="reference internal" href="#module-triplets.export.cimxml_utils">triplets.export.cimxml_utils</a><ul>
 <li><a class="reference internal" href="#triplets.export.cimxml_utils.resolve_instance_config"><code class="docutils literal notranslate"><span class="pre">resolve_instance_config()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.export.cimxml_utils.key_maps"><code class="docutils literal notranslate"><span class="pre">key_maps()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.export.cimxml_utils.declared_namespaces"><code class="docutils literal notranslate"><span class="pre">declared_namespaces()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.export.cimxml_utils.warn_undefined_enums"><code class="docutils literal notranslate"><span class="pre">warn_undefined_enums()</span></code></a></li>
 </ul>
@@ -1061,6 +1060,7 @@ flat maps (the machine fields); this pulls the human ones.</p>
 <li><a class="reference internal" href="#triplets.export.nquads_utils.escape_literal"><code class="docutils literal notranslate"><span class="pre">escape_literal()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.export.nquads_utils.make_subject"><code class="docutils literal notranslate"><span class="pre">make_subject()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.export.nquads_utils.make_object"><code class="docutils literal notranslate"><span class="pre">make_object()</span></code></a></li>
+<li><a class="reference internal" href="#triplets.export.nquads_utils.term_maps"><code class="docutils literal notranslate"><span class="pre">term_maps()</span></code></a></li>
 <li><a class="reference internal" href="#triplets.export.nquads_utils.flatten_schema"><code class="docutils literal notranslate"><span class="pre">flatten_schema()</span></code></a></li>
 </ul>
 </li>
@@ -1075,7 +1075,7 @@ flat maps (the machine fields); this pulls the human ones.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=5869b996"></script>
+</div><script src="_static/documentation_options.js?v=78d8237d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

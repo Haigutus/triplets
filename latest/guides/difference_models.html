@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Export Schemas" href="export_schemas.html"><link rel="prev" title="Exports" href="exports.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Differences and CIM Difference Models - triplets 0.3.1 documentation</title>
+        <title>Differences and CIM Difference Models - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -447,7 +447,8 @@ model without statements.</p></li>
 removed and which are added: a difference model and its opposite are the same to them. Apply the difference models and
 compare the results.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">dm:preconditions</span></code> are read and exported. <code class="docutils literal notranslate"><span class="pre">apply_difference_model</span></code> does not check them.</p></li>
-<li><p>A difference model needs all its instances. Without one of them it is left out, with a warning.</p></li>
+<li><p>A difference model needs its instances for <code class="docutils literal notranslate"><span class="pre">reverseDifferences</span></code> and <code class="docutils literal notranslate"><span class="pre">forwardDifferences</span></code>. If the header refers to one that
+the data does not have, the difference model is left out, with a warning.</p></li>
 <li><p>A difference model for two models, such as EQ and SSH in one file, is left out: it does not say which statement is for
 which model. If the data has only one of the two, that one gets all the statements. There is a warning when its
 profiles are not those of the difference model.</p></li>
@@ -544,7 +545,7 @@ text there, not a reference to the <code class="docutils literal notranslate"><s
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=5869b996"></script>
+</div><script src="../_static/documentation_options.js?v=78d8237d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

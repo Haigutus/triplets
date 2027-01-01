@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Building" href="building.html"><link rel="prev" title="SPARQL" href="sparql.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Validation - triplets 0.3.1 documentation</title>
+        <title>Validation - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -162,7 +162,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="../index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -183,7 +183,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -915,14 +915,21 @@ headers.</p></li>
 <p><code class="docutils literal notranslate"><span class="pre">engine=&quot;auto&quot;</span></code> uses the first installed engine of polars, pandas, pyshacl. It does so for a DuckDB connection too, and
 then loads the table into memory. <code class="docutils literal notranslate"><span class="pre">triplets.set_engine(validation=&quot;pandas&quot;)</span></code> changes the choice for all calls.
 <code class="docutils literal notranslate"><span class="pre">engine=&quot;reference&quot;</span></code> is another name for <code class="docutils literal notranslate"><span class="pre">pyshacl</span></code>. With <code class="docutils literal notranslate"><span class="pre">lexical=False</span></code> you get the findings of pyshacl alone.</p>
-<p><code class="docutils literal notranslate"><span class="pre">shacl.validate</span></code> reads the shapes with rdflib on every engine: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[validation]</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">shacl.validate</span></code> needs rdflib on every engine: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[validation]</span></code>.</p>
 <ul class="simple">
 <li><p><strong>duckdb</strong> runs the rules as SQL on the table. <code class="docutils literal notranslate"><span class="pre">duckdb.connect(table=...,</span> <span class="pre">schema=...)</span></code> or the keywords <code class="docutils literal notranslate"><span class="pre">table</span></code> and <code class="docutils literal notranslate"><span class="pre">schema</span></code>
 name it. A DataFrame works too. These rules load the rows of the <code class="docutils literal notranslate"><span class="pre">data_scope</span></code> into memory: <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code>, SPARQL targets,
 <code class="docutils literal notranslate"><span class="pre">sh:or</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:and</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:xone</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:not</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:node</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:property</span></code> inside a property shape, and a <code class="docutils literal notranslate"><span class="pre">sh:pattern</span></code> that DuckDB
 cannot read.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">max_workers=N</span></code> runs the <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> queries on N threads, with the SPARQL engine qlever or oxigraph. With rdflib they run
-one by one, and a warning is logged.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">sh:sparql</span></code> queries run on 4 threads with the SPARQL engine qlever or oxigraph, and one by one with rdflib.
+<code class="docutils literal notranslate"><span class="pre">max_workers=N</span></code> changes the number.</p></li>
+<li><p><strong>polars</strong> loads the data into the SPARQL engine and runs the rules that DuckDB would load into memory (see above) while
+another thread runs the other rules. With <code class="docutils literal notranslate"><span class="pre">abort_on_first</span></code> they run only when the other rules find no <code class="docutils literal notranslate"><span class="pre">Violation</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_workers=1</span></code> runs everything one by one in your own thread. Use 1 in a thread that still validates when the main
+program ends: Python starts no new threads then.</p></li>
+<li><p>The queries see the instances of the <code class="docutils literal notranslate"><span class="pre">data_scope</span></code> as one graph. A query with <code class="docutils literal notranslate"><span class="pre">GRAPH</span></code> or <code class="docutils literal notranslate"><span class="pre">FROM</span></code> in it also gets a graph for
+each instance, <code class="docutils literal notranslate"><span class="pre">urn:uuid:&lt;INSTANCE_ID&gt;</span></code>. With oxigraph the data is loaded once more for such queries, see
+<a class="reference internal" href="sparql.html#loaded-data"><span class="std std-ref">Loaded data</span></a>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">components=&quot;sh:minCount&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">components=(&quot;sh:minCount&quot;,</span> <span class="pre">&quot;sh:in&quot;)</span></code> runs only these kinds of rules. The schema validations
 use the same names. A name that the engines do not have raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
 </ul>
@@ -934,8 +941,19 @@ use the same names. A name that the engines do not have raises <code class="docu
 shapes. The input is a path, a list of paths or an rdflib Graph. The file extension gives the format: <code class="docutils literal notranslate"><span class="pre">.ttl</span></code>, <code class="docutils literal notranslate"><span class="pre">.rdf</span></code>, <code class="docutils literal notranslate"><span class="pre">.xml</span></code>,
 <code class="docutils literal notranslate"><span class="pre">.nt</span></code>, <code class="docutils literal notranslate"><span class="pre">.jsonld</span></code>; any other is read as Turtle. The result stays in memory: the same files under the same names are not
 parsed again.</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>shapes.ttl ──rdflib──► CompiledShapes
-                        ├── graph        the shapes as rdflib Graph: what pyshacl reads
+<p>Turtle and N-Triples are read with serd when the compiled extension and pyarrow are there (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">triplets[arrow]</span></code>),
+else with rdflib, which also reads the other formats. <code class="docutils literal notranslate"><span class="pre">triplets.set_engine(parser_turtle=&quot;python_rdflib&quot;)</span></code> chooses rdflib.
+Both give the same rules for a file that both read. These files are different:</p>
+<ul class="simple">
+<li><p>serd stops at an IRI with a space, which rdflib accepts. Its error names the line and the column.</p></li>
+<li><p>serd also stops at a space next to <code class="docutils literal notranslate"><span class="pre">^^</span></code>, as in <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;^^</span> <span class="pre">xsd:integer</span></code>, and at a file that has blank nodes named as <code class="docutils literal notranslate"><span class="pre">_:b1</span></code> and
+as <code class="docutils literal notranslate"><span class="pre">_:B1</span></code>.</p></li>
+<li><p>A relative IRI with <code class="docutils literal notranslate"><span class="pre">./</span></code>, <code class="docutils literal notranslate"><span class="pre">../</span></code> or only a query (<code class="docutils literal notranslate"><span class="pre">&lt;?a&gt;</span></code>): serd resolves it as the standard says, rdflib keeps some of the
+dots.</p></li>
+</ul>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>shapes.ttl ──serd or rdflib──► CompiledShapes
+                        ├── shapes       the shapes as a table and their prefixes
+                        ├── graph        the shapes as rdflib Graph: what pyshacl reads. Made on first use
                         ├── ir           the rules as a table: what pandas, polars and duckdb read
                         ├── hash         hash of the file contents
                         ├── sources      the shape file names
@@ -944,6 +962,21 @@ parsed again.</p>
                         └── active(deactivated_shapes) ──► CompiledShapes without these shapes
 </pre></div>
 </div>
+<section id="from-shapes-to-rules">
+<h3>From shapes to rules<a class="headerlink" href="#from-shapes-to-rules" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">triplets.parser.turtle</span></code> reads the shapes as a triplets table with one row for each triple: <code class="docutils literal notranslate"><span class="pre">ID</span></code>, <code class="docutils literal notranslate"><span class="pre">KEY</span></code>, <code class="docutils literal notranslate"><span class="pre">VALUE</span></code>,
+<code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> and <code class="docutils literal notranslate"><span class="pre">CONTEXT</span></code>. IRIs are written in full and blank nodes as <code class="docutils literal notranslate"><span class="pre">_:label</span></code>. <code class="docutils literal notranslate"><span class="pre">CONTEXT</span></code> holds what the text of a VALUE
+does not tell: <code class="docutils literal notranslate"><span class="pre">rdf_value_kind</span></code> (<code class="docutils literal notranslate"><span class="pre">iri</span></code>, <code class="docutils literal notranslate"><span class="pre">blank</span></code>, <code class="docutils literal notranslate"><span class="pre">literal</span></code>), <code class="docutils literal notranslate"><span class="pre">rdf_datatype</span></code> and <code class="docutils literal notranslate"><span class="pre">rdf_language</span></code>. It is a dict or an Arrow
+struct. pandas is enough for the compile, it does not need pyarrow or polars. <code class="docutils literal notranslate"><span class="pre">parse_ir</span></code> makes the rules in two steps:</p>
+<ol class="arabic simple">
+<li><p>Each shape by itself: why it is malformed, its path, severity and message, its rules, and which shapes it refers to.</p></li>
+<li><p>The shapes as each target reaches them: the rules of a shape, then those of the shapes it refers to. The rules below
+<code class="docutils literal notranslate"><span class="pre">sh:node</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:or</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:and</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:xone</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:not</span></code>, and below a <code class="docutils literal notranslate"><span class="pre">sh:property</span></code> on the values of a path, become one rule, which
+holds them in its <code class="docutils literal notranslate"><span class="pre">params</span></code>.</p></li>
+</ol>
+<p>The order of the rules depends only on the order of the rows, which is the same in every run. A KEY that takes one VALUE,
+such as <code class="docutils literal notranslate"><span class="pre">sh:severity</span></code>, has the VALUE of its first row.</p>
+</section>
 <section id="the-rule-table-compiled-ir">
 <span id="the-rule-table-compiledir"></span><h3>The rule table (<code class="docutils literal notranslate"><span class="pre">compiled.ir</span></code>)<a class="headerlink" href="#the-rule-table-compiled-ir" title="Link to this heading">¶</a></h3>
 <p>A pandas DataFrame with one row for each shape, target and rule. <code class="docutils literal notranslate"><span class="pre">examples/shacl_validation.py</span></code> prints one.</p>
@@ -1140,19 +1173,22 @@ shape is skipped alone, a node shape together with its property shapes. The othe
 <tr class="row-odd"><td><p>an empty <code class="docutils literal notranslate"><span class="pre">sh:or</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:and</span></code> or <code class="docutils literal notranslate"><span class="pre">sh:xone</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">empty</span> <span class="pre">sh:or</span> <span class="pre">list</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:deactivated</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:pattern</span></code> or a range limit that is an IRI or a blank node</p></td>
+<tr class="row-even"><td><p>a list that never ends, its <code class="docutils literal notranslate"><span class="pre">rdf:rest</span></code> leads back into it</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">endless</span> <span class="pre">list</span> <span class="pre">in</span> <span class="pre">sh:in</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:deactivated</span></code>, <code class="docutils literal notranslate"><span class="pre">sh:pattern</span></code> or a range limit that is an IRI or a blank node</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">the</span> <span class="pre">sh:pattern</span> <span class="pre">value</span> <span class="pre">…</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">a</span> <span class="pre">literal</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>a count or length that is not a whole number of 0 or more</p></td>
+<tr class="row-even"><td><p>a count or length that is not a whole number of 0 or more</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">the</span> <span class="pre">sh:minCount</span> <span class="pre">value</span> <span class="pre">…</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">a</span> <span class="pre">non-negative</span> <span class="pre">xsd:integer</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sh:ignoredProperties</span></code> without <code class="docutils literal notranslate"><span class="pre">sh:closed</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sh:ignoredProperties</span></code> without <code class="docutils literal notranslate"><span class="pre">sh:closed</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sh:ignoredProperties</span> <span class="pre">without</span> <span class="pre">sh:closed</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>a <code class="docutils literal notranslate"><span class="pre">sh:PropertyShape</span></code> without <code class="docutils literal notranslate"><span class="pre">sh:path</span></code></p></td>
+<tr class="row-even"><td><p>a <code class="docutils literal notranslate"><span class="pre">sh:PropertyShape</span></code> without <code class="docutils literal notranslate"><span class="pre">sh:path</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sh:PropertyShape</span> <span class="pre">without</span> <span class="pre">sh:path</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>a <code class="docutils literal notranslate"><span class="pre">sh:NodeShape</span></code> with <code class="docutils literal notranslate"><span class="pre">sh:path</span></code></p></td>
+<tr class="row-odd"><td><p>a <code class="docutils literal notranslate"><span class="pre">sh:NodeShape</span></code> with <code class="docutils literal notranslate"><span class="pre">sh:path</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sh:NodeShape</span> <span class="pre">with</span> <span class="pre">sh:path</span></code></p></td>
 </tr>
 </tbody>
@@ -1215,7 +1251,7 @@ every object.</p></li>
 <td><p>21, the other 7 run on pandas</p></td>
 </tr>
 <tr class="row-even"><td><p>duckdb</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SQL_BUILDERS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">_TABLE_COMPONENTS</span></code> (one query for all rules of a kind), <code class="docutils literal notranslate"><span class="pre">SQL_BUILDERS</span></code> (one for each rule)</p></td>
 <td><p>21, the other 7 run on pandas</p></td>
 </tr>
 <tr class="row-odd"><td><p>pyshacl</p></td>
@@ -1241,7 +1277,7 @@ inside the block (see <a class="reference internal" href="sparql.html#loaded-dat
 <section id="free-memory-between-runs">
 <h3>Free memory between runs<a class="headerlink" href="#free-memory-between-runs" title="Link to this heading">¶</a></h3>
 <p>Shapes with SPARQL load the data into the SPARQL engine, and it stays in memory until the process ends. Each <code class="docutils literal notranslate"><span class="pre">data_scope</span></code>
-and each <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code> loads its own copy. With oxigraph a copy takes about 0.65 GB for one million triplets. When you
+and each <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code> loads its own copy. With oxigraph a copy takes about 0.35 GB for one million triplets. When you
 validate many files or scopes in one process, free the copy after each run:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">compiled</span> <span class="o">=</span> <span class="n">triplets</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">shacl</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"equipment.ttl"</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">instance</span> <span class="ow">in</span> <span class="n">instances</span><span class="p">:</span>
@@ -1250,7 +1286,7 @@ validate many files or scopes in one process, free the copy after each run:</p>
                                                         <span class="n">data_scope</span><span class="o">=</span><span class="p">[</span><span class="n">instance</span><span class="p">])</span>
 </pre></div>
 </div>
-<p>A later run on the same data loads it again: about 4 seconds for one million triplets with oxigraph. The result is the same.</p>
+<p>A later run on the same data loads it again: about 2.5 seconds for one million triplets with oxigraph. The result is the same.</p>
 </section>
 </section>
 <section id="engine-contract">
@@ -1336,7 +1372,7 @@ as in <code class="docutils literal notranslate"><span class="pre">^$PATH</span>
 <tbody>
 <tr class="row-even"><td><p>qlever or oxigraph rejects it, rdflib runs it</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">triplets:invalidSparql</span></code>, <code class="docutils literal notranslate"><span class="pre">Warning</span></code></p></td>
-<td><p>evaluated with rdflib, where <code class="docutils literal notranslate"><span class="pre">max_workers</span></code> does not help</p></td>
+<td><p>evaluated with rdflib, where threads do not help</p></td>
 </tr>
 <tr class="row-odd"><td><p>any query, when qlever cannot load the data: a VALUE does not fit its datatype in the <code class="docutils literal notranslate"><span class="pre">rdf_map</span></code> (<code class="docutils literal notranslate"><span class="pre">abc</span></code> for a number)</p></td>
 <td><p>one <code class="docutils literal notranslate"><span class="pre">triplets:invalidSparql</span></code> <code class="docutils literal notranslate"><span class="pre">Warning</span></code> for the run, with the KEY and the VALUE</p></td>
@@ -1439,7 +1475,7 @@ Warnings are findings too: <code class="docutils literal notranslate"><span clas
 <td><p><code class="docutils literal notranslate"><span class="pre">Violation</span></code>, <code class="docutils literal notranslate"><span class="pre">Warning</span></code> or <code class="docutils literal notranslate"><span class="pre">Info</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SOURCE_SHAPE</span></code></p></td>
-<td><p>the IRI of the shape or schema rule. A shape without an IRI has a label that is new at each reading</p></td>
+<td><p>the IRI of the shape or schema rule. A shape without an IRI has a label: the same at each reading of an unchanged file with serd, a new one with rdflib</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code></p></td>
 <td><p>the instance to fix. It can be empty, see <a class="reference internal" href="#what-the-reports-count">What the reports count</a></p></td>
@@ -1813,8 +1849,8 @@ into one result (<code class="docutils literal notranslate"><span class="pre">gr
 </tbody>
 </table>
 </div>
-<p>The ID of a shape without an IRI changes when its definition changes. Without run metadata it is new each time the shapes are
-read.</p>
+<p>The ID of a shape without an IRI changes when its definition changes. Without run metadata it is new each time rdflib reads
+the shapes.</p>
 </section>
 </section>
 <section id="schema-validation-schema-validate-validate-structure-validate-associations">
@@ -1938,7 +1974,7 @@ several profiles share matches none. An instance without a match gets <code clas
 <h2>Call Sequence<a class="headerlink" href="#call-sequence" title="Link to this heading">¶</a></h2>
 <p>For contributors:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">shacl</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">shapes</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=...</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="o">=</span><span class="p">[</span><span class="s2">"EQ"</span><span class="p">])</span>
-<span class="o">|-&gt;</span> <span class="n">shacl</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">shapes</span><span class="p">)</span>                   <span class="c1"># rdflib reads the shapes once, cached</span>
+<span class="o">|-&gt;</span> <span class="n">shacl</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">shapes</span><span class="p">)</span>                   <span class="c1"># read_statements of each file, parse_ir; both cached</span>
 <span class="o">|-&gt;</span> <span class="n">compiled</span><span class="o">.</span><span class="n">runnable</span><span class="p">(</span><span class="n">engine</span><span class="p">)</span>               <span class="c1"># without the sh:pattern values the engine cannot run</span>
 <span class="o">|-&gt;</span> <span class="n">compiled</span><span class="o">.</span><span class="n">active</span><span class="p">(</span><span class="n">deactivated_shapes</span><span class="p">)</span>     <span class="c1"># without the shapes that are switched off</span>
 <span class="o">|-&gt;</span> <span class="n">scoped_rdf_map</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">rdf_map_scope</span><span class="p">)</span>  <span class="c1"># merged schema; class ancestors with inheritance=True</span>
@@ -2141,8 +2177,8 @@ a validation. It returns a pandas DataFrame with all these columns. A column sta
 <ul class="simple">
 <li><p>A cell that has a value is kept. You can call <code class="docutils literal notranslate"><span class="pre">enrich</span></code> again with another source. The same call twice changes nothing.</p></li>
 <li><p>Give the <code class="docutils literal notranslate"><span class="pre">data_scope</span></code> of the validation. Otherwise <code class="docutils literal notranslate"><span class="pre">TARGET</span></code> can show an object that the validation did not see.</p></li>
-<li><p>Give the same <code class="docutils literal notranslate"><span class="pre">shapes</span></code> object that you validated with. A shape without an IRI gets a new label each time its file is
-parsed, so its findings do not match a second parse.</p></li>
+<li><p>Give the same <code class="docutils literal notranslate"><span class="pre">shapes</span></code> object that you validated with. When rdflib reads the files, a shape without an IRI gets a new label
+each time, so its findings do not match a second parse.</p></li>
 <li><p>The schema texts come from the profiles in the <code class="docutils literal notranslate"><span class="pre">PROFILE</span></code> column, else in <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code>, else in the run metadata.
 <code class="docutils literal notranslate"><span class="pre">rdf_map_scope</span></code> can also be a dict <code class="docutils literal notranslate"><span class="pre">{INSTANCE_ID:</span> <span class="pre">profiles}</span></code>. Without a profile, a bundled schema gives no texts.</p></li>
 <li><p>An <code class="docutils literal notranslate"><span class="pre">INSTANCE_ID</span></code> that the data does not have gets no <code class="docutils literal notranslate"><span class="pre">INSTANCE_LABEL</span></code> and no repeated values in <code class="docutils literal notranslate"><span class="pre">TARGET</span></code>. A warning is
@@ -2371,6 +2407,7 @@ these warnings. The <code class="docutils literal notranslate"><span class="pre"
 </li>
 <li><a class="reference internal" href="#engines">Engines</a></li>
 <li><a class="reference internal" href="#compile-once-shacl-ir-py">Compile Once (<code class="docutils literal notranslate"><span class="pre">shacl_ir.py</span></code>)</a><ul>
+<li><a class="reference internal" href="#from-shapes-to-rules">From shapes to rules</a></li>
 <li><a class="reference internal" href="#the-rule-table-compiled-ir">The rule table (<code class="docutils literal notranslate"><span class="pre">compiled.ir</span></code>)</a></li>
 <li><a class="reference internal" href="#what-a-finding-points-to">What a finding points to</a></li>
 <li><a class="reference internal" href="#malformed-shapes">Malformed shapes</a></li>
@@ -2423,7 +2460,7 @@ these warnings. The <code class="docutils literal notranslate"><span class="pre"
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=5869b996"></script>
+</div><script src="../_static/documentation_options.js?v=78d8237d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.validation.shacl_pandas - triplets 0.3.1 documentation</title>
+        <title>triplets.validation.shacl_pandas - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -303,7 +303,7 @@
 <span class="sd">its rules (``_Context._path``).</span>
 
 <span class="sd">sh:sparql constraints are delegated to triplets.sparql (auto engine — qlever</span>
-<span class="sd">when built, else oxigraph, else rdflib): the engine loads the data once</span>
+<span class="sd">when built, else oxigraph, else rdflib): the engine keeps the loaded data</span>
 <span class="sd">(content-hash cached), each constraint runs as one SELECT with the focus</span>
 <span class="sd">nodes bound via VALUES, and ``max_workers`` runs the constraint queries on</span>
 <span class="sd">threads on the embedded engines (they release the GIL while evaluating over</span>
@@ -332,10 +332,10 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..export.nquads_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_subject</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..parser.nquads</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_node</span><span class="p">,</span> <span class="n">term_text</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..iri</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">CLASS</span><span class="p">,</span> <span class="n">ENUM</span><span class="p">,</span> <span class="n">LITERAL</span><span class="p">,</span> <span class="n">REFERENCE</span><span class="p">,</span> <span class="n">REFERENCE_LIKE</span><span class="p">,</span> <span class="n">TYPE_KEY</span><span class="p">,</span> <span class="n">UUID_RE</span><span class="p">,</span> <span class="n">iri_pandas</span><span class="p">,</span> <span class="n">name_kind</span><span class="p">,</span>
-                   <span class="n">namespaces</span><span class="p">,</span> <span class="n">prefixes</span><span class="p">,</span> <span class="n">rdf_map_entries</span><span class="p">,</span> <span class="n">split_iri</span><span class="p">,</span> <span class="n">value_prefixes</span><span class="p">,</span> <span class="n">value_types</span><span class="p">)</span>
+                   <span class="n">split_iri</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.schema_scope</span><span class="w"> </span><span class="kn">import</span> <span class="n">ancestor_pairs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_ir</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">MESSAGE_VARIABLE</span><span class="p">,</span> <span class="n">datatype_spec</span><span class="p">,</span> <span class="n">evaluable_rows</span><span class="p">,</span> <span class="n">holds_names</span><span class="p">,</span> <span class="n">judges_texts</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">number_members</span><span class="p">,</span>
-                       <span class="n">path_key</span><span class="p">,</span> <span class="n">regex_error</span><span class="p">,</span> <span class="n">rule_members</span><span class="p">,</span> <span class="n">value_node_kind</span><span class="p">,</span> <span class="n">value_text</span><span class="p">)</span>
+                       <span class="n">path_key</span><span class="p">,</span> <span class="n">regex_error</span><span class="p">,</span> <span class="n">rule_members</span><span class="p">,</span> <span class="n">value_node_kind</span><span class="p">,</span> <span class="n">value_text</span><span class="p">,</span> <span class="n">SchemaContext</span><span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.shacl_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">NOT_EVALUATED</span><span class="p">,</span> <span class="n">VIOLATION_COLUMNS</span><span class="p">,</span> <span class="n">has_violation</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">value_space</span>
 
@@ -356,7 +356,7 @@
     <span class="k">return</span> <span class="n">iri_pandas</span><span class="o">.</span><span class="n">is_iri</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">|</span> <span class="n">values</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">UUID_RE</span><span class="o">.</span><span class="n">pattern</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">_Context</span><span class="p">:</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_Context</span><span class="p">(</span><span class="n">SchemaContext</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Shared per-validation state: data and memoized lookups.</span>
 
 <span class="sd">    Hundreds of IR rules hit the same per-class indices — build them once here</span>
@@ -365,31 +365,17 @@
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">ancestors</span><span class="o">=</span><span class="p">(),</span> <span class="n">lexical</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                  <span class="n">count_elements</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">known_classes</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">()):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">lexical</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">,</span> <span class="n">count_elements</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">data</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">rdf_map</span> <span class="o">=</span> <span class="n">rdf_map</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">lexical</span> <span class="o">=</span> <span class="n">lexical</span>       <span class="c1"># sh:datatype also reports triplets:lexicalForm</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">count_elements</span> <span class="o">=</span> <span class="n">count_elements</span>   <span class="c1"># cardinality: every element (XSD), else distinct value nodes</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">ancestors</span> <span class="o">=</span> <span class="n">ancestors</span>   <span class="c1"># (Type, ancestor) pairs — see schema_scope.ancestor_pairs</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">known_classes</span> <span class="o">=</span> <span class="n">known_classes</span>   <span class="c1"># triplets:range: the classes the run defines (CompiledShapes)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">undefined_namespace</span> <span class="o">=</span> <span class="n">undefined_namespace</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">value_types</span> <span class="o">=</span> <span class="n">value_types</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>   <span class="c1"># sh:nodeKind: schema-driven IRI/literal decision</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">value_prefixes</span> <span class="o">=</span> <span class="n">value_prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>   <span class="c1"># an enumeration's own value namespace</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">entries</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">rdf_map_entries</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">))</span>   <span class="c1"># sh:lessThan*: the operands' schema types</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prefixes</span> <span class="o">=</span> <span class="n">prefixes</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">namespaces</span> <span class="o">=</span> <span class="n">namespaces</span><span class="p">(</span><span class="n">rdf_map</span><span class="p">)</span>     <span class="c1"># sh:targetNode on a class / enum value: its local name</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_by_key</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_paths</span> <span class="o">=</span> <span class="p">{}</span>   <span class="c1"># path_key → the rows of a path with steps</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_class_ids</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_all_ids</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_typed_ids</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_known_ids</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_dataset</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>   <span class="c1"># sh:sparql threads share one rdflib fallback load</span>
-        <span class="c1"># The data and rdf_map cannot change between the constraint queries</span>
-        <span class="c1"># of one validation run: after the first sh:sparql query has hashed</span>
-        <span class="c1"># them, the rest assert data_unchanged and skip the per-query</span>
-        <span class="c1"># content_hash and schema serialization.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">data_hashed</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="c1"># Last engine exception — a cached ingest failure re-raises the same</span>
         <span class="c1"># object per rule; _sparql reports it once instead of once per rule.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sparql_engine_error</span> <span class="o">=</span> <span class="kc">None</span>
@@ -399,12 +385,11 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">nested_notes</span> <span class="o">=</span> <span class="p">[]</span>   <span class="c1"># triplets:invalidSparql rows of nested sh:sparql (_run_nested)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">dataset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""rdflib dataset for the sh:sparql constraints — loaded once, reused per query."""</span>
+<span class="w">        </span><span class="sd">"""The rdflib dataset for the SPARQL queries — loaded once, reused per query."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.._rdflib_loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_lock</span><span class="p">:</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="kn">from</span><span class="w"> </span><span class="nn">.._rdflib_loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">undefined_namespace</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset</span>
+            <span class="k">return</span> <span class="n">load_dataset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">data_unchanged</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                <span class="n">undefined_namespace</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">undefined_namespace</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">key_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""All rows at *key* — the data is grouped by KEY once, not per rule."""</span>
@@ -906,16 +891,10 @@
     <span class="c1"># (one build, content-hashed)</span>
     <span class="k">if</span> <span class="n">sparql</span><span class="o">.</span><span class="n">get_engine</span><span class="p">(</span><span class="s2">"auto"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"rdflib"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">sparql</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">dataset</span><span class="p">(),</span> <span class="n">query_text</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"pandas"</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">),</span> <span class="kc">None</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="n">sparql</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">query_text</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"pandas"</span><span class="p">,</span>
-                              <span class="n">data_unchanged</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">data_hashed</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">undefined_namespace</span><span class="p">,</span>
-                              <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">)</span>
-        <span class="n">context</span><span class="o">.</span><span class="n">data_hashed</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">return</span> <span class="n">result</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>   <span class="c1"># data_unchanged: the frames of the context are made for this run and nothing changes them</span>
+        <span class="k">return</span> <span class="n">sparql</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">query_text</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">rdf_map</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"pandas"</span><span class="p">,</span>
+                            <span class="n">data_unchanged</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">undefined_namespace</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">),</span> <span class="kc">None</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>                            <span class="c1"># noqa: BLE001 — engine strictness</span>
-        <span class="c1"># the engine hashes the data before loading or querying, and</span>
-        <span class="c1"># data_unchanged only reuses a digest stored for this very object</span>
-        <span class="n">context</span><span class="o">.</span><span class="n">data_hashed</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">return</span> <span class="n">sparql</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">dataset</span><span class="p">(),</span> <span class="n">query_text</span><span class="p">,</span> <span class="n">engine</span><span class="o">=</span><span class="s2">"rdflib"</span><span class="p">,</span> <span class="n">return_type</span><span class="o">=</span><span class="s2">"pandas"</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">),</span> <span class="n">error</span>
 
 
@@ -1044,36 +1023,29 @@
 <div class="viewcode-block" id="sparql_targets">
 <a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.shacl_pandas.sparql_targets">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">sparql_targets</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rules</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Focus IDs of the SPARQL targets among *rules* over *data* (any flavor</span>
-<span class="sd">    triplets.sparql accepts) and the note rows — see ``_sparql_targets``."""</span>
+<span class="w">    </span><span class="sd">"""Focus IDs of the SPARQL targets among *rules* over *data* (a pandas</span>
+<span class="sd">    frame made for this run) and the note rows — see ``_sparql_targets``."""</span>
     <span class="k">return</span> <span class="n">_sparql_targets</span><span class="p">(</span><span class="n">_Context</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rdf_map</span><span class="p">,</span> <span class="n">undefined_namespace</span><span class="p">),</span> <span class="n">rules</span><span class="p">)</span></div>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_sparql_parallel</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">rules</span><span class="p">,</span> <span class="n">max_workers</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_sparql_rules</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">rules</span><span class="p">,</span> <span class="n">max_workers</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Run the sh:sparql constraint queries on *max_workers* threads, one task per query.</span>
 
 <span class="sd">    The embedded engines release the GIL while evaluating (oxigraph: in</span>
 <span class="sd">    ``Store.query`` and ``QuerySolutions.serialize``; qlever: ``nogil``) and</span>
-<span class="sd">    read-share one loaded store. The first query runs alone: it settles</span>
-<span class="sd">    ``context.data_hashed`` and a cold store cache before the pool starts</span>
-<span class="sd">    (accepted or rejected), so the threads never hash the data or load the</span>
-<span class="sd">    store concurrently. rdflib is GIL-bound pure Python: as the auto engine it</span>
-<span class="sd">    runs the queries one by one, and the queries a strict engine rejects gain</span>
-<span class="sd">    nothing from the threads.</span>
+<span class="sd">    read-share one loaded store. The first query runs alone: it hashes the data</span>
+<span class="sd">    and loads the store before the pool starts (accepted or rejected). When only</span>
+<span class="sd">    some of the queries name graphs, oxigraph loads a second store in the pool. With any</span>
+<span class="sd">    other engine (rdflib holds the GIL) the queries run one by one, in the</span>
+<span class="sd">    caller's thread.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">sparql</span>
-    <span class="k">if</span> <span class="n">sparql</span><span class="o">.</span><span class="n">get_engine</span><span class="p">(</span><span class="s2">"auto"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"rdflib"</span><span class="p">:</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"max_workers has no effect on sh:sparql with rdflib — its queries run one by one; "</span>
-                       <span class="s2">"the oxigraph (triplets[oxigraph]) and qlever SPARQL engines run them on threads"</span><span class="p">)</span>
+    <span class="n">rules</span> <span class="o">=</span> <span class="p">[</span><span class="n">rule</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">rules</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">focus</span><span class="p">(</span><span class="n">rule</span><span class="p">))]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rules</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">max_workers</span> <span class="ow">or</span> <span class="n">max_workers</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">sparql</span><span class="o">.</span><span class="n">get_engine</span><span class="p">(</span><span class="s2">"auto"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"qlever"</span><span class="p">,</span> <span class="s2">"oxigraph"</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">[</span><span class="n">_sparql</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">rule</span><span class="p">)</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">rules</span><span class="p">]</span>
-    <span class="n">tasks</span> <span class="o">=</span> <span class="p">[</span><span class="n">rule</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">rules</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">focus</span><span class="p">(</span><span class="n">rule</span><span class="p">))]</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">tasks</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">[]</span>
-    <span class="n">frames</span> <span class="o">=</span> <span class="p">[</span><span class="n">_sparql</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">tasks</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
-    <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">max_workers</span><span class="p">)</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
-        <span class="n">frames</span> <span class="o">+=</span> <span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">rule</span><span class="p">:</span> <span class="n">_sparql</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">rule</span><span class="p">),</span> <span class="n">tasks</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
-    <span class="k">return</span> <span class="n">frames</span>
+    <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="p">)</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">_sparql</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">rules</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="o">*</span><span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">rule</span><span class="p">:</span> <span class="n">_sparql</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">rule</span><span class="p">),</span> <span class="n">rules</span><span class="p">[</span><span class="mi">1</span><span class="p">:])]</span>
 
 
 <span class="c1"># ── logical operators (params: nested IR row-dict lists) ────────────────────</span>
@@ -1232,7 +1204,7 @@
 
 <div class="viewcode-block" id="validate">
 <a class="viewcode-back" href="../../../triplets.validation.html#triplets.validation.shacl_pandas.validate">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">components</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_workers</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">rdf_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">components</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_workers</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
              <span class="n">undefined_namespace</span><span class="o">=</span><span class="n">CIM_NS</span><span class="p">,</span> <span class="n">ancestors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">lexical</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">abort_on_first</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Validate triplet data against the compiled constraint table.</span>
 
@@ -1250,9 +1222,9 @@
 <span class="sd">        every file (``iri.METADATA_TYPES``) are never validated.</span>
 <span class="sd">    components : iterable of component names, optional</span>
 <span class="sd">        Run only these (``shacl.validate`` also takes a single name). None = everything implemented.</span>
-<span class="sd">    max_workers : int, optional</span>
-<span class="sd">        Run the sh:sparql constraint queries on that many threads (oxigraph /</span>
-<span class="sd">        qlever; rdflib runs them one by one and logs a warning). None = sequential.</span>
+<span class="sd">    max_workers : int, default 4</span>
+<span class="sd">        Threads for the sh:sparql constraint queries (oxigraph / qlever; other engines</span>
+<span class="sd">        run them one by one). 1 or None = one by one.</span>
 <span class="sd">    ancestors : dict, optional</span>
 <span class="sd">        ``schema_scope.class_ancestors`` map: class targets and sh:class also</span>
 <span class="sd">        match subclass instances. None = exact rdf:type only.</span>
@@ -1293,10 +1265,7 @@
             <span class="k">if</span> <span class="n">abort_on_first</span> <span class="ow">and</span> <span class="n">has_violation</span><span class="p">(</span><span class="n">frames</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]):</span>
                 <span class="k">break</span>
     <span class="k">else</span><span class="p">:</span>   <span class="c1"># the sh:sparql phase runs only when no rule stopped the run</span>
-        <span class="k">if</span> <span class="n">sparql_rules</span> <span class="ow">and</span> <span class="n">max_workers</span><span class="p">:</span>
-            <span class="n">frames</span> <span class="o">+=</span> <span class="n">_sparql_parallel</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">sparql_rules</span><span class="p">,</span> <span class="n">max_workers</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">frames</span> <span class="o">+=</span> <span class="p">[</span><span class="n">_sparql</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">rule</span><span class="p">)</span> <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">sparql_rules</span><span class="p">]</span>
+        <span class="n">frames</span> <span class="o">+=</span> <span class="n">_sparql_rules</span><span class="p">(</span><span class="n">context</span><span class="p">,</span> <span class="n">sparql_rules</span><span class="p">,</span> <span class="n">max_workers</span><span class="p">)</span>
 
     <span class="n">violations</span> <span class="o">=</span> <span class="n">pandas</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="o">*</span><span class="n">frames</span><span class="p">,</span> <span class="o">*</span><span class="n">context</span><span class="o">.</span><span class="n">nested_notes</span><span class="p">],</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="c1"># a defective shape fans out to one rule per sh:targetClass — flag it once</span>
@@ -1344,7 +1313,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
+</div><script src="../../../_static/documentation_options.js?v=78d8237d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.tools.duckdb_engine - triplets 0.3.1 documentation</title>
+        <title>triplets.tools.duckdb_engine - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="../../../index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -312,7 +312,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="kn">import</span> <span class="n">WeakKeyDictionary</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._diff_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">print_diff</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">any_pattern</span><span class="p">,</span> <span class="n">as_list</span><span class="p">,</span> <span class="n">types_containing</span><span class="p">,</span> <span class="n">warn_not_in_data</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">VOLATILE_TYPES</span><span class="p">,</span> <span class="n">any_pattern</span><span class="p">,</span> <span class="n">as_list</span><span class="p">,</span> <span class="n">types_containing</span><span class="p">,</span> <span class="n">warn_not_in_data</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -394,8 +394,8 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">_ord_expr</span><span class="p">(</span><span class="n">connection</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">table</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Load-order expression for first-value picks: ``rowid`` on base tables,</span>
 <span class="sd">    ``row_number() OVER ()`` when the target has none (a VIEW or a registered</span>
-<span class="sd">    frame) — order then follows scan order, so only tie-breaks among duplicate</span>
-<span class="sd">    (ID, KEY) rows are affected."""</span>
+<span class="sd">    frame) — the first value of a duplicate (ID, KEY) and the first reference</span>
+<span class="sd">    to an object are then the first in scan order."""</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
         <span class="s2">"SELECT 1 FROM duckdb_tables() "</span>
         <span class="s2">"WHERE table_name = ? AND schema_name = COALESCE(?, current_schema())"</span><span class="p">,</span>
@@ -622,56 +622,33 @@
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_refs_to_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="s2">"rowid"</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""SQL for references_to: object (level 0) + multi-level referrers, with</span>
-<span class="sd">    level/ID_TO/ID_FROM once per reference — matches the pandas engine. `nodes`</span>
-<span class="sd">    keeps each object once, at the lowest level it is reached (USING KEY, anti-joined</span>
-<span class="sd">    on the recurring table), so a cycle ends the recursion; `refs` then takes every</span>
-<span class="sd">    reference of a node below `levels` once."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_refs_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">known</span><span class="p">,</span> <span class="n">following</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="s2">"rowid"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""SQL for references_to and references_from: object (level 0) + the objects of each level, with</span>
+<span class="sd">    level/ID_TO/ID_FROM once per reference — matches the pandas engine. A row is a reference from its</span>
+<span class="sd">    ID to its VALUE: *known* is the column of the objects already reached, *following* the column of the</span>
+<span class="sd">    objects of the next level. `nodes` keeps each object once, at the lowest level it is reached (USING KEY,</span>
+<span class="sd">    anti-joined on the recurring table), so a cycle ends the recursion; `refs` then takes every</span>
+<span class="sd">    reference of a node below `levels` once, with the place of its first row in the load order as `_ref`."""</span>
+    <span class="n">is_object</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"AND t.VALUE IN (SELECT ID FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">following</span> <span class="o">==</span> <span class="s2">"VALUE"</span> <span class="k">else</span> <span class="s2">""</span>   <span class="c1"># not a literal</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"""</span>
 <span class="s2">        WITH RECURSIVE nodes(node, lvl) USING KEY (node) AS (</span>
 <span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0</span>
 <span class="s2">            UNION</span>
-<span class="s2">            SELECT DISTINCT t.ID, n.lvl + 1</span>
-<span class="s2">            FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t JOIN nodes n ON t.VALUE = n.node</span>
-<span class="s2">            WHERE n.lvl &lt; </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span><span class="si">}</span><span class="s2"> AND t.ID NOT IN (SELECT node FROM recurring.nodes)</span>
+<span class="s2">            SELECT DISTINCT t.</span><span class="si">{</span><span class="n">following</span><span class="si">}</span><span class="s2">, n.lvl + 1</span>
+<span class="s2">            FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t JOIN nodes n ON t.</span><span class="si">{</span><span class="n">known</span><span class="si">}</span><span class="s2"> = n.node</span>
+<span class="s2">            WHERE n.lvl &lt; </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">is_object</span><span class="si">}</span>
+<span class="s2">              AND t.</span><span class="si">{</span><span class="n">following</span><span class="si">}</span><span class="s2"> NOT IN (SELECT node FROM recurring.nodes)</span>
 <span class="s2">        ),</span>
-<span class="s2">        refs(node, lvl, id_to, id_from) AS (</span>
-<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR)</span>
+<span class="s2">        refs(node, lvl, id_to, id_from, _ref) AS (</span>
+<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), 0</span>
 <span class="s2">            UNION ALL</span>
-<span class="s2">            SELECT DISTINCT t.ID, n.lvl + 1, t.VALUE, t.ID</span>
-<span class="s2">            FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t JOIN nodes n ON t.VALUE = n.node</span>
+<span class="s2">            SELECT t.</span><span class="si">{</span><span class="n">following</span><span class="si">}</span><span class="s2">, n.lvl + 1, t.VALUE, t.ID, min(t._ord)</span>
+<span class="s2">            FROM (SELECT ID, VALUE, </span><span class="si">{</span><span class="n">ord_expr</span><span class="si">}</span><span class="s2"> AS _ord FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">) t JOIN nodes n ON t.</span><span class="si">{</span><span class="n">known</span><span class="si">}</span><span class="s2"> = n.node</span>
 <span class="s2">            WHERE n.lvl &lt; </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span><span class="si">}</span>
+<span class="s2">            GROUP BY ALL</span>
 <span class="s2">        )</span>
 <span class="s2">        SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, r.lvl AS level,</span>
-<span class="s2">               r.id_to AS ID_TO, r.id_from AS ID_FROM, t._ord</span>
-<span class="s2">        FROM refs r</span>
-<span class="s2">        JOIN (SELECT ID, KEY, VALUE, INSTANCE_ID, </span><span class="si">{</span><span class="n">ord_expr</span><span class="si">}</span><span class="s2"> AS _ord FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">) t</span>
-<span class="s2">        ON t.ID = r.node</span>
-<span class="s2">    """</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_refs_from_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="s2">"rowid"</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""SQL for references_from: object (level 0) + multi-level referenced objects,</span>
-<span class="sd">    once per reference; `nodes` and `refs` as in _refs_to_sql."""</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"""</span>
-<span class="s2">        WITH RECURSIVE nodes(node, lvl) USING KEY (node) AS (</span>
-<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0</span>
-<span class="s2">            UNION</span>
-<span class="s2">            SELECT DISTINCT t.VALUE, n.lvl + 1</span>
-<span class="s2">            FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t JOIN nodes n ON t.ID = n.node</span>
-<span class="s2">            WHERE n.lvl &lt; </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span><span class="si">}</span><span class="s2"> AND t.VALUE IN (SELECT ID FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">)</span>
-<span class="s2">              AND t.VALUE NOT IN (SELECT node FROM recurring.nodes)</span>
-<span class="s2">        ),</span>
-<span class="s2">        refs(node, lvl, id_to, id_from) AS (</span>
-<span class="s2">            SELECT </span><span class="si">{</span><span class="n">_lit</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="si">}</span><span class="s2">, 0, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR)</span>
-<span class="s2">            UNION ALL</span>
-<span class="s2">            SELECT DISTINCT t.VALUE, n.lvl + 1, t.VALUE, t.ID</span>
-<span class="s2">            FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2"> t JOIN nodes n ON t.ID = n.node</span>
-<span class="s2">            WHERE n.lvl &lt; </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span><span class="si">}</span>
-<span class="s2">        )</span>
-<span class="s2">        SELECT t.ID, t.KEY, t.VALUE, t.INSTANCE_ID, r.lvl AS level,</span>
-<span class="s2">               r.id_to AS ID_TO, r.id_from AS ID_FROM, t._ord</span>
+<span class="s2">               r.id_to AS ID_TO, r.id_from AS ID_FROM, r._ref, t._ord</span>
 <span class="s2">        FROM refs r</span>
 <span class="s2">        JOIN (SELECT ID, KEY, VALUE, INSTANCE_ID, </span><span class="si">{</span><span class="n">ord_expr</span><span class="si">}</span><span class="s2"> AS _ord FROM </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">) t</span>
 <span class="s2">        ON t.ID = r.node</span>
@@ -680,18 +657,18 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_references_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">keep_ord</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="s2">"rowid"</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""references_from + references_to, deduped on (ID,KEY,VALUE,INSTANCE_ID)</span>
-<span class="sd">    keeping the FROM side, then the lowest level first — matches pandas</span>
+<span class="sd">    keeping the FROM side, then the lowest level, then the reference loaded first — matches pandas</span>
 <span class="sd">    concat+drop_duplicates (an object referencing itself, e.g. by mRID, is</span>
 <span class="sd">    reached again one level down). _ord is</span>
 <span class="sd">    the base-table load order (kept only when a downstream pivot needs it)."""</span>
-    <span class="n">drop</span> <span class="o">=</span> <span class="s2">"_src, _rn"</span> <span class="k">if</span> <span class="n">keep_ord</span> <span class="k">else</span> <span class="s2">"_src, _rn, _ord"</span>
+    <span class="n">drop</span> <span class="o">=</span> <span class="s2">"_src, _rn, _ref"</span> <span class="k">if</span> <span class="n">keep_ord</span> <span class="k">else</span> <span class="s2">"_src, _rn, _ref, _ord"</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"""</span>
 <span class="s2">        SELECT * EXCLUDE (</span><span class="si">{</span><span class="n">drop</span><span class="si">}</span><span class="s2">) FROM (</span>
-<span class="s2">            SELECT *, row_number() OVER (PARTITION BY ID, KEY, VALUE, INSTANCE_ID ORDER BY _src, level, _ord) AS _rn</span>
+<span class="s2">            SELECT *, row_number() OVER (PARTITION BY ID, KEY, VALUE, INSTANCE_ID ORDER BY _src, level, _ref, _ord) AS _rn</span>
 <span class="s2">            FROM (</span>
-<span class="s2">                SELECT *, 0 AS _src FROM (</span><span class="si">{</span><span class="n">_refs_from_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span><span class="w"> </span><span class="n">levels</span><span class="p">,</span><span class="w"> </span><span class="n">table_name</span><span class="p">,</span><span class="w"> </span><span class="n">ord_expr</span><span class="p">)</span><span class="si">}</span><span class="s2">)</span>
+<span class="s2">                SELECT *, 0 AS _src FROM (</span><span class="si">{</span><span class="n">_refs_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span><span class="w"> </span><span class="n">levels</span><span class="p">,</span><span class="w"> </span><span class="n">table_name</span><span class="p">,</span><span class="w"> </span><span class="n">known</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span><span class="w"> </span><span class="n">following</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">,</span><span class="w"> </span><span class="n">ord_expr</span><span class="o">=</span><span class="n">ord_expr</span><span class="p">)</span><span class="si">}</span><span class="s2">)</span>
 <span class="s2">                UNION ALL</span>
-<span class="s2">                SELECT *, 1 AS _src FROM (</span><span class="si">{</span><span class="n">_refs_to_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span><span class="w"> </span><span class="n">levels</span><span class="p">,</span><span class="w"> </span><span class="n">table_name</span><span class="p">,</span><span class="w"> </span><span class="n">ord_expr</span><span class="p">)</span><span class="si">}</span><span class="s2">)</span>
+<span class="s2">                SELECT *, 1 AS _src FROM (</span><span class="si">{</span><span class="n">_refs_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span><span class="w"> </span><span class="n">levels</span><span class="p">,</span><span class="w"> </span><span class="n">table_name</span><span class="p">,</span><span class="w"> </span><span class="n">known</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">,</span><span class="w"> </span><span class="n">following</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span><span class="w"> </span><span class="n">ord_expr</span><span class="o">=</span><span class="n">ord_expr</span><span class="p">)</span><span class="si">}</span><span class="s2">)</span>
 <span class="s2">            )</span>
 <span class="s2">        ) WHERE _rn = 1</span>
 <span class="s2">    """</span>
@@ -705,8 +682,8 @@
 <span class="sd">    Each reference is followed once, at the lowest level it is reached, and the walk</span>
 <span class="sd">    stops when a level adds nothing new."""</span>
     <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span> <span class="o">=</span> <span class="n">_table_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
-    <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_to_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
-    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT * EXCLUDE (_ord) FROM (</span><span class="si">{</span><span class="n">refs</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span></div>
+    <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">known</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">following</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
+    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT * EXCLUDE (_ref, _ord) FROM (</span><span class="si">{</span><span class="n">refs</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span></div>
 
 
 
@@ -718,8 +695,8 @@
 <span class="sd">    Each reference is followed once, at the lowest level it is reached, and the walk</span>
 <span class="sd">    stops when a level adds nothing new."""</span>
     <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span> <span class="o">=</span> <span class="n">_table_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
-    <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_from_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
-    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT * EXCLUDE (_ord) FROM (</span><span class="si">{</span><span class="n">refs</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span></div>
+    <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">levels</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">known</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">following</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
+    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT * EXCLUDE (_ref, _ord) FROM (</span><span class="si">{</span><span class="n">refs</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span></div>
 
 
 
@@ -828,7 +805,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">references_to_simple</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"Type"</span><span class="p">],</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Pivot of objects referencing `reference` (index ID_FROM), limited to `columns`."""</span>
     <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span> <span class="o">=</span> <span class="n">_table_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
-    <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_to_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">known</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">following</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">_pivot_refs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">refs</span><span class="p">,</span> <span class="s2">"ID_FROM"</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span></div>
 
 
@@ -838,7 +815,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">references_from_simple</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"Type"</span><span class="p">],</span> <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Pivot of objects referenced BY `reference` (index ID_TO), limited to `columns`."""</span>
     <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span> <span class="o">=</span> <span class="n">_table_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="o">=</span><span class="n">table</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="n">table_name</span><span class="p">)</span>
-    <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_from_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="n">_refs_sql</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">_sql_name</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">),</span> <span class="n">known</span><span class="o">=</span><span class="s2">"ID"</span><span class="p">,</span> <span class="n">following</span><span class="o">=</span><span class="s2">"VALUE"</span><span class="p">,</span> <span class="n">ord_expr</span><span class="o">=</span><span class="n">_ord_expr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sch</span><span class="p">,</span> <span class="n">tbl</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">_pivot_refs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">refs</span><span class="p">,</span> <span class="s2">"ID_TO"</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span></div>
 
 
@@ -1156,8 +1133,7 @@
 
 <div class="viewcode-block" id="content_hash">
 <a class="viewcode-back" href="../../../triplets.tools.html#triplets.tools.duckdb_engine.content_hash">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">content_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ignore_types</span><span class="o">=</span><span class="p">(</span><span class="s2">"Distribution"</span><span class="p">,</span> <span class="s2">"NamespaceMap"</span><span class="p">,</span> <span class="s2">"FullModel"</span><span class="p">,</span> <span class="s2">"DifferenceModel"</span><span class="p">,</span> <span class="s2">"DifferenceSet"</span><span class="p">,</span> <span class="s2">"Statements"</span><span class="p">),</span>
-                 <span class="n">columns</span><span class="o">=</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">),</span> <span class="n">order_sensitive</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">content_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ignore_types</span><span class="o">=</span><span class="n">VOLATILE_TYPES</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"KEY"</span><span class="p">,</span> <span class="s2">"VALUE"</span><span class="p">),</span> <span class="n">order_sensitive</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                  <span class="n">table</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Deterministic identity hash of the triplet content (blake2b hex) —</span>
 <span class="sd">    row-order-invariant by default via in-database hash() combined with</span>
@@ -1218,7 +1194,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=5869b996"></script>
+</div><script src="../../../_static/documentation_options.js?v=78d8237d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

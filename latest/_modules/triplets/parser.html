@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>triplets.parser - triplets 0.3.1 documentation</title>
+        <title>triplets.parser - triplets 0.3.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">triplets 0.3.1 documentation</div></a>
+      <a href="../../index.html"><div class="brand">triplets 0.3.2 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../../index.html">
   
-  <span class="sidebar-brand-text">triplets 0.3.1 documentation</span>
+  <span class="sidebar-brand-text">triplets 0.3.2 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -406,11 +406,10 @@
 <span class="sd">    string_type : str, default "auto"</span>
 <span class="sd">        Arrow layout of the string columns that are not in *categorical_columns* (arrow/polars output,</span>
 <span class="sd">        and pandas via ArrowDtype): "utf8" (32-bit offsets), "large_utf8"</span>
-<span class="sd">        (64-bit), or "string_view" (polars' native layout, adopted zero-copy;</span>
-<span class="sd">        needs pyarrow &gt;= 16). "auto" picks the layout the return_type adopts</span>
-<span class="sd">        zero-copy: string_view for polars, utf8 otherwise. Dictionary-encoded</span>
-<span class="sd">        columns are unaffected (consumers use the indices). Ignored by the</span>
-<span class="sd">        pandas engine (python_lxml_pandas).</span>
+<span class="sd">        (64-bit), or "string_view" (polars' native layout, adopted zero-copy).</span>
+<span class="sd">        "auto" picks the layout the return_type adopts zero-copy: string_view for</span>
+<span class="sd">        polars, utf8 otherwise. Dictionary-encoded columns are unaffected (consumers</span>
+<span class="sd">        use the indices). Ignored by the pandas engine (python_lxml_pandas).</span>
 <span class="sd">    default_base : str, default "http://triplets#"</span>
 <span class="sd">        Base for ``local_resources=False`` when the document declares no absolute ``xml:base``</span>
 <span class="sd">        (the file location is never used as a base).</span>
@@ -471,10 +470,6 @@
             <span class="n">results</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">ex</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">_one</span><span class="p">,</span> <span class="n">xml_files</span><span class="p">))</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">results</span> <span class="o">=</span> <span class="p">[</span><span class="n">_one</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">xml_files</span><span class="p">]</span>
-
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">results</span><span class="p">:</span>
-        <span class="c1"># Fallback empty after file list processing (should be rare; engines return DataFrames/Batches)</span>
-        <span class="k">return</span> <span class="n">_empty</span><span class="p">(</span><span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">string_type</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">is_arrow_engine</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_finalize_arrow</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">return_type</span><span class="p">,</span> <span class="n">categorical_columns</span><span class="p">,</span> <span class="n">string_type</span><span class="p">)</span>
@@ -556,21 +551,14 @@
 <span class="n">_STRING_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"utf8"</span><span class="p">,</span> <span class="s2">"large_utf8"</span><span class="p">,</span> <span class="s2">"string_view"</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_string_view_available</span><span class="p">():</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>
-    <span class="k">return</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">pa</span><span class="p">,</span> <span class="s2">"string_view"</span><span class="p">)</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_string_type</span><span class="p">(</span><span class="n">string_type</span><span class="p">,</span> <span class="n">return_type</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">""""auto" = the layout the return_type adopts zero-copy: string_view for</span>
 <span class="sd">    polars (its native layout), utf8 otherwise (the stable default contract)."""</span>
     <span class="k">if</span> <span class="n">string_type</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">"string_view"</span> <span class="k">if</span> <span class="n">return_type</span> <span class="o">==</span> <span class="s2">"polars"</span> <span class="ow">and</span> <span class="n">_string_view_available</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"utf8"</span>
+        <span class="k">return</span> <span class="s2">"string_view"</span> <span class="k">if</span> <span class="n">return_type</span> <span class="o">==</span> <span class="s2">"polars"</span> <span class="k">else</span> <span class="s2">"utf8"</span>
     <span class="k">if</span> <span class="n">string_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_STRING_TYPES</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown string_type: </span><span class="si">{</span><span class="n">string_type</span><span class="si">!r}</span><span class="s2">. "</span>
                          <span class="sa">f</span><span class="s2">"Known: auto, </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_STRING_TYPES</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">string_type</span> <span class="o">==</span> <span class="s2">"string_view"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_string_view_available</span><span class="p">():</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'string_type="string_view" requires pyarrow &gt;= 16'</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">string_type</span>
 
 
@@ -621,7 +609,7 @@
     <span class="c1"># already built it natively; one pass for engines that emit utf8 only),</span>
     <span class="c1"># and a dictionary the engine built itself when the caller did not ask for it</span>
     <span class="n">target</span> <span class="o">=</span> <span class="n">_string_target</span><span class="p">(</span><span class="n">string_type</span><span class="p">)</span>
-    <span class="n">string_family</span> <span class="o">=</span> <span class="p">{</span><span class="n">pa</span><span class="o">.</span><span class="n">string</span><span class="p">(),</span> <span class="n">pa</span><span class="o">.</span><span class="n">large_string</span><span class="p">()}</span> <span class="o">|</span> <span class="p">({</span><span class="n">pa</span><span class="o">.</span><span class="n">string_view</span><span class="p">()}</span> <span class="k">if</span> <span class="n">_string_view_available</span><span class="p">()</span> <span class="k">else</span> <span class="nb">set</span><span class="p">())</span>
+    <span class="n">string_family</span> <span class="o">=</span> <span class="p">{</span><span class="n">pa</span><span class="o">.</span><span class="n">string</span><span class="p">(),</span> <span class="n">pa</span><span class="o">.</span><span class="n">large_string</span><span class="p">(),</span> <span class="n">pa</span><span class="o">.</span><span class="n">string_view</span><span class="p">()}</span>
     <span class="k">for</span> <span class="n">col_name</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">column_names</span><span class="p">:</span>
         <span class="n">field_type</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">col_name</span><span class="p">)</span><span class="o">.</span><span class="n">type</span>
         <span class="k">if</span> <span class="n">pa</span><span class="o">.</span><span class="n">types</span><span class="o">.</span><span class="n">is_dictionary</span><span class="p">(</span><span class="n">field_type</span><span class="p">)</span> <span class="ow">and</span> <span class="n">col_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">categorical_columns</span> <span class="ow">or</span> <span class="p">()):</span>
@@ -712,7 +700,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=5869b996"></script>
+</div><script src="../../_static/documentation_options.js?v=78d8237d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
