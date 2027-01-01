@@ -14,24 +14,25 @@ or later is required.
 ### Changed
 - **pandas 3.0.1 or later is required.** With pandas 2.0 and 2.1, which 0.3.1 still allowed, `read_nquads`, SPARQL
   `CONSTRUCT` and the functions of `triplets.iri` failed on Arrow text columns. With 3.0.0, a `sh:pattern` with `\p{L}` was
-  not evaluated. The tests on GitHub now also run with the oldest pandas allowed.
+  not evaluated.
 - **`shacl.compile` is faster** ([#403](https://github.com/Haigutus/triplets/issues/403)): 2 to 6 times on shape files
   with 23 000 to 85 000 triples when rdflib reads them. The shapes are now a triplets table with a `CONTEXT` column.
   See [docs/validation.md](docs/validation.md#from-shapes-to-rules).
 - **SHACL shapes in Turtle are read with serd** ([#404](https://github.com/Haigutus/triplets/issues/404)), which is in the
   wheels: with it, `shacl.compile` is 14 to 23 times as fast as in 0.3.1 on these files, 0.1 to 0.4 seconds each. It needs
   pyarrow. Without it, or with `triplets.set_engine(parser_turtle="python_rdflib")`, rdflib reads them. serd stops at an IRI
-  with a space or another character that Turtle does not allow, and names the line; rdflib accepts most of them.
+  with a space or another character that Turtle does not allow, and names the line; rdflib accepts most of them. A file with
+  an error raises `ValueError`, before `BadSyntax` of rdflib. A shape without an IRI has the same `SOURCE_SHAPE` label at each
+  reading of the same file.
 - **`shacl.validate` runs the `sh:sparql` queries on 4 threads by default** ([#403](https://github.com/Haigutus/triplets/issues/403)),
-  with oxigraph and qlever. `max_workers=1` runs them one by one, as before. The schema is also hashed once per validation,
-  not for each query. Svedala with its CGMES 3.0 rules takes 0.85 seconds on 4 cores, before 1.2. qlever builds its index
-  of the same data once more, as the key of the index is new.
+  with oxigraph and qlever. `max_workers=1` runs them one by one, as before. qlever builds its index of the same data once
+  more, as the key of the index is new.
 - **SPARQL with oxigraph loads each statement once** ([#403](https://github.com/Haigutus/triplets/issues/403)):
   a query without `GRAPH` and `FROM` reads one graph of all files. Before, the graph of each file was loaded too. The four
-  files of RealGrid (1.1 million triplets) load in half the time and take 40 % less memory, and the CGMES rules on the
-  ReliCapGrid common grid model take 1.13 seconds, before 1.51. The first query with `GRAPH` or `FROM`, and the first with
-  another `data_scope`, loads its rows again: use `triplets.cache_scope()` when you query many of them in one process. Rows
-  can come in another order than before, so a query with `LIMIT` and no `ORDER BY` can give another one of its rows.
+  files of RealGrid (1.1 million triplets) load in half the time and take 40 % less memory. The first query with `GRAPH` or
+  `FROM`, and the first with another `data_scope`, loads its rows again: use `triplets.cache_scope()` when you query many of
+  them in one process. Rows can come in another order than before, so a query with `LIMIT` and no `ORDER BY` can give
+  another one of its rows.
 - `FROM` with oxigraph on data with one instance is no longer ignored: `FROM` of another instance gives no rows.
 - **`shacl.validate` on polars runs the SPARQL part beside the other rules** ([#403](https://github.com/Haigutus/triplets/issues/403)):
   polars runs them on a thread while the SPARQL engine loads the data. The CGMES rules take about 10 % less time on 4
@@ -42,10 +43,9 @@ or later is required.
   on first use.
 - The rules of the same shape files come in the same order in every run.
 - The DuckDB engine runs `sh:minCount`, `sh:maxCount`, `sh:datatype`, `sh:in` and `sh:nodeKind` rules with a
-  `sh:targetSubjectsOf`, `sh:targetObjectsOf`, `sh:targetNode` or SPARQL target 1.1 to 2.9 times as fast, with the same findings.
+  `sh:targetSubjectsOf`, `sh:targetObjectsOf`, `sh:targetNode` or SPARQL target 1.1 to 2.7 times as fast, with the same findings.
 - The log names each part of the shapes that is not evaluated once per compile, with the text of `skipped_shapes`.
-- `shacl.validate` and the N-Quads export build the tables of the export schema fewer times in one call.
-- `iri.datatypes` no longer checks the `language` of a KEY. `iri.languages` does, and every export calls both.
+- `iri.datatypes` no longer checks the `language` of a KEY. `iri.languages` does, and the CIM XML and N-Quads exports call both.
 
 ### Fixed
 - `sparql.query` with oxigraph and several instances in `data_scope` counted a row that is in two of them twice, such as
@@ -62,10 +62,11 @@ or later is required.
 - SHACL: an RDF list that never ends stopped the whole compile. Its shape is now a malformed one, in `skipped_shapes`.
 - SHACL: a `sh:PropertyShape` without anything else stopped pyshacl. It is now named in `skipped_shapes` and the others run.
 - `shacl.compile` of an rdflib Graph keeps its own copy. A later change of the graph no longer reaches the compiled rules.
-- `cgmes_tools.apply_difference_model` left out a difference model whose `preconditions` are a text or not in the data. They
-  change nothing in the model, so they are no longer needed.
+- `cgmes_tools.apply_difference_model` and `rollback_difference_model` left out a difference model whose `preconditions` are
+  a text or not in the data. They change nothing in the model, so they are no longer needed.
 - N-Quads export, SPARQL and SHACL of a pandas DataFrame from `read_RDF` failed with
-  `ArrowNotImplementedError` when the schema has an ID prefix for a class and none for a reference.
+  `ArrowNotImplementedError` when the schema has an ID prefix for a class and none for a reference
+  ([#415](https://github.com/Haigutus/triplets/issues/415)).
 - **`filter_triplets` with a list of regular expressions**: `(?i)` at the start of one of them raised an error
   without pyarrow.
 
