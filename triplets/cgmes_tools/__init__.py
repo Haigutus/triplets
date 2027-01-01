@@ -27,6 +27,7 @@ from .difference_models import (  # noqa: F401 — one implementation for every 
     generate_difference_model,
     apply_difference_model,
     rollback_difference_model,
+    export_difference_model,
 )
 from .pandas_engine import (  # noqa: F401 — no triplet-data argument, re-exported as-is
     dependencies,
@@ -254,5 +255,5 @@ __all__ = [
     "get_metadata_from_xml",
     "PROFILE_KEYS", "REFERENCE_KEYS", "HEADER_TYPES",
     "declared_profiles", "validate_by_header",
-    "generate_difference_model", "apply_difference_model", "rollback_difference_model",
+    "generate_difference_model", "apply_difference_model", "rollback_difference_model", "export_difference_model",
 ] + DATA_FUNCTIONS + list(DEPRECATED_ALIASES)

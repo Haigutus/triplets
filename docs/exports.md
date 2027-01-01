@@ -94,10 +94,29 @@ Limits:
 
 ### CIM difference models
 
-The instances of a [difference model](parsers.md#cim-difference-models) go to one file. An instance with a `Statements`
-object is written inside the property that refers to this object: `<dm:forwardDifferences rdf:parseType="Statements">`. The
-`Statements` object is not written. It is the same for every KEY that you added to
-[`graph_keys`](parsers.md#cim-difference-models). The file name and the profiles are those of the instance with the header.
+A [difference model](parsers.md#cim-difference-models) is three instances. `export_difference_model` writes them to one file:
+
+```python
+cgmes_tools.export_difference_model(difference, schemas.ENTSOE_CGMES_3_0_0_552_ED1)
+```
+
+It takes the other parameters of `export_to_cimxml` too. It raises `ValueError`, and writes no file, when:
+
+- a header does not refer to removed or added statements, or the data does not have them
+- an instance is no part of a difference model, such as a full model.
+
+It calls `export_to_cimxml` with `nested_graphs=True`, which has no such check: an instance that another one refers to as a
+named graph goes inside the file of this one. Use it for a model with your own
+[`graph_keys`](parsers.md#cim-difference-models).
+
+Without this option `export_to_cimxml` does not look for named graphs, and each instance is a file of its own. The files of
+one model have the same name, so on disk only the last one is left. With an `rdf_map` that one is empty, as a named graph has
+no header, unless `export_undefined=True`. The log has a warning for both.
+
+An instance with a `Statements` object is written inside the property that refers to this object:
+`<dm:forwardDifferences rdf:parseType="Statements">`. The `Statements` object is not written. It is the same for every KEY
+that you added to [`graph_keys`](parsers.md#cim-difference-models). The file name and the profiles are those of the instance
+with the header.
 
 An object with the `Type` `Description` is written as `rdf:Description` with `rdf:about`:
 `"#_<ID>"` with an `ED1` schema, `"urn:uuid:<ID>"` with an `ED2` schema. An object without a `Type` row, as `read_nquads`
@@ -181,7 +200,7 @@ data.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1)
     |
     |-> get_cimxml_engine("auto")      # cython_pugixml, else python_lxml
     |
-    |-> split_instances(data)          # one XML file per INSTANCE_ID
+    |-> split_instances(data)          # one XML file per INSTANCE_ID; nested_graphs=True: _nest_graphs(data)
     |
     |-> for each instance: engine._generate_xml(instance, rdf_map, ...)
     |       |

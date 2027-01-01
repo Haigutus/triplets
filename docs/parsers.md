@@ -108,7 +108,8 @@ A KEY is the name without its prefix. The property is one of an object of the fi
 property with a text or a reference is read as always. The objects inside a property that is not in the list are not read,
 so keep `GRAPH_KEYS` for difference models.
 
-A KEY that you add is read and [written](exports.md#cim-difference-models) like the others. `apply_difference_model` and
+A KEY that you add is read like the others. To write its named graph inside the same file, use
+[`export_to_cimxml(nested_graphs=True)`](exports.md#cim-difference-models). `apply_difference_model` and
 `rollback_difference_model` use only the KEYs of `GRAPH_KEYS`.
 
 How to apply, roll back and make difference models: [difference_models.md](difference_models.md).

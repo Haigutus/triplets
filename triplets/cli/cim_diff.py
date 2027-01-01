@@ -145,8 +145,7 @@ import sys
 from pathlib import Path
 
 from .._header import get_graph_relations, without_graph_ids, without_metadata
-from ..cgmes_tools import generate_difference_model
-from ..export import export_to_cimxml
+from ..cgmes_tools import export_difference_model, generate_difference_model
 from ..iri import load_rdf_map
 from ..parser import parse
 from ..tools import print_triplets_diff
@@ -185,7 +184,7 @@ def write_difference_models(original_data, changed_data, path, rdf_map):
     if difference.empty:
         return False
     export_type = "xml_per_instance_zip_per_all" if path.lower().endswith(".zip") else "xml_per_instance"
-    files = export_to_cimxml(difference, rdf_map=rdf_map, export_type=export_type, export_to_memory=True)
+    files = export_difference_model(difference, rdf_map, export_type=export_type, export_to_memory=True)
     if len(files) > 1:
         raise ValueError(f"{len(files)} difference models do not fit in one XML file: give --output a .zip name")
 

@@ -6,6 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- `cgmes_tools.export_difference_model` writes CIM difference models to CIM XML, each to one file. It raises `ValueError` when
+  the data is not that of difference models. See [docs/exports.md](docs/exports.md#cim-difference-models).
+
+### Changed
+- **`export_to_cimxml` does not write a CIM difference model to one file any more.** 0.3.1 and 0.3.2 did, and searched every
+  export for named graphs. Use `cgmes_tools.export_difference_model`. For a model with your own `graph_keys` use the option
+  `nested_graphs=True`. Without them each instance is a file, all with the same name: on disk only the last one is left, with
+  a warning in the log. `cim-diff --output` writes one file, as before.
+
+### Performance
+- CIM XML export is faster: Svedala takes 47 milliseconds with polars, before 53, and 51 with pandas, before 56.
+
 ## [0.3.2] - 2027-01-01
 
 SHACL validation is faster: the CGMES rules on Svedala take 0.85 seconds with reading the shapes, before 2.4. pandas 3.0.1

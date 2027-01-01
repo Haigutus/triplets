@@ -283,6 +283,8 @@ def get_graph_relations(data):
         types = data.loc[data["KEY"] == TYPE_KEY]
         graphs = types.loc[types["VALUE"] == GRAPH_TYPE]
         references = data.loc[data["VALUE"].isin(graphs["ID"].tolist())] if len(graphs) else graphs
+    if graphs.empty:
+        return pandas.DataFrame(columns=["ID_FROM", "KEY", "ID_TO", "INSTANCE_ID_FROM", "INSTANCE_ID_TO"])
     columns = {"ID": "ID_FROM", "VALUE": "ID_TO", "INSTANCE_ID": "INSTANCE_ID_FROM"}
     references = references[["ID", "KEY", "VALUE", "INSTANCE_ID"]].astype(object).rename(columns=columns)
     graphs = graphs[["ID", "INSTANCE_ID"]].astype(object).set_axis(["ID_TO", "INSTANCE_ID_TO"], axis=1)
@@ -341,7 +343,7 @@ def named_instances(data):
     relations = get_graph_relations(data)
     graph_KEYs = dict(zip(relations["INSTANCE_ID_TO"], relations["KEY"]))
     for frame in split_instances(data):
-        INSTANCE_ID = next(iter(frame["INSTANCE_ID"]))
+        INSTANCE_ID = next(iter(frame["INSTANCE_ID"].head(1)))
         name = next(iter(distribution_labels(frame)["VALUE"]), None) or f"{uuid.uuid4()}.xml"
         if KEY := graph_KEYs.get(instance_text(INSTANCE_ID)):
             name = f"_{KEY}".join(os.path.splitext(name))

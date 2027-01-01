@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 from .._abi import check_pyarrow as _check_pyarrow
 from .._engine_detect import (collected as _collected, flavor as _flavor, instance_text as _instance_text,
                               to_arrow as _to_arrow, to_pandas as _to_pandas)
-from .._header import get_graph_relations, of_instances, split_instances
+from .._header import get_graph_relations, split_instances
 from .._timing import log_duration as _log_duration
 from .._registry import EngineRegistry
 
@@ -211,6 +211,17 @@ class ExportType(StrEnum):
     XML_PER_INSTANCE_ZIP_PER_XML = "xml_per_instance_zip_per_xml"
 
 
+def _nest_graphs(data):
+    """``(instances, graphs)``: the instances that get a file, and INSTANCE_ID → ``(ID, KEY, graph ID, instance)`` of each
+    named graph that an object of this instance refers to."""
+    relations, graphs = get_graph_relations(data), {}
+    instances = {_instance_text(next(iter(instance["INSTANCE_ID"].head(1)))): instance for instance in split_instances(data)}
+    for ID, KEY, graph_ID, INSTANCE_ID, graph_INSTANCE_ID in relations.itertuples(index=False, name=None):
+        graphs.setdefault(INSTANCE_ID, []).append((ID, KEY, graph_ID, _to_pandas(instances[graph_INSTANCE_ID])))
+    nested = set(relations["INSTANCE_ID_TO"])
+    return [instance for INSTANCE_ID, instance in instances.items() if INSTANCE_ID not in nested], graphs
+
+
 def export_to_cimxml(data,
                      rdf_map=None,
                      namespace_map=None,
@@ -224,7 +235,8 @@ def export_to_cimxml(data,
                      max_workers=None,
                      engine="auto",
                      datatypes=False,
-                     undefined_namespace=TRIPLETS_NS):
+                     undefined_namespace=TRIPLETS_NS,
+                     nested_graphs=False):
     """Export a full triplet dataset to CIM RDF XML files or ZIP archives.
 
     Processes all instances (grouped by ``INSTANCE_ID``) and exports them according to the
@@ -252,7 +264,7 @@ def export_to_cimxml(data,
         ``triplets`` xmlns prefix is kept for a custom URI.
     export_type : ExportType or str, default ExportType.XML_PER_INSTANCE_ZIP_PER_XML
         Export format:
-        - ``XML_PER_INSTANCE``: One XML file per instance. The instances of a CIM difference model are one file.
+        - ``XML_PER_INSTANCE``: One XML file per instance.
         - ``XML_PER_INSTANCE_ZIP_PER_ALL``: All XMLs in a single ZIP.
         - ``XML_PER_INSTANCE_ZIP_PER_XML``: Each XML in its own ZIP.
         Any other value raises ``ValueError``.
@@ -272,12 +284,15 @@ def export_to_cimxml(data,
         XML generation engine. "auto" picks best available.
         Options: "python_lxml" (lxml, always available), "cython_pugixml" (compiled, fastest).
         Aliases: "performance"/"pugixml" → cython_pugixml, "lxml"/"pandas" → python_lxml.
-        A CIM difference model is always written by python_lxml.
     datatypes : bool, default False
         If True, annotate literal elements with rdf:datatype from the schema's
         xsd:type, like the N-Quads export ("44.84" → rdf:datatype xsd#float;
         xsd:string stays plain). Both engines. A schema ``language`` writes
         ``xml:lang`` either way.
+    nested_graphs : bool, default False
+        If True, an instance that an object of another instance refers to as a named graph is written inside this object,
+        in the same file: the three instances of a CIM difference model are one file. python_lxml writes these files,
+        whatever *engine* says. If False, each instance is a file of its own.
 
     Returns
     -------
@@ -319,14 +334,7 @@ def export_to_cimxml(data,
         logger.debug("format=cimxml: polars input → pandas (python_lxml engine)")
         data = data.to_pandas(use_pyarrow_extension_array=True)
 
-    # one file for each instance; a named graph that an object refers to goes inside this object
-    relations, graphs = get_graph_relations(data), {}
-    named_graphs = {_instance_text(next(iter(graph["INSTANCE_ID"]))): _to_pandas(graph)
-                    for graph in split_instances(of_instances(data, set(relations["INSTANCE_ID_TO"])))} if len(relations) else {}
-    for ID, KEY, graph_ID, INSTANCE_ID, graph_INSTANCE_ID in relations.itertuples(index=False, name=None):
-        graphs.setdefault(INSTANCE_ID, []).append((ID, KEY, graph_ID, named_graphs[graph_INSTANCE_ID]))
-    instances = (instance for instance in split_instances(data)
-                 if _instance_text(next(iter(instance["INSTANCE_ID"]))) not in named_graphs)
+    instances, graphs = _nest_graphs(data) if nested_graphs else (split_instances(data), {})
     start_time = _log_duration(logger, "All file instance ID-s identified", start_time)
 
     # the schema and its KEY maps serve every instance; the header config stays per instance
@@ -344,7 +352,7 @@ def export_to_cimxml(data,
 
     def export_instance(instance):
         """``(INSTANCE_ID, file)`` of one instance, the file a ZIP archive when each XML gets one."""
-        INSTANCE_ID = next(iter(instance["INSTANCE_ID"]))
+        INSTANCE_ID = next(iter(instance["INSTANCE_ID"].head(1)))
         # a file with named graphs is small: the lxml engine writes it, whatever the engine of the other files is
         if own_graphs := graphs.get(_instance_text(INSTANCE_ID)):
             document = _generate_xml_lxml(_to_pandas(instance), *schema_args, own_graphs, **options)
