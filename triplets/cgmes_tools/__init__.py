@@ -255,5 +255,5 @@ __all__ = [
     "get_metadata_from_xml",
     "PROFILE_KEYS", "REFERENCE_KEYS", "HEADER_TYPES",
     "declared_profiles", "validate_by_header",
-    "generate_difference_model", "apply_difference_model", "rollback_difference_model",
+    "generate_difference_model", "apply_difference_model", "rollback_difference_model", "export_difference_model",
 ] + DATA_FUNCTIONS + list(DEPRECATED_ALIASES)
