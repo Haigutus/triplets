@@ -664,7 +664,7 @@ def test_export_difference_model(flavor, tmp_path):
     assert [item.name for item in files] == ["0.xml", "1.xml"]
     assert [item.getvalue() for item in files] == [item.getvalue() for item in difference.export_to_cimxml(
         schema, nested_graphs=True, export_type="xml_per_instance", export_to_memory=True)]
-    cgmes_tools.export_difference_model(difference, schema, export_base_path=str(tmp_path))
+    cgmes_tools.export_difference_model(as_flavor(difference, flavor), schema, export_base_path=str(tmp_path))
     assert statements(parse([str(path) for path in sorted(tmp_path.iterdir())])) == statements(difference)
 
 
@@ -676,6 +676,7 @@ def test_export_only_difference_models(flavor, tmp_path):
     graph_INSTANCE_ID, = difference.INSTANCE_ID[difference.ID == graph_ID]
     for data, error in [
             (read(FULL), "1 of 1 instances are no part of a difference model: 0.xml"),
+            (read(FULL).query("KEY != 'label'").assign(INSTANCE_ID="own"), "1 of 1 instances are no part of a difference model: own"),
             (read(SECOND, FULL), "1 of 4 instances are no part of a difference model: 1.xml"),
             (difference[difference.INSTANCE_ID != graph_INSTANCE_ID], "model-2: the data does not have its statements: forwardDifferences"),
             (difference[~difference.KEY.isin(GRAPH_KEYS)], "model-2: the data does not have its statements: the header refers to none")]:
@@ -691,9 +692,10 @@ def test_export_no_difference(caplog):
 
 
 @pytest.mark.parametrize("flavor", ["pandas", "polars"])
-def test_plain_export_writes_a_file_for_each_instance(flavor):
-    """Named graphs go inside a file only with nested_graphs=True."""
+def test_plain_export_writes_a_file_for_each_instance(flavor, monkeypatch):
+    """Named graphs go inside a file only with nested_graphs=True, no other export searches for them."""
     pytest.importorskip(flavor)
+    monkeypatch.delattr("triplets.export.get_graph_relations")
     exported = read(SECOND, return_type=flavor).export_to_cimxml(
         rdf_map=export_schema.schemas.ENTSOE_CGMES_3_0_0_552_ED1, export_type="xml_per_instance", export_to_memory=True)
     assert [item.name for item in exported] == ["0.xml"] * 3
