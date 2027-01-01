@@ -188,6 +188,7 @@ qlever is the fastest and rdflib the slowest. Details: [docs/sparql.md](https://
 ```python
 import pandas
 import triplets
+from triplets.export_schema import schemas
 
 # any triplets: which ones were removed and which ones were added
 diff = old_data.diff_triplets(new_data)
@@ -199,7 +200,7 @@ data = triplets.cgmes_tools.apply_difference_model(pandas.read_RDF("EQ.xml"), pa
 
 # make one from two versions, and write it
 difference = triplets.cgmes_tools.generate_difference_model(old_data, new_data)
-triplets.cgmes_tools.export_difference_model(difference, rdf_map)
+triplets.cgmes_tools.export_difference_model(difference, schemas.ENTSOE_CGMES_3_0_0_552_ED1)
 ```
 
 Details: [docs/difference_models.md](https://github.com/Haigutus/triplets/blob/main/docs/difference_models.md).
