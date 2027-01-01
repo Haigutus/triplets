@@ -656,6 +656,40 @@ def test_exported_xml(schema, about):
     assert text.index("<dm:reverseDifferences") < text.index(">Old<") < text.index("<dm:forwardDifferences") < text.index(">New<")
 
 
+@pytest.mark.parametrize("flavor", FLAVORS)
+def test_export_difference_model(flavor, tmp_path):
+    """One file for each difference model, the same as with nested_graphs=True. The other options are those of export_to_cimxml."""
+    schema, difference = export_schema.schemas.ENTSOE_CGMES_3_0_0_552_ED1, read(SECOND, THIRD)
+    files = cgmes_tools.export_difference_model(as_flavor(difference, flavor), schema, export_type="xml_per_instance", export_to_memory=True)
+    assert [item.name for item in files] == ["0.xml", "1.xml"]
+    assert [item.getvalue() for item in files] == [item.getvalue() for item in difference.export_to_cimxml(
+        schema, nested_graphs=True, export_type="xml_per_instance", export_to_memory=True)]
+    cgmes_tools.export_difference_model(difference, schema, export_base_path=str(tmp_path))
+    assert statements(parse([str(path) for path in sorted(tmp_path.iterdir())])) == statements(difference)
+
+
+@pytest.mark.parametrize("flavor", FLAVORS)
+def test_export_only_difference_models(flavor, tmp_path):
+    """Data that is no difference model file is refused before a file is written."""
+    difference = read(SECOND).astype(object)
+    graph_ID, = difference.VALUE[difference.KEY == "forwardDifferences"]
+    graph_INSTANCE_ID, = difference.INSTANCE_ID[difference.ID == graph_ID]
+    for data, error in [
+            (read(FULL), "1 of 1 instances are no part of a difference model: 0.xml"),
+            (read(SECOND, FULL), "1 of 4 instances are no part of a difference model: 1.xml"),
+            (difference[difference.INSTANCE_ID != graph_INSTANCE_ID], "model-2: the data does not have its statements: forwardDifferences"),
+            (difference[~difference.KEY.isin(GRAPH_KEYS)], "model-2: the data does not have its statements: the header refers to none")]:
+        with pytest.raises(ValueError, match=error):
+            cgmes_tools.export_difference_model(as_flavor(data, flavor), export_base_path=str(tmp_path))
+    assert not list(tmp_path.iterdir())
+
+
+def test_export_no_difference(caplog):
+    """Two equal versions have no difference model: no file, and a warning."""
+    assert cgmes_tools.export_difference_model(cgmes_tools.generate_difference_model(read(FULL), read(FULL))) == []
+    assert "The difference data is empty" in caplog.text
+
+
 @pytest.mark.parametrize("flavor", ["pandas", "polars"])
 def test_plain_export_writes_a_file_for_each_instance(flavor):
     """Named graphs go inside a file only with nested_graphs=True."""
