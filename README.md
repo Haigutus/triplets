@@ -196,6 +196,10 @@ old_data = new_data.rollback_triplets_diff(diff)
 
 # CIM difference models: the model is found by the header
 data = triplets.cgmes_tools.apply_difference_model(pandas.read_RDF("EQ.xml"), pandas.read_RDF("EQ_diff.xml"))
+
+# make one from two versions, and write it
+difference = triplets.cgmes_tools.generate_difference_model(old_data, new_data)
+triplets.cgmes_tools.export_difference_model(difference, rdf_map)
 ```
 
 Details: [docs/difference_models.md](https://github.com/Haigutus/triplets/blob/main/docs/difference_models.md).

@@ -58,7 +58,7 @@ old_version = cgmes_tools.rollback_difference_model(new_version, difference)
 
 # make a difference model of two versions, and write it
 difference = cgmes_tools.generate_difference_model(data, new_version)
-difference.export_to_cimxml(rdf_map=schemas.ENTSOE_CGMES_3_0_0_552_ED1, nested_graphs=True)
+cgmes_tools.export_difference_model(difference, schemas.ENTSOE_CGMES_3_0_0_552_ED1)
 ```
 
 A difference model is three instances: the header, the removed statements and the added statements. See
