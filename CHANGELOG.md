@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.2] - 2027-01-01
+
+SHACL validation is faster: the CGMES rules on Svedala take 0.85 seconds with reading the shapes, before 2.4. pandas 3.0.1
+or later is required.
+
 ### Changed
 - **pandas 3.0.1 or later is required.** With pandas 2.0 and 2.1, which 0.3.1 still allowed, `read_nquads`, SPARQL
   `CONSTRUCT` and the functions of `triplets.iri` failed on Arrow text columns. With 3.0.0, a `sh:pattern` with `\p{L}` was
@@ -2277,6 +2282,7 @@ See [docs/migration_0.0_to_0.1.md](docs/migration_0.0_to_0.1.md) for full upgrad
   modules. Several `tools` and `cgmes_tools` functions were renamed; the old names keep
   working with a warning. All of these will be removed in 0.2.
 
+[0.3.2]: https://github.com/Haigutus/triplets/releases/tag/0.3.2
 [0.3.1]: https://github.com/Haigutus/triplets/releases/tag/0.3.1
 [0.3.0]: https://github.com/Haigutus/triplets/releases/tag/0.3.0
 [0.3.0rc3]: https://github.com/Haigutus/triplets/releases/tag/0.3.0rc3
