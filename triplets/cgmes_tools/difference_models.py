@@ -46,7 +46,7 @@ def generate_difference_model(old_data, new_data, metadata=None):
         Triplets of the difference models, as the parsers read them: three instances for each. The first has the header.
         Its ``reverseDifferences`` (the removed statements) and ``forwardDifferences`` (the added ones) are the IDs of the
         ``Statements`` objects of the other two. An object that has no ``Type`` statement in an instance has the ``Type``
-        ``Description``. ``export_to_cimxml`` writes the three instances to one file.
+        ``Description``. ``export_to_cimxml(nested_graphs=True)`` writes the three instances to one file.
 
     Examples
     --------

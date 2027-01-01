@@ -185,7 +185,7 @@ def write_difference_models(original_data, changed_data, path, rdf_map):
     if difference.empty:
         return False
     export_type = "xml_per_instance_zip_per_all" if path.lower().endswith(".zip") else "xml_per_instance"
-    files = export_to_cimxml(difference, rdf_map=rdf_map, export_type=export_type, export_to_memory=True)
+    files = export_to_cimxml(difference, rdf_map=rdf_map, export_type=export_type, export_to_memory=True, nested_graphs=True)
     if len(files) > 1:
         raise ValueError(f"{len(files)} difference models do not fit in one XML file: give --output a .zip name")
 
