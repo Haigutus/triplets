@@ -572,7 +572,7 @@ All engines give the same columns:
 | `VIOLATION_TYPE` | the rule type: `sh:minCount`, `sh:datatype`, …, or a [schema check](#what-is-checked). `triplets:lexicalForm`, `triplets:invalidSparql` and `triplets:validationFailure` ([queries that cannot run](#rules-written-in-sparql)) come from triplets, not from the shapes |
 | `MESSAGE` | the `sh:message` of the shape, or a text from the engine |
 | `SEVERITY` | `Violation`, `Warning` or `Info` |
-| `SOURCE_SHAPE` | the IRI of the shape or schema rule. A shape without an IRI has a label that is new at each reading |
+| `SOURCE_SHAPE` | the IRI of the shape or schema rule. A shape without an IRI has a label: the same at each reading of an unchanged file with serd, a new one with rdflib |
 | `INSTANCE_ID` | the instance to fix. It can be empty, see [What the reports count](#what-the-reports-count) |
 | `EXPECTED` | what the rule requires: `at least 1 value(s)`. Empty for some rules (`sh:sparql`, `sh:closed`, `sh:node`, …) |
 | `MESSAGE_SOURCE` | `shacl`: the message is from the shape. `engine`: it is from the engine |
@@ -732,8 +732,8 @@ A ruleId is `<name>/<VIOLATION_TYPE>`. It is the same in every run and on every 
 | a shape without an IRI | the nearest shape above it that has an IRI (else `shape`), the KEY, and 8 characters made from its definition | `LineShape.Equipment.EquipmentContainer-13ea9ed1/sh:class` |
 | a schema rule | profiles in alphabetical order, class, KEY | `EQ:OP:SC:Breaker.IdentifiedObject.name/xsd:minOccurs` |
 
-The ID of a shape without an IRI changes when its definition changes. Without run metadata it is new each time the shapes are
-read.
+The ID of a shape without an IRI changes when its definition changes. Without run metadata it is new each time rdflib reads
+the shapes.
 
 ## Schema validation (`schema.validate` / `validate_structure` / `validate_associations`)
 
@@ -993,8 +993,8 @@ Rules:
 
 - A cell that has a value is kept. You can call `enrich` again with another source. The same call twice changes nothing.
 - Give the `data_scope` of the validation. Otherwise `TARGET` can show an object that the validation did not see.
-- Give the same `shapes` object that you validated with. A shape without an IRI gets a new label each time its file is
-  parsed, so its findings do not match a second parse.
+- Give the same `shapes` object that you validated with. When rdflib reads the files, a shape without an IRI gets a new label
+  each time, so its findings do not match a second parse.
 - The schema texts come from the profiles in the `PROFILE` column, else in `rdf_map_scope`, else in the run metadata.
   `rdf_map_scope` can also be a dict `{INSTANCE_ID: profiles}`. Without a profile, a bundled schema gives no texts.
 - An `INSTANCE_ID` that the data does not have gets no `INSTANCE_LABEL` and no repeated values in `TARGET`. A warning is
