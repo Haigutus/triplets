@@ -192,8 +192,8 @@ def export_difference_model(difference, rdf_map=None, **options):
     instances = [instance_text(INSTANCE_ID) for INSTANCE_ID in difference["INSTANCE_ID"].unique()]
     others = [INSTANCE_ID for INSTANCE_ID in instances if INSTANCE_ID not in parts]
     if others:
-        labels = _pandas(distribution_labels(of_instances(difference, others)))["VALUE"]
-        problems.append(f"{len(others)} of {len(instances)} instances are no part of a difference model: {', '.join(labels)}")
+        names = _pandas(distribution_labels(of_instances(difference, others)))["VALUE"].tolist() or map(str, others)
+        problems.append(f"{len(others)} of {len(instances)} instances are no part of a difference model: {', '.join(names)}")
     if problems:
         raise ValueError("; ".join(problems))
     return export_to_cimxml(difference, rdf_map=rdf_map, nested_graphs=True, **options)
