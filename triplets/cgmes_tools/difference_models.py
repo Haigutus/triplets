@@ -13,9 +13,10 @@ import uuid
 import pandas
 
 from .. import tools
-from .._engine_detect import as_frame, collected, flavor, match_flavor, to_pandas
+from .._engine_detect import as_frame, collected, flavor, instance_text, match_flavor, to_pandas
 from .._header import (DIFFERENCE_HEADERS, DIFFERENCE_KEYS, GRAPH_TYPE, HEADER_TYPES, PROFILE_KEYS, SUPERSEDES_KEYS,
-                       get_graph_relations, of_instances, without_metadata)
+                       distribution_labels, get_graph_relations, of_instances, without_metadata)
+from ..export import export_to_cimxml
 from ..iri import DESCRIPTION_TYPE, TYPE_KEY
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ def generate_difference_model(old_data, new_data, metadata=None):
         Triplets of the difference models, as the parsers read them: three instances for each. The first has the header.
         Its ``reverseDifferences`` (the removed statements) and ``forwardDifferences`` (the added ones) are the IDs of the
         ``Statements`` objects of the other two. An object that has no ``Type`` statement in an instance has the ``Type``
-        ``Description``. ``export_to_cimxml(nested_graphs=True)`` writes the three instances to one file.
+        ``Description``. :func:`export_difference_model` writes the three instances to one file.
 
     Examples
     --------
@@ -150,6 +151,54 @@ def rollback_difference_model(data, difference):
     return data
 
 
+def export_difference_model(difference, rdf_map=None, **options):
+    """Write difference models to CIM XML, the three instances of each to one file.
+
+    Checks that *difference* has the structure of a difference model file, then calls
+    ``triplets.export.export_to_cimxml(nested_graphs=True)``.
+
+    Parameters
+    ----------
+    difference : pandas.DataFrame, polars.DataFrame, pyarrow.Table or duckdb connection
+        Triplets of the difference models, as the parsers or :func:`generate_difference_model` give them.
+    rdf_map : dict or str, optional
+        Export schema.
+    **options
+        The other parameters of ``export_to_cimxml``, such as ``export_type``, ``export_base_path`` and ``export_to_memory``.
+
+    Returns
+    -------
+    list
+        The files, as ``export_to_cimxml`` gives them. Empty, with a warning in the log, when *difference* has no rows.
+
+    Raises
+    ------
+    ValueError
+        If a header does not refer to its removed or added statements, if the data does not have them, or if an instance is
+        no part of a difference model, such as a full model. No file is written.
+
+    Examples
+    --------
+    >>> export_difference_model(generate_difference_model(data, changed), schemas.ENTSOE_CGMES_3_0_0_552_ED1)
+    """
+    difference = as_frame(collected(difference))
+    if not len(difference):
+        logger.warning("The difference data is empty: no file is written")
+        return []
+    relations = get_graph_relations(difference)
+    headers = _difference_headers(difference, relations)
+    problems = [f"Difference model {ID}: {problem}" for ID, _, _, _, problem in headers if problem]
+    parts = {instance_text(INSTANCE_ID) for _, INSTANCE_ID, *_ in headers} | set(relations["INSTANCE_ID_TO"])
+    instances = [instance_text(INSTANCE_ID) for INSTANCE_ID in difference["INSTANCE_ID"].unique()]
+    others = [INSTANCE_ID for INSTANCE_ID in instances if INSTANCE_ID not in parts]
+    if others:
+        labels = _pandas(distribution_labels(of_instances(difference, others)))["VALUE"]
+        problems.append(f"{len(others)} of {len(instances)} instances are no part of a difference model: {', '.join(labels)}")
+    if problems:
+        raise ValueError("; ".join(problems))
+    return export_to_cimxml(difference, rdf_map=rdf_map, nested_graphs=True, **options)
+
+
 def _pandas(rows):
     """Rows of a tools function (any flavor) as pandas with plain text columns, for headers and differences."""
     return (rows.df() if flavor(rows) == "duckdb" else to_pandas(rows)).astype(object)
@@ -205,28 +254,42 @@ def _only_model(models, header, IDs, difference_ID):
                    ", ".join(profiles))
 
 
+def _difference_headers(difference, relations):
+    """``(header ID, INSTANCE_ID, header rows, references, problem)`` of each difference model. *references* are the
+    ``(KEY, graph ID)`` of its removed and added statements, *problem* says what of them is missing, else None.
+    *relations*: :func:`triplets._header.get_graph_relations`."""
+    header_types = [difference_type for difference_type, *_ in DIFFERENCE_HEADERS.values()]
+    objects = _pandas(tools.filter_triplets_by_type(difference, header_types)).groupby(["INSTANCE_ID", "ID"], sort=False, dropna=False)
+    # a named graph can have statements about the header, they are no header
+    headers, graph_IDs = [], set(relations["ID_TO"])
+    for (INSTANCE_ID, ID), header in objects:
+        if not _values(header, [TYPE_KEY]) & set(header_types):
+            continue
+        # preconditions change nothing
+        references = [(KEY, graph_ID) for KEY, graph_ID in header[["KEY", "VALUE"]].values.tolist()
+                      if DIFFERENCE_KEYS.get(KEY, "both") != "both"]
+        missing = ", ".join(KEY for KEY, graph_ID in references if graph_ID not in graph_IDs)
+        if not references:
+            missing = "the header refers to none"
+        headers.append((ID, INSTANCE_ID, header, references,
+                        f"the data does not have its statements: {missing}" if missing else None))
+    return headers
+
+
 def _read_difference_models(difference):
     """``(header ID, header rows, diff)`` of each difference model, the diff as :func:`triplets.tools.diff_triplets` gives
     it. A difference model comes after those that it supersedes."""
     difference, waiting = as_frame(collected(difference)), []
     relations = get_graph_relations(difference)
     graph_instances = dict(zip(relations["ID_TO"], relations["INSTANCE_ID_TO"]))
-    header_types = [difference_type for difference_type, *_ in DIFFERENCE_HEADERS.values()]
-    objects = _pandas(tools.filter_triplets_by_type(difference, header_types)).groupby(["INSTANCE_ID", "ID"], sort=False, dropna=False)
-    # a named graph can have statements about the header, they are no header
-    headers = [(ID, rows) for (_, ID), rows in objects if _values(rows, [TYPE_KEY]) & set(header_types)]
+    headers = _difference_headers(difference, relations)
     if not headers:
         logger.warning("The difference data has no difference model")
-    for ID, header in headers:
-        is_graph = header["KEY"].isin(DIFFERENCE_KEYS)
-        # preconditions change nothing
-        references = [(KEY, graph_ID) for KEY, graph_ID in header.loc[is_graph, ["KEY", "VALUE"]].values.tolist()
-                      if DIFFERENCE_KEYS[KEY] != "both"]
-        missing = [KEY for KEY, graph_ID in references if graph_ID not in graph_instances]
-        if missing or not references:
-            logger.warning("Difference model %s is left out: the data does not have its statements: %s", ID,
-                           ", ".join(missing) or "the header refers to none")
+    for ID, _, header, references, problem in headers:
+        if problem:
+            logger.warning("Difference model %s is left out: %s", ID, problem)
             continue
+        is_graph = header["KEY"].isin(DIFFERENCE_KEYS)
         diff = pandas.concat([_pandas(without_metadata(of_instances(difference, [graph_instances[graph_ID]])))
                               .assign(_merge=DIFFERENCE_KEYS[KEY]) for KEY, graph_ID in references], ignore_index=True)
         # the header is changed by its own values
