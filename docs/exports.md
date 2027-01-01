@@ -106,10 +106,12 @@ It takes the other parameters of `export_to_cimxml` too. It raises `ValueError`,
 - an instance is no part of a difference model, such as a full model.
 
 It calls `export_to_cimxml` with `nested_graphs=True`, which has no such check: an instance that another one refers to as a
-named graph goes inside the file of this one. Without this option `export_to_cimxml` does not look for named graphs, and each
-instance is a file of its own. For a difference model this loses the changes: the removed and the added statements have no
-header, so with an `rdf_map` their files are empty, and on disk they replace the file of the header, which has the same name.
-The log has a warning for both.
+named graph goes inside the file of this one. Use it for a model with your own
+[`graph_keys`](parsers.md#cim-difference-models).
+
+Without this option `export_to_cimxml` does not look for named graphs, and each instance is a file of its own. The files of
+one model have the same name, so on disk only the last one is left. With an `rdf_map` that one is empty, as a named graph has
+no header, unless `export_undefined=True`. The log has a warning for both.
 
 An instance with a `Statements` object is written inside the property that refers to this object:
 `<dm:forwardDifferences rdf:parseType="Statements">`. The `Statements` object is not written. It is the same for every KEY

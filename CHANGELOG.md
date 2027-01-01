@@ -12,11 +12,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 - **`export_to_cimxml` does not write a CIM difference model to one file any more.** 0.3.1 and 0.3.2 did, and searched every
-  export for difference models. Use `cgmes_tools.export_difference_model`, or the option `nested_graphs=True`: without it the
-  changes are not in the file, with a warning in the log. `cim-diff --output` writes one file, as before.
+  export for named graphs. Use `cgmes_tools.export_difference_model`. For a model with your own `graph_keys` use the option
+  `nested_graphs=True`. Without them each instance is a file, all with the same name: on disk only the last one is left, with
+  a warning in the log. `cim-diff --output` writes one file, as before.
 
 ### Performance
-- CIM XML export of small models is faster: Svedala takes 47 milliseconds with polars, before 53, and 55 with pandas, before 57.
+- CIM XML export is faster: Svedala takes 47 milliseconds with polars, before 53, and 51 with pandas, before 56.
 
 ## [0.3.2] - 2027-01-01
 
