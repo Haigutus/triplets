@@ -732,8 +732,8 @@ A ruleId is `<name>/<VIOLATION_TYPE>`. It is the same in every run and on every 
 | a shape without an IRI | the nearest shape above it that has an IRI (else `shape`), the KEY, and 8 characters made from its definition | `LineShape.Equipment.EquipmentContainer-13ea9ed1/sh:class` |
 | a schema rule | profiles in alphabetical order, class, KEY | `EQ:OP:SC:Breaker.IdentifiedObject.name/xsd:minOccurs` |
 
-The ID of a shape without an IRI changes when its definition changes. Without run metadata it is new each time the shapes are
-read.
+The ID of a shape without an IRI changes when its definition changes. Without run metadata it is new each time rdflib reads
+the shapes.
 
 ## Schema validation (`schema.validate` / `validate_structure` / `validate_associations`)
 
